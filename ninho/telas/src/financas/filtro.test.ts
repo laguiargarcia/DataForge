@@ -4,7 +4,7 @@ import { andar, anosDe, categoriasDe, contasDe, entre, escolhidosEm, filtrar, ha
 
 const t = (id: string, descricao: string, categoria: string | null, conta = 'BANK'): Transacao => ({
   id, date: '2026-06-01', anomes_key: 202606, description_normalized: descricao, amount_signed: -1,
-  account_type: conta, categoria, subcategoria: null, corrigida: false,
+  account_type: conta, categoria, subcategoria: null, corrigida: false, revisado: true,
 })
 const txs = [t('a', 'PADARIA SÃO JOÃO', 'Alimentação'), t('b', 'Posto Shell', 'Transporte', 'CREDIT'),
   t('c', 'Mercado Central', 'Alimentação', 'CREDIT'), t('d', 'Pix desconhecido', null)]

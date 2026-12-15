@@ -58,10 +58,28 @@ status: pronto
   the screen does not ask for them, and the Categorias say the unowned accounts have none.
 - The review count (`src/financas/paraRevisar.ts::useParaRevisar`, df-8ghce.5): "· N para revisar" from `GET /api/financas/revisoes`
   (`?pessoa=` through `comPessoa`, so the admin sees the person's count). It has no row and no status region:
-  `Avisos` renders it as a `<span>` beside the quiet line under the pipeline's notices (the line's own `<p>`, alert or not,
-  keeps its exact text and role), in every part. Read-only: it filters and opens nothing yet. Zero, "Sem dono" (no read at
+  `Avisos` renders it beside the quiet line under the pipeline's notices (the line's own `<p>`, alert or not, keeps its exact
+  text and role; a stale-data alert fills the column's width and the count sits under it, outside it), in every part.
+  Tapping it (a button, only with one's own data; with another person's it is a plain `<span>`) opens Transações in the
+  queue mode (below). Zero, "Sem dono" (no read at
   all), a failed read and an address person the house may not have (not asked until the people list confirms it, like the
-  other reads) show nothing. It reads like `Avisos`: on open, when the page becomes visible again and when an apply ends.
+  other reads) show nothing. It reads like `Avisos`: on open, when the page becomes visible again, when an apply ends and
+  when a mark is written or undone (the count drops with no reload).
+- Reviewing in the list (df-8ghce.6): a not-reviewed row (`revisado: false` from `GET /transacoes`) carries a dot
+  (`aria-hidden`, with the visually hidden text "Não revisada." beside it for the screen reader) on its name line, except in "Sem dono" (no queue there); an open not-reviewed row offers
+  "Revisado", and the selection bar (df-66255) offers "Revisado" for the selected ones that are not yet (`PUT
+  /api/financas/revisoes`, ids in the body). The list changes as soon as the server answers, with no re-read, and the
+  "Lote" notice (the same one of the category batch, which also moves the focus to it each time) says "N transações
+  revisadas." with "Desfazer" (`DELETE /revisoes`). A refused mark stays on the row (alert) or in the notice, with no
+  count change; a batch that ends after the month (or the mode) changed leaves no notice. It is not
+  `src/desfazer.tsx::useDesfazer`: that notice is an always-mounted `<output>`, a `role="status"` the part must not
+  have. With another person's data the rows show the dot but no control: no "Revisado", no "Selecionar".
+- The queue mode (`src/financas/fila.ts::useFila`, called by `src/financas/Financas.tsx::Financas`; `Transacoes` takes it as the prop `fila`): tapping the count opens Transações titled "Para
+  revisar", listing `GET /api/financas/revisoes/transacoes` (the not-reviewed of all months, newest first, grouped by day
+  like the month's list; the month choice is hidden), with "Voltar ao mês" (also the phone's back, a `useVoltar` step; focus goes to the list). The day titles carry the year, the
+  list region is named "Fila para revisar", and the queue does not read again when the shell's month changes. Marking takes a row out of the queue and the
+  count and the undo brings it back; an empty queue says "Nada para revisar". The mode is state of the shell, never
+  set by the address: a reload, or another "De quem" (the queue belongs to the person it was opened for), is back on the month.
 - The pipeline's notice (`src/financas/Avisos.tsx::Avisos`): what the last run left pending
   (`GET /api/financas/avisos`), above everything in every part, as "N avisos do pipeline" and one line each
   (`src/financas/avisosLogica.ts::textoAviso`: a data notice says the check, the rule, the count and the run day; a failed
@@ -244,7 +262,7 @@ headers and their sums, the held finger, the finger that scrolls, Android's cont
 its undo, the batch and the undo that stop halfway, the month changed during a batch), with
 `src/financas/lote.test.ts` for the rules; browser tests
 `e2e/tela.spec.ts` from "abre sempre no Resumo do mês de hoje…" to "o seletor de mês só oferece…" (month, Resumo and its detail, empty month, share, retry and stale answer, filters, month switcher) and "corrige a categoria de uma transação…" (correct, apply, see the new category), "nas Transações, cada dia tem a sua soma…" (the first day's sum against the route, a held mouse button turns the selection on, two rows change and the undo leaves the server's corrections as they were) and `e2e/entrar.spec.ts`
-"depois de sair com um aplicar em curso…" (after Sair nothing asks about the run); the notice ones are `e2e/tela.spec.ts` "…aviso do pipeline…", "os avisos do pipeline que não leem…" and "sem rodada boa há mais de um dia…" (the real route after `finance_demo`, which leaves nothing pending, and `page.route` for a pending one); the Extratos ones are `e2e/tela.spec.ts` "nos Extratos…": the first sends a made-up PDF (made in the test, with the agency and account of the demo's bank account) to the real server, sees its row and the job `extrato` of `finance_demo` finish, and sends it again to see the 409; the others serve the busy workspace and the 502 with `page.route`. What stays unproven until prod: the real statement layout, the size limit and the system file picker on the phone. The Conferência ones are `e2e/tela.spec.ts` "na Conferência…" and "as três partes de uso diário ficam…" (finance_demo publishes no intervals, so they serve the tables with `page.route`, except the empty-table one, which uses the real routes). "De quem" is `e2e/dequem.spec.ts`: the admin picks another person and the Transações and the Resumo become hers
+"depois de sair com um aplicar em curso…" (after Trocar de pessoa nothing asks about the run); the notice ones are `e2e/tela.spec.ts` "…aviso do pipeline…", "os avisos do pipeline que não leem…" and "sem rodada boa há mais de um dia…" (the real route after `finance_demo`, which leaves nothing pending, and `page.route` for a pending one); the Extratos ones are `e2e/tela.spec.ts` "nos Extratos…": the first sends a made-up PDF (made in the test, with the agency and account of the demo's bank account) to the real server, sees its row and the job `extrato` of `finance_demo` finish, and sends it again to see the 409; the others serve the busy workspace and the 502 with `page.route`. What stays unproven until prod: the real statement layout, the size limit and the system file picker on the phone. The Conferência ones are `e2e/tela.spec.ts` "na Conferência…" and "as três partes de uso diário ficam…" (finance_demo publishes no intervals, so they serve the tables with `page.route`, except the empty-table one, which uses the real routes). "De quem" is `e2e/dequem.spec.ts`: the admin picks another person and the Transações and the Resumo become hers
 (in the skeleton she has no account, so both are empty, and every read carries her id), reloading keeps the choice,
 "Sem dono", an id nobody has, the read-only parts (her reads served with `page.route` so there are rows to show, and
 no request other than a GET; each part shows data only her reads have, and the admin's failed apply kept in

@@ -3,16 +3,14 @@ workspace to a scratch home, run the synthetic job (finance_demo) there with Dat
 ninho server (routes and screen) over that copy. Never the checkout's own workspace, never real data.
 The app database (NINHO_BANCO: the people, the shopping list) is a file in the same folder,
 <home>/ninho.db, and gets one person with every module and the admin mark (the control panel's
-accounts, df-8x0m.23.6.8.9), whose name and password come from
-NINHO_ESQUELETO_NOME and NINHO_ESQUELETO_SENHA: the login the server asks for. They are read only
-here and taken out of the environment, so neither finance_demo nor the server sees them. Run again
-on the same --home, the person gets that password, every module and the admin mark. Other people, each with one
-module, are created when both their variables are set (_OUTRAS): NINHO_ESQUELETO_NOME_LISTA and
-NINHO_ESQUELETO_SENHA_LISTA, the shopping list only (the screen's browser test uses it to see the bar
-of someone without finances); NINHO_ESQUELETO_NOME_DESEJOS and NINHO_ESQUELETO_SENHA_DESEJOS, the
-wishlist only (a second person who marks the surprise gift on the first one's wish);
-NINHO_ESQUELETO_NOME_AGENDA and NINHO_ESQUELETO_SENHA_AGENDA, the agenda only (the screen's browser test
-reads its events through a mocked route; df-8x0m.23.21.6).
+accounts, df-8x0m.23.6.8.9), whose name comes from NINHO_ESQUELETO_NOME: who the screen offers at
+"who are you?". It is read only here and taken out of the environment, so neither finance_demo nor
+the server sees it. Run again on the same --home, the person gets every module and the admin mark.
+Other people, each with one module, are created when their variable is set (_OUTRAS):
+NINHO_ESQUELETO_NOME_LISTA, the shopping list only (the screen's browser test uses it to see the bar
+of someone without finances); NINHO_ESQUELETO_NOME_DESEJOS, the wishlist only (a second person who
+marks the surprise gift on the first one's wish); NINHO_ESQUELETO_NOME_AGENDA, the agenda only (the
+screen's browser test reads its events through a mocked route; df-8x0m.23.21.6).
 
 finance_demo seeds the dictionary and gives the synthetic accounts to the placeholder owner
 (config/edicao/donos.csv); once the people exist the skeleton hands both to the one person with the
@@ -22,7 +20,7 @@ published tables carry her and nothing shows pending (df-8x0m.23.6.8.14).
 Used by hand, by the end-to-end test (tests/ninho/test_esqueleto.py) and by the screen's browser test
 (ninho/telas/playwright.config.ts).
 
-Usage: NINHO_ESQUELETO_NOME=<a name> NINHO_ESQUELETO_SENHA=<a password> python scripts/dev/esqueleto.py
+Usage: NINHO_ESQUELETO_NOME=<a name> python scripts/dev/esqueleto.py
        [--endereco 127.0.0.1] [--porta 8100] [--home <folder>]
 
 Without --home the copy lives in a temporary folder, removed when the server stops (Ctrl+C, SIGTERM,
@@ -52,7 +50,7 @@ RAIZ = Path(__file__).resolve().parents[2]
 WORKSPACE = RAIZ / finance_workspace.FOLDER
 # Never reach a job the server starts: they point the pipeline at real data.
 _FORA = ("GETFINANCE_DATA", "MERCHANT_NORM_CONFIG")
-# The skeleton's other people: the suffix of their two variables and their one module.
+# The skeleton's other people: the suffix of their variable and their one module.
 _OUTRAS = (("_LISTA", ("lista",)), ("_DESEJOS", ("desejos",)), ("_AGENDA", ("agenda",)))
 
 
@@ -83,16 +81,15 @@ def entregar_o_demo(workspace: Path, arquivo: Path) -> None:
     _rodar(workspace.parents[1], aplicar.JOB)
 
 
-def criar_pessoa(arquivo: Path, nome: str, senha: str, modulos: tuple[str, ...] = pessoas.MODULOS, *,
+def criar_pessoa(arquivo: Path, nome: str, modulos: tuple[str, ...] = pessoas.MODULOS, *,
                  admin: bool = False) -> None:
-    """A person of the skeleton in the app database at <arquivo>, with <senha> and <modulos> (every
-    module unless told), and the admin mark when <admin>."""
+    """A person of the skeleton in the app database at <arquivo>, with <modulos> (every module unless
+    told), and the admin mark when <admin>."""
     with banco.aberto(arquivo) as conn:
         if pessoas.existe(conn, nome):
-            pessoas.trocar_senha(conn, nome, senha)
             pessoas.definir_modulos(conn, nome, list(modulos))
         else:
-            pessoas.criar(conn, nome, senha, list(modulos))
+            pessoas.criar(conn, nome, list(modulos))
         pessoas.definir_admin(conn, nome, admin)
 
 
@@ -103,26 +100,21 @@ def _parar(*_) -> None:
     raise SystemExit(0)
 
 
-def _logins(parser: argparse.ArgumentParser) -> tuple[tuple[str, str], list[tuple[tuple[str, str], tuple[str, ...]]]]:
-    """The first person's (name, password) and the other people's ((name, password), modules), read
-    from the environment and taken out of it: neither finance_demo nor the server and the jobs it
-    starts get them. Checked here, before the copy and finance_demo, which take a while."""
-    login = os.environ.pop("NINHO_ESQUELETO_NOME", ""), os.environ.pop("NINHO_ESQUELETO_SENHA", "")
-    lidas = [((os.environ.pop(f"NINHO_ESQUELETO_NOME{sufixo}", ""), os.environ.pop(f"NINHO_ESQUELETO_SENHA{sufixo}", "")),
-              sufixo, modulos) for sufixo, modulos in _OUTRAS]
-    if not all(login):
-        parser.error("defina NINHO_ESQUELETO_NOME e NINHO_ESQUELETO_SENHA: o login que o servidor pede")
-    for outra, sufixo, _ in lidas:
-        if any(outra) and not all(outra):
-            parser.error(f"NINHO_ESQUELETO_NOME{sufixo} e NINHO_ESQUELETO_SENHA{sufixo} vão juntas")
-    outras = [(outra, modulos) for outra, _, modulos in lidas if all(outra)]
+def _nomes(parser: argparse.ArgumentParser) -> tuple[str, list[tuple[str, tuple[str, ...]]]]:
+    """The first person's name and the other people's (name, modules), read from the environment and
+    taken out of it: neither finance_demo nor the server and the jobs it starts get them. Checked
+    here, before the copy and finance_demo, which take a while."""
+    primeira = os.environ.pop("NINHO_ESQUELETO_NOME", "")
+    lidas = [(os.environ.pop(f"NINHO_ESQUELETO_NOME{sufixo}", ""), modulos) for sufixo, modulos in _OUTRAS]
+    if not primeira:
+        parser.error("defina NINHO_ESQUELETO_NOME: a pessoa que a tela oferece em 'Quem é você?'")
+    outras = [(nome, modulos) for nome, modulos in lidas if nome]
     try:
-        for nome, senha in [login, *(outra for outra, _ in outras)]:
+        for nome in [primeira, *(nome for nome, _ in outras)]:
             pessoas.validar_nome(nome)
-            pessoas.validar_senha(senha)
     except pessoas.Invalido as erro:
         parser.error(str(erro))
-    return login, outras
+    return primeira, outras
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -131,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--porta", type=int, default=8100, help="port (default 8100)")
     parser.add_argument("--home", type=Path, help="folder for the copy (default: a temporary one, removed at the end)")
     args = parser.parse_args(argv)
-    login, outras = _logins(parser)
+    primeira, outras = _nomes(parser)
     for nome in _FORA:
         os.environ.pop(nome, None)
     for nome in ("SIGINT", "SIGTERM", "SIGBREAK"):   # SIGBREAK: Ctrl+Break, Windows only
@@ -144,9 +136,9 @@ def main(argv: list[str] | None = None) -> int:
         os.environ["NINHO_WORKSPACE"] = str(workspace)
         banco_do_app = Path(home) / "ninho.db"
         os.environ["NINHO_BANCO"] = str(banco_do_app)
-        criar_pessoa(banco_do_app, *login, admin=True)
-        for outra, modulos in outras:
-            criar_pessoa(banco_do_app, *outra, modulos=modulos)
+        criar_pessoa(banco_do_app, primeira, admin=True)
+        for nome, modulos in outras:
+            criar_pessoa(banco_do_app, nome, modulos=modulos)
         entregar_o_demo(workspace, banco_do_app)
         uvicorn.run(app, host=args.endereco, port=args.porta)
     return 0

@@ -47,7 +47,7 @@ def test_aplicar_devolve_um_id_o_andamento_chega_a_sucesso_e_a_categoria_nova_ap
     assert cliente.get("/api/financas/edicoes", auth=AUTH).json()["pendente"] is False
 
 
-def test_as_rotas_de_aplicar_pedem_a_senha(cliente):
+def test_as_rotas_de_aplicar_pedem_sessao(cliente):
     assert cliente.post(ROTA).status_code == 401
     assert cliente.get(f"{ROTA}/{uuid.uuid4()}").status_code == 401
 

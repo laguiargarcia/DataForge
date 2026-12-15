@@ -1,6 +1,6 @@
 // Cliente das rotas de finanças do servidor do ninho (ninho/servidor/app.py). A página vem do mesmo
 // servidor, e a sessão de quem entrou vai num cookie que o navegador manda sozinho em cada pedido
-// daqui: nenhum pedido trata de senha (src/pedido.ts).
+// daqui (src/pedido.ts).
 
 import { pedir as pedirAoServidor, segmento } from '../pedido'
 
@@ -17,6 +17,8 @@ export type Transacao = {
   categoria: string | null
   subcategoria: string | null
   corrigida: boolean
+  /** O lançamento já foi conferido por quem é dono dele (df-8ghce.2). */
+  revisado: boolean
 }
 export type Categoria = { subcategoria: string; categoria: string; tipo: string }
 export type Correcao = { transacao_id: string; subcategoria: string }
@@ -93,8 +95,10 @@ export type Resumo = {
   categorias: CategoriaDoResumo[]
 }
 /** De `de` a `ate` (AAAA-MM); iguais, é o resumo de um mês. */
-export const lerResumo = (de: string, ate: string, pessoa: DeQuem) =>
-  pedir<Resumo>('GET', comPessoa(`resumo?mes=${de}${ate === de ? '' : `&ate=${ate}`}`, pessoa))
+export function lerResumo(de: string, ate: string, pessoa: DeQuem) {
+  const final = ate === de ? '' : `&ate=${ate}`
+  return pedir<Resumo>('GET', comPessoa(`resumo?mes=${de}${final}`, pessoa))
+}
 
 /** Um holding de report_investimentos_holdings (ninho/financas/leitura.py::COLUNAS_HOLDINGS): `nome` é o nome
  * publicado e `apelido` o que a pessoa gravou (aplicado ou não), ou null; o vencimento vem AAAA-MM-DD. */
@@ -213,3 +217,11 @@ export const andamentoExtrato = (runId: string, esperar: number) =>
 /** Quantos lançamentos da pessoa esperam revisão (df-8ghce.5). */
 export const lerParaRevisar = (pessoa: DeQuem) =>
   pedir<{ para_revisar: number }>('GET', comPessoa('revisoes', pessoa)).then(c => c.para_revisar)
+
+/** Marca (PUT) ou tira a marca (DELETE) 'revisado' de vários lançamentos de quem entrou (df-8ghce.1); os ids vão no corpo. */
+export const marcarRevisados = (ids: string[]) => pedir<void>('PUT', 'revisoes', { transacao_ids: ids })
+export const desmarcarRevisados = (ids: string[]) => pedir<void>('DELETE', 'revisoes', { transacao_ids: ids })
+
+/** A fila inteira da pessoa: os lançamentos não revisados de todos os meses, do mais novo ao mais antigo (df-8ghce.7). */
+export const lerFila = (pessoa: DeQuem) =>
+  pedir<{ transacoes: Transacao[] }>('GET', comPessoa('revisoes/transacoes', pessoa)).then(c => c.transacoes)

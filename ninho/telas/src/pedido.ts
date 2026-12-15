@@ -1,8 +1,8 @@
 // O pedido ao servidor do ninho, comum a todos os módulos e à casca. A página vem do mesmo servidor,
 // e quem entrou tem uma sessão num cookie que o navegador manda sozinho em cada pedido: nada aqui
-// trata de senha. Os endereços são relativos à página, que o servidor entrega em "/".
+// trata de quem a pessoa é. Os endereços são relativos à página, que o servidor entrega em "/".
 // Um 401 quer dizer que não há sessão (nunca houve, venceu ou foi encerrada): além de recusar o
-// pedido, avisa a casca, que troca as telas pelo formulário de login (df-8x0m.23.31.5).
+// pedido, avisa a casca, que troca as telas pelo "Quem é você?" (src/Entrar.tsx).
 
 /** Pedido recusado, com a mensagem que a tela mostra e o status HTTP. */
 export class ErroPedido extends Error {

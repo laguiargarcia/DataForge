@@ -19,10 +19,11 @@ export const brlComSinal = (valor: number | null) => (valor === null ? '—' : r
 /** "2026-06-30" vira "30/06". */
 export const diaMes = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}`
 
-/** "2026-06-30" vira "ter., 30/06": o cabeçalho de um dia da lista. */
-export function rotuloDia(data: string): string {
+/** "2026-06-30" vira "ter., 30/06": o cabeçalho de um dia da lista; `comAno` ("ter., 30/06/2026") é o da fila, que junta meses e anos. */
+export function rotuloDia(data: string, comAno = false): string {
   const dia = new Date(data.slice(0, 10) + 'T00:00:00Z')
-  return `${diaDaSemana.format(dia)}, ${diaMes(data)}`
+  const ano = comAno ? '/' + data.slice(0, 4) : ''
+  return `${diaDaSemana.format(dia)}, ${diaMes(data)}${ano}`
 }
 
 /** O mês de uma data, no fuso de quem olha. */

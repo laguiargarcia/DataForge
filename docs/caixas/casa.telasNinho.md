@@ -1,6 +1,6 @@
 ---
 topic: "Telas do ninho / App no celular"
-read_when: "When changing anything a person sees in the ninho on the phone (login, Compras, Desejos, Agenda, Finanças), its build (ninho/telas/dist, not versioned), or the ninho visual identity"
+read_when: "When changing anything a person sees in the ninho on the phone (Quem é você?, Compras, Desejos, Agenda, Finanças), its build (ninho/telas/dist, not versioned), or the ninho visual identity"
 code:
   - ninho/celular
   - ninho/identidade
@@ -15,7 +15,7 @@ status: pronto
 - One React + TypeScript + Vite + Tailwind front, sized for an iPhone, in `ninho/telas`. The ninho
   server hands out its build `ninho/telas/dist` at `/` (`ninho/servidor/app.py::tela`;
   `vite.config.ts:8` builds with `base: './'`).
-- Its parts are the boxes below: [Casca](casa.telasNinho.casca.md) (page, login, bar, Ajustes),
+- Its parts are the boxes below: [Casca](casa.telasNinho.casca.md) (page, "Quem é você?", bar, Ajustes),
   [Comum às telas](casa.telasNinho.comumTelas.md) (request, read/re-read, Logo and the gear of the header) and one screen per
   module: [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md) (both parts of "Listas" in the bar),
   [Agenda](casa.telasNinho.agendaTelas.md), [Finanças](casa.telasNinho.financasTelas.md). The admin's control panel, which says whose each
@@ -26,7 +26,7 @@ status: pronto
   network, keeps it on the phone (`localStorage`, `ninho/celular/www/casca.js::normalizarEndereco` accepts only an
   `https://<machine>.<tailnet>.ts.net` origin), waits until `/api/eu` answers below 500 (a 502 is
   `tailscale serve` with the server stopped, as during a deploy; the probe goes through the native
-  `CapacitorHttp`, which reads the status) and then loads the server's page, so each deploy reaches the phone with no new APK and the login is the browser's. On
+  `CapacitorHttp`, which reads the status) and then loads the server's page, so each deploy reaches the phone with no new APK and the session is the browser's. On
   open and on each return to the app, `MainActivity.onStart` asks the Tailscale app to connect
   (`Tailscale.java`: the `com.tailscale.ipn.CONNECT_VPN` activity, the broadcast as fallback); the
   start page also offers the system's VPN screen, where she turns on Android's always-on VPN for

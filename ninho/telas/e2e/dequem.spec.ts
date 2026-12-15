@@ -6,7 +6,7 @@ import { abrirNoMes, mes, MES } from './financas'
 // (df-hncv6), de quem são os dados que a tela mostra. No esqueleto as contas do finance_demo são da ana; o beto não tem nenhuma.
 // A escolha vale para todas as partes, fica no endereço (?pessoa=), e com outra pessoa a tela só lê.
 
-async function entrar(contexto: BrowserContext, quem: { nome: string; senha: string }) {
+async function entrar(contexto: BrowserContext, quem: { nome: string }) {
   const r = await contexto.request.post('api/entrar', { data: quem })
   expect(r.status()).toBe(204)
 }
@@ -115,7 +115,7 @@ test('o admin troca a pessoa: as Transações e o Resumo passam a ser os dela, a
 
 test('sair leva a escolha embora: quem entra depois no mesmo aparelho vê os próprios dados', async ({ page }) => {
   await entrar(page.context(), login)
-  // O 401 de depois do Sair é como a tela sabe que ninguém entrou, e o Chromium o escreve no console.
+  // O 401 de depois do Trocar de pessoa é como a tela sabe que ninguém entrou, e o Chromium o escreve no console.
   page.on('console', m => { if (m.type() === 'error' && !m.text().includes('401')) problemas.push(`console: ${m.text()}`) })
   page.on('pageerror', e => problemas.push(`pageerror: ${e.message}`))
   await abrirNoMes(page, 'Transações')
@@ -124,12 +124,10 @@ test('sair leva a escolha embora: quem entra depois no mesmo aparelho vê os pr�
   await expect(page.getByText(SO_LEITURA)).toBeVisible()
   await abrirAjustes(page)
   const conta = page.getByRole('region', { name: 'Conta' })
-  await conta.getByRole('button', { name: 'Sair', exact: true }).click()
-  await conta.getByRole('button', { name: 'Sair?', exact: true }).click()
+  await conta.getByRole('button', { name: 'Trocar de pessoa', exact: true }).click()
+  await conta.getByRole('button', { name: 'Trocar?', exact: true }).click()
   // Sem recarregar a página: a escolha que a casca guardava não pode valer para a sessão seguinte.
-  await page.getByLabel('Nome').fill(login.nome)
-  await page.getByLabel('Senha').fill(login.senha)
-  await page.getByRole('button', { name: 'Entrar' }).click()
+  await page.getByRole('region', { name: 'Quem é você?' }).getByRole('button', { name: login.nome, exact: true }).click()
   // A tela abre no Resumo do mês de hoje, que o relógio do teste põe no mês do dado de demonstração.
   await expect(mes(page)).toHaveAttribute('value', MES)
   await parte(page, 'Transações').click()
@@ -314,4 +312,18 @@ test('quem não é admin não vê a escolha, e um ?pessoa= digitado no endereço
   await entrar(contexto, soLista)
   expect((await contexto.request.get(`api/financas/transacoes?mes=${MES}&pessoa=${ana}`)).status()).toBe(403)
   await contexto.close()
+})
+
+test('trocar "De quem" com a fila de revisão aberta volta ao mês, sem ler a fila da outra pessoa', async ({ page }) => {
+  await entrar(page.context(), login)
+  vigiar(page)
+  await abrirNoMes(page)
+  await page.getByRole('button', { name: /para revisar$/ }).click()
+  await expect(page.getByRole('heading', { name: 'Para revisar', exact: true })).toBeVisible()
+  const feitos = pedidos(page)
+  await escolher(page, soLista.nome)
+  await expect(page.getByText(SO_LEITURA)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Transações', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Para revisar', exact: true })).toHaveCount(0)
+  expect(feitos.filter(f => f.includes('revisoes/transacoes'))).toEqual([])
 })

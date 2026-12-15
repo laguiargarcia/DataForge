@@ -8,10 +8,12 @@
 # A route is "/api/rota" (a GET that must answer 200) or "METODO[=STATUS]:/api/rota": another method
 # (sent with no body) and the status it must answer (200 when left out). A POST on prod does what the
 # route does: /api/financas/aplicar runs the job (df-898a3).
-# Reads NINHO_LOGIN_NOME and NINHO_LOGIN_SENHA from ~/.config/dataforge/ninho-login.env (outside the
-# repository, mode 600, written by Lucas; NINHO_LOGIN_ENV overrides the path), logs in on
-# http://127.0.0.1:8100 from Windows, asks each route with the session cookie, prints one
-# "<route> <status>" line per route, and logs out. It never prints the password, the token or a body.
+# Reads NINHO_LOGIN_NOME from ~/.config/dataforge/ninho-login.env (outside the repository, mode 600,
+# written by Lucas; NINHO_LOGIN_ENV overrides the path; any other line of it is ignored), opens a
+# session with that name on http://127.0.0.1:8100 from Windows (there is no password, df-szrn9),
+# asks each route with the session cookie, prints one "<route> <status>" line per route, and ends
+# the session. It never prints the name, the token or a body. The name is all that says who Lucas
+# is: when he changes it in the Ajustes, the file has to be written again, and the 401 says so.
 # The cookie is Secure, so PowerShell would not send it back over http on its own, and Windows
 # PowerShell drops a Cookie header given in -Headers: it goes into the web session by hand.
 # Exit 0 when every route answered its expected status, 1 when the login or a route did not, 2 on a
@@ -37,10 +39,10 @@ set -a
 # shellcheck source=/dev/null
 . "$arquivo"
 set +a
-: "${NINHO_LOGIN_NOME:?falta NINHO_LOGIN_NOME em $arquivo}" "${NINHO_LOGIN_SENHA:?falta NINHO_LOGIN_SENHA em $arquivo}"
+: "${NINHO_LOGIN_NOME:?falta NINHO_LOGIN_NOME em $arquivo}"
 NINHO_ROTAS="$*"
-export NINHO_ROTAS
-export WSLENV="NINHO_LOGIN_NOME:NINHO_LOGIN_SENHA:NINHO_ROTAS${WSLENV:+:$WSLENV}"
+export NINHO_LOGIN_NOME NINHO_ROTAS NINHO_LOGIN_ARQUIVO="$arquivo"
+export WSLENV="NINHO_LOGIN_NOME:NINHO_LOGIN_ARQUIVO:NINHO_ROTAS${WSLENV:+:$WSLENV}"
 
 powershell.exe -NoProfile -NonInteractive -Command '
 $base = "http://127.0.0.1:8100"
@@ -50,11 +52,15 @@ function Status($pedido) {
         Write-Output ("servidor fora do ar: " + $_.Exception.Message); exit 1
     }
 }
-$corpo = [Text.Encoding]::UTF8.GetBytes((@{ nome = $env:NINHO_LOGIN_NOME; senha = $env:NINHO_LOGIN_SENHA } | ConvertTo-Json -Compress))
+$corpo = [Text.Encoding]::UTF8.GetBytes((@{ nome = $env:NINHO_LOGIN_NOME } | ConvertTo-Json -Compress))
 try {
     $entrada = Invoke-WebRequest -UseBasicParsing -Method Post -ContentType "application/json; charset=utf-8" -Body $corpo "$base/api/entrar"
 } catch {
-    if ($_.Exception.Response) { Write-Output ("login " + [int]$_.Exception.Response.StatusCode) } else { Write-Output ("servidor fora do ar: " + $_.Exception.Message) }
+    if ($_.Exception.Response) {
+        $codigo = [int]$_.Exception.Response.StatusCode
+        if ($codigo -eq 401) { Write-Output ("login 401: o nome de NINHO_LOGIN_NOME, em " + $env:NINHO_LOGIN_ARQUIVO + ", mudou nos Ajustes? O Lucas grava o arquivo de novo (docs/commands.md, Prod is busy)") }
+        else { Write-Output "login $codigo" }
+    } else { Write-Output ("servidor fora do ar: " + $_.Exception.Message) }
     exit 1
 }
 if ($entrada.Headers["Set-Cookie"] -notmatch "ninho_sessao=([^;]+)") { Write-Output "login sem cookie"; exit 1 }

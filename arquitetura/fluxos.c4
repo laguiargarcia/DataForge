@@ -7,12 +7,12 @@
 views {
   dynamic view fluxo-entrar {
     title 'Fluxo: entrar no ninho'
-    description 'Nome e senha certos levam à tela da pessoa; recarregar não pede de novo, porque a sessão fica no cookie'
-    link ../ninho/telas/e2e/entrar.spec.ts 'e2e: nome e senha certos levam à tela da pessoa, e recarregar não pede de novo'
+    description 'Um toque no próprio nome, sem senha, leva à tela da pessoa; recarregar não pergunta de novo, porque a sessão fica no cookie'
+    link ../ninho/telas/e2e/entrar.spec.ts 'e2e: um toque no nome leva à tela da pessoa, e recarregar não pergunta de novo'
 
-    donoHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Abre a página e preenche nome e senha'
+    donoHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Abre a página e toca no próprio nome em "Quem é você?"'
     casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.ninhoHoje.servidorHoje 'POST /api/entrar'
-    casaHoje.ninhoHoje.servidorHoje -> casaHoje.bancoNinhoHoje 'Confere a senha e grava a sessão (cookie)'
+    casaHoje.ninhoHoje.servidorHoje -> casaHoje.bancoNinhoHoje 'Acha a pessoa pelo nome e grava a sessão (cookie)'
     casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.ninhoHoje.servidorHoje 'GET /api/eu: quem entrou e os módulos dela'
     casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.financasTelasHoje 'Monta a tela do primeiro módulo (Finanças)'
   }

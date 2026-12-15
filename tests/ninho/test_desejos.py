@@ -117,8 +117,8 @@ def test_cada_rota_da_403_a_quem_nao_tem_o_modulo(servidor, banco, rota):
 
 
 @pytest.mark.parametrize("rota", ROTAS, ids=IDS)
-@pytest.mark.parametrize("auth", [None, ("ana", "senha-errada")])
-def test_cada_rota_da_401_sem_login(servidor, banco, rota, auth):
+@pytest.mark.parametrize("auth", [None, "ninguem"])
+def test_cada_rota_da_401_sem_sessao(servidor, banco, rota, auth):
     r = _pedir(servidor, banco, rota, auth)
     assert r.status_code == 401
     assert "www-authenticate" not in r.headers   # nothing that makes a browser show its own box
@@ -311,28 +311,17 @@ def test_o_desejo_sobrevive_a_reabrir_o_banco(servidor, banco, ids):
     assert _todos(Cliente()) == [desejo]
 
 
-def test_pessoas_diz_id_e_nome_e_nunca_o_hash(servidor, banco, ids):
-    for auth in (ANA, BETO):
+def test_pessoas_diz_id_e_nome_a_qualquer_um(servidor, ids):
+    for auth in (ANA, BETO, None):   # None: the screen's "who are you?", before there is a session
         r = servidor.get("/api/pessoas", auth=auth)
         assert r.status_code == 200
         assert r.json() == {"pessoas": [{"id": ids["ana"], "nome": "ana"}, {"id": ids["beto"], "nome": "beto"}]}
-    with banco_do_app.aberto(banco) as conn:
-        hashes = [pessoas.achar(conn, nome)[1] for nome in ("ana", "beto")]
-    assert all(h not in r.text for h in hashes)
-    assert "scrypt" not in r.text
 
 
 def test_pessoas_responde_a_quem_nao_tem_modulo_nenhum(servidor, banco):
     with banco_do_app.aberto(banco) as conn:
         pessoas.definir_modulos(conn, "beto", [])
     assert servidor.get("/api/pessoas", auth=BETO).status_code == 200
-
-
-@pytest.mark.parametrize("auth", [None, ("ana", "senha-errada"), ("ninguem", ANA[1])])
-def test_pessoas_sem_login_e_401(servidor, auth):
-    r = servidor.get("/api/pessoas", auth=auth)
-    assert r.status_code == 401
-    assert "www-authenticate" not in r.headers   # nothing that makes a browser show its own box
 
 
 def test_eu_diz_o_id(servidor, ids):
@@ -680,8 +669,8 @@ def _o_que_a_ana_recebe(tmp_path, monkeypatch, pedido, passo):
     arquivo = tmp_path / (passo or "sem-marca") / "ninho.db"
     arquivo.parent.mkdir()
     with banco_do_app.aberto(arquivo) as conn:
-        for nome, senha in (ANA, BETO):
-            pessoas.criar(conn, nome, senha, MODULOS[nome])
+        for nome in (ANA, BETO):
+            pessoas.criar(conn, nome, MODULOS[nome])
         ids = {pessoa["nome"]: pessoa["id"] for pessoa in pessoas.listar(conn)}
     monkeypatch.setenv("NINHO_BANCO", str(arquivo))
     servidor = Cliente()
@@ -724,9 +713,9 @@ def test_a_comparacao_do_dono_cobre_todas_as_rotas_dos_desejos():
 
 def test_a_marca_de_outra_pessoa_e_409_pelas_rotas(servidor, banco, ids):
     """Three people on the wishlist: caio cannot take over beto's mark nor undo it, and still sees it."""
-    caio = ("caio", "senha-falsa-do-caio")
+    caio = "caio"
     with banco_do_app.aberto(banco) as conn:
-        pessoas.criar(conn, *caio, ("desejos",))
+        pessoas.criar(conn, caio, ["desejos"])
     desejo = _criar(servidor, "tênis", ids["ana"])
     assert servidor.put(f"/api/desejos/{desejo['id']}/presente", auth=BETO).status_code == 200
     for metodo, mensagem in (("PUT", "outra pessoa já vai dar este desejo"), ("DELETE", "só quem marcou desmarca")):
@@ -739,9 +728,9 @@ def test_a_marca_de_outra_pessoa_e_409_pelas_rotas(servidor, banco, ids):
 def test_a_marca_de_quem_perdeu_o_modulo_deixa_de_valer(servidor, banco, ids):
     """Beto marks and then loses the module (df-8x0m.23.23.6): caio no longer sees the mark, undoing
     it is no change, and caio marks over it."""
-    caio = ("caio", "senha-falsa-do-caio")
+    caio = "caio"
     with banco_do_app.aberto(banco) as conn:
-        pessoas.criar(conn, *caio, ("desejos",))
+        pessoas.criar(conn, caio, ["desejos"])
     desejo = _criar(servidor, "tênis", ids["ana"])
     assert servidor.put(f"/api/desejos/{desejo['id']}/presente", auth=BETO).status_code == 200
     with banco_do_app.aberto(banco) as conn:

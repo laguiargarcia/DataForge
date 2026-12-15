@@ -1,11 +1,9 @@
-"""The ninho command, run on the server machine: ``python -m ninho pessoas <criar|senha|modulos|admin|sair|listar>``
+"""The ninho command, run on the server machine: ``python -m ninho pessoas <criar|modulos|admin|sair|listar>``
 ``python -m ninho financas <contas-sem-dono|triagem> <nome>`` and
 ``python -m ninho agenda <autorizar|agendas|marcar|desmarcar|contas>``.
 
-The only way to create a person or change a password (docs/architecture-v2/people-and-visibility.md):
-the password is asked at the prompt, twice, never taken as an argument nor read from a pipe (the
-command refuses when its input is not a terminal). The app database is
-``--banco`` or ``NINHO_BANCO``.
+The only way to create a person, with no password (docs/architecture-v2/people-and-visibility.md). The
+app database is ``--banco`` or ``NINHO_BANCO``.
 
 ``financas contas-sem-dono <nome>`` is the one-time step of the owners of the accounts
 (people-and-visibility.md, "Finances per person"): every published account nobody owns becomes
@@ -21,7 +19,6 @@ path inside a git repository is refused.
 one is (docs/caixas/casa.servidor.agenda.md). It never prints a secret, a code or a token.
 """
 import argparse
-import getpass
 import os
 import secrets
 import sqlite3
@@ -64,21 +61,6 @@ def _workspace(opcao: str | None) -> Path:
     return Path(pasta).resolve()
 
 
-def _terminal() -> bool:
-    return sys.stdin is not None and sys.stdin.isatty()
-
-
-def _pedir_senha() -> str:
-    """The password typed twice at the prompt. Refused without a terminal: getpass would then read
-    it from a pipe with echo on Linux, and from the console, not the pipe, on Windows."""
-    if not _terminal():
-        raise Erro("a senha só é pedida num terminal, e a entrada deste comando não é um; nada mudou")
-    senha = pessoas.validar_senha(getpass.getpass("Senha: "))
-    if getpass.getpass("Repita a senha: ") != senha:
-        raise Erro("as duas senhas não são iguais; nada mudou")
-    return senha
-
-
 def _linha(pessoa: dict) -> str:
     modulos = ",".join(pessoa["modulos"]) or "(nenhum módulo)"
     return f"{pessoa['nome']}\t{modulos}{'\tadmin' if pessoa['admin'] else ''}\t{pessoa['criada_em']}"
@@ -89,11 +71,10 @@ def _parser() -> argparse.ArgumentParser:
     comum.add_argument("--banco", help="o arquivo do banco do app (padrão: NINHO_BANCO)")
     raiz = argparse.ArgumentParser(prog="python -m ninho", description="Comandos do ninho.")
     grupos = raiz.add_subparsers(dest="grupo", required=True)
-    acoes = grupos.add_parser("pessoas", help="quem pode entrar no ninho").add_subparsers(dest="acao", required=True)
-    criar = acoes.add_parser("criar", parents=[comum], help="cria uma pessoa; a senha é pedida no prompt")
+    acoes = grupos.add_parser("pessoas", help="as pessoas da casa").add_subparsers(dest="acao", required=True)
+    criar = acoes.add_parser("criar", parents=[comum], help="cria uma pessoa")
     criar.add_argument("nome")
     criar.add_argument("--modulos", default="", help=f"separados por vírgula, entre: {','.join(pessoas.MODULOS)}")
-    acoes.add_parser("senha", parents=[comum], help="troca a senha; a nova é pedida no prompt").add_argument("nome")
     modulos = acoes.add_parser("modulos", parents=[comum], help="define os módulos (substitui os de antes)")
     modulos.add_argument("nome")
     modulos.add_argument("modulos", help=f"separados por vírgula, entre: {','.join(pessoas.MODULOS)}; '{NENHUM}' para nenhum")
@@ -101,7 +82,7 @@ def _parser() -> argparse.ArgumentParser:
     admin.add_argument("nome")
     admin.add_argument("--tirar", action="store_true", help="tira a marca")
     acoes.add_parser("sair", parents=[comum], help="encerra as sessões da pessoa em todos os aparelhos").add_argument("nome")
-    acoes.add_parser("listar", parents=[comum], help="mostra as pessoas, sem senha")
+    acoes.add_parser("listar", parents=[comum], help="mostra as pessoas")
     financas = grupos.add_parser("financas", help="as finanças da casa").add_subparsers(dest="acao", required=True)
     sem_dono = financas.add_parser("contas-sem-dono", parents=[comum],
                                    help="toda conta publicada que ainda não tem dono passa a ser da pessoa")
@@ -134,17 +115,15 @@ def _contas_sem_dono(args: argparse.Namespace) -> None:
     if motivo := pastas.recusa(workspace, arquivo):
         raise Erro(f"{motivo}; nada mudou")
     with banco.aberto(arquivo) as conn:
-        achada = pessoas.achar(conn, args.nome)
-        if achada is None:
-            raise pessoas.Ausente(args.nome.strip())
+        pessoa = _pessoa(conn, args.nome)
         financistas = [p["id"] for p in pessoas.listar(conn) if "financas" in p["modulos"]]
     try:
-        marcadas = donos.marcar_sem_dono(workspace, financistas, achada[0]["id"])
+        marcadas = donos.marcar_sem_dono(workspace, financistas, pessoa["id"])
     except leitura.TabelaAusente as erro:
         raise Erro(f"o pipeline ainda não publicou {leitura.CONTAS} neste workspace; nada mudou") from erro
     except edicoes.Recusa as erro:
         raise Erro(f"{erro}; nada mudou") from erro
-    print(f"contas que ganharam dono: {marcadas} (de {achada[0]['nome']})" + ("; falta aplicar" if marcadas else ""))
+    print(f"contas que ganharam dono: {marcadas} (de {pessoa['nome']})" + ("; falta aplicar" if marcadas else ""))
 
 
 def _dentro_de_repositorio(caminho: Path) -> bool:
@@ -198,10 +177,10 @@ def _triagem(args: argparse.Namespace) -> None:
 
 
 def _pessoa(conn: sqlite3.Connection, nome: str) -> dict:
-    achada = pessoas.achar(conn, nome)
-    if achada is None:
+    pessoa = pessoas.achar(conn, nome)
+    if pessoa is None:
         raise pessoas.Ausente(nome.strip())
-    return achada[0]
+    return pessoa
 
 
 def _nomes(conn: sqlite3.Connection) -> dict[str, str]:
@@ -293,16 +272,7 @@ def _executar_pessoas(args: argparse.Namespace) -> None:
             todas = pessoas.listar(conn)
             print("\n".join(_linha(p) for p in todas) if todas else "nenhuma pessoa")
         elif args.acao == "criar":
-            nome = pessoas.validar_nome(args.nome)
-            modulos = pessoas.modulos_validos(_modulos(args.modulos))
-            if pessoas.existe(conn, nome):
-                raise pessoas.Repetido(f"já existe alguém com o nome {nome}")
-            print(f"criada: {_linha(pessoas.criar(conn, nome, _pedir_senha(), modulos))}")
-        elif args.acao == "senha":
-            if not pessoas.existe(conn, args.nome):
-                raise pessoas.Ausente(args.nome.strip())
-            pessoas.trocar_senha(conn, args.nome, _pedir_senha())
-            print(f"senha trocada: {args.nome.strip()} (as sessões abertas foram encerradas)")
+            print(f"criada: {_linha(pessoas.criar(conn, args.nome, _modulos(args.modulos)))}")
         elif args.acao == "admin":
             print(f"admin {'tirado' if args.tirar else 'dado'}: {_linha(pessoas.definir_admin(conn, args.nome, not args.tirar))}")
         elif args.acao == "sair":
@@ -324,9 +294,6 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     except KeyboardInterrupt:
         print("\ncancelado; nada mudou", file=sys.stderr)
-        return 1
-    except EOFError:
-        print("\nerro: a entrada terminou antes da senha; nada mudou", file=sys.stderr)
         return 1
     except sqlite3.Error as erro:
         print(f"erro: não deu para usar o banco do app ({type(erro).__name__}: {erro})", file=sys.stderr)

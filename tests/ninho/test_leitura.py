@@ -10,7 +10,7 @@ import polars as pl
 import pytest
 
 from ninho.financas import leitura
-from tests.ninho.conftest import ANA, AUTH, IDS, Cliente
+from tests.ninho.conftest import AUTH, IDS, Cliente
 
 ROTA = "/api/financas/transacoes"
 
@@ -30,7 +30,7 @@ def _um_mes(workspace):
     return f"{anomes // 100}-{anomes % 100:02d}", anomes
 
 
-def test_transacoes_do_mes_com_a_senha(cliente, workspace_demo):
+def test_transacoes_do_mes_com_sessao(cliente, workspace_demo):
     mes, anomes = _um_mes(workspace_demo)
     r = cliente.get(ROTA, params={"mes": mes}, auth=AUTH)
     assert r.status_code == 200
@@ -56,8 +56,8 @@ def test_mes_sem_transacao_devolve_lista_vazia(cliente):
     assert r.json()["transacoes"] == []
 
 
-@pytest.mark.parametrize("auth", [None, ("ana", "senha-errada"), ("ana", ""), ("", ANA[1])])
-def test_sem_a_senha_certa_responde_401(cliente, workspace_demo, auth):
+@pytest.mark.parametrize("auth", [None, "ninguem", ""])
+def test_sem_sessao_responde_401(cliente, workspace_demo, auth):
     mes, _ = _um_mes(workspace_demo)
     r = cliente.get(ROTA, params={"mes": mes}, auth=auth)
     assert r.status_code == 401
@@ -101,9 +101,8 @@ def test_meses_sao_os_que_existem_do_mais_recente_ao_mais_antigo(cliente, worksp
     assert r.json() == {"meses": [f"{a // 100}-{a % 100:02d}" for a in esperados]}
 
 
-@pytest.mark.parametrize("auth", [None, ("ana", "senha-errada")])
-def test_meses_sem_a_senha_certa_responde_401(cliente, auth):
-    assert cliente.get(MESES, auth=auth).status_code == 401
+def test_meses_sem_sessao_responde_401(cliente):
+    assert cliente.get(MESES).status_code == 401
 
 
 def test_meses_sem_a_tabela_publicada_responde_503(cliente, monkeypatch, tmp_path):
@@ -318,9 +317,8 @@ def test_resumo_sem_uma_tabela_publicada_responde_503_nomeando_a_tabela(cliente,
     assert r.json()["detail"] == f"tabela publicada ausente: {ausente}"
 
 
-@pytest.mark.parametrize("auth", [None, ("ana", "senha-errada")])
-def test_resumo_sem_a_senha_certa_responde_401(cliente, auth):
-    assert cliente.get(RESUMO, params={"mes": "2026-03"}, auth=auth).status_code == 401
+def test_resumo_sem_sessao_responde_401(cliente):
+    assert cliente.get(RESUMO, params={"mes": "2026-03"}).status_code == 401
 
 
 def test_resumo_mes_invalido_responde_422(cliente):

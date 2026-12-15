@@ -20,7 +20,7 @@ model {
     servidorHoje = componente 'Núcleo do servidor' {
       #servidoPelaProd
       link ../docs/caixas/casa.ninho.servidor.md 'doc'
-      description 'O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista, dos desejos e da agenda e o build das telas (ninho/telas/dist) em /; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO'
+      description 'O app FastAPI (uvicorn ninho.servidor.app:app): entrar só com o nome (sem senha) e sair, por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista, dos desejos e da agenda e o build das telas (ninho/telas/dist) em /; as tabelas pessoas e sessoes do ninho.db, aberto pelo NINHO_BANCO'
       technology 'Python, FastAPI, SQLite'
       metadata {
         codigo ['ninho/__init__.py', 'ninho/servidor']
@@ -28,7 +28,7 @@ model {
     }
     pessoasCliHoje = componente 'CLI de pessoas' {
       link ../docs/architecture-v2/people-and-visibility.md 'doc'
-      description 'python -m ninho pessoas criar, senha, modulos, sair e listar, rodado no PC do servidor: a senha só é pedida no terminal, duas vezes; abre o ninho.db direto (--banco ou NINHO_BANCO), sem passar pelo servidor; python -m ninho financas contas-sem-dono dá a uma pessoa toda conta publicada que ainda não tem dono; python -m ninho agenda autoriza a conta do Google de uma pessoa e marca as agendas que entram'
+      description 'python -m ninho pessoas criar, modulos, admin, sair e listar, rodado no PC do servidor; abre o ninho.db direto (--banco ou NINHO_BANCO), sem passar pelo servidor; python -m ninho financas contas-sem-dono dá a uma pessoa toda conta publicada que ainda não tem dono; python -m ninho agenda autoriza a conta do Google de uma pessoa e marca as agendas que entram'
       technology 'Python, argparse'
       metadata {
         codigo ['ninho/__main__.py']
@@ -131,7 +131,7 @@ model {
 
   // Quem de fora chama.
   // Seta única do par dono -> ninho: o título dela é o rótulo da vista de contêineres (README, Regras do desenho, 5).
-  donoHoje -> casaHoje.ninhoHoje.pessoasCliHoje 'Cria pessoas, troca senhas e módulos pela CLI no PC (python -m ninho pessoas)' {
+  donoHoje -> casaHoje.ninhoHoje.pessoasCliHoje 'Cria pessoas e troca módulos pela CLI no PC (python -m ninho pessoas)' {
     metadata {
       codigo ['ninho/__main__.py']
     }
@@ -187,7 +187,7 @@ model {
       codigo ['ninho/servidor/banco.py', 'ninho/servidor/pessoas.py', 'ninho/servidor/sessoes.py']
     }
   }
-  casaHoje.ninhoHoje.pessoasCliHoje -> casaHoje.bancoNinhoHoje 'Abre direto, sem o servidor: cria pessoas, troca senhas e módulos, encerra sessões' {
+  casaHoje.ninhoHoje.pessoasCliHoje -> casaHoje.bancoNinhoHoje 'Abre direto, sem o servidor: cria pessoas, troca módulos, encerra sessões' {
     metadata {
       codigo ['ninho/__main__.py']
     }

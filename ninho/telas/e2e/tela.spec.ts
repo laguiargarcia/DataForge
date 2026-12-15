@@ -3,9 +3,9 @@ import { login, soDesejos, soLista } from '../playwright.config'
 import { abrirNoMes, abrirParte, irParaParte, mes, MES, recarregar } from './financas'
 
 // Abre uma sessão da pessoa no servidor: o cookie fica no contexto, e a página já abre com ele.
-// Estes testes são das telas, então entram direto pela rota; o formulário de login tem os seus em
+// Estes testes são das telas, então entram direto pela rota; o "Quem é você?" tem os seus em
 // e2e/entrar.spec.ts.
-async function entrar(contexto: BrowserContext, quem: { nome: string; senha: string }) {
+async function entrar(contexto: BrowserContext, quem: { nome: string }) {
   const r = await contexto.request.post('api/entrar', { data: quem })
   expect(r.status()).toBe(204)
 }
@@ -419,7 +419,7 @@ test('deslizar o dedo de lado troca entre as partes de Finanças e entre os tipo
 })
 
 test('quem só tem a lista vê a barra sem Finanças, as Listas só com Compras, abre direto na Lista e não pede nada às finanças', async ({ browser, baseURL }) => {
-  // Outra pessoa, outro login: um contexto próprio com a sessão dela (df-8x0m.23.6.3).
+  // Outra pessoa, outra sessão: um contexto próprio com a sessão dela (df-8x0m.23.6.3).
   const contexto = await browser.newContext({ baseURL })
   await entrar(contexto, soLista)
   const page = await contexto.newPage()
@@ -433,7 +433,7 @@ test('quem só tem a lista vê a barra sem Finanças, as Listas só com Compras,
   await page.goto('?tela=financas')
   await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()
   const barra = page.getByRole('navigation', { name: 'Módulos' })
-  // Só o módulo dela: o Sair fica nos Ajustes.
+  // Só o módulo dela: o Trocar de pessoa fica nos Ajustes.
   await expect(barra.getByRole('button')).toHaveText(['Listas'])
   await expect(barra.getByRole('button', { name: 'Listas', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('navigation', { name: 'Tipos de lista' })).toHaveCount(0)
@@ -2312,6 +2312,128 @@ test('"N para revisar" aparece ao lado da linha de quando é o dado, em qualquer
   n = 0
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await expect(page.getByText(/para revisar/)).toHaveCount(0)
+})
+
+// Revisar na lista (df-8ghce.6): o servidor é o de verdade (as rotas de revisões), sobre o dado sintético, e cada
+// teste devolve as marcas ao que eram.
+type Item = { id: string; anomes_key: number }
+const fila = async (page: Page) => ((await (await page.request.get('api/financas/revisoes/transacoes')).json()).transacoes as Item[])
+const paraRevisar = async (page: Page) => (await (await page.request.get('api/financas/revisoes')).json()).para_revisar as number
+const naFila = (page: Page) => page.getByRole('region', { name: 'Fila para revisar' }).getByRole('listitem')
+const contagem = (page: Page, n: number) => page.getByRole('button', { name: `· ${n} para revisar` })
+const devolver = (page: Page, ids: string[]) => page.request.delete('api/financas/revisoes', { data: { transacao_ids: ids } })
+
+test('tocar em "N para revisar" abre a fila de todos os meses; "Revisado" tira da fila e da contagem sem recarregar, o aviso desfaz e dá para voltar ao mês', async ({ page }) => {
+  const inicial = await fila(page)
+  const n = await paraRevisar(page)
+  expect(new Set(inicial.map(t => t.anomes_key)).size, 'a fila do dado sintético tem mais de um mês').toBeGreaterThan(1)
+  expect(n).toBe(inicial.length)
+  try {
+    await abrirNoMes(page)   // o Resumo é onde Finanças abre
+    await contagem(page, n).click()   // de outra parte: abre a fila na parte Transações
+    await expect(page.getByRole('heading', { name: 'Para revisar', exact: true })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Mês' })).toHaveCount(0)
+    await expect(naFila(page)).toHaveCount(n)
+    await expect(page.getByRole('region', { name: 'Fila para revisar' }).getByRole('heading').first()).toContainText(/\/20\d\d/)
+    await expect(naFila(page).first().getByText('Não revisada.')).toBeVisible()
+
+    await naFila(page).first().getByRole('button').first().click()
+    await naFila(page).first().getByRole('button', { name: 'Revisado' }).click()
+    const aviso = page.getByRole('region', { name: 'Lote' })
+    await expect(aviso).toContainText('1 transação revisada.')
+    await expect(contagem(page, n - 1)).toBeVisible()   // sem recarregar
+    await expect(naFila(page)).toHaveCount(n - 1)
+    expect(await paraRevisar(page)).toBe(n - 1)
+
+    await aviso.getByRole('button', { name: 'Desfazer' }).click()
+    await expect(aviso).toHaveCount(0)
+    await expect(contagem(page, n)).toBeVisible()
+    await expect(naFila(page)).toHaveCount(n)
+    expect(await paraRevisar(page)).toBe(n)
+
+    await page.getByRole('button', { name: 'Voltar ao mês' }).click()
+    await expect(page.getByRole('heading', { name: 'Transações', exact: true })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Mês' })).toBeVisible()
+    await contagem(page, n).click()
+    await recarregar(page, 'Transações')   // a fila não se liga sozinha ao recarregar
+    await expect(page.getByRole('heading', { name: 'Transações', exact: true })).toBeVisible()
+  } finally {
+    await devolver(page, inicial.map(t => t.id))
+  }
+})
+
+test('na fila, a barra de seleção marca vários como revisados de uma vez e o aviso desfaz', async ({ page }) => {
+  const inicial = await fila(page)
+  const n = await paraRevisar(page)
+  try {
+    await abrirNoMes(page)
+    await contagem(page, n).click()
+    await expect(naFila(page)).toHaveCount(n)
+    await naFila(page).first().getByRole('button').first().hover()
+    await page.mouse.down()   // segurar liga a seleção
+    const selecao = page.getByRole('region', { name: 'Seleção' })
+    await expect(selecao).toContainText('1 selecionada')
+    await page.mouse.up()
+    await naFila(page).nth(1).getByRole('button').first().click()
+    await expect(selecao).toContainText('2 selecionadas')
+    await selecao.getByRole('button', { name: 'Revisado' }).click()
+    const aviso = page.getByRole('region', { name: 'Lote' })
+    await expect(aviso).toContainText('2 transações revisadas.')
+    await expect(contagem(page, n - 2)).toBeVisible()
+    await expect(naFila(page)).toHaveCount(n - 2)
+
+    await aviso.getByRole('button', { name: 'Desfazer' }).click()
+    await expect(aviso).toHaveCount(0)
+    await expect(contagem(page, n)).toBeVisible()
+    await expect(naFila(page)).toHaveCount(n)
+  } finally {
+    await devolver(page, inicial.map(t => t.id))
+  }
+})
+
+test('uma marca que o servidor recusa fica na linha e diz por quê', async ({ page }) => {
+  await page.route('**/api/financas/revisoes', r => (r.request().method() === 'PUT'
+    ? r.fulfill({ status: 500, json: { detail: 'banco fora do ar' } }) : r.fallback()))
+  await page.goto(`?mes=${MES}`)
+  const n = await paraRevisar(page)
+  await contagem(page, n).click()
+  await naFila(page).first().getByRole('button').first().click()
+  await naFila(page).first().getByRole('button', { name: 'Revisado' }).click()
+  await expect(naFila(page).first().getByRole('alert')).toHaveText('banco fora do ar')
+  await expect(page.getByRole('region', { name: 'Lote' })).toHaveCount(0)
+  await expect(contagem(page, n)).toBeVisible()
+  problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 500'))
+})
+
+test('com os dados de outra pessoa a contagem aparece e não há controle de revisar', async ({ page }) => {
+  const { pessoas } = await (await page.request.get('api/pessoas')).json() as { pessoas: { id: string; nome: string }[] }
+  const outra = pessoas.find(p => p.nome === soLista.nome)!.id
+  const item = { id: 'x1', date: `${MES}-10`, anomes_key: 202606, description_normalized: 'Padaria Ficticia', amount_signed: -9, account_type: 'Conta', categoria: 'Essencial', subcategoria: 'Mercado', corrigida: false, revisado: false }
+  await page.route('**/api/financas/transacoes**', r => r.fulfill({ json: { mes: MES, transacoes: [item] } }))
+  await page.route('**/api/financas/revisoes**', r => r.fulfill({ json: { para_revisar: 4 } }))
+  await abrirNoMes(page, 'Transações', `?pessoa=${outra}`)
+  await expect(page.getByText('· 4 para revisar')).toBeVisible()
+  await expect(page.getByRole('button', { name: /para revisar/ })).toHaveCount(0)
+  await expect(linhas(page)).toHaveCount(1)
+  await expect(linhas(page).first().getByText('Não revisada.')).toBeVisible()
+  await expect(linhas(page).first().getByRole('button')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Revisado' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Selecionar' })).toHaveCount(0)
+})
+
+test('numa janela de PC o alerta de dado velho ocupa a largura da coluna e a contagem fica fora dele', async ({ page }) => {
+  const haTresDias = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000 - 60 * 1000).toISOString()
+  await page.route('**/api/financas/avisos', r => r.fulfill({ json: { avisos: [], ultima_rodada_boa: haTresDias } }))
+  await page.route('**/api/financas/revisoes', r => r.fulfill({ json: { para_revisar: 3 } }))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await abrirParte(page, 'Conferência')   // pelos Ajustes; a coluna larga: a das Transações é mais estreita que o texto do alerta
+  const velho = page.getByRole('alert').filter({ hasText: /^Atualizado em \d{2}\/\d{2} às \d{2}:\d{2}: os dados podem estar velhos\.$/ })
+  await expect(velho).toBeVisible()
+  await expect(page.getByRole('button', { name: '· 3 para revisar' })).toBeVisible()
+  await expect(velho.getByRole('button')).toHaveCount(0)
+  const coluna = (await page.getByRole('main').boundingBox())!
+  const alerta = (await velho.boundingBox())!
+  expect(alerta.width).toBeCloseTo(coluna.width - 32, 0)   // o main tem 16 px de cada lado
 })
 
 // Abaixo de 16 px o Safari do iPhone dá zoom na página ao tocar no campo (df-tg5r6); e todo campo usa a

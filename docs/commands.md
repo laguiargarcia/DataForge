@@ -179,9 +179,9 @@ anything by hand for a deploy; the server is down for about a minute. In order:
    the last deploy is in `$PROD_TMP/df-deploy.log` (`PROD_TMP` of `prod.env`).
 4. **Install** (update-prod) and **mirror**, as above.
 5. **Start and smoke test.** `ninho-task.ps1 -Start` starts the task; `ninho-task.ps1 -Smoke`, from
-   Windows with nobody's password, waits up to 90 s for `/` to answer 200, then `/api/eu`,
-   `/api/pessoas`, `/api/financas/meses`, `/api/lista/itens`, `/api/desejos` and `/api/agenda/eventos`
-   must answer 401. It prints one `<route> <status>` line each.
+   Windows with no session, waits up to 90 s for `/` to answer 200, then `/api/eu`,
+   `/api/financas/meses`, `/api/lista/itens`, `/api/desejos` and `/api/agenda/eventos`
+   must answer 401 (`/api/pessoas` is open, df-szrn9). It prints one `<route> <status>` line each.
 6. **A failed smoke test** stops the server, puts prod's `workspaces/GetFinance` back as it was before
    the mirror (`mirror_workspace.py --undo`, from the journal the mirror left in its backup folder),
    rolls back to the release before (`update-prod.ps1 -Rollback`), starts it and runs the smoke test
@@ -382,13 +382,13 @@ again by itself ("The deploy stops and starts the ninho server" above); update-p
 still refuses while it runs. When `Get-ScheduledTask` finds no such task, Lucas has not registered
 it yet and the server was started by hand: `Stop-Process -Id <pid>` (no `-Force`), deploy, and ask
 Lucas to register the task, which starts the server. After a deploy, the smoke test has already
-checked the routes with no password; by hand, check from Windows, with nobody's password: `/` and `/icone-180.png` answer 200, `/api/eu` and one route of each module answer 401 with no `WWW-Authenticate` header, and `POST /api/entrar` with an invented name and password answers 401. The 200 of a data route needs a session (df-8x0m.23.31). A session checks it itself with Lucas's login (Lucas, 2026-12-01; df-0ch6x): `scripts/prod/ninho-com-login.sh /api/eu "/api/financas/transacoes?mes=2026-11" ...` (quote a route with a query) logs in, prints one `<route> <status>` line per route, and logs out; it never prints the password, the token or a body. It reads `~/.config/dataforge/ninho-login.env` (outside the repository, mode 600). Only Lucas writes that file, in a WSL terminal of his own (the password is typed, never shown or kept in the shell history):
+checked the routes with no session; by hand, check from Windows, with no session: `/` and `/icone-180.png` answer 200, `/api/eu` and one route of each module answer 401 with no `WWW-Authenticate` header, and `POST /api/entrar` with an invented name answers 401. The 200 of a data route needs a session (df-8x0m.23.31). A session checks it itself as Lucas (Lucas, 2026-12-01; df-0ch6x): `scripts/prod/ninho-com-login.sh /api/eu "/api/financas/transacoes?mes=2026-11" ...` (quote a route with a query) opens a session with his name (there is no password, df-szrn9), prints one `<route> <status>` line per route, and ends the session; it never prints the name, the token or a body. It reads `~/.config/dataforge/ninho-login.env` (outside the repository, mode 600). Only Lucas writes that file, in a WSL terminal of his own, and writes it again when he changes his name in the Ajustes (the script's 401 says so: the name is all that says who he is):
 
 ```bash
-install -m 600 /dev/null ~/.config/dataforge/ninho-login.env && read -rp 'usuário do ninho: ' u && read -rsp 'senha: ' s && echo && printf 'NINHO_LOGIN_NOME=%q\nNINHO_LOGIN_SENHA=%q\n' "$u" "$s" > ~/.config/dataforge/ninho-login.env; unset u s
+install -m 600 /dev/null ~/.config/dataforge/ninho-login.env && read -rp 'seu nome no ninho: ' u && printf 'NINHO_LOGIN_NOME=%q\n' "$u" > ~/.config/dataforge/ninho-login.env; unset u
 ```
 
-Without the file the script exits 2 and says so; a session never asks for the password in the chat, never reads the file aloud and never puts its values on a command line.
+Without the file the script exits 2 and says so; a session never reads the file aloud and never puts its value on a command line (the name is a real one: it stays out of commits, beads and PRs).
 To see who holds prod:
 `scripts/prod/win.sh ps "Get-CimInstance Win32_Process | ? ExecutablePath -like '*DataForge\.venv-prod*' | Select ProcessId,ParentProcessId,CreationDate,CommandLine | Format-List"`.
 A crash of the server shows in the Windows Application log (event 1000, `pythonw.exe`) and in
@@ -617,22 +617,20 @@ scratch folder, runs `finance_demo` there and serves the routes and the screen o
 copy is removed when the server stops (Ctrl+C, SIGTERM, Ctrl+Break on Windows). Never the
 checkout's own workspace. It sets `NINHO_BANCO` to `<the copy's folder>/ninho.db` (df-8x0m.23.20.3),
 so the list starts empty and goes away with the copy, and creates there one person with every
-module, the login the browser asks for: name and password from `NINHO_ESQUELETO_NOME` and
-`NINHO_ESQUELETO_SENHA` (at least 8 characters; read only by the skeleton, never by the server).
-That person also gets the admin mark (the control panel). Run again on the same `--home`, she gets
-the password given, every module and the admin mark. Other
-people, each with one module, are created when both of their variables are set:
-`NINHO_ESQUELETO_NOME_LISTA` / `NINHO_ESQUELETO_SENHA_LISTA` (the list only) and
-`NINHO_ESQUELETO_NOME_DESEJOS` / `NINHO_ESQUELETO_SENHA_DESEJOS` (the wishlist only; df-8x0m.23.23.2) and
-`NINHO_ESQUELETO_NOME_AGENDA` / `NINHO_ESQUELETO_SENHA_AGENDA` (the agenda only; df-8x0m.23.21.6).
+module, whose name comes from `NINHO_ESQUELETO_NOME` (read only by the skeleton, never by the
+server): who the screen offers at "Quem é você?". That person also gets the admin mark (the control
+panel). Run again on the same `--home`, she gets every module and the admin mark. Other people, each
+with one module, are created when their variable is set: `NINHO_ESQUELETO_NOME_LISTA` (the list
+only), `NINHO_ESQUELETO_NOME_DESEJOS` (the wishlist only; df-8x0m.23.23.2) and
+`NINHO_ESQUELETO_NOME_AGENDA` (the agenda only; df-8x0m.23.21.6).
 Once the people exist, the demo becomes the one person with the finance module's: the skeleton opens
 the edits database with her (the adoption moves the placeholder owner's dictionary and accounts to her)
 and runs `reclassificar`, so the published tables say she owns them and nothing shows pending
 (df-8x0m.23.6.8.14). `fact_transaction` keeps the placeholder until a `finance_daily` (df-8x0m.23.6.8.17).
 
 ```bash
-NINHO_ESQUELETO_NOME=<a name> NINHO_ESQUELETO_SENHA=<a password> python scripts/dev/esqueleto.py   # http://127.0.0.1:8100/
-NINHO_ESQUELETO_NOME=<a name> NINHO_ESQUELETO_SENHA=<a password> python scripts/dev/esqueleto.py \
+NINHO_ESQUELETO_NOME=<a name> python scripts/dev/esqueleto.py   # http://127.0.0.1:8100/
+NINHO_ESQUELETO_NOME=<a name> python scripts/dev/esqueleto.py \
   --endereco <address> --porta <port> --home <folder>                  # the copy goes to <folder> and stays
 ```
 
@@ -646,13 +644,13 @@ By hand, on a workspace of your own:
 # From a worktree, with its venv and DATAFORGE_HOME set
 dataforge run GetFinance finance_demo
 export NINHO_BANCO=<a folder that exists>/ninho.db
-python -m ninho pessoas criar <name> --modulos financas,lista          # asks the password twice
+python -m ninho pessoas criar <name> --modulos financas,lista
 # the workspace is not <home>/workspaces/<folder> in a checkout, so the apply needs the engine's home
 NINHO_WORKSPACE=$DATAFORGE_HOME/ninho/financas/pipeline NINHO_DATAFORGE_HOME=$DATAFORGE_HOME \
   uvicorn ninho.servidor.app:app --host 127.0.0.1 --port 8100
-curl -c ninho.cookies -H 'Content-Type: application/json' -d '{"nome": "<name>", "senha": "<password>"}' \
-  http://127.0.0.1:8100/api/entrar                                    # 204 and the session cookie, kept in the file; 401 for a wrong login
-curl -b ninho.cookies http://127.0.0.1:8100/api/eu                     # {"id", "nome", "modulos"}: who is logged in
+curl -c ninho.cookies -H 'Content-Type: application/json' -d '{"nome": "<name>"}' \
+  http://127.0.0.1:8100/api/entrar                                    # 204 and the session cookie, kept in the file; 401 for a name nobody has
+curl -b ninho.cookies http://127.0.0.1:8100/api/eu                     # {"id", "nome", "modulos"}: whose the session is
 curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/transacoes?mes=2026-03'
 curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/resumo?mes=2026-03'  # totals and the outgoings by category, ready to show
 curl -b ninho.cookies http://127.0.0.1:8100/api/financas/edicoes     # corrections, categories, version, pendente
@@ -678,34 +676,34 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
   checkout it is `ninho-dados/financas` (`workspaces.yaml`), and on prod `<WIN>\ninho-dados\financas`.
 - `NINHO_BANCO`: the app database of ninho (`docs/architecture-v2/server-modules.md`), a SQLite file
   the server creates with each module's tables on first use; its folder must exist. It holds the
-  people who log in, so unset, or its folder missing, every route answers 503, finances included
+  people of the house, so unset, or its folder missing, every route answers 503, finances included
   (its edits are in the file of the workspace's `banco_app` connection, on prod this same file). Only the server and `python -m ninho
   pessoas` write to it. Read on every request, like the others here.
-- **Login, per person, by session** (df-8x0m.23.6.2, df-8x0m.23.31;
+- **Who is using it, per person, by session, with no password** (df-8x0m.23.31, df-szrn9;
   `docs/architecture-v2/people-and-visibility.md`, "The session"): `POST /api/entrar` with the JSON
-  `{"nome", "senha"}` of a person of `pessoas` (below) answers 204 and the cookie `ninho_sessao`
-  (`HttpOnly`, `Secure`, `SameSite=Strict`, 90 days); a wrong password, an unknown name and an empty
-  field all answer the same 401. The screen shows its own login form; there is no HTTP Basic, and no
-  answer carries `WWW-Authenticate`. Every other `/api/` route but `/api/sair` (204 even without one) answers 401 without a live session.
+  `{"nome"}` of a person of `pessoas` (below), in any case, answers 204 and the cookie `ninho_sessao`
+  (`HttpOnly`, `Secure`, `SameSite=Strict`, 90 days); an unknown or empty name answers 401. The
+  screen asks "Quem é você?" with the people of `GET /api/pessoas`; there is no HTTP Basic, and no
+  answer carries `WWW-Authenticate`. Every other `/api/` route but `/api/pessoas` and `/api/sair` (204 even without one) answers 401 without a live session.
   The cookie's token is random; the table `sessoes` of `NINHO_BANCO` keeps only its SHA-256, so a
   session survives a restart of the server. A session lives 90 days from its last use: a use more
   than a day after the last one pushes the expiry and sends the cookie again. `POST /api/sair` ends
-  the session of the request (204, also without one). `python -m ninho pessoas senha <name>` ends
-  every session of the person, and `python -m ninho pessoas sair <name>` does only that (a lost
-  phone). Each module answers only to a person who has it, 403 to anyone else: `/api/financas/*`
-  needs `financas`, `/api/lista/*` needs `lista`, `/api/desejos*` needs `desejos`, `/api/agenda/*` needs `agenda`; `/api/eu` and
-  `/api/pessoas` need only a session. The files of the screen (`/`, its scripts and icons) are open
-  to anyone: they hold no data (`ninho/servidor/app.py::tela`). The password is checked only at `/api/entrar` (scrypt, ~200 ms); an
-  empty name or password is 401 with no scrypt, an unknown name costs one, like a wrong password.
-  Modules changed by the command count from the next request. A hash below today's cost is written
-  again at login with the same password, only while the stored hash is still the one checked (never
-  over a password changed meanwhile); a password under the 8-character minimum, or a database error
-  there, leaves it as it is and the login still succeeds. With curl, the cookie file (`-c` at login,
-  `-b` after) carries the session, on `127.0.0.1` too; the password goes in the body, so type the
-  command with a leading space or read it from a prompt to keep it out of the shell history.
-- `GET /api/eu`: `{"id", "nome", "modulos"}` of who is logged in, never the hash.
-- `GET /api/pessoas`: `{"pessoas": [{"id", "nome"}]}`, everyone who may log in, in the order they
-  were created; never the hash nor the modules. What a wish's `de_quem` points to.
+  the session of the request (204, also without one). `python -m ninho pessoas sair <name>` ends
+  every session of the person. Each module answers only to a person who has it, 403 to anyone else: `/api/financas/*`
+  needs `financas`, `/api/lista/*` needs `lista`, `/api/desejos*` needs `desejos`, `/api/agenda/*` needs `agenda`; `/api/eu`
+  needs only a session. The files of the screen (`/`, its scripts and icons) are open
+  to anyone: they hold no data (`ninho/servidor/app.py::tela`).
+  Modules changed by the command count from the next request. With curl, the cookie file (`-c` at
+  `/api/entrar`, `-b` after) carries the session, on `127.0.0.1` too.
+- `GET /api/eu`: `{"id", "nome", "modulos", "admin"}` of the person of the session.
+- `PUT /api/eu/nome` with `{"nome"}`: the person of the session changes their own name (df-szrn9.4; the
+  field "Seu nome" of the screen's Ajustes) and gets the body of `GET /api/eu` with the new one. 422
+  with the reason for a name that cannot be kept, 409 when someone else has it in any case; changing
+  only the case of one's own is allowed. The sessions stay: they are of the id. The name is what the
+  person touches at "Quem é você?", so `~/.config/dataforge/ninho-login.env` is written again after
+  Lucas changes his ("Prod is busy").
+- `GET /api/pessoas`: `{"pessoas": [{"id", "nome"}]}`, the people of the house, in the order they
+  were created, to anyone (no session needed); never the modules. What a wish's `de_quem` points to.
 - Finance routes per person: `transacoes`, `meses`, `resumo`, `conferencia`, `investimentos` and `edicoes` answer
   the rows of the person logged in; the admin adds `?pessoa=<id>` for another person's, or `?pessoa=sem-dono` for the
   rows nobody owns; anyone else asking is 403, and so is a write with `?pessoa=` of another person, the admin's too
@@ -788,10 +786,10 @@ curl -b ninho.cookies http://127.0.0.1:8100/api/lista/historico      # {"itens":
 - Tests: `pytest tests/ninho/test_lista.py` (~2 s). Who gets in to each route of finances, the list
   and the wishlist (two invented people, the finance calls stubbed) and `/api/eu`:
   `pytest tests/ninho/test_login.py` (~2 s). How a session opens, lives and ends:
-  `pytest tests/ninho/test_sessao.py` (~2 s). In the tests `auth=(name, password)` on a request
-  means "asked by this person": the client (`Cliente`, `tests/ninho/conftest.py`) logs in and sends
+  `pytest tests/ninho/test_sessao.py` (~2 s). In the tests `auth=<name>` on a request
+  means "asked by this person": the client (`Cliente`, `tests/ninho/conftest.py`) enters and sends
   the session's cookie. The tests share an app database with `ana`
-  (every module) and `beto` (list and wishlist), at a cheap scrypt cost (`tests/ninho/conftest.py`).
+  (every module) and `beto` (list and wishlist) (`tests/ninho/conftest.py`).
 
 **The wishlist** (`ninho/desejos`, df-8x0m.23.22.1, lists df-q0f5n): wishes, each on one list, all
 seen and edited by everyone, in the tables `desejos_desejos` and `desejos_anotacoes` of
@@ -848,50 +846,43 @@ curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/listas/<id>   
 
 - Tests: `pytest tests/ninho/test_desejos.py` (~7 s).
 
-**People** (`ninho/servidor/pessoas.py`, df-8x0m.23.6.1, df-8x0m.23.6.5; contract in
-`docs/architecture-v2/people-and-visibility.md`): who may log in, in the table `pessoas` of
-`NINHO_BANCO` (`id, nome, senha_hash, modulos, criada_em`), created on first use. A name is kept in
+**People** (`ninho/servidor/pessoas.py`, df-8x0m.23.6.1, df-szrn9; contract in
+`docs/architecture-v2/people-and-visibility.md`): the people of the house, in the table `pessoas` of
+`NINHO_BANCO` (`id, nome, modulos, criada_em, admin`), created on first use. There is no password: a
+database from when there was one loses its `senha_hash` column the first time it is opened. A name is kept in
 Unicode NFC without spaces at its ends; it is unique without telling upper from lower case (accents
-included, and the same name typed in NFC or NFD is one person), has no `:`, no tab, line break or
-other control character, and at most 50 characters. A password has at least 8 characters
-(`SENHA_MINIMA`, Lucas 2026-11-24) and is compared in NFC. It is kept only as a scrypt
-hash with its own salt (`scrypt$n$r$p$salt$key`, n=2^15, r=8, p=3: OWASP's minimum with 32 MiB per
-check); a malformed stored hash is a wrong password, and `conferir` says `precisa_refazer` when a
-hash is not at today's parameters. Modules today: `financas`, `lista`, `desejos`, `agenda`. People are created and
-changed only by this command, run on the server machine with the server's venv, in a terminal: the
-password is asked twice at the prompt, never taken as an argument nor read from a pipe:
+included, and the same name typed in NFC or NFD is one person), has no tab, line break or
+other control character, and at most 50 characters. Modules today: `financas`, `lista`, `desejos`, `agenda`. People are created only
+by this command (a person changes their own name in the screen, `PUT /api/eu/nome` above), run on the server machine with the server's venv:
 
 ```bash
-python -m ninho pessoas criar <nome> --modulos financas,lista   # asks the password twice; name taken (any case): error
-python -m ninho pessoas senha <nome>                             # asks the new password twice; the old one stops working and every session of the person ends
-python -m ninho pessoas sair <nome>                              # ends every session of the person, on every device (a lost phone); the password stays
+python -m ninho pessoas criar <nome> --modulos financas,lista   # name taken (any case): error
+python -m ninho pessoas sair <nome>                              # ends every session of the person: every device asks "Quem é você?" again
 python -m ninho pessoas modulos <nome> lista                     # replaces the modules; 'nenhum' leaves none; unknown module: error
 python -m ninho pessoas admin <nome> [--tirar]                   # gives (or takes) the admin mark: sees everyone's finances, says which account is whose
-python -m ninho pessoas listar                                   # name, modules, 'admin' when marked, created at (UTC); never the hash
+python -m ninho pessoas listar                                   # name, modules, 'admin' when marked, created at (UTC)
 python -m ninho financas contas-sem-dono <nome>                  # one-time: every published account nobody owns becomes <nome>'s; prints how many, never which (--workspace or NINHO_WORKSPACE)
 python -m ninho financas triagem <nome> --relatorio <arquivo>   # first load: marks as reviewed (origin triagem) what passes the criteria of docs/caixas/casa.ninho.financasNinho.md, prints counts only; the report has real values, so a path inside a git repository is refused (--workspace or NINHO_WORKSPACE)
 ```
 
 - The database is `--banco <file>` (after the action; it wins over `NINHO_BANCO`) or `NINHO_BANCO`;
   its folder must exist.
-- The name and the modules are checked before the password is asked; a short password is refused
-  at the first typing. Errors in Portuguese on stderr, exit code 1 (2 for a wrong use of the
-  command), never a traceback: the two passwords differing, Ctrl+C, the input ending at the prompt,
-  an input that is not a terminal and a database that cannot be opened all change nothing.
-- The server's login reads this table (df-8x0m.23.6.2, above).
-- Tests: `pytest tests/ninho/test_pessoas.py` (~3 s; scrypt runs at a low cost there, one test at
-  the real one).
+- Errors in Portuguese on stderr, exit code 1 (2 for a wrong use of the command), never a
+  traceback: a name taken or not valid, an unknown module and a database that cannot be opened all
+  change nothing.
+- The server's sessions read this table (above).
+- Tests: `pytest tests/ninho/test_pessoas.py` (~3 s).
 
 ### The ninho screen (`ninho/telas`, df-8x0m.23.13.5)
 
 An iPhone-sized front (React + TypeScript + Vite + Tailwind). `src/App.tsx`
 is the shell: a bottom bar switches between the modules, each with its screen in `src/<modulo>/`
 (a new module is one entry in `MODULOS`); `?tela=<modulo>` opens one, else the first
-(df-8x0m.23.20.2). The shell first asks `GET /api/eu` who is logged in: the bar shows, and the page
-mounts, only the modules that person has (df-8x0m.23.6.3; the browser test logs in a second person,
-list only, created by the skeleton from `NINHO_ESQUELETO_NOME_LISTA` / `NINHO_ESQUELETO_SENHA_LISTA`). The Finanças screen: the month's summary and its transactions by day, correct one category or several at once, "Há edições
+(df-8x0m.23.20.2). The shell first asks `GET /api/eu` whose the session is (without one it asks "Quem é você?", one touch on a name): the bar shows, and the page
+mounts, only the modules that person has (df-8x0m.23.6.3; the browser test enters as a second person,
+list only, created by the skeleton from `NINHO_ESQUELETO_NOME_LISTA`). The Finanças screen: the month's summary and its transactions by day, correct one category or several at once, "Há edições
 não aplicadas", apply while following the run, reload. The server above hands out its built `dist/` at `/` to anyone, the page, its
-scripts and the icons alike: the login form is in it, and Safari fetches the home-screen icon without
+scripts and the icons alike: "Quem é você?" is in it, and Safari fetches the home-screen icon without
 cookies (`ninho/servidor/app.py::tela`; df-8x0m.23.29). Finanças opens on the Resumo of today's month (df-ys7ut).
 Money comes as the route gives it (`amount_signed`, reais as a JSON number) and is rounded to
 centavos only on screen.
@@ -968,7 +959,7 @@ npm run test:e2e   # builds, then Playwright at iPhone size against a ninho serv
 npm run dev        # Vite dev server; /api goes to a ninho server on 127.0.0.1:8100
 ```
 
-- The browser test logs in as the skeleton's person (`ana`, set in `playwright.config.ts`) through
+- The browser test enters as the skeleton's person (`ana`, set in `playwright.config.ts`) through
   `POST /api/entrar`, uses the
   worktree's `.venv/bin/python` (`NINHO_PYTHON` to change it) and Chromium
   with the iPhone 15 size, touch and user agent. `NAVEGADOR=webkit` runs it on WebKit, Safari's

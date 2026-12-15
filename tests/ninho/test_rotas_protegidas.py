@@ -19,14 +19,14 @@ from ninho.servidor import pessoas
 from ninho.servidor.app import app
 from tests.ninho.conftest import Cliente
 
-SENHA = "senha-falsa-das-rotas"
 ADMIN = "/api/admin"
 # The /api routes outside every module and outside /api/admin, with what each asks for.
 FORA_DOS_MODULOS = {
-    "/api/entrar": "ninguém",   # the login itself
+    "/api/entrar": "ninguém",   # where a person says who they are
     "/api/sair": "ninguém",     # ends the session of the request, if there is one
     "/api/eu": "sessão",
-    "/api/pessoas": "sessão",
+    "/api/eu/nome": "sessão",   # the person of the session changes their own name
+    "/api/pessoas": "ninguém",  # the screen's "who are you?" reads it before there is a session
 }
 _PARAMETRO = re.compile(r"\{[^}]+\}")
 NINHO = Path(__file__).resolve().parents[2] / "ninho"
@@ -65,8 +65,8 @@ def servidor(banco):
     one with every module and no admin mark."""
     with banco_do_app.aberto(banco) as conn:
         for modulo in pessoas.MODULOS:
-            pessoas.criar(conn, _sem(modulo), SENHA, [m for m in pessoas.MODULOS if m != modulo])
-        pessoas.criar(conn, "sem-admin", SENHA, list(pessoas.MODULOS))
+            pessoas.criar(conn, _sem(modulo), [m for m in pessoas.MODULOS if m != modulo])
+        pessoas.criar(conn, "sem-admin", list(pessoas.MODULOS))
     return Cliente()
 
 
@@ -96,7 +96,7 @@ def test_rota_de_modulo_recusa_sem_sessao_e_sem_o_modulo(servidor, metodo, camin
     sem_sessao = servidor.request(metodo, caminho)
     assert sem_sessao.status_code == 401, f"{metodo.upper()} {caminho} sem sessão: {sem_sessao.status_code}"
     assert "www-authenticate" not in sem_sessao.headers   # nothing that makes a browser show its own box
-    sem_modulo = servidor.request(metodo, caminho, auth=(_sem(modulo), SENHA))
+    sem_modulo = servidor.request(metodo, caminho, auth=_sem(modulo))
     assert sem_modulo.status_code == 403, (f"{metodo.upper()} {caminho} a quem não tem {modulo}: {sem_modulo.status_code}; "
                                            f"falta {_COMO_PROTEGER['modulo'].format(m=modulo)}?")
 
@@ -104,7 +104,7 @@ def test_rota_de_modulo_recusa_sem_sessao_e_sem_o_modulo(servidor, metodo, camin
 @pytest.mark.parametrize(("metodo", "caminho"), DE_ADMIN)
 def test_rota_de_admin_recusa_sem_sessao_e_sem_a_marca(servidor, metodo, caminho):
     assert servidor.request(metodo, caminho).status_code == 401, f"{metodo.upper()} {caminho} sem sessão"
-    sem_marca = servidor.request(metodo, caminho, auth=("sem-admin", SENHA))
+    sem_marca = servidor.request(metodo, caminho, auth="sem-admin")
     assert sem_marca.status_code == 403, (f"{metodo.upper()} {caminho} a quem não é admin: {sem_marca.status_code}; "
                                           f"falta {_COMO_PROTEGER['admin']}?")
 

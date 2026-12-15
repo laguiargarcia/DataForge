@@ -149,7 +149,7 @@ model {
     }
     pessoasCliAlvo = componente 'CLI de pessoas' {
       link ../docs/architecture-v2/people-and-visibility.md 'doc'
-      description 'python -m ninho pessoas criar, senha, modulos, sair e listar, rodado no PC do servidor: a senha só é pedida no terminal, duas vezes; abre o ninho.db direto (--banco ou NINHO_BANCO), sem passar pelo servidor; python -m ninho financas contas-sem-dono dá a uma pessoa toda conta publicada que ainda não tem dono; python -m ninho agenda autoriza a conta do Google de uma pessoa e marca as agendas que entram'
+      description 'python -m ninho pessoas criar, modulos, admin, sair e listar, rodado no PC do servidor; abre o ninho.db direto (--banco ou NINHO_BANCO), sem passar pelo servidor; python -m ninho financas contas-sem-dono dá a uma pessoa toda conta publicada que ainda não tem dono; python -m ninho agenda autoriza a conta do Google de uma pessoa e marca as agendas que entram'
       technology 'Python, argparse'
       metadata {
         codigo ['ninho/__main__.py']
@@ -158,7 +158,7 @@ model {
     nucleoAlvo = componente 'Núcleo do servidor' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.ninho.servidor.md 'doc'
-      description 'O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista, dos desejos e da agenda e o build das telas (ninho/telas/dist) em /; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO'
+      description 'O app FastAPI (uvicorn ninho.servidor.app:app): entrar só com o nome (sem senha) e sair, por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista, dos desejos e da agenda e o build das telas (ninho/telas/dist) em /; as tabelas pessoas e sessoes do ninho.db, aberto pelo NINHO_BANCO'
       technology 'Python, FastAPI, SQLite'
       metadata {
         bead 'df-8x0m.23.21'
@@ -181,7 +181,7 @@ model {
     cascaAlvo = componente 'Casca' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.casca.md 'doc'
-      description 'A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, mostra o formulário de entrar sem sessão, monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Sair e, para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma. Muda: monta também a tela da agenda (df-8x0m.23.21); sem rede, saber quem entrou e abrir as telas (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)'
+      description 'A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta "Quem é você?" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma. Muda: monta também a tela da agenda (df-8x0m.23.21); sem rede, saber quem entrou e abrir as telas (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)'
       technology 'React, TypeScript'
       metadata {
         bead ['df-8x0m.23.21', 'df-4x4ht']
@@ -516,7 +516,7 @@ model {
       codigo ['ninho/lista/rotas.py', 'ninho/lista/itens.py']
     }
   }
-  casaAlvo.servidorAlvo.pessoasCliAlvo -> casaAlvo.bancoAppAlvo 'Abre direto, sem o servidor: cria pessoas, troca senhas e módulos, encerra sessões' {
+  casaAlvo.servidorAlvo.pessoasCliAlvo -> casaAlvo.bancoAppAlvo 'Abre direto, sem o servidor: cria pessoas, troca módulos, encerra sessões' {
     metadata {
       codigo ['ninho/__main__.py']
     }
@@ -582,7 +582,7 @@ model {
   }
 
   // Setas que saem de: App no celular.
-  casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Baixa a página e os arquivos dela (/); entra, sai e lê quem entrou (/api/entrar, /api/sair, /api/eu)' {
+  casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Baixa a página e os arquivos dela (/); lê as pessoas da casa, entra, sai e lê quem entrou (/api/pessoas, /api/entrar, /api/sair, /api/eu)' {
     metadata {
       codigo ['ninho/telas/index.html', 'ninho/telas/src/eu.ts', 'ninho/telas/src/pedido.ts']
     }
@@ -804,7 +804,7 @@ model {
   agendadorAlvo -> casaAlvo.dataforgeAlvo.cliAlvo 'dataforge scheduled-run'
   donoAlvo -> casaAlvo.dataforgeAlvo.cliAlvo 'Administra pela CLI'
   donoAlvo -> casaAlvo.dataforgeAlvo.guiAlvo 'Administra pela tela de admin'
-  donoAlvo -> casaAlvo.servidorAlvo.pessoasCliAlvo 'Cria pessoas, troca senhas e módulos pela CLI no PC (python -m ninho pessoas)' {
+  donoAlvo -> casaAlvo.servidorAlvo.pessoasCliAlvo 'Cria pessoas e troca módulos pela CLI no PC (python -m ninho pessoas)' {
     metadata {
       codigo ['ninho/__main__.py']
     }

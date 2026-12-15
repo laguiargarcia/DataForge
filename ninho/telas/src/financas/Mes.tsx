@@ -91,10 +91,10 @@ function classeDoMes(mes: string, { de, ate }: Periodo) {
 function Grade({ meses, marcado, aoTocar }: Readonly<{ meses: string[]; marcado: Periodo; aoTocar: (mes: string) => void }>) {
   const existentes = new Set(opcoesDeMes(meses, marcado.ate).concat(marcado.de))
   return (
-    <div id={GRADE} role="group" aria-label="Meses" className="mt-1 rounded-[20px] bg-cartao border border-linha p-3 flex flex-col gap-3 max-h-[50dvh] overflow-y-auto">
+    <fieldset id={GRADE} aria-label="Meses" className="m-0 min-w-0 mt-1 rounded-[20px] bg-cartao border border-linha p-3 flex flex-col gap-3 max-h-[50dvh] overflow-y-auto">
       {anosDe([...existentes]).map(({ ano, meses: doAno }) => (
-        <div key={ano} role="group" aria-label={ano} className="flex flex-col gap-1">
-          <span className="px-1 text-[14px] text-secundario" aria-hidden="true">{ano}</span>
+        <fieldset key={ano} className="m-0 min-w-0 border-0 p-0">
+          <legend className="px-1 pb-1 text-[14px] text-secundario">{ano}</legend>
           <div className="grid grid-cols-4 gap-1">
             {doAno.map(mes => (
               <button key={mes} type="button" value={mes} disabled={!existentes.has(mes)} aria-pressed={mes >= marcado.de && mes <= marcado.ate}
@@ -104,9 +104,9 @@ function Grade({ meses, marcado, aoTocar }: Readonly<{ meses: string[]; marcado:
               </button>
             ))}
           </div>
-        </div>
+        </fieldset>
       ))}
-    </div>
+    </fieldset>
   )
 }
 
