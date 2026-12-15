@@ -1560,7 +1560,7 @@ test('nos Investimentos, a soma é o Investido do Resumo, e o apelido de um hold
 
 test('nos Investimentos, a recusa do servidor fica no formulário com o apelido digitado, e a lista vazia diz que não há nada', async ({ page }) => {
   const holding = { holding_uuid: 'holding-e2e', nome: 'CDB Fictício', apelido: null, instituicao: 'Banco Fictício', subtipo: 'CDB',
-    vencimento: '2027-01-15', valor: 1234.5, conta_no_investido: false }
+    vencimento: '2027-01-15', valor: 1234.5 }
   let holdings = [holding]
   await page.route('**/api/financas/investimentos', r => r.fulfill({ json: { holdings, investido: 0 } }))
   await page.route('**/api/financas/investimentos/apelido', r => {
@@ -1569,7 +1569,7 @@ test('nos Investimentos, a recusa do servidor fica no formulário com o apelido 
   })
   await page.goto('?parte=investimentos')
   const lista = page.getByRole('region', { name: 'Investimentos', exact: true })
-  await expect(lista.getByRole('listitem')).toContainText('Banco Fictício · CDB · vence 15/01/2027 · fora do Investido')
+  await expect(lista.getByRole('listitem')).toContainText('Banco Fictício · CDB · vence 15/01/2027')
   await lista.getByRole('button', { name: /CDB Fictício/ }).click()
   await lista.getByLabel('Apelido').fill('Meu CDB')
   await lista.getByRole('button', { name: 'Salvar' }).click()
@@ -1579,7 +1579,7 @@ test('nos Investimentos, a recusa do servidor fica no formulário com o apelido 
 
   holdings = []
   await page.reload()
-  await expect(page.getByText('Nenhum investimento ainda. Eles chegam com a rodada das finanças.')).toBeVisible()
+  await expect(page.getByText('Nenhum investimento ativo.')).toBeVisible()
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 422'))
 })
 
