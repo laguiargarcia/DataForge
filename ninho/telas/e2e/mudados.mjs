@@ -90,7 +90,9 @@ function fecho(helpers, nomes) {
 export function alvos(fonte, { novas = [], velhas = [] }, velha = '') {
   const lido = ler(fonte)
   const todos = { linhas: null, quantos: lido.testes.length }
-  const novo = tocados(lido, novas)
+  // Uma remoção pura entre comandos (um teste apagado inteiro) fica para o lado velho julgar.
+  const pontos = velhas.length ? novas.filter(l => Number.isInteger(l) || lido.comandos.some(f => dentro(f, l))) : novas
+  const novo = tocados(lido, pontos)
   if (!novo || (velhas.length && !tocados(ler(velha), velhas))) return todos
   const nomes = fecho(lido.helpers, novo.nomes)
   if (usaAlgum(lido.solto, nomes)) return todos

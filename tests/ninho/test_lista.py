@@ -2,10 +2,8 @@
 saving in the app database named by NINHO_BANCO. Items and people are invented."""
 import contextlib
 import itertools
-import re
 import sqlite3
 import threading
-from pathlib import Path
 from unittest import mock
 
 import pytest
@@ -127,9 +125,11 @@ def test_marcar_desconhecido_e_404(lista):
     assert lista.patch("/api/lista/itens/nao-existe", json={"comprado": True}, auth=AUTH).status_code == 404
 
 
-def test_marcar_sem_comprado_e_422(lista):
+@pytest.mark.parametrize("corpo", [{}, {"comprado": True, "categoria": "Hortifrúti"}])
+def test_marcar_sem_comprado_ou_com_outro_campo_e_422_e_nada_muda(lista, corpo):
     item = _adicionar(lista, "arroz")
-    assert lista.patch(f"/api/lista/itens/{item['id']}", json={}, auth=AUTH).status_code == 422
+    assert lista.patch(f"/api/lista/itens/{item['id']}", json=corpo, auth=AUTH).status_code == 422
+    assert _textos(lista) == [("arroz", False)]
 
 
 def test_apagar_um_item(lista):
@@ -174,46 +174,11 @@ def test_desfazer_a_limpeza_devolve_os_comprados_a_lista(lista):
     assert limpos == [item["id"]]
 
 
-def _corredor(lista, item, categoria):
-    return lista.patch(f"/api/lista/itens/{item['id']}", json={"categoria": categoria}, auth=AUTH)
-
-
-def test_o_corredor_de_um_item_muda_e_sai(lista):
-    item = _adicionar(lista, "alface")
-    assert item["categoria"] is None
-    r = _corredor(lista, item, "Hortifrúti")
-    assert (r.status_code, r.json()["categoria"], r.json()["comprado"]) == (200, "Hortifrúti", False)
-    r = lista.patch(f"/api/lista/itens/{item['id']}", json={"comprado": True, "categoria": None}, auth=AUTH)
-    assert (r.json()["categoria"], r.json()["comprado"]) == (None, True)
-    assert lista.get("/api/lista/itens", auth=AUTH).json()["itens"][0]["categoria"] is None
-
-
-@pytest.mark.parametrize("corpo", [{"categoria": "Farmácia"}, {"categoria": 3}, {"comprado": True, "outro": 1},
-                                   {"comprado": True, "categoria": "Farmácia"}])
-def test_corredor_desconhecido_e_422_e_nada_muda(lista, corpo):
-    item = _adicionar(lista, "alface")
-    assert lista.patch(f"/api/lista/itens/{item['id']}", json=corpo, auth=AUTH).status_code == 422
-    assert _textos(lista) == [("alface", False)]
-    assert lista.get("/api/lista/itens", auth=AUTH).json()["itens"][0]["categoria"] is None
-
-
-def test_o_item_de_novo_volta_no_corredor_que_tinha_na_lista(lista):
-    _, diversos = _listas(lista)
-    item = _comprar(lista, "Açúcar")
-    _corredor(lista, item, "Mercearia")
-    lista.post("/api/lista/limpar-comprados", auth=AUTH)
-    assert _adicionar(lista, "acucar")["categoria"] == "Mercearia"   # from the history, without accents nor case
-    outro = lista.post("/api/lista/itens", json={"texto": "açúcar", "lista_id": diversos["id"]}, auth=AUTH).json()
-    assert outro["categoria"] is None   # another list has its own aisles
-    assert _adicionar(lista, "sal")["categoria"] is None
-
-
 def test_um_item_do_historico_nao_se_marca_nem_se_apaga(lista):
     """Another phone still shows the item the first one cleared: its tap is 404, the history stays."""
     item = _comprar(lista, "arroz")
     lista.post("/api/lista/limpar-comprados", auth=AUTH)
     assert lista.patch(f"/api/lista/itens/{item['id']}", json={"comprado": False}, auth=AUTH).status_code == 404
-    assert _corredor(lista, item, "Mercearia").status_code == 404
     assert lista.delete(f"/api/lista/itens/{item['id']}", auth=AUTH).status_code == 404
     assert lista.get("/api/lista/historico", auth=AUTH).json()["itens"][0]["comprado_em"] is not None
 
@@ -448,7 +413,7 @@ def test_a_migracao_poe_todo_item_no_mercado_sem_perder_nem_mudar_nada(linhas):
         listas = itens.listar_listas(conn)
         assert [li["nome"] for li in listas] == ["Mercado", "Diversos"]
         mercado = listas[0]
-        assert _itens_crus(conn) == [(*linha, mercado["id"], None, None) for linha in antes]
+        assert _itens_crus(conn) == [(*linha, mercado["id"], None) for linha in antes]
 
 
 def test_a_migracao_roda_uma_vez_so(banco):
@@ -468,27 +433,29 @@ def test_um_banco_com_listas_ganha_o_historico_uma_vez_sem_mudar_nada(banco):
         _banco_de_antes_das_listas(conn, [("i1", "pão", 0, "ana", HORA, None), ("i2", "sal", 1, "beto", HORA, HORA)])
         itens._migrar(conn)
         antes = _itens_crus(conn)
-        assert len(antes[0]) == 7   # no limpo_em nor categoria yet
+        assert len(antes[0]) == 7   # no limpo_em yet
         assert [i["texto"] for i in itens.listar(conn)] == ["pão", "sal"]
-        assert _itens_crus(conn) == [(*linha, None, None) for linha in antes]
+        assert _itens_crus(conn) == [(*linha, None) for linha in antes]
     with banco_do_app.aberto(banco) as conn:
         assert [i["texto"] for i in itens.listar(conn)] == ["pão", "sal"]
-        assert _itens_crus(conn) == [(*linha, None, None) for linha in antes]
+        assert _itens_crus(conn) == [(*linha, None) for linha in antes]
 
 
-def test_um_banco_com_historico_ganha_o_corredor_uma_vez_sem_mudar_nada(banco):
-    """The database of prod after df-ah1t0: lists, history, no aisle column yet."""
+def test_um_banco_com_corredor_o_perde_uma_vez_sem_mudar_mais_nada(banco):
+    """The database of prod after df-mjn1g: lists, history and the aisle column, taken out by df-chygb."""
     with banco_do_app.aberto(banco) as conn:
         _banco_de_antes_das_listas(conn, [("i1", "pão", 0, "ana", HORA, None), ("i2", "sal", 1, "beto", HORA, HORA)])
         itens._migrar(conn)
         conn.execute("ALTER TABLE lista_itens ADD COLUMN limpo_em TEXT")
-        conn.execute("UPDATE lista_itens SET limpo_em = ? WHERE id = 'i2'", (HORA,))
+        conn.execute("ALTER TABLE lista_itens ADD COLUMN categoria TEXT")
+        conn.execute("UPDATE lista_itens SET limpo_em = ?, categoria = 'Mercearia' WHERE id = 'i2'", (HORA,))
         conn.commit()
         antes = _itens_crus(conn)
-        assert len(antes[0]) == 8   # limpo_em, no categoria yet
-        assert [(i["texto"], i["categoria"]) for i in itens.listar(conn)] == [("pão", None)]
+        assert [i["texto"] for i in itens.listar(conn)] == ["pão"]
         assert [c["texto"] for c in itens.historico(conn)] == ["sal"]
-        assert _itens_crus(conn) == [(*linha, None) for linha in antes]
+        assert _itens_crus(conn) == [linha[:-1] for linha in antes]
+    with banco_do_app.aberto(banco) as conn:
+        assert _itens_crus(conn) == [linha[:-1] for linha in antes]
 
 
 def _carimbo(lista):
@@ -497,14 +464,13 @@ def _carimbo(lista):
 
 def test_o_carimbo_muda_com_cada_mudanca_e_so_com_ela(lista):
     """Each change to a list or an item gives a stamp other than the one before, also those that leave
-    no time behind (unmarking, an aisle, a list renamed); reading gives the same one. It is a digest of
+    no time behind (unmarking, a list renamed); reading gives the same one. It is a digest of
     what is there: unmarking brings back the stamp from before the mark, and the screen has nothing new."""
     mercado, _ = _listas(lista)
     item, sal = _adicionar(lista, "pão"), _adicionar(lista, "sal")
     mudancas = [
         lambda: lista.patch(f"/api/lista/itens/{item['id']}", json={"comprado": True}, auth=AUTH),
         lambda: lista.patch(f"/api/lista/itens/{item['id']}", json={"comprado": False}, auth=AUTH),
-        lambda: _corredor(lista, item, "Padaria"),
         lambda: lista.patch(f"/api/lista/listas/{mercado['id']}", json={"nome": "Feira"}, auth=AUTH),
         lambda: lista.post("/api/lista/itens", json={"texto": "café"}, auth=AUTH),
         lambda: lista.patch(f"/api/lista/itens/{item['id']}", json={"comprado": True}, auth=AUTH),
@@ -523,23 +489,14 @@ def test_o_carimbo_muda_com_cada_mudanca_e_so_com_ela(lista):
     assert vistos[2] == vistos[0]
 
 
-def test_os_corredores_da_tela_sao_os_do_servidor():
-    """The screen has its own copy (src/lista/api.ts::CORREDORES): an aisle only on one side would be
-    accepted and shown as "Sem corredor"."""
-    fonte = (Path(__file__).parents[2] / "ninho/telas/src/lista/api.ts").read_text(encoding="utf-8")
-    bloco = re.search(r"export const CORREDORES[^=]*= \[(.*?)\]", fonte, re.DOTALL)
-    assert bloco
-    assert tuple(re.findall(r"'([^']+)'", bloco.group(1))) == itens.CORREDORES
-
-
-@pytest.mark.parametrize("checagem", ["_com_listas", "_colunas_que_faltam"])
+@pytest.mark.parametrize("checagem", ["_com_listas", "_alteracoes"])
 def test_duas_primeiras_vezes_ao_mesmo_tempo_migram_uma_vez(banco, monkeypatch, checagem):
     """Both connections find the database not migrated (to the lists; or, already with the lists, to
     the history) before either migrates: the check inside the write transaction lets the second one
     through without migrating again."""
     with banco_do_app.aberto(banco) as conn:
         _banco_de_antes_das_listas(conn, [("i1", "pão", 0, "ana", HORA, None)])
-        if checagem == "_colunas_que_faltam":
+        if checagem == "_alteracoes":
             itens._migrar(conn)
     juntas = threading.Barrier(2, timeout=5)
     checar, primeira = getattr(itens, checagem), threading.local()
@@ -571,7 +528,7 @@ def test_duas_primeiras_vezes_ao_mesmo_tempo_migram_uma_vez(banco, monkeypatch, 
     with banco_do_app.aberto(banco) as conn:   # read apart from the rules, whose check is held above
         assert conn.execute("SELECT COUNT(*) FROM lista_listas").fetchone() == (2,)
         colunas = [coluna[1] for coluna in conn.execute("PRAGMA table_info(lista_itens)")]
-        assert (colunas.count("limpo_em"), colunas.count("categoria")) == (1, 1)
+        assert (colunas.count("limpo_em"), colunas.count("categoria")) == (1, 0)
 
 
 def test_a_migracao_que_falha_no_meio_deixa_o_banco_como_estava(banco, monkeypatch):

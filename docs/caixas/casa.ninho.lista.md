@@ -28,10 +28,6 @@ and any the house makes. It follows the module contract (`docs/architecture-v2/s
   (`ninho/lista/itens.py::LIMITE`, `::_texto`); a bad one is 422 (`ninho/lista/rotas.py::adicionar`).
 - `adicionado_por` is the name of the person logged in, taken from the session, never from the body
   (`ninho/lista/rotas.py::adicionar`).
-- An item may be in an aisle (`categoria`), one of the fixed `ninho/lista/itens.py::CORREDORES`, or in
-  none (null); another is 422, checked before the mark of the same request (`::categorizar`,
-  `ninho/lista/rotas.py::mudar_item`, df-mjn1g). A new item takes the aisle the same item (`ninho/lista/itens.py::chave`)
-  last had on its list, on it or in its history (`ninho/lista/itens.py::_categoria_de`).
 - Marking bought keeps the time; unmarking clears it. An item in the history is not marked nor
   deleted: 404, as an unknown one (`ninho/lista/itens.py::marcar`, `::apagar`).
 - Order: items to buy, newest first; then bought ones, most recently bought first; the history is not
@@ -48,14 +44,15 @@ and any the house makes. It follows the module contract (`docs/architecture-v2/s
   (`ninho/lista/itens.py::limpar_comprados`, df-ah1t0). Those ids come back, bought, with
   `::desfazer_limpeza`.
 - `/carimbo` is a short digest of every list and item, history included (`::carimbo`, df-7xeyb): any
-  change gives another one, even one that leaves no time behind (unmarking, an aisle, a rename), and
+  change gives another one, even one that leaves no time behind (unmarking, a rename), and
   undoing a change brings the old one back. The screen asks for it every ~10 s and re-reads only when
   it changed.
 - The history has each item once per list, its texts compared without accents nor case
   (`ninho/lista/itens.py::chave`: "Açúcar" is "acucar"), with the spelling and time of its last purchase
   and how many times it was bought (`vezes`), most recent first (`ninho/lista/itens.py::historico`,
   df-w96xp). "Comprar de novo" and a tap on a frequent item are a plain new item.
-- A database from before the history gets the column `limpo_em` on first use, once (`ninho/lista/itens.py::_tabelas`).
+- A database from before the history gets the column `limpo_em` on first use, once; one with the aisle column
+  `categoria` of df-mjn1g, taken out by df-chygb, loses it the same way (`ninho/lista/itens.py::_alteracoes`).
 - Its tables: [ninho.db](casa.bancoNinho.md); an unknown id is 404: `docs/commands.md`, "The shopping lists".
 
 ## How to run and test
