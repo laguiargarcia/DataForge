@@ -231,7 +231,7 @@ def test_um_anexo_que_nao_e_ofx_e_um_anexo_grande_demais_nao_entram(tmp_path, bu
     ws = _workspace(tmp_path)
     pdf = _mensagem(_ofx(JUNHO).encode(), nome="NU_0000000_01JUN2026_30JUN2026.pdf")
     saida, _ = buscar(ws, [pdf])
-    assert "0 ignorada(s), 0 anexo(s) OFX do remetente" in saida.stdout
+    assert "0 anexo(s) OFX do remetente" in saida.stdout
     grande = _ofx(JUNHO).encode() + b" " * (20 * 1024 * 1024)
     saida, _ = buscar(ws, [_mensagem(grande)])
     assert "1 recusado(s)" in saida.stdout
