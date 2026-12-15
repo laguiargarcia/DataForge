@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Explicacao, LinhaConferencia, LinhaSuspeito } from './api'
-import { montarConferencia, rotuloInstante } from './conferenciaLogica'
+import { montarConferencia, rotuloInstante, temDiferenca } from './conferenciaLogica'
 
 // A API serializa os instantes (Datetime UTC) como ISO com '+00:00' e os dias como YYYY-MM-DD.
 const H = (dia: string, hora = '12:00:00') => `${dia}T${hora}+00:00`
@@ -158,15 +158,44 @@ describe('montarConferencia: marcas da pessoa', () => {
 })
 
 describe('montarConferencia: diferença acumulada atual', () => {
-  test('uma por conta: a do intervalo mais novo, com o estado dele', () => {
+  test('uma por conta: a soma dos intervalos, com o instante e o estado do mais novo', () => {
     const embaralhadas = [...linhas].reverse()
     const r = montarConferencia(embaralhadas, [])
-    expect(r.contas.map(c => [c.conta, c.diferenca, c.ate, c.rotuloEstado])).toEqual([
-      ['conta-a', -89.95, '12/09/2026 09:00', 'Em aberto'],
-      ['conta-b', 2.5, '05/09/2026 09:00', 'Fecha'],
+    expect(r.contas.map(c => [c.conta, c.diferenca, c.naoFecha, c.ate, c.rotuloEstado])).toEqual([
+      ['conta-a', -89.95, true, '12/09/2026 09:00', 'Em aberto'],
+      ['conta-b', 2.5, true, '05/09/2026 09:00', 'Fecha'],
     ])
     expect(nbsp(r.contas[0].valor)).toBe('-R$ 89,95')
     expect(nbsp(r.contas[1].valor)).toBe('+R$ 2,50')
+  })
+  test('os explicados não somam, a diferenca_acumulada da tabela não conta, e dentro da tolerância fecha', () => {
+    const r = montarConferencia([
+      intervalo({ de: H('2026-09-01'), ate: H('2026-09-02'), diferenca: 0.4, diferenca_acumulada: 0.4 }),
+      intervalo({ de: H('2026-09-02'), ate: H('2026-09-04'), diferenca: -120, diferenca_acumulada: -119.6,
+                  estado: 'explicado', explicacao: 'tarifa' }),
+      intervalo({ de: H('2026-09-04'), ate: H('2026-09-06'), diferenca: 0.6, diferenca_acumulada: -119 }),
+      intervalo({ account_uuid: 'conta-b', ate: H('2026-09-03'), diferenca: -0.3, diferenca_acumulada: 999 }),
+    ], [])
+    expect(r.contas.map(c => [c.conta, c.diferenca, c.naoFecha])).toEqual([['conta-a', 1, false], ['conta-b', -0.3, false]])
+    expect(nbsp(r.contas[0].valor)).toBe('+R$ 1,00')
+  })
+  test('a soma vai ao centavo, sem resto de ponto flutuante nem -0', () => {
+    const r = montarConferencia([
+      intervalo({ ate: H('2026-09-02'), diferenca: 0.1 }),
+      intervalo({ ate: H('2026-09-04'), diferenca: 0.2 }),
+      intervalo({ account_uuid: 'conta-b', ate: H('2026-09-03'), diferenca: -0.001 }),
+    ], [])
+    expect(r.contas.map(c => c.diferenca)).toEqual([0.3, 0])
+    expect(Object.is(r.contas[1].diferenca, 0)).toBe(true)
+  })
+  test('temDiferenca: alguma conta passa da tolerância (R$ 1,00), sem contar os explicados', () => {
+    expect(temDiferenca(null)).toBe(false)
+    expect(temDiferenca([])).toBe(false)
+    expect(temDiferenca(linhas)).toBe(true)
+    expect(temDiferenca([intervalo({ ate: H('2026-09-02'), diferenca: -1 })])).toBe(false)
+    expect(temDiferenca([intervalo({ ate: H('2026-09-02'), diferenca: -1.01 })])).toBe(true)
+    expect(temDiferenca([intervalo({ ate: H('2026-09-02'), diferenca: -50, estado: 'explicado' })])).toBe(false)
+    expect(temDiferenca([intervalo({ ate: H('2026-09-02'), diferenca: null })])).toBe(false)
   })
   test('sem intervalos: nenhuma conta, nenhum aviso', () => {
     expect(montarConferencia([], [])).toEqual({ avisos: [], contas: [], intervalos: [], semIntervalo: [] })

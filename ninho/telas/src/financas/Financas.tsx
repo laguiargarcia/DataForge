@@ -1,9 +1,10 @@
 import { type CSSProperties, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { lerMeses, type DeQuem } from './api'
+import { lerConferencia, lerMeses, type DeQuem, type LinhaConferencia } from './api'
 import { Avisos } from './Avisos'
 import { useParaRevisar } from './paraRevisar'
 import { Categorias } from './Categorias'
 import { Conferencia } from './Conferencia'
+import { temDiferenca } from './conferenciaLogica'
 import { avisoSoLeitura, extratosSoLeitura, VistaDaCasca } from './deQuem'
 import { Extratos } from './Extratos'
 import { Historico } from './Historico'
@@ -86,6 +87,18 @@ export function Financas() {
   useVoltar(dosAjustes, voltarAosAjustes)
   const naFila = fila && parte === 'transacoes'
   useVoltar(naFila, () => setFila(false))   // o Voltar da fila, como o do celular
+  // A bolinha da Conferência nos Ajustes (df-fjyxz): a conferência de quem entrou (não a do De quem), lida ao montar,
+  // ao sair da Conferência e quando um aplicar termina. Com a Conferência aberta, é ela que diz, a cada leitura dela:
+  // a mesma rota não é lida duas vezes. Uma leitura que falha não acende nada: a bolinha é um extra.
+  const alertar = ajustes?.alertar
+  const naConferencia = parte === 'conferencia'
+  useEffect(() => {
+    if (!alertar || naConferencia) return undefined
+    let atual = true
+    lerConferencia(null).then(d => { if (atual) alertar('conferencia', temDiferenca(d.intervalos)) }, () => undefined)
+    return () => { atual = false }
+  }, [alertar, aplicados, naConferencia])
+  const aoLerConferencia = useCallback((linhas: LinhaConferencia[] | null) => alertar?.('conferencia', temDiferenca(linhas)), [alertar])
   const titulo = naFila ? 'Para revisar' : PARTES.find(p => p.id === parte)?.rotulo ?? ''
 
   useEffect(() => {
@@ -196,7 +209,8 @@ export function Financas() {
           {parte === 'resumo' && <Resumo mes={mes} pessoa={deQuem} aplicados={aplicados} />}
           {parte === 'investimentos' && <Investimentos pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}
           {parte === 'categorias' && <Categorias pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}
-          {parte === 'conferencia' && <Conferencia pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}
+          {parte === 'conferencia' && <Conferencia pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar}
+            aoLer={deQuem === null ? aoLerConferencia : undefined} />}
           {parte === 'extratos' && (soLeitura
             ? <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">{extratosSoLeitura(deQuem)}</p>
             : <Extratos aoTerminar={aoAplicar} />)}
