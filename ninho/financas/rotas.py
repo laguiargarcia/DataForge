@@ -416,6 +416,19 @@ def para_revisar(dono: DeQuem, workspace: Workspace) -> dict:
     return {"para_revisar": len(publicados - revisoes.lidos(workspace, dono))}
 
 
+@rotas.get(_REVISOES + "/transacoes")
+def fila_para_revisar(dono: DeQuem, workspace: Workspace) -> dict:
+    """The person's published transactions with no "revisado" mark, over all months, newest first: the ones
+    ``para_revisar`` counts, each as ``/transacoes`` gives it. The rows nobody owns have no queue."""
+    if dono is None:
+        return {"transacoes": []}
+    try:
+        linhas = leitura.transacoes_fora_de(workspace, dono, revisoes.lidos(workspace, dono))
+    except leitura.TabelaAusente as erro:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
+    return {"transacoes": [{**linha, "revisado": False} for linha in linhas]}
+
+
 @rotas.put(_REVISOES, status_code=status.HTTP_204_NO_CONTENT)
 def revisar(corpo: Lancamentos, pessoa: Propria, financistas: Financistas, workspace: Workspace) -> None:
     """Mark transactions of the person logged in as reviewed (not an edit: no new version, nothing to apply);
@@ -525,11 +538,13 @@ async def enviar_extrato(request: Request, nome: Annotated[str, Query()],  # noq
                          conn: Conexao,
                          pasta: Annotated[Path, Depends(_pasta_extratos)],
                          workspace: Workspace) -> dict:
-    """Keep the PDF of a bank statement (the raw body, ``Content-Type: application/pdf``, its file name in
-    ``nome``) as sent by the person, and ask the engine for the ``extrato`` job. The PDF stays even
+    """Keep a bank statement (the raw body, a PDF with ``Content-Type: application/pdf`` or, when the name
+    ends in .ofx, an OFX with ``application/x-ofx``; its file name in ``nome``) as sent by the person, and ask
+    the engine for the ``extrato`` job. The file stays even
     when the job cannot be asked: ``execucao`` is then null and ``aviso`` says why (502 when the engine fails)."""
-    if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/pdf":
-        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "o corpo deve ser o PDF (Content-Type: application/pdf)")
+    tipo = extratos.TIPOS.get(Path(nome).suffix.lower(), extratos.TIPOS[".pdf"])
+    if request.headers.get("content-type", "").split(";")[0].strip().lower() != tipo:
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, f"o corpo deve ser o arquivo (Content-Type: {tipo})")
     try:
         dados = await extratos.ler_corpo(request.stream(), request.headers.get("content-length", ""))
         guardado = await run_in_threadpool(extratos.guardar, conn, pasta, workspace, pessoa, nome, dados)
@@ -540,7 +555,7 @@ async def enviar_extrato(request: Request, nome: Annotated[str, Query()],  # noq
     except HTTPException as erro:
         if erro.status_code == status.HTTP_409_CONFLICT:
             return {**guardado, "execucao": None, "aviso": erro.detail}
-        raise HTTPException(erro.status_code, f"o PDF foi guardado como {guardado['arquivo']}, mas o job extrato "
+        raise HTTPException(erro.status_code, f"o arquivo foi guardado como {guardado['arquivo']}, mas o job extrato "
                                               f"não foi pedido: {erro.detail}") from erro
 
 
@@ -579,9 +594,9 @@ _HOLDINGS_AUSENTES = HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela
 @rotas.get("/investimentos")
 def listar_investimentos(dono: DeQuem, financistas: Financistas,
                          workspace: Workspace) -> dict:
-    """Every holding of the person the pipeline published (``holding_uuid``, ``nome``, ``instituicao``, ``subtipo``,
-    ``vencimento``, ``valor``, ``conta_no_investido``) with ``apelido``, the alias the person saved
-    (applied or not) or null, and ``investido``, the sum of the ones that count."""
+    """Every active holding of the person the pipeline published (``holding_uuid``, ``nome``, ``instituicao``,
+    ``subtipo``, ``vencimento``, ``valor``) with ``apelido``, the alias the person saved (applied or not) or
+    null, and ``investido``, their sum."""
     try:
         return investimentos.listar(workspace, dono, financistas)
     except leitura.TabelaAusente as erro:

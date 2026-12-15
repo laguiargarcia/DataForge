@@ -31,7 +31,7 @@ a path that starts with `scripts/` or `jobs/` is under `ninho/financas/pipeline/
   `transactions_saidas`. Gone from the latest fetch alone removes nothing (R1 of df-5exw).
 - The person's decisions (`::decisions`, df-5exw.10) are read from the app database (`banco_app`), read only,
   every person's, by `transacao_id`; a "não é real" that stopped holding marks the row `conflito_decisao`.
-- `transform_extrato` reads every PDF of the `extratos` folder with the statement reader of
+- `transform_extrato` reads every PDF and every `.ofx` (df-maqba.2) of the `extratos` folder with the statement reader of
   [conferencias](casa.pipeline.conferencias.md) and matches each to one BANK account of `cleansed.accounts`
   (a re-created account has one row, under its current id). A bad PDF is left out with a suspicious finding
   (`raw.extratos`, keyed by its position, never its name) and the good ones are written; one the previous run

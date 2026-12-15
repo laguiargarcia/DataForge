@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { corrigir, desfazer, type Categoria, type Correcao, type Transacao } from './api'
 import { brl, tipoConta } from './formato'
-import { useSegurar } from './segurar'
+import { useSegurar } from '../segurar'
 
 type Props = Readonly<{
   transacao: Transacao

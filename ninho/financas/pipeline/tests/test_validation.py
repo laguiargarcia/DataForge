@@ -606,7 +606,7 @@ RULE_CASES = [
     ("LANCAMENTOS_SUSPEITOS_RULES", "account_uuid is null", _frame, SUSP, _set(SUSP, account_uuid=["u1", None])),
     ("LANCAMENTOS_SUSPEITOS_RULES", "more than one row per transaction and reason", _frame, SUSP,
      _set(SUSP, motivo=["sumiu_da_coleta", "sumiu_da_coleta"])),
-    ("EXTRATOS_RUINS_RULES", "a statement PDF was left out (unreadable, or its account is not exactly one BANK "
+    ("EXTRATOS_RUINS_RULES", "a statement file was left out (unreadable, or its account is not exactly one BANK "
      "account)", _ruins, RUINS, dict(arquivo=["arquivo 2 de 2"], motivo=["não deu para ler"])),
     ("CLEANSED_EXTRATO_RULES", "expected columns are present", _frame, CLEANSED_EXTRATO,
      _set(CLEANSED_EXTRATO, saldo_do_dia=...)),

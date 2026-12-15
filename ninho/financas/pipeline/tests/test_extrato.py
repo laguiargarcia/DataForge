@@ -14,19 +14,21 @@ import subprocess
 import sys
 import types
 import zlib
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import NamedTuple
 
 import polars as pl
 import pypdf
 import pytest
 import yaml
+from hypothesis import given
+from hypothesis import strategies as st
 
 from dataforge.tasks.python_handler import OUTPUT_ENCODING
 from tests import _delta_util
 
 from ninho.financas.conferencias.extrato import (CABECALHO_COLUNAS, COLUNAS, COLUNAS_SALDOS, LANCAMENTOS, SALDOS, LayoutDesconhecido,
-                                                 contas_do_extrato, juntar, ler, periodo)
+                                                 contas_do_extrato, juntar, ler, ler_ofx, periodo)
 
 BANK = "p-bank-1"
 
@@ -763,3 +765,146 @@ def test_saldos_diferentes_no_mesmo_dia_nao_param_a_task_e_o_dia_sai_marcado(tmp
     assert dias.filter(pl.col("divergente"))["dia"].to_list() == [_d("2026-06-04")]
     assert _tabela(ws, "extrato").height == 6
     assert _achados(ws, "cleansed.extrato_saldos") == []
+
+
+# --- o extrato em OFX (df-maqba.2) ------------------------------------------------------------------
+
+def _ofx(lancamentos, saldo=("2026-06-30", "69.50"), conta="1234567-8", agencia="1", gerado="20260701120000[0:GMT]"):
+    """Um extrato em OFX na forma que o banco manda (df-maqba.1): (dia ISO, valor em texto, descrição) por lançamento."""
+    def instante(dia):
+        return dia.replace("-", "") + "000000[-3:BRT]"
+    corpo = "".join(f"<STMTTRN>\n<TRNTYPE>{'DEBIT' if valor.startswith('-') else 'CREDIT'}</TRNTYPE>\n"
+                    f"<DTPOSTED>{instante(dia)}</DTPOSTED>\n<TRNAMT>{valor}</TRNAMT>\n"
+                    f"<FITID>00000000-0000-0000-0000-{n:012d}</FITID>\n<MEMO>{memo}</MEMO>\n</STMTTRN>\n"
+                    for n, (dia, valor, memo) in enumerate(lancamentos))
+    return ("OFXHEADER:100\nDATA:OFXSGML\nVERSION:102\nENCODING:UTF-8\n<OFX>\n<SIGNONMSGSRSV1><SONRS>"
+            f"<DTSERVER>{gerado}</DTSERVER></SONRS></SIGNONMSGSRSV1>\n<BANKMSGSRSV1><STMTTRNRS><STMTRS>\n"
+            f"<BANKACCTFROM><BANKID>0901</BANKID><BRANCHID>{agencia}</BRANCHID><ACCTID>{conta}</ACCTID>"
+            f"<ACCTTYPE>CHECKING</ACCTTYPE></BANKACCTFROM>\n<BANKTRANLIST>\n{corpo}</BANKTRANLIST>\n"
+            f"<LEDGERBAL>\n<BALAMT>{saldo[1]}</BALAMT>\n<DTASOF>{instante(saldo[0])}</DTASOF>\n</LEDGERBAL>\n"
+            "<BALLIST><BAL><NAME>RENDIMENTO</NAME><VALUE>0.10</VALUE></BAL></BALLIST>\n"
+            "</STMTRS></STMTTRNRS></BANKMSGSRSV1>\n</OFX>\n")
+
+
+JUNHO = [("2026-06-05", "100.00", "PIX RECEBIDO FULANA FICTICIA"), ("2026-06-06", "-30.50", "COMPRA LOJA FICTICIA &amp; CIA"),
+         ("2026-06-06", "-0.01", "TARIFA")]
+JULHO = [("2026-07-02", "-9.50", "COMPRA PADARIA FICTICIA")]
+A_MAIS = "<DTPOSTED>20260607000000[-3:BRT]</DTPOSTED>\n<TRNAMT>-1.00</TRNAMT>\n<MEMO>A MAIS</MEMO>\n"   # o miolo de um lançamento
+
+
+def test_ofx_da_agencia_conta_emissao_lancamentos_na_ordem_do_dia_e_o_saldo_do_ultimo_dia():
+    lido = ler_ofx(_ofx(JUNHO))
+    assert (lido.agencia, lido.conta, lido.emitido_em, lido.ignoradas) == ("1", "12345678", datetime(2026, 7, 1, 12), 0)
+    assert lido.lancamentos.schema == pl.Schema(LANCAMENTOS)
+    assert lido.lancamentos.rows() == [(_d("2026-06-05"), 1, "PIX RECEBIDO FULANA FICTICIA", 100.0),
+                                       (_d("2026-06-06"), 1, "COMPRA LOJA FICTICIA & CIA", -30.5),
+                                       (_d("2026-06-06"), 2, "TARIFA", -0.01)]
+    assert lido.saldos.schema == pl.Schema(SALDOS)
+    assert lido.saldos.rows() == [(_d("2026-06-30"), 69.5)]
+    assert periodo(lido) == (_d("2026-06-05"), _d("2026-06-30"))
+
+
+def test_ofx_sem_lancamento_tem_so_o_saldo():
+    lido = ler_ofx(_ofx([]))
+    assert (lido.lancamentos.height, lido.saldos.height) == (0, 1)
+
+
+@pytest.mark.parametrize("texto", [
+    "",
+    _ofx(JUNHO).replace("</OFX>", ""),                                         # cortado
+    _ofx(JUNHO).replace("<BANKACCTFROM>", "<BANKACCTFROM><ACCTID>9-9</ACCTID>"),   # duas contas
+    _ofx(JUNHO).replace("<LEDGERBAL>", "<X>").replace("</LEDGERBAL>", "</X>"),   # sem o saldo final
+    _ofx([("2026-06-05", "100,00", "VIRGULA")]),
+    _ofx([("2026-06-05", "1e3", "EXPOENTE")]),
+    _ofx(JUNHO).replace("<MEMO>TARIFA</MEMO>", ""),                              # lançamento sem descrição
+    _ofx(JUNHO, saldo=("2026-06-30", "nan")),
+    _ofx([("2026-06-05", "9" * 400 + ".00", "INFINITO")]),
+    _ofx(JUNHO).replace("</BANKTRANLIST>", "<STMTTRN>\n" + A_MAIS + "</BANKTRANLIST>"),                # não fecha
+    _ofx(JUNHO).replace("</BANKTRANLIST>", A_MAIS + "</STMTTRN>\n</BANKTRANLIST>"),                    # não abre
+    _ofx(JUNHO).replace("</BANKTRANLIST>", "</BANKTRANLIST>\n<STMTTRN>\n" + A_MAIS + "</STMTTRN>"),    # fora da lista
+    _ofx(JUNHO).replace("</LEDGERBAL>", "</LEDGERBAL><LEDGERBAL><BALAMT>1.00</BALAMT></LEDGERBAL>"),
+    _ofx(JUNHO).replace("<BANKTRANLIST>", "<BANKTRANLIST></BANKTRANLIST><BANKTRANLIST>"),
+    _ofx(JUNHO).replace("20260605000000", "FULANA DE TAL 1"),
+], ids=["vazio", "cortado", "duas-contas", "sem-saldo", "valor-com-virgula", "valor-com-expoente", "sem-memo",
+        "saldo-nan", "valor-infinito", "lancamento-sem-fechar", "lancamento-sem-abrir", "lancamento-fora-da-lista",
+        "dois-saldos", "duas-listas", "data-com-texto"])
+def test_ofx_fora_da_forma_para_em_vez_de_gravar_errado(texto):
+    with pytest.raises(LayoutDesconhecido):
+        ler_ofx(texto)
+
+
+def test_ofx_com_data_impossivel_para_e_diz_qual_e_a_que_nao_e_data_nao_vai_para_a_mensagem():
+    impossivel, com_texto = _ofx([("2026-02-31", "1.00", "X")]), _ofx(JUNHO).replace("20260605000000", "FULANA DE TAL 1")
+    with pytest.raises(LayoutDesconhecido, match="data impossível 20260231000000"):
+        ler_ofx(impossivel)
+    with pytest.raises(LayoutDesconhecido) as erro:
+        ler_ofx(com_texto)
+    assert "FULANA" not in str(erro.value)
+
+
+def test_ofx_so_troca_as_entidades_com_ponto_e_virgula_e_um_e_comercial_cru_fica():
+    lido = ler_ofx(_ofx([("2026-06-05", "1.00", "LOJA &REGIONAL &amp; A&lt;B")]))
+    assert lido.lancamentos["descricao"].to_list() == ["LOJA &REGIONAL & A<B"]
+
+
+def test_ofx_com_milhares_de_lancamentos_abertos_sem_fechar_para_logo():
+    texto = _ofx(JUNHO).replace("</BANKTRANLIST>", "<STMTTRN>x" * 20000 + "</BANKTRANLIST>")
+    with pytest.raises(LayoutDesconhecido):
+        ler_ofx(texto)
+
+
+@given(st.lists(st.tuples(st.integers(0, 29), st.integers(-10**9, 10**9),
+                          st.text(st.characters(codec="utf-8", exclude_characters="<&", exclude_categories=["Cc", "Cs", "Z"]),
+                                  min_size=1)), max_size=8))
+def test_propriedade_o_que_o_ofx_traz_e_o_que_a_leitura_devolve(lancamentos):
+    # Dias em ordem como o banco manda; centavos inteiros viram o texto 0.00 e voltam sem perder um centavo.
+    linhas = [(date(2026, 6, 1) + timedelta(days=dia), centavos, memo) for dia, centavos, memo in sorted(lancamentos)]
+    texto = _ofx([(dia.isoformat(), f"{'-' if c < 0 else ''}{abs(c) // 100}.{abs(c) % 100:02d}", memo)
+                  for dia, c, memo in linhas])
+    lido = ler_ofx(texto).lancamentos
+    assert lido.select("dia", "descricao").rows() == [(dia, memo) for dia, _, memo in linhas]
+    assert [round(v * 100) for v in lido["valor"]] == [c for _, c, _ in linhas]
+    assert lido["ordem"].to_list() == [sum(1 for d, _, _ in linhas[:i + 1] if d == linhas[i][0]) for i in range(len(linhas))]
+
+
+def test_dois_ofx_seguidos_fecham_a_conta_entre_os_saldos_finais():
+    junho, julho = ler_ofx(_ofx(JUNHO)), ler_ofx(_ofx(JULHO, saldo=("2026-07-31", "60.00"), gerado="20260801093000[0:GMT]"))
+    lidos = [("jun.ofx", junho), ("jul.ofx", julho)]
+    extrato, dias = juntar(pl.concat([lido.lancamentos.with_columns(**_origem(lido, nome)) for nome, lido in lidos]),
+                           pl.concat([lido.saldos.with_columns(**_origem(lido, nome)) for nome, lido in lidos]))
+    assert extrato.height == 4
+    assert dias.select("dia", "saldo_anterior", "soma_lancamentos", "diferenca", "fecha").rows() == [
+        (_d("2026-06-30"), None, 69.49, None, None), (_d("2026-07-31"), 69.5, -9.5, 0.0, True)]
+
+
+def _por_ofx(ws, nome="n.ofx", **opcoes):
+    (ws / "data" / "extratos" / nome).write_text(_ofx(JUNHO, **opcoes), encoding="utf-8")
+
+
+def test_task_le_o_ofx_ao_lado_do_pdf_e_sem_pypdf_quando_so_ha_ofx(tmp_path, rodar):
+    # A conta do OFX (agência 1) casa com a mesma conta BANK do PDF (agência 0001): zeros à esquerda não contam.
+    ws = _workspace(tmp_path, {"a.pdf": A})
+    _por_ofx(ws, "b.OFX")
+    result = rodar(ws)
+    assert result.returncode == 0, result.stderr
+    assert _tabela(ws, "extrato_arquivos").select("arquivo", "account_id", "n_lancamentos", "n_saldos").rows() == [
+        ("a.pdf", BANK, 4, 3), ("b.OFX", BANK, 3, 1)]
+    assert "extrato: 2 arquivo(s) lido(s)" in result.stdout
+    (ws / "data" / "extratos" / "a.pdf").unlink()
+    result = rodar(ws, None)
+    assert result.returncode == 0, result.stderr
+    assert "AVISO" not in result.stdout
+    assert _tabela(ws, "extrato_arquivos")["arquivo"].to_list() == ["b.OFX"]
+
+
+def test_task_deixa_de_fora_o_ofx_ruim_e_o_de_conta_que_nao_casa_sem_dizer_o_nome(tmp_path, rodar):
+    ws = _workspace(tmp_path, {})
+    _por_ofx(ws, "bom.ofx")
+    _por_ofx(ws, "zz-conta.ofx", conta="7654321-0")
+    (ws / "data" / "extratos" / "zz-sem-fim.ofx").write_text(_ofx(JUNHO).replace("</OFX>", ""), encoding="utf-8")
+    (ws / "data" / "extratos" / "zz-cp1252.ofx").write_bytes(_ofx(JUNHO).replace("TARIFA", "TARIFÃ").encode("cp1252"))
+    result = rodar(ws)
+    assert result.returncode == 0, result.stderr
+    assert _tabela(ws, "extrato_arquivos")["arquivo"].to_list() == ["bom.ofx"]
+    assert "3 arquivo(s) ruim(ns) ficaram de fora" in result.stdout
+    assert "zz-" not in result.stdout
