@@ -1779,6 +1779,10 @@ test('na Conferência, cada tabela ausente tem a sua mensagem, e a do finance_de
 test('na Conferência, a diferença acumulada sem os explicados fica vermelha e acende a bolinha da engrenagem e do item', async ({ page }) => {
   let intervalos = [intervaloE2e(), intervaloE2e({ ate: '2026-09-06T12:00:00+00:00', diferenca: -80, estado: 'explicado', explicacao: 'tarifa' })]
   await page.route('**/api/financas/conferencia', r => r.fulfill({ json: { intervalos, suspeitos: [], explicacoes: [] } }))
+  // Uma edição pendente, para o Aplicar do fim.
+  await page.route('**/api/financas/edicoes', r => r.fulfill({ json: edicoesE2e(true) }))
+  await page.route('**/api/financas/aplicar', r => r.fulfill({ status: 202, json: { run_id: '0b1f3a52-5f0e-4b2a-9d63-1f2f8f6a7c11', state: 'running' } }))
+  await page.route(/\/api\/financas\/aplicar\/[^/]+$/, r => r.fulfill({ json: { run_id: '0b1f3a52-5f0e-4b2a-9d63-1f2f8f6a7c11', state: 'success', finished_at: '2026-09-08T16:00:00+00:00' } }))
   await page.goto('')
   const engrenagem = page.getByRole('button', { name: 'Ajustes', exact: true })
   await expect(engrenagem).toHaveAccessibleDescription('Há o que conferir nos Ajustes.')
@@ -1794,14 +1798,18 @@ test('na Conferência, a diferença acumulada sem os explicados fica vermelha e 
   await expect(page.getByRole('button', { name: 'Voltar para os ajustes' })).toBeVisible()
   await expect(engrenagem).toHaveCount(0)
 
-  intervalos = [intervaloE2e({ estado: 'explicado', explicacao: 'tarifa' })]
-  await page.goto('?parte=conferencia')
-  await expect(resumo.getByText(/^R\$\s0,00$/)).toHaveCSS('color', 'rgb(61, 90, 143)')
-  await page.goto('')
+  // Um Aplicar que explica a divergência apaga a bolinha na hora, sem recarregar.
+  await page.getByRole('button', { name: 'Voltar para os ajustes' }).click()
+  await page.getByRole('button', { name: 'Voltar', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
+  await expect(engrenagem).toHaveAccessibleDescription('Há o que conferir nos Ajustes.')
+  intervalos = [intervaloE2e({ estado: 'explicado', explicacao: 'tarifa' })]
+  await page.getByRole('button', { name: 'Aplicar', exact: true }).click()
   await expect(engrenagem).toHaveAccessibleDescription('')
   await engrenagem.click()
   await expect(financas.getByRole('button', { name: 'Conferência', exact: true })).toHaveAccessibleDescription('')
+  await financas.getByRole('button', { name: 'Conferência', exact: true }).click()
+  await expect(resumo.getByText(/^R\$\s0,00$/)).toHaveCSS('color', 'rgb(61, 90, 143)')
 })
 
 // Um extrato falso no layout que o leitor do pipeline conhece (ninho/financas/conferencias/extrato.py), em PDF feito aqui:

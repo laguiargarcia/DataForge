@@ -57,7 +57,7 @@ hues, with its contrast measured against the cream:
 | Secondary (secundário) | `#5b6275` | 5.4 : 1 | dates, labels, empty states |
 | Dark blue (acento) | `#3d5a8f` | 6.0 : 1 | the screen titles and text links: the brand blue, darkened |
 | Dark green (entrada) | `#2f6b3a` | 5.6 : 1 | positive amounts and the tick of a bought item: the brand green, darkened |
-| Error (alerta) | `#a33b2c` | 5.8 : 1 | error text, on cream or on its own light fill `#f8e0d8` (5.2 : 1) |
+| Error (alerta) | `#a33b2c` | 5.8 : 1 | error text, on cream or on its own light fill `#f8e0d8` (5.2 : 1); an amount that does not close (the Conferência's accumulated difference); and the small dot that says something needs attention (`ninho/telas/src/Canto.tsx::Bolinha`: 8 px, with a cream ring on the gear, plus a text description for screen readers; df-fjyxz) |
 | Card (cartão) | `#fffbf2` | | the light surface of lists and cards, on cream |
 | Field (faixa) | `#f4ecda` | | the fill of a select inside a row (`src/financas/Linha.tsx:101`): the cream, a touch darker |
 | Line (linha) | `#ece2cc` | | the dividers between rows and the border of fields and of the bottom bar |
