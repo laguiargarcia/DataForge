@@ -23,7 +23,12 @@ worktree like any other; how to run the tests and commit with `GETFINANCE_DATA`:
 CLIENT_ID=<pluggy client id>
 CLIENT_SECRET=<pluggy client secret>
 ITEM_IDS=<comma-separated pluggy item IDs>
+EXTRATO_IMAP_USUARIO=<optional: the Gmail address the bank sends the statement to>
+EXTRATO_IMAP_SENHA=<optional: a Google app password of that mailbox>
 ```
+
+Without the two `EXTRATO_IMAP_` values the task `fetch_extratos` looks at no mailbox
+(DataForge's `docs/caixas/email.md`).
 
 Investment holdings need no config: every holding Pluggy lists enters the position under an
 identity the pipeline derives and keeps (`cleansed.holding_identities`), and its display name is

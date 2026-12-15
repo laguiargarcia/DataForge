@@ -28,7 +28,7 @@ RULE_LISTS = [
     "FACT_CARD_STATEMENT_RULES", "FACT_FATURA_MES_RULES", "FACT_BALANCE_SNAPSHOT_RULES",
     "FACT_INVESTMENT_POSITION_RULES", "FACT_TRANSACTION_CLASSIFIED_RULES", "CONFERENCIA_SALDO_RULES",
     "CONFERENCIA_FATURA_RULES",
-    "LANCAMENTOS_SUSPEITOS_RULES", "EXTRATOS_RUINS_RULES", "CLEANSED_EXTRATO_RULES",
+    "LANCAMENTOS_SUSPEITOS_RULES", "EXTRATOS_RUINS_RULES", "EXTRATOS_EMAIL_RULES", "CLEANSED_EXTRATO_RULES",
     "CLEANSED_EXTRATO_SALDOS_RULES", "CLEANSED_EXTRATO_ARQUIVOS_RULES", "EXTRATO_RULES", "EXTRATO_SALDOS_RULES",
     "EXTRATO_ARQUIVOS_RULES", "VEREDITO_SUSPEITOS_RULES", "EXTRATO_SEM_LANCAMENTO_RULES",
     "ACERTO_POR_MOTIVO_RULES",
@@ -321,6 +321,7 @@ CLEANSED_EXTRATO_SALDOS = {"account_id": ["p1", "p1"],
 CLEANSED_EXTRATO_ARQUIVOS = {"account_id": ["p1", "p1"],
                              **{k: v for k, v in EXTRATO_ARQUIVOS.items() if k not in ("account_uuid", "pessoa")}}
 RUINS = dict(arquivo=[], motivo=[])
+FALHAS_EMAIL = dict(motivo=pl.Series([], dtype=pl.String))
 VEREDITO = dict(transaction_id=["t1", "t2"], account_uuid=["u1", "u1"], date=[date(2026, 1, 2)] * 2,
                 amount=[-5.0, -6.0], motivo=["sumiu_da_coleta"] * 2, veredito=["no_extrato", "fora_do_extrato"],
                 dia_banco=[date(2026, 1, 2)] * 2, extrato_dia=[date(2026, 1, 3), None], extrato_ordem=[1, None])
@@ -608,6 +609,8 @@ RULE_CASES = [
      _set(SUSP, motivo=["sumiu_da_coleta", "sumiu_da_coleta"])),
     ("EXTRATOS_RUINS_RULES", "a statement file was left out (unreadable, or its account is not exactly one BANK "
      "account)", _ruins, RUINS, dict(arquivo=["arquivo 2 de 2"], motivo=["não deu para ler"])),
+    ("EXTRATOS_EMAIL_RULES", "the statement mailbox could not be read (login refused, or the mail server out of "
+     "reach)", _frame, FALHAS_EMAIL, dict(motivo=["error"])),
     ("CLEANSED_EXTRATO_RULES", "expected columns are present", _frame, CLEANSED_EXTRATO,
      _set(CLEANSED_EXTRATO, saldo_do_dia=...)),
     ("CLEANSED_EXTRATO_RULES", "account_id is null", _frame, CLEANSED_EXTRATO,
@@ -712,6 +715,7 @@ def test_every_rule_has_a_case(F):
     ("CONFERENCIA_FATURA_RULES", _frame, CONF_FATURA),
     ("LANCAMENTOS_SUSPEITOS_RULES", _frame, SUSP),
     ("EXTRATOS_RUINS_RULES", _ruins, RUINS),
+    ("EXTRATOS_EMAIL_RULES", _frame, FALHAS_EMAIL),
     ("CLEANSED_EXTRATO_RULES", _frame, CLEANSED_EXTRATO),
     ("CLEANSED_EXTRATO_SALDOS_RULES", _frame, CLEANSED_EXTRATO_SALDOS),
     ("CLEANSED_EXTRATO_ARQUIVOS_RULES", _frame, CLEANSED_EXTRATO_ARQUIVOS),
@@ -870,6 +874,7 @@ VALIDATED_SCRIPTS = {
     "cleansed2curated/cleansed2curated_conferencia_fatura.py": ["CONFERENCIA_FATURA_RULES",
                                                                 "ROWS_CARRIED_RULES"],
     "cleansed2curated/cleansed2curated_lancamentos_suspeitos.py": ["LANCAMENTOS_SUSPEITOS_RULES"],
+    "landing/email2extratos.py": ["EXTRATOS_EMAIL_RULES"],
     "raw2cleansed/raw2cleansed_extrato.py": ["EXTRATOS_RUINS_RULES", "CLEANSED_EXTRATO_RULES",
                                              "CLEANSED_EXTRATO_SALDOS_RULES", "CLEANSED_EXTRATO_ARQUIVOS_RULES"],
     "cleansed2curated/cleansed2curated_extrato.py": ["EXTRATO_RULES", "EXTRATO_SALDOS_RULES",
@@ -890,8 +895,9 @@ def test_scripts_validate_with_their_rule_lists_and_unique_check_names():
     assert len(names) == sum(len(v) for v in VALIDATED_SCRIPTS.values())
 
 
-# A validate call comes before the write it protects in every script.
-@pytest.mark.parametrize("script", sorted(VALIDATED_SCRIPTS))
+# A validate call comes before the write it protects in every script. email2extratos.py writes no table: its
+# check reports the mailbox it could not read.
+@pytest.mark.parametrize("script", sorted(set(VALIDATED_SCRIPTS) - {"landing/email2extratos.py"}))
 def test_validation_precedes_the_write(script):
     source = (SCRIPTS / script).read_text(encoding="utf-8")
     first_check = source.index("validate(")

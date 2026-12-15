@@ -67,7 +67,7 @@ model {
     extratosAlvo = banco 'Extratos em PDF' {
       #servidoPelaProd
       link ../docs/caixas/casa.extratos.md 'doc'
-      description 'Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Pasta do servidor ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). O servidor é o único que grava'
+      description 'Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Pasta do servidor ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). Gravam o servidor e a task fetch_extratos do pipeline, que guarda o OFX que o banco mandou por e-mail (df-maqba.4)'
       technology 'Pasta de arquivos (ninho-dados/extratos)'
     }
     lagoAlvo = banco 'Lago' {
