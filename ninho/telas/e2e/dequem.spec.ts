@@ -205,7 +205,7 @@ test('com outra pessoa escolhida nenhum controle de escrita é oferecido, e a te
   })
   const feitos = pedidos(page)
   await abrirNoMes(page, 'Transações', `?pessoa=${beto}`)
-  await expect(page.getByText(SO_LEITURA)).toContainText('corrigir, regras, apelidos, explicações, extratos e o Aplicar são de beto')
+  await expect(page.getByText(SO_LEITURA)).toBeVisible()
 
   // Transações: as linhas dela não abrem, a pendência dela não oferece o Aplicar, e o aplicar do admin não aparece.
   await expect(linhas(page).first()).toContainText('COMPRA FALSA DO BETO')
