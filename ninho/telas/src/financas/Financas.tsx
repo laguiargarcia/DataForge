@@ -21,7 +21,8 @@ import { mudarEndereco, useVoltar } from '../voltar'
 // A casca do módulo finanças (df-8x0m.23.19.3): o título, a troca entre as partes (na linha, Transações,
 // Resumo e Investimentos; pelos Ajustes, Categorias, Conferência, Extratos e O que mudou) e a troca
 // de mês, só nas partes que leem um mês (Transações e Resumo; df-j54dc). Finanças abre sempre no Resumo do mês de hoje
-// (df-ys7ut): nem o mês nem a parte ficam no endereço, que o celular guarda ao reabrir o app. As Transações ficam montadas o tempo todo: um aplicar em curso
+// (df-ys7ut), e volta a ele ao voltar de outro módulo (df-0pqkt): nem o mês nem a parte ficam no endereço, que o celular
+// guarda ao reabrir o app. As Transações ficam montadas o tempo todo: um aplicar em curso
 // e as edições não somem ao olhar o Resumo, e os avisos do aplicar aparecem em qualquer parte. Quando
 // um aplicar termina, o Resumo aberto relê. O aviso do pipeline (Avisos) fica acima de tudo, em qualquer parte.
 // De quem são os dados de todas as partes é escolha do admin, nos Ajustes (src/financas/deQuem.ts; df-8x0m.23.6.8.10,
@@ -57,9 +58,16 @@ const Seta = ({ d }: { d: string }) => (
 )
 const classeSeta = 'w-11 h-11 rounded-[999px] flex items-center justify-center text-secundario disabled:opacity-40'
 
-export function Financas() {
+export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
   const [mes, setMes] = useState(() => mesDe(new Date()))
   const [parte, setParte] = useState<Parte>(PARTE_INICIAL)
+  // Deixar Finanças por outro módulo esquece o mês e a parte (Lucas, 2026-12-14; df-0pqkt): a volta é ao Resumo do mês
+  // de hoje. Os Ajustes, que abrem por cima, não são outro módulo: fechá-los devolve a tela onde estava.
+  useEffect(() => {
+    if (escolhida) return
+    setMes(mesDe(new Date()))
+    setParte(PARTE_INICIAL)
+  }, [escolhida])
   const { deQuem, pessoas, escolher } = useContext(VistaDaCasca)
   const [aplicados, setAplicados] = useState(0)   // quantos aplicar terminaram com esta tela aberta
   const aoAplicar = useCallback(() => setAplicados(n => n + 1), [])

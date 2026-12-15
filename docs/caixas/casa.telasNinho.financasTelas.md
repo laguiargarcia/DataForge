@@ -20,8 +20,9 @@ status: pronto
   the title in place of the row; that button and the phone's back return to the Ajustes. Finanças always opens on the
   Resumo (`::PARTE_INICIAL`) of today's month (Lucas, 2026-12-14; df-ys7ut): neither the part nor the month is in the
   address, since the phone reopens the app on its last address and an old month stayed stuck there. Finanças drops a
-  `?mes=` or `?parte=` that an older version wrote. Switching module keeps both (the screens stay mounted); a
-  reload goes back to the Resumo of today. Neither enters the history, so the phone's back never walks through parts
+  `?mes=` or `?parte=` that an older version wrote. Leaving Finanças for another module forgets both too (Lucas, 2026-12-14;
+  df-0pqkt: `escolhida`, from the shell): coming back, or reloading, shows the Resumo of today. The Ajustes open on top
+  of the screen and are not another module: closing them returns the part and the month as they were. Neither enters the history, so the phone's back never walks through parts
   or months ([Casca](casa.telasNinho.casca.md), "The phone's back"). The
   Transações stay mounted while the Resumo shows, with only the list hidden: an apply in progress and the
   pending edits survive, and the apply notices (pending edits, progress, failure) show in every part
