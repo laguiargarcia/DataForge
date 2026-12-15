@@ -42,7 +42,7 @@ status: pronto
   The rules are the shell's: [Casca](casa.telasNinho.casca.md), "The phone's back".
 - **The people of the house** (`src/pessoas.ts::lerPessoas`, `GET /api/pessoas`, `{id, nome}` each): read by
   [Desejos](casa.telasNinho.desejosTelas.md) (whose a wish is) and [Finanças](casa.telasNinho.financasTelas.md)
-  (the admin's "De quem"). The admin's panel still imports it through `src/desejos/api.ts`, which re-exports it.
+  (the admin's "De quem", read by the shell). The admin's panel still imports it through `src/desejos/api.ts`, which re-exports it.
 - **The index of lists** (`src/listas.tsx`, df-jck71.2), shared by [Compras](casa.telasNinho.listaTelas.md)
   and [Desejos](casa.telasNinho.desejosTelas.md): the page (`::IndiceDeListas`: sections, "+ Nova lista",
   archived ones collapsed, one list edited at a time), the row with its open count and pencil (or, with

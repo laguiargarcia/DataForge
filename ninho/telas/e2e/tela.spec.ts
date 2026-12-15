@@ -1372,7 +1372,13 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   await expect(page.getByRole('heading', { name: 'Categorias', exact: true })).toBeVisible()
   const regras = page.getByRole('region', { name: 'Regras', exact: true })
   const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
-  await expect(dicionario.getByRole('button', { name: 'Adicionar categoria' })).toBeVisible()
+  const aba = (nome: string) => page.getByRole('group', { name: 'Listas das categorias' }).getByRole('button', { name: new RegExp(`^${nome}`) })
+  // Uma lista por vez (df-hncv6): as categorias primeiro, e o Adicionar acima da lista.
+  await expect(aba('Categorias')).toHaveAttribute('aria-pressed', 'true')
+  await expect(regras).toHaveCount(0)
+  const adicionar = (await dicionario.getByRole('button', { name: 'Adicionar categoria' }).boundingBox())!
+  const primeira = (await dicionario.getByRole('listitem').first().boundingBox())!
+  expect(adicionar.y + adicionar.height).toBeLessThanOrEqual(primeira.y)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
   // Categoria: criar. A faixa de pendência aparece sem recarregar a página (repetido no mesmo banco, o
@@ -1397,6 +1403,8 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   await expect(categoria('Subcat e2e$')).toHaveCount(0)
 
   // Regra: criar (a resposta traz o efeito), mudar o padrão.
+  await aba('Regras').click()
+  await expect(dicionario).toHaveCount(0)
   await regras.getByRole('button', { name: 'Adicionar regra' }).click()
   await regras.getByLabel('Padrão na descrição').fill('padraoe2eqq')
   await regras.getByLabel('Subcategoria').selectOption('Subcat e2e 2')
@@ -1411,13 +1419,16 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
 
   // Recarregar traz o que ficou gravado.
   await page.reload()
-  await expect(regra('padraoe2eqq2')).toBeVisible()
   await expect(categoria('Subcat e2e 2')).toBeVisible()
+  await aba('Regras').click()
+  await expect(regra('padraoe2eqq2')).toBeVisible()
 
   // Apagar não pergunta (df-d0b9v): a linha some e o aviso oferece Desfazer, que a devolve.
   await regra('padraoe2eqq2').click()
   await regras.getByRole('button', { name: 'Apagar' }).click()
   await expect(regra('padraoe2eqq2')).toHaveCount(0)
+  // O número da aba é o das linhas à vista: a regra que espera o Desfazer não conta.
+  await expect(aba('Regras')).toHaveText(`Regras ${await regras.getByRole('listitem').count()}`)
   await page.getByRole('status').filter({ hasText: 'Regra apagada: padraoe2eqq2' }).getByRole('button', { name: 'Desfazer' }).click()
   await expect(regra('padraoe2eqq2')).toBeVisible()
   await regra('padraoe2eqq2').click()
@@ -1428,6 +1439,7 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   const apagou = (tipo: string) =>
     page.waitForResponse(r => r.request().method() === 'DELETE' && new URL(r.url()).pathname.startsWith(`/api/financas/${tipo}/`))
   const regraApagada = apagou('regras')
+  await aba('Categorias').click()
   await categoria('Subcat e2e 2').click()
   await dicionario.getByRole('button', { name: 'Apagar' }).click()
   expect((await regraApagada).status()).toBe(204)
@@ -1436,8 +1448,11 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   await page.clock.fastForward(AVISO_DE_DESFAZER)
   expect((await categoriaApagada).status()).toBe(204)
   await page.reload()
-  await expect(regra('padraoe2eqq2')).toHaveCount(0)
+  await expect(dicionario.getByRole('listitem').first()).toBeVisible()
   await expect(categoria('Subcat e2e 2')).toHaveCount(0)
+  await aba('Regras').click()
+  await expect(regras).toBeVisible()
+  await expect(regra('padraoe2eqq2')).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
 
   // O que mudou: as três mudanças da categoria, da mais nova à mais velha, com quem as fez (df-1jt6e).
@@ -1461,8 +1476,11 @@ test('nas Categorias, a recusa do servidor fica no formulário e a lista vazia d
   }))
   await page.route('**/api/financas/categorias', r => r.fulfill({ status: 409, json: { detail: 'já existe' } }))
   await page.goto('?parte=categorias')
-  await expect(page.getByText('Nenhuma categoria ainda. Toque em Adicionar categoria.')).toBeVisible()
+  const abas = page.getByRole('group', { name: 'Listas das categorias' })
+  await abas.getByRole('button', { name: 'Regras 0' }).click()
   await expect(page.getByText('Nenhuma regra ainda. Toque em Adicionar regra.')).toBeVisible()
+  await abas.getByRole('button', { name: 'Categorias 0' }).click()
+  await expect(page.getByText('Nenhuma categoria ainda. Toque em Adicionar categoria.')).toBeVisible()
   const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
   await dicionario.getByRole('button', { name: 'Adicionar categoria' }).click()
   await expect(dicionario.getByRole('button', { name: 'Salvar' })).toBeDisabled()
@@ -2050,7 +2068,6 @@ test('no iPhone 15 a primeira tela de Transações mostra 5 transações, o Mês
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`?mes=${MES}`)
   await expect(linhas(page).first()).toBeVisible()
-  await expect(page.getByRole('combobox', { name: 'De quem' })).toBeVisible()
   const barra = (await page.getByRole('navigation', { name: 'Módulos' }).boundingBox())!
   const inteiras = await linhas(page).evaluateAll((itens, fundo) => itens.filter(li => {
     const caixa = li.getBoundingClientRect()
@@ -2065,7 +2082,7 @@ test('no iPhone 15 a primeira tela de Transações mostra 5 transações, o Mês
     expect(caixa.x + caixa.width).toBeLessThanOrEqual(390)
   }
   await page.getByRole('button', { name: /^Filtros/ }).click()
-  for (const nome of ['Mês', 'De quem', 'Categoria', 'Tipo de conta']) {
+  for (const nome of ['Mês', 'Categoria', 'Tipo de conta']) {
     expect(await cortaTexto(page.getByRole('combobox', { name: nome, exact: true })), nome).toBe(false)
   }
 
@@ -2075,7 +2092,6 @@ test('no iPhone 15 a primeira tela de Transações mostra 5 transações, o Mês
     await irParaParte(page, parte)
     await expect(page.getByRole('heading', { name: parte, exact: true })).toBeVisible()
     await expect(mes, parte).toHaveCount(comMes ? 1 : 0)
-    await expect(page.getByRole('combobox', { name: 'De quem' }), parte).toBeVisible()
   }
 })
 
