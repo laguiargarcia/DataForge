@@ -68,7 +68,7 @@ status: pronto
   each day has a header with the weekday, the day and the sum of its rows that the filters show
   (`src/financas/lote.ts::porDia`, `src/financas/formato.ts::rotuloDia`), so a row no longer repeats the date. `Linha`
   opens one row to correct or undo its subcategory (`src/financas/Linha.tsx::Linha`).
-- Several at once (df-66255): holding the finger still on a row for half a second (`src/financas/segurar.ts::useSegurar`; a
+- Several at once (df-66255): holding the finger still on a row for half a second (`src/segurar.ts::useSegurar`; a
   finger that moves more than 10 px is scrolling and selects nothing; Android's long-press, which arrives as the
   context menu, counts as the hold and the menu does not open), or "Selecionar" beside the count, turns the selection on. Then a
   tap marks or unmarks a row instead of opening it, and a bar floats above the bar of modules: "N selecionadas",

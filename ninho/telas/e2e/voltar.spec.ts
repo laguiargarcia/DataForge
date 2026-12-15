@@ -112,9 +112,12 @@ test('trocar de módulo não empilha, a edição de uma lista fecha com o voltar
   await expect(titulo(page, 'Listas')).toBeVisible()
   await barra(page).getByRole('button', { name: 'Compras', exact: true }).click()
   await expect(titulo(page, 'Compras')).toBeVisible()
-  await page.getByRole('button', { name: 'Editar Mercado' }).click()
+  // Segurar a linha abre a edição (df-2cxyr).
+  await page.getByRole('button', { name: 'Mercado', exact: true }).hover()
+  await page.mouse.down()
   const edicao = page.getByRole('form', { name: 'Editar Mercado' })
   await expect(edicao).toBeVisible()
+  await page.mouse.up()
   await voltar(page)
   await expect(edicao).toBeHidden()
   await expect(titulo(page, 'Compras')).toBeVisible()

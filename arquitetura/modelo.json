@@ -375,7 +375,8 @@
           "ninho/telas/src/listas.tsx",
           "ninho/telas/src/quando.ts",
           "ninho/telas/src/voltar.ts",
-          "ninho/telas/src/Canto.tsx"
+          "ninho/telas/src/Canto.tsx",
+          "ninho/telas/src/segurar.ts"
         ]
       },
       "tags": [
@@ -2062,7 +2063,8 @@
           "ninho/telas/src/listas.tsx",
           "ninho/telas/src/quando.ts",
           "ninho/telas/src/voltar.ts",
-          "ninho/telas/src/Canto.tsx"
+          "ninho/telas/src/Canto.tsx",
+          "ninho/telas/src/segurar.ts"
         ]
       },
       "tags": [
@@ -2576,11 +2578,12 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular",
+      "id": "casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular, sabe do dedo segurado",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
+          "ninho/telas/src/financas/Linha.tsx",
           "ninho/telas/src/financas/api.ts",
           "ninho/telas/src/financas/aplicar.ts",
           "ninho/telas/src/financas/extratosLogica.ts",
@@ -2600,7 +2603,7 @@
       "tags": [],
       "target": "casaAlvo.appCelularAlvo.comumTelasAlvo",
       "technology": null,
-      "title": "Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular"
+      "title": "Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular, sabe do dedo segurado"
     },
     {
       "description": null,
@@ -6318,11 +6321,12 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular",
+      "id": "casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular, sabe do dedo segurado",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
+          "ninho/telas/src/financas/Linha.tsx",
           "ninho/telas/src/financas/api.ts",
           "ninho/telas/src/financas/aplicar.ts",
           "ninho/telas/src/financas/extratosLogica.ts",
@@ -6342,7 +6346,7 @@
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.comumTelasHoje",
       "technology": null,
-      "title": "Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular"
+      "title": "Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular, sabe do dedo segurado"
     },
     {
       "description": null,

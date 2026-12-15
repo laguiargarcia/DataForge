@@ -3,10 +3,12 @@ import type { Carga } from './dados'
 import { Esqueleto } from './Esqueleto'
 import { BotaoVoltar, Canto, CLASSE_TITULO } from './Canto'
 import { useVoltar } from './voltar'
+import { useSegurar } from './segurar'
 
 // O que o índice de listas de Desejos (src/desejos/Listas.tsx) e o de Compras (src/lista/Indice.tsx)
-// têm igual (df-jck71.2): a página do índice, a linha de uma lista com o lápis, o formulário da lista
-// nova, a edição (nome, ícone e cor, fixar, arquivar, apagar a vazia), o ícone da lista, as cores.
+// têm igual (df-jck71.2): a página do índice, a linha de uma lista com o lápis (ou, em Compras, o dedo
+// segurado, df-2cxyr), o formulário da lista nova, a edição (nome, ícone e cor, fixar, arquivar, apagar a
+// vazia), o ícone da lista, as cores.
 // Cada módulo dá as suas seções, os seus ícones e as chamadas ao seu servidor.
 
 /** O que toda lista tem, como o servidor de cada módulo a manda. */
@@ -28,8 +30,8 @@ export const classeBotao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-s
 export const classeDiscreto = 'h-11 px-4 rounded-[999px] font-medium shrink-0 disabled:opacity-40'
 const classeCampo = 'w-full min-w-0 h-11 px-4 rounded-[999px] bg-fundo font-sans text-[16px] text-texto placeholder:text-secundario'
 
-const Lapis = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4" /></svg>
+export const Lapis = ({ tamanho = 20 }: Readonly<{ tamanho?: number }>) => (
+  <svg width={tamanho} height={tamanho} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4" /></svg>
 )
 /** Quanto do fundo da janela o teclado (ou outra coisa do navegador) cobre: a altura da janela menos
  * o que a parte visível mostra (`visualViewport`); 0 sem nada cobrindo. */
@@ -151,12 +153,13 @@ export function FormularioNovaLista({ icones, ocupado, criar, fechar, children }
 
 type EdicaoProps = Readonly<{
   lista: ListaBase; vazia: boolean; ocupado: boolean; icones: readonly string[]
-  salvar: (mudancas: Partial<Aparencia>) => void; marcar: (marcas: Marcas) => void; apagar: () => void
+  salvar: (mudancas: Partial<Aparencia>) => void; marcar: (marcas: Marcas) => void; apagar: () => void; fechar: () => void
 }>
 
 /** A edição de uma lista: nome, ícone e cor (salvar manda só o que mudou), fixar e arquivar (já no
- * toque) e apagar, que só aparece na lista vazia. */
-function EdicaoDaLista({ lista, vazia, ocupado, icones, salvar, marcar, apagar }: EdicaoProps) {
+ * toque), apagar, que só aparece na lista vazia, e fechar sem salvar. A do índice e a da tela de uma
+ * lista de Compras (src/lista/Lista.tsx). */
+export function EdicaoDaLista({ lista, vazia, ocupado, icones, salvar, marcar, apagar, fechar }: EdicaoProps) {
   const [aparencia, setAparencia] = useState(() => aparenciaDe(lista))
   // Cada campo segue o servidor enquanto a pessoa não mexeu nele (a outra pode ter renomeado a lista):
   // salvar manda só o que ela mudou, nunca desfaz a mudança da outra.
@@ -193,6 +196,7 @@ function EdicaoDaLista({ lista, vazia, ocupado, icones, salvar, marcar, apagar }
             Apagar lista
           </button>
         )}
+        <button type="button" onClick={fechar} className={`${classeDiscreto} ml-auto text-secundario`}>Fechar</button>
       </div>
     </form>
   )
@@ -215,18 +219,23 @@ type Linha = { abertos: number; todos: number; rotulo?: string; sub?: string; se
 
 type LinhaProps<L extends ListaBase> = Readonly<{
   lista: L; linha: Linha; editando: boolean; alternar: () => void; fechar: () => void; abrir: () => void
-  ocupado: boolean; icones: readonly string[]; acoes: AcoesDaLista<L>
+  ocupado: boolean; icones: readonly string[]; acoes: AcoesDaLista<L>; editarAoSegurar: boolean
 }>
 
-function LinhaDaLista<L extends ListaBase>({ lista, linha, editando, alternar, fechar, abrir, ocupado, icones, acoes }: LinhaProps<L>) {
+function LinhaDaLista<L extends ListaBase>(props: LinhaProps<L>) {
+  const { lista, linha, editando, alternar, fechar, abrir, ocupado, icones, acoes, editarAoSegurar } = props
   const descricao = useId()
+  // Sem o lápis, o dedo segurado na linha abre a edição, e o clique de quando ele sobe não abre a lista.
+  const { toques, segurou } = useSegurar(editarAoSegurar ? () => { if (!editando) alternar() } : undefined)
   // O nome do botão é o da lista (com o que o módulo põe nele, como o dono); o selo e quantos itens
   // tem em aberto vão na descrição.
   return (
     <li className="border-b border-linha last:border-b-0">
       <div className="flex items-center">
-        <button type="button" onClick={abrir} aria-label={linha.rotulo ?? lista.nome} aria-describedby={descricao}
-          className="flex-1 min-w-0 min-h-14 pl-4 pr-2 py-2 flex items-center gap-3 text-left">
+        {/* Sem seleção de texto nem o balão do iPhone quando segurar abre a edição. */}
+        <button type="button" onClick={() => { if (!segurou()) abrir() }} aria-label={linha.rotulo ?? lista.nome} aria-describedby={descricao}
+          {...(editarAoSegurar ? toques : {})}
+          className={`flex-1 min-w-0 min-h-14 pl-4 py-2 flex items-center gap-3 text-left ${editarAoSegurar ? 'pr-4 select-none [-webkit-touch-callout:none]' : 'pr-2'}`}>
           <IconeDaLista lista={lista} />
           <span className="flex-1 min-w-0 flex flex-col">
             <span className="break-words font-semibold">{lista.nome}</span>
@@ -237,16 +246,18 @@ function LinhaDaLista<L extends ListaBase>({ lista, linha, editando, alternar, f
             <span>{linha.abertos}<span className="sr-only"> em aberto</span></span>
           </span>
         </button>
-        <button type="button" aria-label={`Editar ${lista.nome}`} aria-expanded={editando} onClick={alternar}
-          className="w-11 h-11 mr-2 shrink-0 rounded-[999px] flex items-center justify-center text-secundario">
-          <Lapis />
-        </button>
+        {!editarAoSegurar && (
+          <button type="button" aria-label={`Editar ${lista.nome}`} aria-expanded={editando} onClick={alternar}
+            className="w-11 h-11 mr-2 shrink-0 rounded-[999px] flex items-center justify-center text-secundario">
+            <Lapis />
+          </button>
+        )}
       </div>
       {editando && (
         <EdicaoDaLista lista={lista} vazia={linha.todos === 0} ocupado={ocupado} icones={icones}
           salvar={mudancas => acoes.salvar(lista, mudancas)}
           marcar={marcas => { fechar(); acoes.marcar(lista, marcas) }}
-          apagar={() => { fechar(); acoes.apagar(lista) }} />
+          apagar={() => { fechar(); acoes.apagar(lista) }} fechar={fechar} />
       )}
     </li>
   )
@@ -262,13 +273,15 @@ type IndiceProps<L extends ListaBase> = Readonly<{
   criando: boolean; aoCriar: () => void; novaLista: ReactNode
   /** O que o módulo põe no alto, antes das seções, quando as listas chegaram (em Desejos, "Meus presentes"). */
   topo?: ReactNode
+  /** Sem o lápis na linha: segurar o dedo nela abre a edição (Compras, que também edita na tela da lista; df-2cxyr). */
+  editarAoSegurar?: boolean
 }>
 
 /** A página do índice: o título, as seções, "+ Nova lista" e as arquivadas recolhidas no fim (dá para
  * abrir, desarquivar ou apagar a vazia). Uma lista editada por vez; abrir uma lista fecha a edição.
  * Quem a monta guarda se a lista nova está aberta (`criando`) e dá o formulário dela (`novaLista`). */
 export function IndiceDeListas<L extends ListaBase>(props: IndiceProps<L>) {
-  const { titulo, oculto, carga, falha, ocupado, tentar, secoes, arquivadas, linha, icones, acoes, abrir, criando, aoCriar, novaLista, topo } = props
+  const { titulo, oculto, carga, falha, ocupado, tentar, secoes, arquivadas, linha, icones, acoes, abrir, criando, aoCriar, novaLista, topo, editarAoSegurar = false } = props
   const [editando, setEditando] = useState<string | null>(null)
   useVoltar(editando !== null, () => setEditando(null))
 
@@ -277,7 +290,7 @@ export function IndiceDeListas<L extends ListaBase>(props: IndiceProps<L>) {
       {listas.map(l => (
         <LinhaDaLista key={l.id} lista={l} linha={linha(l, chave)} editando={editando === l.id}
           alternar={() => setEditando(e => (e === l.id ? null : l.id))} fechar={() => setEditando(null)}
-          abrir={() => { setEditando(null); abrir(l) }} ocupado={ocupado} icones={icones} acoes={acoes} />
+          abrir={() => { setEditando(null); abrir(l) }} ocupado={ocupado} icones={icones} acoes={acoes} editarAoSegurar={editarAoSegurar} />
       ))}
     </ul>
   )

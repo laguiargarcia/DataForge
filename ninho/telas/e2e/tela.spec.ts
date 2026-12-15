@@ -514,7 +514,7 @@ test('na Lista, um item que a outra sessão põe aparece em até 10 s com a tela
   await expect(campo).toBeFocused()
 })
 
-test('Compras abre no índice: cada lista guarda os seus itens, a contagem segue e a lista nova vazia se apaga', async ({ page }) => {
+test('Compras abre no índice: cada lista guarda os seus itens, a contagem segue, segurar a linha ou o lápis da tela da lista a edita e a vazia se apaga', async ({ page }) => {
   await page.goto('?tela=lista')
   const linha = (nome: string) => page.getByRole('button', { name: nome, exact: true })
   await expect(linha('Mercado')).toBeVisible()
@@ -544,12 +544,31 @@ test('Compras abre no índice: cada lista guarda os seus itens, a contagem segue
   await expect(page.getByRole('region', { name: 'Itens da lista' })).toContainText('A lista está vazia.')
   await voltar(page).click()
 
-  // A lista vazia se apaga pelo lápis; a com itens não oferece apagar.
-  await page.getByRole('button', { name: 'Editar Diversos' }).click()
-  await expect(page.getByRole('button', { name: 'Apagar lista' })).toHaveCount(0)
+  // No índice não há lápis (df-2cxyr): segurar a linha abre a edição sem abrir a lista; a com itens não oferece apagar.
+  const indice = page.getByRole('heading', { name: 'Compras', exact: true })
+  await expect(page.getByRole('button', { name: /^Editar / })).toHaveCount(0)
+  await linha('Diversos').hover()
+  await page.mouse.down()
+  const edicaoDiversos = page.getByRole('form', { name: 'Editar Diversos' })
+  await expect(edicaoDiversos).toBeVisible()
+  await page.mouse.up()
+  await expect(indice).toBeVisible()
+  await expect(edicaoDiversos.getByRole('button', { name: 'Apagar lista' })).toHaveCount(0)
+  await edicaoDiversos.getByRole('button', { name: 'Fechar' }).click()
+  await expect(edicaoDiversos).toHaveCount(0)
+
+  // Na tela da lista, o lápis a edita: o nome novo fica no alto; a vazia se apaga e volta ao índice.
+  await abrirCompras(page, 'Farmácia')
   await page.getByRole('button', { name: 'Editar Farmácia' }).click()
+  const edicao = page.getByRole('form', { name: 'Editar Farmácia' })
+  await edicao.getByRole('textbox', { name: 'Nome da lista' }).fill('Remédios')
+  await edicao.getByRole('button', { name: 'Salvar' }).click()
+  await expect(page.getByRole('heading', { name: 'Remédios', exact: true })).toBeVisible()
+  await expect(page.getByRole('form', { name: /^Editar / })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Editar Remédios' }).click()
   await page.getByRole('button', { name: 'Apagar lista' }).click()
-  await expect(linha('Farmácia')).toHaveCount(0)
+  await expect(indice).toBeVisible()
+  await expect(linha('Remédios')).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
