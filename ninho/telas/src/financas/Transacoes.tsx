@@ -320,11 +320,7 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes }: Props) {
                 <p className="m-0 font-semibold" aria-live="polite">
                   {escolhidas.length === 1 ? '1 selecionada' : `${escolhidas.length} selecionadas`}
                 </p>
-                <span className="flex">
-                  <button type="button" className={classeLigacao} disabled={gravandoLote || escolhidas.length === visiveis.length}
-                    onClick={() => setMarcadas(new Set(visiveis.map(t => t.id)))}>Todas</button>
-                  <button type="button" className={classeLigacao} disabled={gravandoLote} onClick={() => setMarcadas(null)}>Cancelar</button>
-                </span>
+                <button type="button" className={classeLigacao} disabled={gravandoLote} onClick={() => setMarcadas(null)}>Cancelar</button>
               </div>
               <div className="flex gap-3">
                 <select aria-label="Nova categoria" value={paraOnde} disabled={gravandoLote} onChange={e => setParaOnde(e.target.value)}

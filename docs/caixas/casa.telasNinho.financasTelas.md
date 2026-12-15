@@ -85,7 +85,8 @@ status: pronto
   finger that moves more than 10 px is scrolling and selects nothing; Android's long-press, which arrives as the
   context menu, counts as the hold and the menu does not open), or "Selecionar" beside the count, turns the selection on. Then a
   tap marks or unmarks a row instead of opening it, and a bar floats above the bar of modules: "N selecionadas",
-  "Todas" (every row the filters show), "Cancelar", the select "Nova categoria" and "Mudar". The phone's back turns the selection off, like "Cancelar". Only marked rows that the
+  "Cancelar", the select "Nova categoria" and "Mudar". There is no "Todas": with every month on the list it would
+  reach years of rows the person never saw (Lucas, 2026-12-15; df-ifc8e), so each row is marked by its own tap. The phone's back turns the selection off, like "Cancelar". Only marked rows that the
   filters show count. "Mudar" writes one correction per row through the same `PUT /correcoes` of a single row, one at
   a time (there is no batch route: df-y9pkz), skipping a row already in that category, by its
   correction or, with none, by the rules, like "Salvar" of one row (`src/financas/lote.ts::passosPara`,

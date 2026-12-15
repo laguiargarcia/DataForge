@@ -158,6 +158,8 @@ describe('Transacoes: os dias e o lote', () => {
   ]
   const linha = (nome: string) => screen.getByRole('button', { name: new RegExp(nome) })
   const selecao = () => screen.findByRole('region', { name: 'Seleção' })
+  // Não há "Todas" (Lucas, 2026-12-15; df-ifc8e): cada linha se marca com o toque.
+  const marcarAs3 = () => { for (const nome of ['Mercado Central', 'Farmácia', 'Padaria']) fireEvent.click(linha(nome)) }
 
   /** O servidor que guarda as correções: cada PUT e DELETE muda o que a leitura das edições devolve. */
   let recusar: string | undefined   // a transação cuja gravação o servidor recusa
@@ -240,7 +242,7 @@ describe('Transacoes: os dias e o lote', () => {
     expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Transações' }))
   })
 
-  it('"Selecionar" liga a seleção sem o dedo, "Todas" marca o que os filtros mostram e "Cancelar" a desliga', async () => {
+  it('"Selecionar" liga a seleção sem o dedo, não há "Todas", e "Cancelar" a desliga', async () => {
     comCorrecoes([])
     mostrar()
     await screen.findByText('Mercado Central')
@@ -248,7 +250,8 @@ describe('Transacoes: os dias e o lote', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
     const barra = await selecao()
     expect(barra.textContent).toContain('0 selecionadas')
-    fireEvent.click(screen.getByRole('button', { name: 'Todas' }))
+    expect(screen.queryByRole('button', { name: 'Todas' })).toBeNull()
+    marcarAs3()
     expect(barra.textContent).toContain('3 selecionadas')
     // A marcada que um filtro esconde não conta, nem muda.
     buscar('farm')
@@ -263,7 +266,7 @@ describe('Transacoes: os dias e o lote', () => {
     mostrar()
     await screen.findByText('Mercado Central')
     fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Todas' }))
+    marcarAs3()
     fireEvent.change(screen.getByRole('combobox', { name: 'Nova categoria' }), { target: { value: 'Saúde' } })
     fireEvent.click(screen.getByRole('button', { name: 'Mudar' }))
 
@@ -279,7 +282,7 @@ describe('Transacoes: os dias e o lote', () => {
     mostrar()
     await screen.findByText('Mercado Central')
     fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Todas' }))
+    marcarAs3()
     fireEvent.change(screen.getByRole('combobox', { name: 'Nova categoria' }), { target: { value: 'Saúde' } })
     fireEvent.click(screen.getByRole('button', { name: 'Mudar' }))
     expect((await screen.findByRole('region', { name: 'Lote' })).textContent).toContain('3 transações mudadas para Saúde.')
@@ -295,7 +298,7 @@ describe('Transacoes: os dias e o lote', () => {
 
     // Mudar de novo para a categoria que as regras já dão não grava nada nem deixa aviso.
     fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Todas' }))
+    marcarAs3()
     fireEvent.change(screen.getByRole('combobox', { name: 'Nova categoria' }), { target: { value: 'Mercado' } })
     fireEvent.click(screen.getByRole('button', { name: 'Mudar' }))
     await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Seleção' })).toBeNull())
