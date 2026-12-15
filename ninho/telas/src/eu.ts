@@ -15,13 +15,13 @@ export const lerEuOuNinguem = () =>
     throw e
   })
 
-/** Troca nome e senha por uma sessão: true quando entrou, false quando o servidor diz que estão
- * errados (401, ou 422 para um campo fora da forma). O cookie da sessão é do navegador: a página
- * nunca o vê, e a senha não fica em lugar nenhum daqui. Não passa por `pedir`: um 401 aqui é a
- * senha errada, não uma sessão perdida. */
-export async function entrar(nome: string, senha: string): Promise<boolean> {
+/** Abre a sessão da pessoa desse nome (df-szrn9: o nome basta): true quando entrou, false quando o
+ * servidor diz que ninguém tem esse nome (401, ou 422 para um corpo fora da forma). O cookie da sessão
+ * é do navegador: a página nunca o vê. Não passa por `pedir`: um 401 aqui é um nome que não há mais,
+ * não uma sessão perdida. */
+export async function entrar(nome: string): Promise<boolean> {
   const r = await fetch('api/entrar', {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nome, senha }),
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nome }),
   })
   if (r.ok) return true
   if (r.status === 401 || r.status === 422) return false

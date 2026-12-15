@@ -5,7 +5,7 @@ import { login, soAgenda, soLista } from '../playwright.config'
 // os dados que a tela mostra. No esqueleto as contas do finance_demo são da ana; o beto não tem nenhuma.
 // A escolha vale para todas as partes, fica no endereço (?pessoa=), e com outra pessoa a tela só lê.
 
-async function entrar(contexto: BrowserContext, quem: { nome: string; senha: string }) {
+async function entrar(contexto: BrowserContext, quem: { nome: string }) {
   const r = await contexto.request.post('api/entrar', { data: quem })
   expect(r.status()).toBe(204)
 }

@@ -321,7 +321,7 @@
       "title": "Tela da agenda"
     },
     {
-      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, mostra o formulário de entrar sem sessão, monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Sair e, para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma. Muda: monta também a tela da agenda (df-8x0m.23.21); sem rede, saber quem entrou e abrir as telas (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)",
+      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta \"Quem é você?\" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma. Muda: monta também a tela da agenda (df-8x0m.23.21); sem rede, saber quem entrou e abrir as telas (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)",
       "id": "casaAlvo.appCelularAlvo.cascaAlvo",
       "kind": "componente",
       "links": [
@@ -1011,7 +1011,7 @@
       "title": "report"
     },
     {
-      "description": "Roda no PC da casa. Único processo sempre ligado; conhece pessoas e login; serve as telas. Módulos: finanças, lista, desejos, agenda. Nunca roda pipeline nem escreve no lago. Muda: a agenda entra. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)",
+      "description": "Roda no PC da casa. Único processo sempre ligado; conhece pessoas e sessões; serve as telas. Módulos: finanças, lista, desejos, agenda. Nunca roda pipeline nem escreve no lago. Muda: a agenda entra. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)",
       "id": "casaAlvo.servidorAlvo",
       "kind": "conteiner",
       "links": [
@@ -1529,7 +1529,7 @@
       "title": "Lago de dados"
     },
     {
-      "description": "Login por pessoa, lista de compras, lista de desejos e correção de categorias; a CLI de pessoas (python -m ninho pessoas) abre o ninho.db direto. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)",
+      "description": "Sessão por pessoa (sem senha), lista de compras, lista de desejos e correção de categorias; a CLI de pessoas (python -m ninho pessoas) abre o ninho.db direto. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)",
       "id": "casaHoje.ninhoHoje",
       "kind": "conteiner",
       "links": [
@@ -1951,7 +1951,7 @@
       "title": "validation"
     },
     {
-      "description": "As telas do ninho: entrar, lista de compras, desejos e correções de finanças, com a identidade visual do ninho",
+      "description": "As telas do ninho: Quem é você?, lista de compras, desejos e correções de finanças, com a identidade visual do ninho",
       "id": "casaHoje.telasNinhoHoje",
       "kind": "conteiner",
       "links": [
@@ -2013,7 +2013,7 @@
       "title": "Casca Android"
     },
     {
-      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, mostra o formulário de entrar sem sessão, monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Sair e, para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma",
+      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta \"Quem é você?\" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma",
       "id": "casaHoje.telasNinhoHoje.cascaHoje",
       "kind": "componente",
       "links": [
@@ -2457,7 +2457,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.servidorAlvo.nucleoAlvo: Baixa a página e os arquivos dela (/); entra, sai e lê quem entrou (/api/entrar, /api/sair, /api/eu)",
+      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.servidorAlvo.nucleoAlvo: Baixa a página e os arquivos dela (/); lê as pessoas da casa, entra, sai e lê quem entrou (/api/pessoas, /api/entrar, /api/sair, /api/eu)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -2471,7 +2471,7 @@
       "tags": [],
       "target": "casaAlvo.servidorAlvo.nucleoAlvo",
       "technology": null,
-      "title": "Baixa a página e os arquivos dela (/); entra, sai e lê quem entrou (/api/entrar, /api/sair, /api/eu)"
+      "title": "Baixa a página e os arquivos dela (/); lê as pessoas da casa, entra, sai e lê quem entrou (/api/pessoas, /api/entrar, /api/sair, /api/eu)"
     },
     {
       "description": null,
@@ -6113,7 +6113,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.ninhoHoje.servidorHoje: Baixa a página e os arquivos dela (/); entra, sai e lê quem entrou (/api/entrar, /api/sair, /api/eu)",
+      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.ninhoHoje.servidorHoje: Baixa a página e os arquivos dela (/); lê as pessoas da casa, entra, sai e lê quem entrou (/api/pessoas, /api/entrar, /api/sair, /api/eu)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -6128,7 +6128,7 @@
       "tags": [],
       "target": "casaHoje.ninhoHoje.servidorHoje",
       "technology": null,
-      "title": "Baixa a página e os arquivos dela (/); entra, sai e lê quem entrou (/api/entrar, /api/sair, /api/eu)"
+      "title": "Baixa a página e os arquivos dela (/); lê as pessoas da casa, entra, sai e lê quem entrou (/api/pessoas, /api/entrar, /api/sair, /api/eu)"
     },
     {
       "description": null,
@@ -6850,11 +6850,11 @@
       "viewOf": null
     },
     {
-      "description": "Nome e senha certos levam à tela da pessoa; recarregar não pede de novo, porque a sessão fica no cookie",
+      "description": "Um toque no próprio nome, sem senha, leva à tela da pessoa; recarregar não pergunta de novo, porque a sessão fica no cookie",
       "id": "fluxo-entrar",
       "links": [
         {
-          "title": "e2e: nome e senha certos levam à tela da pessoa, e recarregar não pede de novo",
+          "title": "e2e: um toque no nome leva à tela da pessoa, e recarregar não pergunta de novo",
           "url": "../ninho/telas/e2e/entrar.spec.ts"
         }
       ],
@@ -6862,7 +6862,7 @@
         {
           "source": "donoHoje",
           "target": "casaHoje.telasNinhoHoje.cascaHoje",
-          "title": "Abre a página e preenche nome e senha"
+          "title": "Abre a página e toca no próprio nome em \"Quem é você?\""
         },
         {
           "source": "casaHoje.telasNinhoHoje.cascaHoje",
@@ -6872,7 +6872,7 @@
         {
           "source": "casaHoje.ninhoHoje.servidorHoje",
           "target": "casaHoje.bancoNinhoHoje",
-          "title": "Confere a senha e grava a sessão (cookie)"
+          "title": "Acha a pessoa pelo nome e grava a sessão (cookie)"
         },
         {
           "source": "casaHoje.telasNinhoHoje.cascaHoje",

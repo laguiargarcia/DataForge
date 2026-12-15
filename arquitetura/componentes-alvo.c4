@@ -181,7 +181,7 @@ model {
     cascaAlvo = componente 'Casca' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.casca.md 'doc'
-      description 'A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, mostra o formulário de entrar sem sessão, monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Sair e, para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma. Muda: monta também a tela da agenda (df-8x0m.23.21); sem rede, saber quem entrou e abrir as telas (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)'
+      description 'A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta "Quem é você?" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma. Muda: monta também a tela da agenda (df-8x0m.23.21); sem rede, saber quem entrou e abrir as telas (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)'
       technology 'React, TypeScript'
       metadata {
         bead ['df-8x0m.23.21', 'df-4x4ht']
@@ -582,7 +582,7 @@ model {
   }
 
   // Setas que saem de: App no celular.
-  casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Baixa a página e os arquivos dela (/); entra, sai e lê quem entrou (/api/entrar, /api/sair, /api/eu)' {
+  casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Baixa a página e os arquivos dela (/); lê as pessoas da casa, entra, sai e lê quem entrou (/api/pessoas, /api/entrar, /api/sair, /api/eu)' {
     metadata {
       codigo ['ninho/telas/index.html', 'ninho/telas/src/eu.ts', 'ninho/telas/src/pedido.ts']
     }

@@ -871,11 +871,11 @@ python -m ninho financas triagem <nome> --relatorio <arquivo>   # first load: ma
 An iPhone-sized front (React + TypeScript + Vite + Tailwind). `src/App.tsx`
 is the shell: a bottom bar switches between the modules, each with its screen in `src/<modulo>/`
 (a new module is one entry in `MODULOS`); `?tela=<modulo>` opens one, else the first
-(df-8x0m.23.20.2). The shell first asks `GET /api/eu` who is logged in: the bar shows, and the page
-mounts, only the modules that person has (df-8x0m.23.6.3; the browser test logs in a second person,
+(df-8x0m.23.20.2). The shell first asks `GET /api/eu` whose the session is (without one it asks "Quem é você?", one touch on a name): the bar shows, and the page
+mounts, only the modules that person has (df-8x0m.23.6.3; the browser test enters as a second person,
 list only, created by the skeleton from `NINHO_ESQUELETO_NOME_LISTA`). The Finanças screen: the month's transactions by day, correct one category or several at once, "Há edições
 não aplicadas", apply while following the run, reload. The server above hands out its built `dist/` at `/` to anyone, the page, its
-scripts and the icons alike: the login form is in it, and Safari fetches the home-screen icon without
+scripts and the icons alike: "Quem é você?" is in it, and Safari fetches the home-screen icon without
 cookies (`ninho/servidor/app.py::tela`; df-8x0m.23.29); `?mes=AAAA-MM` opens a month, else today's.
 Money comes as the route gives it (`amount_signed`, reais as a JSON number) and is rounded to
 centavos only on screen.
@@ -952,7 +952,7 @@ npm run test:e2e   # builds, then Playwright at iPhone size against a ninho serv
 npm run dev        # Vite dev server; /api goes to a ninho server on 127.0.0.1:8100
 ```
 
-- The browser test logs in as the skeleton's person (`ana`, set in `playwright.config.ts`) through
+- The browser test enters as the skeleton's person (`ana`, set in `playwright.config.ts`) through
   `POST /api/entrar`, uses the
   worktree's `.venv/bin/python` (`NINHO_PYTHON` to change it) and Chromium
   with the iPhone 15 size, touch and user agent. `NAVEGADOR=webkit` runs it on WebKit, Safari's

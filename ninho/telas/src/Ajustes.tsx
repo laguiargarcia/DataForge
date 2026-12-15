@@ -5,10 +5,10 @@ import { Logo } from './Logo'
 // Os Ajustes (df-kzeez, aprovado por Lucas em 2026-12-14): o que não é de uso diário sai da barra e das
 // partes de Finanças e fica aqui, atrás da engrenagem do cabeçalho de cada tela (src/Canto.tsx). Finanças:
 // Categorias, Conferência e Extratos, para quem tem o módulo; Casa: o Painel, só para o admin; Conta: quem
-// entrou e o Sair, com os dois toques. Os Ajustes cobrem a tela, sem a barra, e fecham pelo Voltar ou pelo
+// entrou e o "Trocar de pessoa" (df-szrn9), com os dois toques, que leva ao "Quem é você?". Os Ajustes cobrem a tela, sem a barra, e fecham pelo Voltar ou pelo
 // voltar do celular (src/voltar.ts).
 
-/** Quanto (ms) o "Sair?" espera pelo segundo toque antes de voltar a "Sair". */
+/** Quanto (ms) o "Trocar?" espera pelo segundo toque antes de voltar a "Trocar de pessoa". */
 export const PRAZO_SAIR = 4000
 
 /** As partes de Finanças que ficam nos Ajustes, na ordem em que aparecem. */
@@ -47,7 +47,7 @@ function Item({ rotulo, sub, aoTocar }: Readonly<{ rotulo: string; sub: string; 
   )
 }
 
-/** O Sair: o primeiro toque pede a confirmação no próprio botão, que volta ao normal sozinho; o segundo sai. */
+/** O Trocar de pessoa: o primeiro toque pede a confirmação no próprio botão, que volta ao normal sozinho; o segundo encerra a sessão. */
 function Sair({ aoSair }: Readonly<{ aoSair: () => void }>) {
   const [saindo, setSaindo] = useState(false)
   useEffect(() => {
@@ -59,10 +59,10 @@ function Sair({ aoSair }: Readonly<{ aoSair: () => void }>) {
     <>
       <button type="button" onClick={() => (saindo ? aoSair() : setSaindo(true))}
         className={`h-11 px-5 rounded-[999px] font-semibold shrink-0 ${saindo ? 'bg-alerta-fundo text-alerta' : 'bg-fundo text-texto'}`}>
-        {saindo ? 'Sair?' : 'Sair'}
+        {saindo ? 'Trocar?' : 'Trocar de pessoa'}
       </button>
-      {/* Para quem ouve a tela: o que o "Sair?" quer dizer. */}
-      <span aria-live="polite" className="sr-only">{saindo ? 'Toque em Sair de novo para confirmar.' : ''}</span>
+      {/* Para quem ouve a tela: o que o "Trocar?" quer dizer. */}
+      <span aria-live="polite" className="sr-only">{saindo ? 'Toque em Trocar de novo para confirmar.' : ''}</span>
     </>
   )
 }
@@ -97,7 +97,7 @@ export function Ajustes({ nome, financas, painel, fechar, abrirParte, abrirPaine
         <section aria-label="Conta" className="flex flex-col gap-1">
           <h2 className="m-0 px-1 text-[14px] font-semibold text-secundario">Conta</h2>
           <div className="rounded-[20px] bg-cartao px-4 py-3 flex items-center justify-between gap-3">
-            <span className="min-w-0 break-words">Entrou como <span className="font-semibold">{nome}</span></span>
+            <span className="min-w-0 break-words">Você é <span className="font-semibold">{nome}</span></span>
             <Sair aoSair={sair} />
           </div>
         </section>
