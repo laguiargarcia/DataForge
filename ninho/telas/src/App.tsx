@@ -16,6 +16,7 @@ import { ModuloDaTela, mudarEndereco, useCasca, useVoltar } from './voltar'
 // A casca do ninho (df-8x0m.23.20.2): a barra embaixo troca entre os módulos, cada um com a sua tela
 // em src/<modulo>/. Um módulo novo entra acrescentando um item em MODULOS; o primeiro é a tela inicial.
 // Cada tela recebe `aberta`: montada o tempo todo, ela sabe quando aparece (a Lista relê ao abrir);
+// `escolhida`, se é o módulo da barra, mesmo com os Ajustes por cima (Finanças volta ao padrão ao deixar de ser);
 // e `eu`, quem entrou (as Listas oferecem o presente-surpresa a quem não é o dono).
 // A casca pergunta quem entrou antes de montar qualquer tela: só os módulos da pessoa aparecem na
 // barra e só as telas deles são montadas (df-8x0m.23.6.3). Sem sessão (ninguém entrou, ela venceu ou
@@ -26,7 +27,7 @@ import { ModuloDaTela, mudarEndereco, useCasca, useVoltar } from './voltar'
 // engrenagem do cabeçalho de cada tela abre (src/Canto.tsx). Uma tela marca uma parte dos Ajustes que pede
 // atenção (`alertar`; a Conferência, pelas Finanças): a engrenagem e o item dela ganham a bolinha (df-fjyxz).
 
-type Modulo = { id: string; rotulo: string; Tela: ComponentType<{ aberta: boolean; eu: Eu }>; soAdmin?: boolean }
+type Modulo = { id: string; rotulo: string; Tela: ComponentType<{ aberta: boolean; escolhida: boolean; eu: Eu }>; soAdmin?: boolean }
 type Carga = { fase: 'carregando' } | { fase: 'fora' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; eu: Eu }
 
 const MODULOS: Modulo[] = [
@@ -235,10 +236,11 @@ export function App() {
           fechar={() => setAjustes(false)} abrirParte={abrirParte} abrirPainel={abrirPainel} sair={encerrar} />
       )}
       {/* As telas ficam montadas e só a aberta aparece: trocar de módulo não perde o que a outra tinha
-          (o mês, uma linha aberta, um aplicar em curso). Com os Ajustes abertos, nenhuma aparece. */}
+          (uma lista aberta, um aplicar em curso); Finanças volta, por escolha, ao Resumo do mês de hoje. Com os
+          Ajustes abertos, nenhuma aparece. */}
       <div hidden={ajustes} className="pb-[calc(56px+env(safe-area-inset-bottom))]">
         {modulos.map(({ id, Tela }) => (
-          <div key={id} hidden={id !== tela}><ModuloDaTela value={id}><Tela aberta={id === tela && !ajustes} eu={eu} /></ModuloDaTela></div>
+          <div key={id} hidden={id !== tela}><ModuloDaTela value={id}><Tela aberta={id === tela && !ajustes} escolhida={id === tela} eu={eu} /></ModuloDaTela></div>
         ))}
       </div>
       {!ajustes && naBarra.length > 0 && (
