@@ -10,7 +10,7 @@ status: pronto
 
 ## What it does, and what not
 
-- The module (id `lista`, "Compras" in the bar, `src/App.tsx::MODULOS`) opens on the index of the
+- The module (server id `lista`, the part "Compras" of Listas in the bar, `src/TelaDeListas.tsx`; [Casca](casa.telasNinho.casca.md)) opens on the index of the
   shopping lists (`src/lista/Indice.tsx::Indice`, df-jck71.2): pinned lists on top, then the others,
   archived ones collapsed at the end (`src/lista/api.ts::indice`), each with its icon, colour, name and
   how many items are still to buy. "+ Nova lista" asks name, icon and colour. The index has no pencil

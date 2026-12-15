@@ -341,6 +341,7 @@
           "ninho/telas/src/main.tsx",
           "ninho/telas/src/index.css",
           "ninho/telas/src/App.tsx",
+          "ninho/telas/src/TelaDeListas.tsx",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/admin",
@@ -373,6 +374,7 @@
           "ninho/telas/src/Logo.tsx",
           "ninho/telas/src/pessoas.ts",
           "ninho/telas/src/listas.tsx",
+          "ninho/telas/src/partes.tsx",
           "ninho/telas/src/quando.ts",
           "ninho/telas/src/voltar.ts",
           "ninho/telas/src/Canto.tsx",
@@ -2030,6 +2032,7 @@
           "ninho/telas/src/main.tsx",
           "ninho/telas/src/index.css",
           "ninho/telas/src/App.tsx",
+          "ninho/telas/src/TelaDeListas.tsx",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/admin",
@@ -2061,6 +2064,7 @@
           "ninho/telas/src/Logo.tsx",
           "ninho/telas/src/pessoas.ts",
           "ninho/telas/src/listas.tsx",
+          "ninho/telas/src/partes.tsx",
           "ninho/telas/src/quando.ts",
           "ninho/telas/src/voltar.ts",
           "ninho/telas/src/Canto.tsx",
@@ -2392,12 +2396,13 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes",
+      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes; troca os tipos das Listas pela linha das partes e pelo deslizar",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
           "ninho/telas/src/App.tsx",
+          "ninho/telas/src/TelaDeListas.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/admin",
@@ -2408,16 +2413,16 @@
       "tags": [],
       "target": "casaAlvo.appCelularAlvo.comumTelasAlvo",
       "technology": null,
-      "title": "Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes"
+      "title": "Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes; troca os tipos das Listas pela linha das partes e pelo deslizar"
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.desejosTelasAlvo: Monta a tela dos desejos; o painel lê as pessoas da casa pelo cliente dela",
+      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.desejosTelasAlvo: Monta a tela dos desejos, a parte Desejos das Listas; o painel lê as pessoas da casa pelo cliente dela",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
-          "ninho/telas/src/App.tsx",
+          "ninho/telas/src/TelaDeListas.tsx",
           "ninho/telas/src/admin"
         ]
       },
@@ -2425,7 +2430,7 @@
       "tags": [],
       "target": "casaAlvo.appCelularAlvo.desejosTelasAlvo",
       "technology": null,
-      "title": "Monta a tela dos desejos; o painel lê as pessoas da casa pelo cliente dela"
+      "title": "Monta a tela dos desejos, a parte Desejos das Listas; o painel lê as pessoas da casa pelo cliente dela"
     },
     {
       "description": null,
@@ -2443,17 +2448,17 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.listaTelasAlvo: Monta a tela da lista",
+      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.listaTelasAlvo: Monta a tela da lista, a parte Compras das Listas",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/telas/src/App.tsx"
+        "codigo": "ninho/telas/src/TelaDeListas.tsx"
       },
       "source": "casaAlvo.appCelularAlvo.cascaAlvo",
       "tags": [],
       "target": "casaAlvo.appCelularAlvo.listaTelasAlvo",
       "technology": null,
-      "title": "Monta a tela da lista"
+      "title": "Monta a tela da lista, a parte Compras das Listas"
     },
     {
       "description": null,
@@ -6212,12 +6217,13 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes",
+      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes; troca os tipos das Listas pela linha das partes e pelo deslizar",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
           "ninho/telas/src/App.tsx",
+          "ninho/telas/src/TelaDeListas.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/admin",
@@ -6228,16 +6234,16 @@
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.comumTelasHoje",
       "technology": null,
-      "title": "Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes"
+      "title": "Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes; troca os tipos das Listas pela linha das partes e pelo deslizar"
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.desejosTelasHoje: Monta a tela dos desejos; o painel lê as pessoas da casa pelo cliente dela",
+      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.desejosTelasHoje: Monta a tela dos desejos, a parte Desejos das Listas; o painel lê as pessoas da casa pelo cliente dela",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
-          "ninho/telas/src/App.tsx",
+          "ninho/telas/src/TelaDeListas.tsx",
           "ninho/telas/src/admin"
         ]
       },
@@ -6245,7 +6251,7 @@
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.desejosTelasHoje",
       "technology": null,
-      "title": "Monta a tela dos desejos; o painel lê as pessoas da casa pelo cliente dela"
+      "title": "Monta a tela dos desejos, a parte Desejos das Listas; o painel lê as pessoas da casa pelo cliente dela"
     },
     {
       "description": null,
@@ -6263,17 +6269,17 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.listaTelasHoje: Monta a tela da lista",
+      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.listaTelasHoje: Monta a tela da lista, a parte Compras das Listas",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/telas/src/App.tsx"
+        "codigo": "ninho/telas/src/TelaDeListas.tsx"
       },
       "source": "casaHoje.telasNinhoHoje.cascaHoje",
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.listaTelasHoje",
       "technology": null,
-      "title": "Monta a tela da lista"
+      "title": "Monta a tela da lista, a parte Compras das Listas"
     },
     {
       "description": null,
