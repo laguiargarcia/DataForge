@@ -56,10 +56,28 @@ status: pronto
   the screen does not ask for them, and the Categorias say the unowned accounts have none.
 - The review count (`src/financas/paraRevisar.ts::useParaRevisar`, df-8ghce.5): "· N para revisar" from `GET /api/financas/revisoes`
   (`?pessoa=` through `comPessoa`, so the admin sees the person's count). It has no row and no status region:
-  `Avisos` renders it as a `<span>` beside the quiet line under the pipeline's notices (the line's own `<p>`, alert or not,
-  keeps its exact text and role), in every part. Read-only: it filters and opens nothing yet. Zero, "Sem dono" (no read at
+  `Avisos` renders it beside the quiet line under the pipeline's notices (the line's own `<p>`, alert or not, keeps its exact
+  text and role; a stale-data alert fills the column's width and the count sits under it, outside it), in every part.
+  Tapping it (a button, only with one's own data; with another person's it is a plain `<span>`) opens Transações in the
+  queue mode (below). Zero, "Sem dono" (no read at
   all), a failed read and an address person the house may not have (not asked until the people list confirms it, like the
-  other reads) show nothing. It reads like `Avisos`: on open, when the page becomes visible again and when an apply ends.
+  other reads) show nothing. It reads like `Avisos`: on open, when the page becomes visible again, when an apply ends and
+  when a mark is written or undone (the count drops with no reload).
+- Reviewing in the list (df-8ghce.6): a not-reviewed row (`revisado: false` from `GET /transacoes`) carries a dot
+  (`aria-hidden`, with the visually hidden text "Não revisada." beside it for the screen reader) on its name line, except in "Sem dono" (no queue there); an open not-reviewed row offers
+  "Revisado", and the selection bar (df-66255) offers "Revisado" for the selected ones that are not yet (`PUT
+  /api/financas/revisoes`, ids in the body). The list changes as soon as the server answers, with no re-read, and the
+  "Lote" notice (the same one of the category batch, which also moves the focus to it each time) says "N transações
+  revisadas." with "Desfazer" (`DELETE /revisoes`). A refused mark stays on the row (alert) or in the notice, with no
+  count change; a batch that ends after the month (or the mode) changed leaves no notice. It is not
+  `src/desfazer.tsx::useDesfazer`: that notice is an always-mounted `<output>`, a `role="status"` the part must not
+  have. With another person's data the rows show the dot but no control: no "Revisado", no "Selecionar".
+- The queue mode (`src/financas/fila.ts::useFila`, called by `src/financas/Financas.tsx::Financas`; `Transacoes` takes it as the prop `fila`): tapping the count opens Transações titled "Para
+  revisar", listing `GET /api/financas/revisoes/transacoes` (the not-reviewed of all months, newest first, grouped by day
+  like the month's list; the month choice is hidden), with "Voltar ao mês" (also the phone's back, a `useVoltar` step; focus goes to the list). The day titles carry the year, the
+  list region is named "Fila para revisar", and the queue does not read again when the shell's month changes. Marking takes a row out of the queue and the
+  count and the undo brings it back; an empty queue says "Nada para revisar". The mode is state of the shell, never
+  set by the address: a reload, or another "De quem" (the queue belongs to the person it was opened for), is back on the month.
 - The pipeline's notice (`src/financas/Avisos.tsx::Avisos`): what the last run left pending
   (`GET /api/financas/avisos`), above everything in every part, as "N avisos do pipeline" and one line each
   (`src/financas/avisosLogica.ts::textoAviso`: a data notice says the check, the rule, the count and the run day; a failed

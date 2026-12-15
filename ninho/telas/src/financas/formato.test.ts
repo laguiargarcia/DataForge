@@ -48,6 +48,7 @@ describe('meses', () => {
     // O dia da semana é o da data escrita, em qualquer fuso do aparelho.
     expect(rotuloDia('2026-06-30')).toBe('ter., 30/06')
     expect(rotuloDia('2026-06-01')).toBe('seg., 01/06')
+    expect(rotuloDia('2026-06-30', true)).toBe('ter., 30/06/2026')
   })
 })
 

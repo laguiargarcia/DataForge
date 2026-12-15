@@ -17,6 +17,10 @@ type Props = Readonly<{
   marcada?: boolean
   /** Segurar o dedo na linha (liga a seleção). */
   segurar?: () => void
+  /** Marca este lançamento como revisado (df-8ghce.6); rejeita com o motivo se não gravou. */
+  revisar: (id: string) => Promise<void>
+  /** Falso nas contas sem dono: não há fila a revisar nelas, então nenhuma linha leva o ponto. */
+  comMarca: boolean
 }>
 
 /** O que muda no próximo aplicar, ou null quando a linha já mostra o que está gravado. */
@@ -45,9 +49,17 @@ const Marca = ({ marcada }: Readonly<{ marcada: boolean }>) => (
   </span>
 )
 
+/** A marca do lançamento que ainda não foi revisado: um ponto da cor do acento, na linha do nome, e o texto só para o leitor de tela. */
+const NaoRevisada = () => (
+  <>
+    <span aria-hidden="true" className="inline-block size-2 rounded-full bg-acento mr-2 align-middle" />
+    <span className="sr-only">Não revisada. </span>
+  </>
+)
+
 const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-export function Linha({ transacao: t, correcao, categorias, soLeitura, aberta, alternar, gravado, marcada, segurar }: Props) {
+export function Linha({ transacao: t, correcao, categorias, soLeitura, aberta, alternar, gravado, marcada, segurar, revisar, comMarca }: Props) {
   const { toques, segurou } = useSegurar(segurar)
   const atual = correcao?.subcategoria ?? t.subcategoria ?? ''
   const [escolhida, setEscolhida] = useState(atual)
@@ -61,11 +73,17 @@ export function Linha({ transacao: t, correcao, categorias, soLeitura, aberta, a
     pedido.then(() => { setGravando(false); gravado() }, e => { setGravando(false); setErro(mensagem(e)) })
   }
 
+  const revisarEsta = () => {
+    setGravando(true)
+    setErro(null)
+    revisar(t.id).catch((e: unknown) => setErro(mensagem(e))).finally(() => setGravando(false))
+  }
+
   const classeResumo = 'w-full flex items-start gap-3 px-4 py-3 min-h-14'
   const resumo = (
     <>
       <span className="flex-1 min-w-0">
-        <span className="block font-medium truncate">{t.description_normalized}</span>
+        <span className="block font-medium truncate">{comMarca && !t.revisado && <NaoRevisada />}{t.description_normalized}</span>
         <span className="block text-[14px] text-secundario">
           {tipoConta(t.account_type)} · <span data-campo="categoria">{t.subcategoria ?? 'Sem categoria'}</span>
           {t.corrigida && <span className="text-acento"> · corrigida</span>}
@@ -104,12 +122,18 @@ export function Linha({ transacao: t, correcao, categorias, soLeitura, aberta, a
             </select>
           </label>
           {erro && <p role="alert" className="m-0 text-[14px] text-alerta">{erro}</p>}
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <button type="button" disabled={gravando || !escolhida || escolhida === atual}
               onClick={() => gravar(corrigir(t.id, escolhida))}
               className="h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold disabled:opacity-40">
               Salvar
             </button>
+            {!t.revisado && (
+              <button type="button" disabled={gravando} onClick={revisarEsta}
+                className="h-11 px-5 rounded-[999px] bg-cartao border border-linha text-texto font-semibold disabled:opacity-40">
+                Revisado
+              </button>
+            )}
             {correcao && (
               <button type="button" disabled={gravando} onClick={() => gravar(desfazer(t.id))}
                 className="h-11 px-4 rounded-[999px] text-acento font-medium disabled:opacity-40">
