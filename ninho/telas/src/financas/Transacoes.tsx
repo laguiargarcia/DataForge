@@ -281,10 +281,10 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes }: Props) {
             </div>
           )}
           {transacoes.fase === 'ok' && transacoes.valor.length === 0 && (
-            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhuma transação ainda. Elas chegam com a rodada das finanças.</p>
+            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhuma transação ainda.</p>
           )}
           {transacoes.fase === 'ok' && lista.length > 0 && visiveis.length === 0 && (
-            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhuma transação com esses filtros. Mude ou limpe os filtros acima.</p>
+            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhuma transação com esses filtros.</p>
           )}
           {transacoes.fase === 'ok' && desenhados.map(({ dia, soma, transacoes: doDia }) => (
             <div key={dia} className="flex flex-col gap-2">

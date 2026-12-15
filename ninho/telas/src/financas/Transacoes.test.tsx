@@ -413,6 +413,6 @@ describe('Transacoes: todos os meses', () => {
   it('sem transação nenhuma, diz que elas chegam com a rodada', async () => {
     servidor({ [LER]: () => Response.json({ transacoes: [] }), [EDICOES]: () => Response.json(edicoes(false)) })
     mostrar()
-    expect(await screen.findByText('Nenhuma transação ainda. Elas chegam com a rodada das finanças.')).toBeTruthy()
+    expect(await screen.findByText('Nenhuma transação ainda.')).toBeTruthy()
   })
 })

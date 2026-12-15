@@ -70,7 +70,7 @@ export function Painel({ aberta }: Props) {
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
         {carga.fase === 'ok' && carga.valor.pendente && (
           <output className="block rounded-[20px] bg-ativa px-4 py-3">
-            Há marcas que ainda não valem. Valem na próxima rodada das finanças: a diária, ou um Aplicar de quem ganhou ou perdeu a conta.
+            Há marcas que só valem na próxima rodada das finanças.
           </output>
         )}
 
@@ -84,7 +84,7 @@ export function Painel({ aberta }: Props) {
             </div>
           )}
           {carga.fase === 'ok' && carga.valor.contas.length === 0 && (
-            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhuma conta publicada ainda. Elas chegam com a rodada das finanças.</p>
+            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhuma conta publicada ainda.</p>
           )}
           {sem > 0 && (
             <p className="m-0 text-[14px] text-secundario">

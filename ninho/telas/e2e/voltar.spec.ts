@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { login } from '../playwright.config'
-import { abrirNoMes, abrirParte } from './financas'
+import { abrirNoMes, abrirParte, MES } from './financas'
 
 // O voltar do celular (decisão df-c0vna, df-ezrzv; src/voltar.ts): o page.goBack() faz o que o botão
 // do Android e o gesto do iPhone fazem. Cada voltar desfaz um passo (uma camada aberta, depois o módulo
@@ -102,9 +102,10 @@ test('o voltar fecha o detalhe, a lista e o módulo, um por vez, sem andar por m
   await voltar(page)
   await expect(titulo(page, 'Compras')).toBeVisible()
   await expect(page).toHaveURL(/tela=lista/)
+  // De volta a Finanças, o Resumo do mês de hoje: deixar o módulo esquece o mês (df-0pqkt).
   await voltar(page)
   await expect(titulo(page, 'Resumo')).toBeVisible()
-  await expect(mes(page)).toHaveValue('2026-05')
+  await expect(mes(page)).toHaveValue(MES)
 
   await saiuDoApp(page)
 })
