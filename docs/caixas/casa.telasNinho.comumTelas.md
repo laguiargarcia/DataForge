@@ -45,11 +45,12 @@ status: pronto
   (the admin's "De quem", read by the shell). The admin's panel still imports it through `src/desejos/api.ts`, which re-exports it.
 - **The index of lists** (`src/listas.tsx`, df-jck71.2), shared by [Compras](casa.telasNinho.listaTelas.md)
   and [Desejos](casa.telasNinho.desejosTelas.md): the page (`::IndiceDeListas`: sections, "+ Nova lista",
-  archived ones collapsed, one list edited at a time), the row with its open count and pencil (or, with
-  `editarAoSegurar`, Compras' choice, no pencil and the held finger opens the edit, df-2cxyr), the new-list
-  form (`::FormularioNovaLista`, which takes the module's extra fields as children), the edit
-  (`::EdicaoDaLista`: name, icon and colour; pin, archive, delete an empty list, "Fechar"; Compras also shows it
-  on a list's screen), `::IconeDaLista`, `::Voltar`, `::CORES` and `::LIMITE_NOME`.
+  archived ones collapsed, one list edited at a time), the row with its open count and no pencil: the held finger
+  opens its edit ("Holding the finger", below; df-2cxyr, df-shar0), the new-list form (`::FormularioNovaLista`, which takes
+  the module's extra fields as children), the edit (name, icon and colour; pin, archive, delete an empty list,
+  "Fechar"), on a list's screen the icon with a small pencil that opens it (`::IconeQueEdita`) and the edit there
+  (`::EdicaoNaTela`: saving, pinning or archiving closes it, deleting goes back to the index), `::IconeDaLista`,
+  `::Voltar`, `::CORES` and `::LIMITE_NOME`.
   Each module gives its sections, its icons and its server calls (`::AcoesDaLista`), and may put an entry on top
   (`topo`: Desejos' "Meus presentes").
 - **Near the thumb** (`src/listas.tsx::PertoDoPolegar`, df-8p78f): what a list screen adds with ("+ Nova lista"
@@ -75,11 +76,13 @@ status: pronto
   (no recolour, stretch or split) (`src/Logo.tsx::Logo`).
 - **The header's corner** (df-kzeez): every module header ends with `Canto`, the gear that opens the
   shell's Ajustes and the logo (`src/Canto.tsx::Canto`). The shell gives the way in through
-  `::AjustesDaCasca` (`abrir`, `voltarAosAjustes` and the part of Finanças the Ajustes asked for);
+  `::AjustesDaCasca` (`abrir`, `voltarAosAjustes`, the part of Finanças the Ajustes asked for, and `alertas` /
+  `alertar`, the entries that light the gear's red dot, `::Bolinha`);
   outside the shell (a component test) there is no gear. Below 360 px (the 320 px iPhone) the logo
   leaves the corner, and every module title is `::CLASSE_TITULO` (30 px, down to 24 px on narrow
   screens), so the longest title ("Investimentos") fits beside the corner. A page opened from the Ajustes
-  uses `::TituloDosAjustes`: "‹ Ajustes" and the corner on one row, the title on the next.
+  uses `::TituloDosAjustes`: "‹ Ajustes" and the logo on one row (`Canto` with `engrenagem={false}`: no gear on a
+  page the Ajustes opened, df-fjyxz), the title on the next.
   `::BotaoVoltar` is the header's one back button (the lists' `src/listas.tsx::Voltar` included).
 - **When something happened** (`src/quando.ts::diaEHora`, `::horaLocal`, df-xca50): an instant as "10/12 às 14:32"
   in the device's zone, never "há N dias". Used by the [Agenda](casa.telasNinho.agendaTelas.md) (the copy's time and

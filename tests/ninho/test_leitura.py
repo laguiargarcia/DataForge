@@ -128,7 +128,7 @@ TABELAS_DO_RESUMO = ("report_saude", "report_saude_categoria", "report_liquidity
 
 
 def _workspace_falso(tmp_path):
-    """A workspace with invented rows of 2026-03 (and one of 2026-02, to be left out), whose figures
+    """A workspace with invented rows of 2026-03 (and one of 2026-02, left out of the month's summary), whose figures
     are small enough to add up by hand."""
     (tmp_path / "workspace.yaml").write_text("name: GetFinance\n", encoding="utf-8")
     curated = tmp_path / "data" / "curated"

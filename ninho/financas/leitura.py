@@ -129,7 +129,7 @@ def resumo(workspace: Path, mes: date, dono: str | None, ate: date | None = None
     saude = _ler(workspace, SAUDE, do_periodo("entradas", "saidas_total", "sobra"))
     saude = {coluna: soma(saude[coluna]) for coluna in saude.columns}
     saidas = sorted(_ler(workspace, SAUDE_CATEGORIA, do_periodo("grupo", "categoria", "valor")).filter(
-        pl.col("grupo") != GRUPO_ENTRADAS).group_by("grupo", "categoria").agg(pl.col("valor").sum()).to_dicts(),
+        pl.col("grupo") != GRUPO_ENTRADAS).group_by("grupo", "categoria", maintain_order=True).agg(pl.col("valor").sum()).to_dicts(),
         key=lambda c: (-c["valor"], _alfabetica(c["categoria"])))
     fatura = figura(_ler(workspace, FATURA[0], do_mes(FATURA[1])), FATURA[1])
     # A report_liquidity written before df-27rx1 or df-19vnu lacks their flag until the next run: False.

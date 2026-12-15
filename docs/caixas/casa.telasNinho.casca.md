@@ -39,11 +39,16 @@ status: pronto
   (`src/Ajustes.tsx::Ajustes`): **Finanças** (Categorias, Conferência, Extratos, O que mudou, for whoever has the
   module; `::PARTES_DOS_AJUSTES`; and, for the admin only, "Ver as finanças de", the selector of whose finances
   the Finanças screen shows, df-hncv6: [Finanças](casa.telasNinho.financasTelas.md), "De quem"), **Casa** (the Painel, admin only) and **Conta** (who is in and Sair).
-  An entry opens its page with "‹ Ajustes" above its title instead of the parts' row
-  (`src/Canto.tsx::TituloDosAjustes`); that button and the phone's back take the person to the start
+  An entry opens its page with "‹ Ajustes" above its title instead of the parts' row, and with the logo but
+  no gear in the corner, since that button already leads to them (`src/Canto.tsx::TituloDosAjustes`, df-fjyxz); that button and the phone's back take the person to the start
   screen with the Ajustes open over it (`src/App.tsx::App`, `voltarAosAjustes`). The Painel of an admin
   with no modules is the start screen itself and has no way back to the Ajustes. The Ajustes close with
   their Voltar or the phone's back, back to the screen they opened over, at the scroll it had.
+  A screen can flag an entry that needs attention (df-fjyxz): `alertar(parte, sim)` of `src/Canto.tsx::AjustesDaCasca` keeps the
+  set `alertas` in the shell (emptied at each login and Sair); while it is not empty the gear has a small red dot
+  (`src/Canto.tsx::Bolinha`) and the description "Há o que conferir nos Ajustes.", and the flagged entry has the same
+  dot beside its name and its own description (`src/Ajustes.tsx::PARTES_DOS_AJUSTES`, `alerta`). Today only the
+  Conferência flags, from Finanças ([Finanças](casa.telasNinho.financasTelas.md), the accumulated difference).
 - **Admin's control panel** (df-8x0m.23.6.8.9). The `Painel` (`?tela=admin`) is `soAdmin` in
   `MODULOS`: it mounts for whoever `/api/eu` says has the admin mark, with or without modules, never
   for anyone else (`src/eu.ts::permitidos`). It is not on the bar: it opens from the Casa section of the
@@ -72,7 +77,9 @@ status: pronto
 
 ## Rules and invariants
 
-- Every screen stays mounted and hidden; it gets `aberta` and `eu` (`src/App.tsx::Modulo`, `::App`).
+- Every screen stays mounted and hidden; it gets `aberta`, `escolhida` (it is the module of the bar, even with
+  the Ajustes on top; Finanças goes back to the Resumo of today when it stops being, df-0pqkt) and `eu`
+  (`src/App.tsx::Modulo`, `::App`).
 - `?tela=` is the shell's only part of the address, written through `src/voltar.ts::mudarEndereco`; a module the person lacks falls to the first
   one they have (`src/App.tsx::App`, `src/eu.ts::telaAberta`).
 - Each login or logout calls `sessaoMudou`, so a late 401 of the old session does not log out the

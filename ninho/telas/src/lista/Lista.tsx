@@ -7,7 +7,7 @@ import { useDados } from '../dados'
 import { useDesfazer } from '../desfazer'
 import { Esqueleto } from '../Esqueleto'
 import { Canto } from '../Canto'
-import { classeBotao, classeDiscreto, classeFolgaDoPolegar, comMarcas, EdicaoDaLista, IconeDaLista, Lapis, PertoDoPolegar, Voltar } from '../listas'
+import { classeBotao, classeDiscreto, classeFolgaDoPolegar, EdicaoNaTela, IconeQueEdita, PertoDoPolegar, Voltar } from '../listas'
 import { useVoltar } from '../voltar'
 
 // A tela de uma lista de compras (df-8x0m.23.20.3, df-jck71.2), para a tela de um iPhone: o voltar
@@ -117,14 +117,7 @@ export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
         <div className="max-w-[480px] mx-auto flex flex-col gap-2">
           <div className="flex items-center gap-2">
             <Voltar aoVoltar={aoVoltar} />
-            {/* O ícone da lista é o botão que a edita, com um lápis pequeno no canto: o título não perde largura. */}
-            <button type="button" aria-label={`Editar ${lista.nome}`} aria-expanded={editando} onClick={() => setEditando(e => !e)}
-              className="relative w-11 h-11 shrink-0 flex items-center justify-center">
-              <IconeDaLista lista={lista} />
-              <span aria-hidden="true" className="absolute right-0 bottom-0 w-5 h-5 rounded-[999px] bg-cartao border border-linha flex items-center justify-center text-texto">
-                <Lapis tamanho={12} />
-              </span>
-            </button>
+            <IconeQueEdita lista={lista} editando={editando} alternar={() => setEditando(e => !e)} />
             <h1 className="m-0 flex-1 min-w-0 font-titulo text-[26px] leading-tight font-bold text-acento break-words">{lista.nome}</h1>
             <Canto />
           </div>
@@ -156,12 +149,8 @@ export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
       <main className={`max-w-[480px] mx-auto px-4 ${classeFolgaDoPolegar} flex flex-col gap-3`}>
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
         {editando && (
-          <div className="rounded-[20px] bg-cartao pt-3">
-            <EdicaoDaLista lista={lista} vazia={dados !== null && faltam.length + comprados.length === 0} ocupado={ocupado} icones={ICONES}
-              salvar={mudancas => alterarDados(() => editarLista(lista.id, mudancas).then(() => setEditando(false)))}
-              marcar={marcas => { setEditando(false); alterarDados(() => editarLista(lista.id, marcas), comMarcas<ListaDeCompras, Dados>(lista.id, marcas)) }}
-              apagar={() => alterarDados(() => apagarLista(lista.id).then(aoVoltar))} fechar={() => setEditando(false)} />
-          </div>
+          <EdicaoNaTela lista={lista} vazia={dados !== null && faltam.length + comprados.length === 0} ocupado={ocupado} icones={ICONES}
+            alterar={alterarDados} editar={editarLista} apagar={apagarLista} fechar={() => setEditando(false)} aoApagar={aoVoltar} />
         )}
 
         <section className="flex flex-col gap-3" aria-label="Itens da lista">
@@ -175,7 +164,7 @@ export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
             </div>
           )}
           {dados && faltam.length + comprados.length === 0 && (
-            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">A lista está vazia. Escreva acima o que falta comprar.</p>
+            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">A lista está vazia.</p>
           )}
           {faltam.length > 0 && (
             <ul aria-label="A comprar" className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden">

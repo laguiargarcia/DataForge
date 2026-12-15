@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { login } from '../playwright.config'
-import { abrirNoMes, abrirParte, mes } from './financas'
+import { abrirNoMes, abrirParte, mes, MES } from './financas'
 
 // O voltar do celular (decisão df-c0vna, df-ezrzv; src/voltar.ts): o page.goBack() faz o que o botão
 // do Android e o gesto do iPhone fazem. Cada voltar desfaz um passo (uma camada aberta, depois o módulo
@@ -101,9 +101,10 @@ test('o voltar fecha o detalhe, a lista e o módulo, um por vez, sem andar por m
   await voltar(page)
   await expect(titulo(page, 'Compras')).toBeVisible()
   await expect(page).toHaveURL(/tela=lista/)
+  // De volta a Finanças, o Resumo do mês de hoje: deixar o módulo esquece o mês (df-0pqkt).
   await voltar(page)
   await expect(titulo(page, 'Resumo')).toBeVisible()
-  await expect(mes(page)).toHaveAttribute('value', '2026-05')
+  await expect(mes(page)).toHaveAttribute('value', MES)
 
   await saiuDoApp(page)
 })
@@ -113,7 +114,7 @@ test('trocar de módulo não empilha, a edição de uma lista fecha com o voltar
   await expect(titulo(page, 'Listas')).toBeVisible()
   await barra(page).getByRole('button', { name: 'Compras', exact: true }).click()
   await expect(titulo(page, 'Compras')).toBeVisible()
-  // Segurar a linha abre a edição (df-2cxyr).
+  // Segurar a linha abre a edição (df-2cxyr): o índice não tem lápis.
   await page.getByRole('button', { name: 'Mercado', exact: true }).hover()
   await page.mouse.down()
   const edicao = page.getByRole('form', { name: 'Editar Mercado' })

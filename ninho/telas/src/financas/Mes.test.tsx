@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { umMes, type Periodo } from './filtro'
 import { SeletorDeMes, sentidoDoGesto } from './Mes'
 
@@ -17,10 +17,10 @@ const escolhido = () => screen.getByRole('button', { expanded: undefined, name: 
 const abrir = () => fireEvent.click(screen.getByRole('button', { name: /\d{4}$/ }))
 const grade = () => screen.queryByRole('group', { name: 'Meses' })
 const mes = (nome: string, ano: string) => screen.getByRole('group', { name: ano }).querySelector<HTMLButtonElement>(`button[value$="${nome}"]`)!
-function deslizar(dx: number, dy = 0) {
-  const linha = screen.getByRole('navigation', { name: 'Mês' })
-  fireEvent.touchStart(linha, { touches: [{ clientX: 200, clientY: 20 }] })
-  fireEvent.touchEnd(linha, { changedTouches: [{ clientX: 200 + dx, clientY: 20 + dy }] })
+/** Desliza sobre `onde` (a linha, ou um botão dela) e diz se o navegador ainda faria do gesto um toque. */
+function deslizar(dx: number, dy = 0, onde: Element = screen.getByRole('navigation', { name: 'Mês' })) {
+  fireEvent.touchStart(onde, { touches: [{ clientX: 200, clientY: 20 }] })
+  return fireEvent.touchEnd(onde, { changedTouches: [{ clientX: 200 + dx, clientY: 20 + dy }] })
 }
 
 describe('sentidoDoGesto', () => {
@@ -45,7 +45,44 @@ describe('SeletorDeMes', () => {
     fireEvent.click(mes('-03', '2026'))
     expect(escolhido()).toBe('2026-03/2026-05')
     expect(grade()).toBeNull()
-    expect(screen.getByRole('button', { name: 'mar – mai 2026' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Mês: mar – mai 2026' }).textContent).toBe('mar – mai 2026')
+  })
+
+  it('o primeiro toque só marca o mês: a escolha sai no segundo toque, ou ao fechar a grade, e o foco volta ao botão', () => {
+    const aoEscolher = vi.fn()
+    render(<SeletorDeMes periodo={umMes('2026-06')} meses={MESES} varios aoEscolher={aoEscolher} />)
+    abrir()
+    fireEvent.click(mes('-05', '2026'))
+    expect(aoEscolher).not.toHaveBeenCalled()
+    expect(escolhido()).toBe('2026-05')
+    mes('-03', '2026').focus()
+    fireEvent.click(mes('-03', '2026'))
+    expect(aoEscolher.mock.calls).toEqual([[{ de: '2026-03', ate: '2026-05' }]])
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Mês: / }))
+    abrir()
+    fireEvent.click(mes('-04', '2026'))
+    abrir()   // fecha
+    expect(aoEscolher.mock.calls.at(-1)).toEqual([umMes('2026-04')])
+  })
+
+  it('um passo com um mês marcado na grade parte dele, e o toque seguinte é de novo o primeiro', () => {
+    render(<Tela inicial={umMes('2026-06')} />)
+    abrir()
+    fireEvent.click(mes('-05', '2026'))
+    deslizar(60)
+    expect(escolhido()).toBe('2026-04')
+    fireEvent.click(mes('-12', '2025'))
+    expect(escolhido()).toBe('2025-12')
+    expect(grade()).not.toBeNull()
+  })
+
+  it('o deslizar que acaba sobre um botão da linha não vira um toque nele; um gesto curto vira', () => {
+    render(<Tela inicial={umMes('2026-05')} />)
+    const botao = screen.getByRole('button', { name: /^Mês: / })
+    expect(deslizar(60, 0, botao)).toBe(false)   // preventDefault: sem o clique que abriria a grade
+    expect(escolhido()).toBe('2026-04')
+    expect(deslizar(5, 0, botao)).toBe(true)
+    expect(escolhido()).toBe('2026-04')
   })
 
   it('a grade marca os meses do período e não deixa tocar num mês que não existe', () => {

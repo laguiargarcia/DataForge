@@ -21,9 +21,10 @@ status: pronto
   the title in place of the row; that button and the phone's back return to the Ajustes. Finanças always opens on the
   Resumo (`::PARTE_INICIAL`) of today's month (Lucas, 2026-12-14; df-ys7ut): neither the part nor the month is in the
   address, since the phone reopens the app on its last address and an old month stayed stuck there. Finanças drops a
-  `?mes=` or `?parte=` that an older version wrote. Switching module keeps both (the screens stay mounted); a
-  reload goes back to the Resumo of today, and so does tapping "Resumo" in the row with the Resumo open
-  (df-ynlyt). Neither enters the history, so the phone's back never walks through parts
+  `?mes=` or `?parte=` that an older version wrote. Leaving Finanças for another module forgets both too (Lucas, 2026-12-14;
+  df-0pqkt: `escolhida`, from the shell): coming back, or reloading, shows the Resumo of today, and so does tapping
+  "Resumo" in the row with the Resumo open (df-ynlyt). The Ajustes open on top
+  of the screen and are not another module: closing them returns the part and the month as they were. Neither enters the history, so the phone's back never walks through parts
   or months ([Casca](casa.telasNinho.casca.md), "The phone's back"). The
   Transações stay mounted while the Resumo shows, with only the list hidden: an apply in progress and the
   pending edits survive, and the apply notices (pending edits, progress, failure) show in every part
@@ -129,7 +130,7 @@ status: pronto
   Aplicar does not show them again), and a refusal then brings the row back with "Não foi possível apagar: …" in its section. A refusal of the server (422, 409, 404) shows in the form with the
   row kept. Saving a rule shows what it does to the published transactions
   (`src/financas/efeito.ts::textoEfeito`); null effect (no published table) shows nothing. An empty list
-  is the normal state of a new person ("Nenhuma categoria ainda.", "Nenhuma regra ainda.", followed, for whoever can edit, by "Toque em Adicionar categoria." / "Toque em Adicionar regra."). A write
+  is the normal state of a new person ("Nenhuma categoria ainda.", "Nenhuma regra ainda."). A write
   changes the edits' version, so `Categorias` calls `aoGravar` and `Transacoes` re-reads
   the edits (`gravacoes`): "Há edições não aplicadas" shows without reloading. The lists re-read after
   each write and when an apply ends (`src/financas/Categorias.tsx::Categorias`, `::Secao`).
@@ -145,8 +146,18 @@ status: pronto
   no longer the mark's, beyond the pipeline's 0.005, so it is not accepted: undo and mark again). A write
   calls `aoGravar` like the Categorias, so "Há edições não aplicadas" shows without reloading, and focus goes
   to the explanation block. Each missing table has its own message (`src/financas/conferenciaLogica.ts::SEM_CONFERENCIA`, `::SEM_SUSPEITOS`);
-  no interval at all says "Nenhum intervalo ainda. O primeiro aparece depois de duas coletas do saldo.". Reads are numbered: an older answer arriving late does not
+  no interval at all says "Nenhum intervalo ainda.". Reads are numbered: an older answer arriving late does not
   win; a failed read offers "Tentar de novo".
+- The accumulated difference (df-fjyxz, Lucas 2026-12-14) is the sum of the account's intervals minus the
+  `explicado` ones, to the cent (`src/financas/conferenciaLogica.ts::contasAtuais`); the table's
+  `diferenca_acumulada` sums them all and is not used. Beyond `::TOLERANCIA` (R$ 1,00, the pipeline's
+  `conferencia_saldo.py::TOLERANCIA`: the intervals that close add a few cents of yield, so at the cent it would
+  never be zero) the number is in the error colour, and the module tells the shell (`alertar('conferencia', …)`
+  from `src/financas/Financas.tsx::Financas`, through `src/financas/conferenciaLogica.ts::temDiferenca`) so the gear and the Conferência entry of the
+  Ajustes get the red dot ([Casca](casa.telasNinho.casca.md), "Ajustes"). That read is always of who is in, not of
+  the admin's "De quem": Finanças reads it on mount, on leaving the Conferência and when an apply ends; while the
+  Conferência is open it says it itself after each of its reads (`aoLer`, only with the data of who is in), so the
+  route is not read twice. A failed read lights nothing.
 - Layout of the Conferência: the content uses `max-w-[1100px]` (the other parts `480px`,
   `Financas.tsx::LARGURA`) and two columns from `lg` (1024 px), the open interval (sticky, under the header)
   beside the list; the header stays at 480 px in every part, so nothing in it moves when the part changes.
@@ -180,9 +191,11 @@ status: pronto
 - The month switcher (`src/financas/Mes.tsx::SeletorDeMes`, df-ynlyt): two arrows and, between them, a button with
   the month ("junho de 2026") or the period ("mar – jun 2026", `src/financas/formato.ts::rotuloPeriodo`). The button
   opens a grid of months by year, newest year first, where only the months `GET /api/financas/meses` returns can be
-  tapped. In the Resumo the first tap picks one month and the second closes the period between the two, in either
-  order, and closes the grid (the same month twice, or closing the grid after the first tap, leaves one month); in
-  the Transações one tap picks the month and closes. The button again, or the phone's back, closes the grid. An
+  tapped. In the Resumo the first tap only marks one month and the second picks the period between the two, in either
+  order, and closes the grid (the same month twice, or closing the grid after the first tap, picks one month, and
+  the Resumo is read once, for the choice); in the Transações one tap picks the month and closes. The button again,
+  or the phone's back, closes the grid, and the focus goes back to the button. Going back to today's month (above)
+  mounts the switcher again, closed. An
   arrow, or a finger sliding sideways over the row (`src/financas/Mes.tsx::sentidoDoGesto`: 40 px, flatter than tall; to the left is the
   next month), takes one step (`src/financas/filtro.ts::andar`): one month moves to the neighbour that exists
   (`::vizinho`), and a period only grows, backwards by its first month and forwards by its last. If the read of the

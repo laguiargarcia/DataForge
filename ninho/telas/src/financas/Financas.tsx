@@ -1,9 +1,10 @@
 import { type CSSProperties, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { lerMeses } from './api'
+import { lerConferencia, lerMeses, type LinhaConferencia } from './api'
 import { Avisos } from './Avisos'
 import { useParaRevisar } from './paraRevisar'
 import { Categorias } from './Categorias'
 import { Conferencia } from './Conferencia'
+import { temDiferenca } from './conferenciaLogica'
 import { avisoSoLeitura, extratosSoLeitura, VistaDaCasca } from './deQuem'
 import { Extratos } from './Extratos'
 import { Historico } from './Historico'
@@ -21,8 +22,8 @@ import { mudarEndereco, useVoltar } from '../voltar'
 // Resumo e Investimentos; pelos Ajustes, Categorias, Conferência, Extratos e O que mudou) e a troca
 // de mês (src/financas/Mes.tsx), só nas partes que leem um mês (Transações e Resumo; df-j54dc). O Resumo soma um período
 // de meses; as Transações mostram o último mês dele (df-ynlyt). Finanças abre sempre no Resumo do mês de hoje
-// (df-ys7ut): nem o mês nem a parte ficam no endereço, que o celular guarda ao reabrir o app; tocar em Resumo com o
-// Resumo aberto volta a esse mês. As Transações ficam montadas o tempo todo: um aplicar em curso
+// (df-ys7ut), e volta a ele ao voltar de outro módulo (df-0pqkt) e ao tocar em Resumo com o Resumo aberto (df-ynlyt):
+// nem o mês nem a parte ficam no endereço, que o celular guarda ao reabrir o app. As Transações ficam montadas o tempo todo: um aplicar em curso
 // e as edições não somem ao olhar o Resumo, e os avisos do aplicar aparecem em qualquer parte. Quando
 // um aplicar termina, o Resumo aberto relê. O aviso do pipeline (Avisos) fica acima de tudo, em qualquer parte.
 // De quem são os dados de todas as partes é escolha do admin, nos Ajustes (src/financas/deQuem.ts; df-8x0m.23.6.8.10,
@@ -53,13 +54,26 @@ const LARGURA: Partial<Record<Parte, string>> = { conferencia: 'max-w-[1100px]' 
 const LARGURA_PADRAO = 'max-w-[480px]'
 const mesDeHoje = () => umMes(mesDe(new Date()))
 
-export function Financas() {
+export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
   const [periodo, setPeriodo] = useState(mesDeHoje)
+  const [voltas, setVoltas] = useState(0)   // quantas vezes o mês voltou ao de hoje: cada uma monta a troca de mês de novo, fechada
   const [parte, setParte] = useState<Parte>(PARTE_INICIAL)
+  const voltarAoMesDeHoje = useCallback(() => {
+    setPeriodo(mesDeHoje())
+    setVoltas(n => n + 1)
+  }, [])
+  // Tocar em Resumo com o Resumo aberto volta ao mês de hoje (df-ynlyt).
   const escolherParte = (id: Parte) => {
-    if (id === 'resumo' && parte === 'resumo') setPeriodo(mesDeHoje())
+    if (id === 'resumo' && parte === 'resumo') voltarAoMesDeHoje()
     setParte(id)
   }
+  // Deixar Finanças por outro módulo esquece o mês e a parte (Lucas, 2026-12-14; df-0pqkt): a volta é ao Resumo do mês
+  // de hoje. Os Ajustes, que abrem por cima, não são outro módulo: fechá-los devolve a tela onde estava.
+  useEffect(() => {
+    if (escolhida) return
+    voltarAoMesDeHoje()
+    setParte(PARTE_INICIAL)
+  }, [escolhida, voltarAoMesDeHoje])
   const { deQuem, pessoas, escolher } = useContext(VistaDaCasca)
   const [aplicados, setAplicados] = useState(0)   // quantos aplicar terminaram com esta tela aberta
   const aoAplicar = useCallback(() => setAplicados(n => n + 1), [])
@@ -79,6 +93,18 @@ export function Financas() {
     ajustes?.voltarAosAjustes()
   }
   useVoltar(dosAjustes, voltarAosAjustes)
+  // A bolinha da Conferência nos Ajustes (df-fjyxz): a conferência de quem entrou (não a do De quem), lida ao montar,
+  // ao sair da Conferência e quando um aplicar termina. Com a Conferência aberta, é ela que diz, a cada leitura dela:
+  // a mesma rota não é lida duas vezes. Uma leitura que falha não acende nada: a bolinha é um extra.
+  const alertar = ajustes?.alertar
+  const naConferencia = parte === 'conferencia'
+  useEffect(() => {
+    if (!alertar || naConferencia) return undefined
+    let atual = true
+    lerConferencia(null).then(d => { if (atual) alertar('conferencia', temDiferenca(d.intervalos)) }, () => undefined)
+    return () => { atual = false }
+  }, [alertar, aplicados, naConferencia])
+  const aoLerConferencia = useCallback((linhas: LinhaConferencia[] | null) => alertar?.('conferencia', temDiferenca(linhas)), [alertar])
   const titulo = PARTES.find(p => p.id === parte)?.rotulo ?? ''
 
   useEffect(() => {
@@ -146,7 +172,7 @@ export function Financas() {
               </button>
             ))}
           </nav>}
-          {DO_MES.has(parte) && <SeletorDeMes key={parte} periodo={parte === 'resumo' ? periodo : umMes(periodo.ate)}
+          {DO_MES.has(parte) && <SeletorDeMes key={`${parte}-${voltas}`} periodo={parte === 'resumo' ? periodo : umMes(periodo.ate)}
             meses={meses} varios={parte === 'resumo'} aoEscolher={setPeriodo} />}
         </div>
       </header>
@@ -168,7 +194,8 @@ export function Financas() {
           {parte === 'resumo' && <Resumo periodo={periodo} pessoa={deQuem} aplicados={aplicados} />}
           {parte === 'investimentos' && <Investimentos pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}
           {parte === 'categorias' && <Categorias pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}
-          {parte === 'conferencia' && <Conferencia pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}
+          {parte === 'conferencia' && <Conferencia pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar}
+            aoLer={deQuem === null ? aoLerConferencia : undefined} />}
           {parte === 'extratos' && (soLeitura
             ? <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">{extratosSoLeitura(deQuem)}</p>
             : <Extratos aoTerminar={aoAplicar} />)}
