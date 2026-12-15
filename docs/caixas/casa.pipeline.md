@@ -76,7 +76,7 @@ no credentials) and `pytest ninho/financas/pipeline -m 'not integration'` (CI `t
 | DataForge launches each task (`arquitetura/hoje.c4::dataforgeHoje->pipelineHoje`) | `docs/architecture-v2/engine-interface.md` |
 | writes the lake (`arquitetura/hoje.c4::pipelineHoje->lagoHoje`) | `docs/architecture-v2/published-tables.md` (what the server reads) |
 | reads the edits in `ninho.db` (`arquitetura/hoje.c4::pipelineHoje->bancoNinhoHoje`) | `docs/architecture-v2/edits.md` |
-| reads the bank statements (`arquitetura/hoje.c4::pipelineHoje->extratosHoje`) | none |
+| reads the bank statements, and keeps the ones the bank sent by e-mail (`arquitetura/hoje.c4::pipelineHoje->extratosHoje`, [Caixa de e-mail](email.md)) | none |
 | the backup task copies `ninho.db` weekly, through SQLite's backup API (`arquitetura/componentes-pipeline.c4::backupDadosHoje->bancoNinhoHoje`; [backupDados](casa.pipeline.backupDados.md)) | none |
 | the backup task writes the weekly zip and deletes the older ones (`arquitetura/componentes-pipeline.c4::backupDadosHoje->backupHoje`; [Zips do backup](casa.backup.md)) | none; df-8x0m.19 |
 | the landing task fetches from Pluggy (`arquitetura/componentes-pipeline.c4::landingHoje->pluggyHoje`; target `arquitetura/alvo.c4::pipelineAlvo->pluggyAlvo`) | `docs/getfinance-pluggy-integration.md` |

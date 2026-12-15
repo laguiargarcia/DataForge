@@ -12,6 +12,10 @@ model {
     link ../docs/getfinance-pluggy-integration.md 'doc'
     description 'Provedor de dados bancários'
   }
+  emailHoje = sistemaExterno 'Caixa de e-mail' {
+    link ../docs/caixas/email.md 'doc'
+    description 'A caixa do dono no Gmail, aonde chega o extrato em OFX que ele pede no app do banco; o pipeline só lê (IMAP)'
+  }
   agendadorHoje = sistemaExterno 'Agendador do Windows' {
     link ../docs/caixas/agendador.md 'doc'
     description 'Dispara o job diário e o backup (dataforge scheduled-run)'
@@ -62,7 +66,7 @@ model {
     extratosHoje = banco 'Extratos em PDF' {
       #servidoPelaProd
       link ../docs/caixas/casa.extratos.md 'doc'
-      description 'PDFs do banco, postos à mão na pasta pelo dono ou enviados pela tela de finanças do ninho; não se refazem'
+      description 'PDFs do banco, postos à mão na pasta pelo dono ou enviados pela tela de finanças do ninho, e os OFX que o banco manda por e-mail, enviados pela tela ou buscados na caixa pela task fetch_extratos; não se refazem'
       technology 'Pasta de arquivos (ninho-dados/extratos, ao lado do ninho.db, fora do workspace)'
     }
     backupHoje = banco 'Zips do backup' {
@@ -106,7 +110,7 @@ model {
 
   casaHoje.pipelineHoje -> casaHoje.lagoHoje 'Grava raw, cleansed e curated; o job backup copia o raw'
   casaHoje.pipelineHoje -> casaHoje.bancoNinhoHoje 'Lê categorias, regras, correções, explicações e decisões; o job backup copia; só no finance_demo, a semente grava categorias e regras'
-  casaHoje.pipelineHoje -[leitura]-> casaHoje.extratosHoje 'O job extrato relê; o job backup copia'
+  casaHoje.pipelineHoje -> casaHoje.extratosHoje 'A task fetch_extratos guarda o extrato que chegou por e-mail; o job extrato relê; o job backup copia'
 
   casaHoje.ninhoHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve: pessoas, sessões, lista, desejos, agenda e as edições de finanças'
   casaHoje.ninhoHoje -> casaHoje.pipelineHoje 'Importa os pacotes de regras e de conferência; lê o connections.yaml e confere o workspace.yaml' {
@@ -120,18 +124,23 @@ model {
 views {
   view hoje-contexto of casaHoje {
     title 'Hoje: contexto'
-    include casaHoje, donoHoje, outraHoje, pluggyHoje, agendadorHoje
+    include casaHoje, donoHoje, outraHoje, pluggyHoje, emailHoje, agendadorHoje
     include donoHoje -> casaHoje with {
       title 'Administra o DataForge, o pipeline e o ninho no PC; usa o ninho no celular'
     }
   }
   view hoje-conteineres of casaHoje {
     title 'Hoje: contêineres'
-    include casaHoje.*, donoHoje, outraHoje, pluggyHoje, agendadorHoje
+    include casaHoje.*, donoHoje, outraHoje, pluggyHoje, emailHoje, agendadorHoje
     // A cópia do backup e a conferência das publicadas são leitura; junto das gravações, deixariam
     // pontilhada a seta pipeline -> lago, cujo título já diz que o job backup copia o raw (df-8x0m.23.47.12).
     exclude casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.lagoHoje
     exclude casaHoje.pipelineHoje.publicadasHoje -> casaHoje.lagoHoje
+    // A leitura dos extratos (transform_extrato) e a cópia do backup também, junto da gravação da fetch_extratos:
+    // o título da seta pipeline -> extratos já as diz (df-maqba.4).
+    exclude
+      casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.extratosHoje,
+      casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.extratosHoje
     // As leituras das edições no ninho.db (classify, conferência de saldo, backup) também: só a semente do finance_demo
     // o grava, e o título da seta de contêiner diz as leituras (df-14lf).
     exclude

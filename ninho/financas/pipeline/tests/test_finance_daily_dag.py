@@ -67,6 +67,7 @@ def test_job_loads_and_has_all_branches():
         "transform_accounts",
         "transform_investments",
         "transform_bills",
+        "fetch_extratos",   # the statements that arrived by e-mail (df-maqba.4)
         "transform_extrato",
         "dim_accounts",
         "dim_investments",
@@ -228,7 +229,20 @@ def test_transform_extrato_reads_the_pdfs_into_cleansed_before_the_transactions(
     task = _by_name(job)["transform_extrato"]
     assert task.params == {"source": "extratos", "target": "cleansed"}
     assert {e.task: e.when for e in task.depends_on} == {
-        "transform_accounts": ["succeeded"], "fact_investments": ["succeeded"]}
+        "transform_accounts": ["succeeded"], "fact_investments": ["succeeded"],
+        "fetch_extratos": ["succeeded", "failed"]}
+
+
+def test_fetch_extratos_puts_the_mailed_statements_in_the_folder_before_they_are_read():
+    """fetch_extratos (df-maqba.4) reads cleansed.accounts and writes the folder transform_extrato reads next,
+    which waits for it whatever its outcome; a failure of it still fails the run through job_failed."""
+    job = _load()
+    lvl = _level_index(job)
+    assert lvl["transform_accounts"] < lvl["fetch_extratos"] < lvl["transform_extrato"]
+    task = _by_name(job)["fetch_extratos"]
+    assert task.params == {"source": "cleansed", "target": "extratos"}
+    assert {e.task: e.when for e in task.depends_on} == {"transform_accounts": ["succeeded"]}
+    assert {e.task: e.when for e in _by_name(job)["job_failed"].depends_on}["fetch_extratos"] == ["failed"]
     assert {e.task: e.when for e in _by_name(job)["transform"].depends_on} == {
         "fact_investments": ["succeeded"], "transform_extrato": ["succeeded", "failed"]}
     for level in topological_levels(job.tasks):
