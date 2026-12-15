@@ -33,7 +33,8 @@ export type Intervalo = {
   /** Não fecha (nao_fecha ou em_aberto) e sem marca: dá para marcar como explicado. */
   podeExplicar: boolean
 }
-export type ContaAtual = { conta: string; diferenca: number | null; valor: string; ate: string; rotuloEstado: string }
+/** A diferença acumulada de uma conta, sem os intervalos explicados (df-fjyxz). `naoFecha`: passa da TOLERANCIA. */
+export type ContaAtual = { conta: string; diferenca: number; valor: string; naoFecha: boolean; ate: string; rotuloEstado: string }
 export type Conferencia = { avisos: string[]; contas: ContaAtual[]; intervalos: Intervalo[]; semIntervalo: Suspeito[] }
 
 // Os estados do ETL (ninho/financas/conferencias/conferencia_saldo.py): rótulo e se o intervalo fecha. Um estado
@@ -55,6 +56,10 @@ const MOTIVOS = new Map([
   ['uma_coleta_so', 'Veio numa coleta só'],
 ])
 const ORDEM_MOTIVO = [...MOTIVOS.keys()]
+
+// Até quanto um intervalo fecha (ninho/financas/conferencias/conferencia_saldo.py::TOLERANCIA). A diferença acumulada usa a
+// mesma: os intervalos que fecham somam alguns centavos de rendimento, e ao centavo ela nunca voltaria a zero.
+export const TOLERANCIA = 1
 
 // A tolerância com que o pipeline aceita uma marca (ninho/financas/conferencias/conferencia_saldo.py::TOLERANCIA_EXPLICACAO).
 const TOLERANCIA_DA_MARCA = 0.005
@@ -127,22 +132,34 @@ function agrupar(linhas: LinhaSuspeito[]): Agrupado[] {
     porTexto(b.linha.date ?? '', a.linha.date ?? '') || porTexto(a.linha.transaction_id, b.linha.transaction_id))
 }
 
+// A diferença acumulada de cada conta soma a dos seus intervalos, menos a dos explicados (df-fjyxz): a divergência
+// que a pessoa já explicou não acusa mais. A diferenca_acumulada da tabela soma todos e não serve aqui.
 function contasAtuais(linhas: LinhaConferencia[]): ContaAtual[] {
   const maisNovo = new Map<string, LinhaConferencia>()
+  const soma = new Map<string, number>()
   for (const l of linhas) {
     const atual = maisNovo.get(l.account_uuid)
     if (!atual || paraMs(l.ate) > paraMs(atual.ate)) maisNovo.set(l.account_uuid, l)
+    const parcela = l.estado === 'explicado' ? 0 : (l.diferenca ?? 0)
+    soma.set(l.account_uuid, (soma.get(l.account_uuid) ?? 0) + parcela)
   }
   return [...maisNovo.values()]
     .sort((a, b) => porTexto(a.account_uuid, b.account_uuid))
-    .map(l => ({
-      conta: l.account_uuid,
-      diferenca: l.diferenca_acumulada,
-      valor: reaisComSinal(l.diferenca_acumulada),
-      ate: rotuloInstante(l.ate),
-      rotuloEstado: estadoDe(l.estado).rotulo,
-    }))
+    .map(l => {
+      const diferenca = Math.round((soma.get(l.account_uuid) ?? 0) * 100) / 100 || 0   // || 0: sem -0
+      return {
+        conta: l.account_uuid,
+        diferenca,
+        valor: reaisComSinal(diferenca),
+        naoFecha: Math.abs(diferenca) > TOLERANCIA,
+        ate: rotuloInstante(l.ate),
+        rotuloEstado: estadoDe(l.estado).rotulo,
+      }
+    })
 }
+
+/** Alguma conta com a diferença acumulada fora da tolerância: a bolinha dos Ajustes (df-fjyxz). */
+export const temDiferenca = (linhas: LinhaConferencia[] | null) => contasAtuais(linhas ?? []).some(c => c.naoFecha)
 
 // As marcas da pessoa, pela conta e pelo instante (o servidor e a tabela escrevem o mesmo instante de
 // jeitos que podem diferir no texto: "+00:00" e "Z", com ou sem fração).

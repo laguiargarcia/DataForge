@@ -36,9 +36,12 @@ const linhas = (page: Page) => page.getByRole('region', { name: 'Transações do
 const parte = (page: Page, nome: string) => page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: nome })
 const abrirAjustes = (page: Page) => page.getByRole('button', { name: 'Ajustes', exact: true }).first().click()
 const fecharAjustes = (page: Page) => page.getByRole('button', { name: 'Voltar', exact: true }).click()
-// As partes de pouco uso abrem pelos Ajustes (df-kzeez); a escolha do De quem fica.
+// As partes de pouco uso abrem pelos Ajustes (df-kzeez); a escolha do De quem fica. Numa delas não há engrenagem
+// (df-fjyxz): o "‹ Ajustes" leva a eles.
 async function pelosAjustes(page: Page, nome: string) {
-  await abrirAjustes(page)
+  const voltar = page.getByRole('button', { name: 'Voltar para os ajustes' })
+  if (await voltar.count()) await voltar.click()
+  else await abrirAjustes(page)
   await page.getByRole('region', { name: 'Finanças' }).getByRole('button', { name: nome, exact: true }).click()
 }
 /** Escolhe a pessoa nos Ajustes e volta à tela. */
