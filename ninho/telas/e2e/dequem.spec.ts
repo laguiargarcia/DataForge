@@ -1,5 +1,6 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { login, soAgenda, soLista } from '../playwright.config'
+import { abrirNoMes, MES } from './financas'
 
 // "De quem" nas Finanças (df-8x0m.23.6.8.10): o admin (a pessoa do login, no esqueleto) escolhe, nos Ajustes
 // (df-hncv6), de quem são os dados que a tela mostra. No esqueleto as contas do finance_demo são da ana; o beto não tem nenhuma.
@@ -30,7 +31,6 @@ function pedidos(page: Page): string[] {
 test.beforeEach(() => { problemas = [] })
 test.afterEach(() => { expect(problemas).toEqual([]) })
 
-const MES = '2026-06'
 const deQuem = (page: Page) => page.getByRole('combobox', { name: /^Ver as finanças de/ })
 const linhas = (page: Page) => page.getByRole('region', { name: 'Transações do mês' }).getByRole('listitem')
 const parte = (page: Page, nome: string) => page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: nome })
@@ -68,7 +68,7 @@ test('o admin troca a pessoa: as Transações e o Resumo passam a ser os dela, a
   await entrar(page.context(), login)
   vigiar(page)
   const beto = await idDe(page, soLista.nome)
-  await page.goto(`?mes=${MES}`)
+  await abrirNoMes(page, 'Transações')
   await expect(linhas(page).first()).toBeVisible()
   // Na tela de Finanças não há seletor nem cartão: a escolha fica nos Ajustes.
   await expect(deQuem(page)).toHaveCount(0)
@@ -118,7 +118,7 @@ test('sair leva a escolha embora: quem entra depois no mesmo aparelho vê os pr�
   // O 401 de depois do Sair é como a tela sabe que ninguém entrou, e o Chromium o escreve no console.
   page.on('console', m => { if (m.type() === 'error' && !m.text().includes('401')) problemas.push(`console: ${m.text()}`) })
   page.on('pageerror', e => problemas.push(`pageerror: ${e.message}`))
-  await page.goto(`?mes=${MES}`)
+  await abrirNoMes(page, 'Transações')
   await expect(linhas(page).first()).toBeVisible()
   await escolher(page, soLista.nome)
   await expect(page.getByText(SO_LEITURA)).toBeVisible()
@@ -130,8 +130,9 @@ test('sair leva a escolha embora: quem entra depois no mesmo aparelho vê os pr�
   await page.getByLabel('Nome').fill(login.nome)
   await page.getByLabel('Senha').fill(login.senha)
   await page.getByRole('button', { name: 'Entrar' }).click()
-  // O Sair limpa o endereço todo: a tela abre no mês de hoje, e o teste volta ao mês do dado de demonstração.
-  await page.getByRole('combobox', { name: 'Mês' }).selectOption(MES)
+  // A tela abre no Resumo do mês de hoje, que o relógio do teste põe no mês do dado de demonstração.
+  await expect(page.getByRole('combobox', { name: 'Mês' })).toHaveValue(MES)
+  await parte(page, 'Transações').click()
   await expect(linhas(page).first()).toBeVisible()
   await expect(page.getByText(SO_LEITURA)).toHaveCount(0)
   await expect(page).not.toHaveURL(/[?&]pessoa=/)
@@ -142,14 +143,17 @@ test('as contas sem dono: o admin as escolhe, a tela diz que só lê e não pede
   await entrar(page.context(), login)
   vigiar(page)
   const feitos = pedidos(page)
-  await page.goto(`?mes=${MES}&pessoa=sem-dono&parte=categorias`)
+  await abrirNoMes(page, 'Resumo', '?pessoa=sem-dono')
+  await pelosAjustes(page, 'Categorias')
   await expect(page.getByText('Você está vendo as contas sem dono, só para ler')).toBeVisible()
   await expect(page.getByText('As contas sem dono não têm categorias nem regras')).toBeVisible()
-  // Categorias é dos Ajustes (df-kzeez): o voltar dela leva a eles, e o deles às Transações; a escolha fica.
+  // Categorias é dos Ajustes (df-kzeez): o voltar dela leva a eles, e o deles ao Resumo; a escolha fica.
   await page.getByRole('button', { name: 'Voltar para os ajustes' }).click()
   await expect(deQuem(page)).toHaveValue('sem-dono')
   await fecharAjustes(page)
   await expect(page.getByText('Você está vendo as contas sem dono, só para ler')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
+  await parte(page, 'Transações').click()
   await expect(page.getByText('Nenhuma transação em junho de 2026. Elas chegam com a rodada das finanças.')).toBeVisible()
   // As linhas sem dono não têm edições (o servidor diria 422): a tela nem pede.
   expect(feitos.filter(f => f.startsWith('GET /api/financas/edicoes'))).toEqual([])
@@ -159,7 +163,7 @@ test('as contas sem dono: o admin as escolhe, a tela diz que só lê e não pede
 test('um endereço com uma pessoa que a casa não tem volta para os dados do admin', async ({ page }) => {
   await entrar(page.context(), login)
   vigiar(page)
-  await page.goto(`?mes=${MES}&pessoa=id-que-ninguem-tem`)
+  await abrirNoMes(page, 'Transações', '?pessoa=id-que-ninguem-tem')
   await expect(linhas(page).first()).toBeVisible()
   await expect(page).not.toHaveURL(/[?&]pessoa=/)
   await escolhido(page, '')
@@ -203,7 +207,7 @@ test('com outra pessoa escolhida nenhum controle de escrita é oferecido, e a te
     return caminho in servidas ? r.fulfill({ json: servidas[caminho] }) : r.continue()
   })
   const feitos = pedidos(page)
-  await page.goto(`?mes=${MES}&pessoa=${beto}`)
+  await abrirNoMes(page, 'Transações', `?pessoa=${beto}`)
   await expect(page.getByText(SO_LEITURA)).toContainText('corrigir, regras, apelidos, explicações, extratos e o Aplicar são de beto')
 
   // Transações: as linhas dela não abrem, a pendência dela não oferece o Aplicar, e o aplicar do admin não aparece.
@@ -267,7 +271,7 @@ test('a resposta atrasada dos meses de quem o admin deixou de escolher não troc
     await r.fulfill({ json: { meses: ['2020-01'] } })
     chegou()
   })
-  await page.goto(`?mes=${MES}`)
+  await abrirNoMes(page, 'Transações')
   await expect(linhas(page).first()).toBeVisible()
   await abrirAjustes(page)
   await deQuem(page).selectOption({ label: soLista.nome })
@@ -290,7 +294,7 @@ test('quem não é admin não vê a escolha, e um ?pessoa= digitado no endereço
     await r.fulfill({ json: { ...eu, admin: false } })
   })
   const feitos = pedidos(page)
-  await page.goto(`?mes=${MES}&pessoa=${beto}`)
+  await abrirNoMes(page, 'Transações', `?pessoa=${beto}`)
   await expect(linhas(page).first()).toBeVisible()
   await expect(page.getByText('Você está vendo')).toHaveCount(0)
   await abrirAjustes(page)

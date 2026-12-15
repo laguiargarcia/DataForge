@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { brl, brlComSinal, brlOuTraco, deslocar, diaMes, larguraDaBarra, mesDe, mesValido, percentual, rotuloDia, rotuloMes, tipoConta } from './formato'
+import { brl, brlComSinal, brlOuTraco, deslocar, diaMes, larguraDaBarra, mesDe, percentual, rotuloDia, rotuloMes, tipoConta } from './formato'
 
 // Intl separa "R$" do número com NBSP.
 const semNbsp = (texto: string) => texto.replaceAll(' ', ' ')
@@ -35,11 +35,6 @@ describe('meses', () => {
     expect(deslocar('2025-12', 1)).toBe('2026-01')
     expect(deslocar('2026-06', -18)).toBe('2024-12')
     expect(deslocar('2026-06', 0)).toBe('2026-06')
-  })
-
-  it('aceita só AAAA-MM', () => {
-    expect(mesValido('2026-06')).toBe(true)
-    for (const ruim of [null, '0000-13', '0000-0', 'junho', '']) expect(mesValido(ruim)).toBe(false)
   })
 
   it('dá o nome do mês e o mês de uma data', () => {

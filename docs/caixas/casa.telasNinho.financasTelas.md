@@ -11,15 +11,18 @@ status: pronto
 ## What it does, and what not
 
 - The module shell (`src/financas/Financas.tsx::Financas`) holds the title, the switch between the parts
-  (`::PARTES`: Transações, Resumo, Investimentos, Categorias, Conferência, Extratos and O que mudou)
+  (`::PARTES`: Resumo, Transações, Investimentos, Categorias, Conferência, Extratos and O que mudou)
   and the month switcher, which applies to the open part and shows only where the month changes what is seen,
   Transações and Resumo (`::DO_MES`, df-j54dc). The row of parts has only the daily ones,
-  Transações, Resumo and Investimentos (`::NA_LINHA`), which fit without scrolling from the 375 px
+  Resumo, Transações and Investimentos (`::NA_LINHA`), which fit without scrolling from the 375 px
   iPhone up; Categorias, Conferência, Extratos and O que mudou (`::DOS_AJUSTES`) open from the shell's Ajustes
-  (df-kzeez, [Casca](casa.telasNinho.casca.md), "Ajustes") or from `?parte=`, and show "‹ Ajustes" above
-  the title in place of the row; that button and the phone's back return to the Ajustes. `?parte=` keeps the part (absent: Transações,
-  `::PARTE_INICIAL`) and `?mes=AAAA-MM` the month, else today's (`::mesInicial`, `::parteInicial`); neither enters the
-  history, so the phone's back never walks through parts or months ([Casca](casa.telasNinho.casca.md), "The phone's back"). The
+  (df-kzeez, [Casca](casa.telasNinho.casca.md), "Ajustes"), and show "‹ Ajustes" above
+  the title in place of the row; that button and the phone's back return to the Ajustes. Finanças always opens on the
+  Resumo (`::PARTE_INICIAL`) of today's month (Lucas, 2026-12-14; df-ys7ut): neither the part nor the month is in the
+  address, since the phone reopens the app on its last address and an old month stayed stuck there. Finanças drops a
+  `?mes=` or `?parte=` that an older version wrote. Switching module keeps both (the screens stay mounted); a
+  reload goes back to the Resumo of today. Neither enters the history, so the phone's back never walks through parts
+  or months ([Casca](casa.telasNinho.casca.md), "The phone's back"). The
   Transações stay mounted while the Resumo shows, with only the list hidden: an apply in progress and the
   pending edits survive, and the apply notices (pending edits, progress, failure) show in every part
   (`src/financas/Transacoes.tsx::Transacoes`, `visivel`).
@@ -226,7 +229,7 @@ apply notices, the failed run, the apply that never started, resuming the kept r
 headers and their sums, the held finger, the finger that scrolls, Android's context menu and "Selecionar", the batch,
 its undo, the batch and the undo that stop halfway, the month changed during a batch), with
 `src/financas/lote.test.ts` for the rules; browser tests
-`e2e/tela.spec.ts` from "abre no mês do endereço…" to "o seletor de mês só oferece…" (month, Resumo and its detail, empty month, share, retry and stale answer, filters, month switcher) and "corrige a categoria de uma transação…" (correct, apply, see the new category), "nas Transações, cada dia tem a sua soma…" (the first day's sum against the route, a held mouse button turns the selection on, two rows change and the undo leaves the server's corrections as they were) and `e2e/entrar.spec.ts`
+`e2e/tela.spec.ts` from "abre sempre no Resumo do mês de hoje…" to "o seletor de mês só oferece…" (month, Resumo and its detail, empty month, share, retry and stale answer, filters, month switcher) and "corrige a categoria de uma transação…" (correct, apply, see the new category), "nas Transações, cada dia tem a sua soma…" (the first day's sum against the route, a held mouse button turns the selection on, two rows change and the undo leaves the server's corrections as they were) and `e2e/entrar.spec.ts`
 "depois de sair com um aplicar em curso…" (after Sair nothing asks about the run); the notice ones are `e2e/tela.spec.ts` "…aviso do pipeline…", "os avisos do pipeline que não leem…" and "sem rodada boa há mais de um dia…" (the real route after `finance_demo`, which leaves nothing pending, and `page.route` for a pending one); the Extratos ones are `e2e/tela.spec.ts` "nos Extratos…": the first sends a made-up PDF (made in the test, with the agency and account of the demo's bank account) to the real server, sees its row and the job `extrato` of `finance_demo` finish, and sends it again to see the 409; the others serve the busy workspace and the 502 with `page.route`. What stays unproven until prod: the real statement layout, the size limit and the system file picker on the phone. The Conferência ones are `e2e/tela.spec.ts` "na Conferência…" and "as três partes de uso diário ficam…" (finance_demo publishes no intervals, so they serve the tables with `page.route`, except the empty-table one, which uses the real routes). "De quem" is `e2e/dequem.spec.ts`: the admin picks another person and the Transações and the Resumo become hers
 (in the skeleton she has no account, so both are empty, and every read carries her id), reloading keeps the choice,
 "Sem dono", an id nobody has, the read-only parts (her reads served with `page.route` so there are rows to show, and
