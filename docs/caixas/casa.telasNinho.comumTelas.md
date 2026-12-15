@@ -55,11 +55,12 @@ status: pronto
   never widens the page). Tests: `src/partes.test.tsx`, `e2e/tela.spec.ts` "deslizar o dedo de lado…".
 - **The index of lists** (`src/listas.tsx`, df-jck71.2), shared by [Compras](casa.telasNinho.listaTelas.md)
   and [Desejos](casa.telasNinho.desejosTelas.md): the page (`::IndiceDeListas`: sections, "+ Nova lista",
-  archived ones collapsed, one list edited at a time), the row with its open count and pencil (or, with
-  `editarAoSegurar`, Compras' choice, no pencil and the held finger opens the edit, df-2cxyr), the new-list
-  form (`::FormularioNovaLista`, which takes the module's extra fields as children), the edit
-  (`::EdicaoDaLista`: name, icon and colour; pin, archive, delete an empty list, "Fechar"; Compras also shows it
-  on a list's screen), `::IconeDaLista`, `::Voltar`, `::CORES` and `::LIMITE_NOME`.
+  archived ones collapsed, one list edited at a time), the row with its open count and no pencil: the held finger
+  opens its edit ("Holding the finger", below; df-2cxyr, df-shar0), the new-list form (`::FormularioNovaLista`, which takes
+  the module's extra fields as children), the edit (name, icon and colour; pin, archive, delete an empty list,
+  "Fechar"), on a list's screen the icon with a small pencil that opens it (`::IconeQueEdita`) and the edit there
+  (`::EdicaoNaTela`: saving, pinning or archiving closes it, deleting goes back to the index), `::IconeDaLista`,
+  `::Voltar`, `::CORES` and `::LIMITE_NOME`.
   Each module gives its sections, its icons and its server calls (`::AcoesDaLista`), and may put an entry on top
   (`topo`: Desejos' "Meus presentes"); under the title goes the row of the types of list (`partes`).
 - **Near the thumb** (`src/listas.tsx::PertoDoPolegar`, df-8p78f): what a list screen adds with ("+ Nova lista"

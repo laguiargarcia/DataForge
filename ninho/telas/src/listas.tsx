@@ -6,9 +6,9 @@ import { useVoltar } from './voltar'
 import { useSegurar } from './segurar'
 
 // O que o índice de listas de Desejos (src/desejos/Listas.tsx) e o de Compras (src/lista/Indice.tsx)
-// têm igual (df-jck71.2): a página do índice, a linha de uma lista com o lápis (ou, em Compras, o dedo
-// segurado, df-2cxyr), o formulário da lista nova, a edição (nome, ícone e cor, fixar, arquivar, apagar a
-// vazia), o ícone da lista, as cores.
+// têm igual (df-jck71.2): a página do índice, a linha de uma lista (segurar o dedo nela abre a edição;
+// df-2cxyr, df-shar0), o formulário da lista nova, a edição (nome, ícone e cor, fixar, arquivar, apagar a
+// vazia), o ícone da lista e o ícone com lápis que a edita na tela dela, as cores.
 // Cada módulo dá as suas seções, os seus ícones e as chamadas ao seu servidor.
 
 /** O que toda lista tem, como o servidor de cada módulo a manda. */
@@ -30,8 +30,8 @@ export const classeBotao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-s
 export const classeDiscreto = 'h-11 px-4 rounded-[999px] font-medium shrink-0 disabled:opacity-40'
 const classeCampo = 'w-full min-w-0 h-11 px-4 rounded-[999px] bg-fundo font-sans text-[16px] text-texto placeholder:text-secundario'
 
-export const Lapis = ({ tamanho = 20 }: Readonly<{ tamanho?: number }>) => (
-  <svg width={tamanho} height={tamanho} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4" /></svg>
+const Lapis = () => (
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4" /></svg>
 )
 /** Quanto do fundo da janela o teclado (ou outra coisa do navegador) cobre: a altura da janela menos
  * o que a parte visível mostra (`visualViewport`); 0 sem nada cobrindo. */
@@ -98,6 +98,20 @@ export const IconeDaLista = ({ lista }: Readonly<{ lista: Pick<ListaBase, 'icone
 const CAMPOS = ['nome', 'icone', 'cor'] as const
 const aparenciaDe = (lista: Aparencia): Aparencia => ({ nome: lista.nome, icone: lista.icone, cor: lista.cor })
 
+type IconeQueEditaProps = Readonly<{ lista: ListaBase; editando: boolean; alternar: () => void }>
+
+/** No alto da tela de uma lista, o ícone dela é o botão que abre a edição, com um lápis pequeno no
+ * canto: um botão a mais ao lado tiraria largura do título (df-2cxyr). */
+export const IconeQueEdita = ({ lista, editando, alternar }: IconeQueEditaProps) => (
+  <button type="button" aria-label={`Editar ${lista.nome}`} aria-expanded={editando} onClick={alternar}
+    className="relative w-11 h-11 shrink-0 flex items-center justify-center">
+    <IconeDaLista lista={lista} />
+    <span aria-hidden="true" className="absolute right-0 bottom-0 w-5 h-5 rounded-[999px] bg-cartao border border-linha flex items-center justify-center text-texto">
+      <Lapis />
+    </span>
+  </button>
+)
+
 type CamposProps = Readonly<{ valor: Aparencia; mudar: (v: Aparencia) => void; icones: readonly string[] }>
 
 /** Nome, ícone e cor: o que a lista nova pede e a edição muda. Ícone e cor são botões que ficam
@@ -158,8 +172,8 @@ type EdicaoProps = Readonly<{
 
 /** A edição de uma lista: nome, ícone e cor (salvar manda só o que mudou), fixar e arquivar (já no
  * toque), apagar, que só aparece na lista vazia, e fechar sem salvar. A do índice e a da tela de uma
- * lista de Compras (src/lista/Lista.tsx). */
-export function EdicaoDaLista({ lista, vazia, ocupado, icones, salvar, marcar, apagar, fechar }: EdicaoProps) {
+ * lista (`EdicaoNaTela`). */
+function EdicaoDaLista({ lista, vazia, ocupado, icones, salvar, marcar, apagar, fechar }: EdicaoProps) {
   const [aparencia, setAparencia] = useState(() => aparenciaDe(lista))
   // Cada campo segue o servidor enquanto a pessoa não mexeu nele (a outra pode ter renomeado a lista):
   // salvar manda só o que ela mudou, nunca desfaz a mudança da outra.
@@ -202,6 +216,31 @@ export function EdicaoDaLista({ lista, vazia, ocupado, icones, salvar, marcar, a
   )
 }
 
+type EdicaoNaTelaProps<L extends ListaBase, D extends { listas: L[] }> = Readonly<{
+  lista: L; vazia: boolean; ocupado: boolean; icones: readonly string[]
+  /** O `alterar` de `useDados` da tela: a mudança vai ao servidor e a tela relê. */
+  alterar: (acao: () => Promise<unknown>, antes?: (valor: D) => D) => void
+  editar: (id: string, mudancas: Partial<Aparencia> & Marcas) => Promise<unknown>
+  apagar: (id: string) => Promise<unknown>
+  fechar: () => void
+  /** A lista foi apagada: a tela volta ao índice. */
+  aoApagar: () => void
+}>
+
+/** A edição no alto da tela de uma lista, aberta pelo `IconeQueEdita` (df-2cxyr, df-shar0): salvar,
+ * fixar ou arquivar fecham a edição; apagar a lista vazia volta ao índice. */
+export function EdicaoNaTela<L extends ListaBase, D extends { listas: L[] }>(props: EdicaoNaTelaProps<L, D>) {
+  const { lista, vazia, ocupado, icones, alterar, editar, apagar, fechar, aoApagar } = props
+  return (
+    <div className="rounded-[20px] bg-cartao pt-3">
+      <EdicaoDaLista lista={lista} vazia={vazia} ocupado={ocupado} icones={icones}
+        salvar={mudancas => alterar(() => editar(lista.id, mudancas).then(fechar))}
+        marcar={marcas => { fechar(); alterar(() => editar(lista.id, marcas), comMarcas<L, D>(lista.id, marcas)) }}
+        apagar={() => alterar(() => apagar(lista.id).then(aoApagar))} fechar={fechar} />
+    </div>
+  )
+}
+
 /** O que o índice faz com uma lista: as chamadas ao servidor do módulo, cada uma com a mudança
  * otimista que o índice já mostra. */
 export type AcoesDaLista<L extends ListaBase> = {
@@ -219,40 +258,31 @@ type Linha = { abertos: number; todos: number; rotulo?: string; sub?: string; se
 
 type LinhaProps<L extends ListaBase> = Readonly<{
   lista: L; linha: Linha; editando: boolean; alternar: () => void; fechar: () => void; abrir: () => void
-  ocupado: boolean; icones: readonly string[]; acoes: AcoesDaLista<L>; editarAoSegurar: boolean
+  ocupado: boolean; icones: readonly string[]; acoes: AcoesDaLista<L>
 }>
 
 function LinhaDaLista<L extends ListaBase>(props: LinhaProps<L>) {
-  const { lista, linha, editando, alternar, fechar, abrir, ocupado, icones, acoes, editarAoSegurar } = props
+  const { lista, linha, editando, alternar, fechar, abrir, ocupado, icones, acoes } = props
   const descricao = useId()
-  // Sem o lápis, o dedo segurado na linha abre a edição, e o clique de quando ele sobe não abre a lista.
-  const { toques, segurou } = useSegurar(editarAoSegurar ? () => { if (!editando) alternar() } : undefined)
+  // O dedo segurado na linha abre a edição, e o clique de quando ele sobe não abre a lista.
+  const { toques, segurou } = useSegurar(() => { if (!editando) alternar() })
   // O nome do botão é o da lista (com o que o módulo põe nele, como o dono); o selo e quantos itens
   // tem em aberto vão na descrição.
   return (
     <li className="border-b border-linha last:border-b-0">
-      <div className="flex items-center">
-        {/* Sem seleção de texto nem o balão do iPhone quando segurar abre a edição. */}
-        <button type="button" onClick={() => { if (!segurou()) abrir() }} aria-label={linha.rotulo ?? lista.nome} aria-describedby={descricao}
-          {...(editarAoSegurar ? toques : {})}
-          className={`flex-1 min-w-0 min-h-14 pl-4 py-2 flex items-center gap-3 text-left ${editarAoSegurar ? 'pr-4 select-none [-webkit-touch-callout:none]' : 'pr-2'}`}>
-          <IconeDaLista lista={lista} />
-          <span className="flex-1 min-w-0 flex flex-col">
-            <span className="break-words font-semibold">{lista.nome}</span>
-            {linha.sub && <span className="text-[14px] text-secundario truncate">{linha.sub}</span>}
-          </span>
-          <span id={descricao} className="shrink-0 flex items-center gap-2 text-secundario">
-            {linha.selo && <span className="rounded-[8px] bg-faixa px-2 text-[13px]">{linha.selo}</span>}
-            <span>{linha.abertos}<span className="sr-only"> em aberto</span></span>
-          </span>
-        </button>
-        {!editarAoSegurar && (
-          <button type="button" aria-label={`Editar ${lista.nome}`} aria-expanded={editando} onClick={alternar}
-            className="w-11 h-11 mr-2 shrink-0 rounded-[999px] flex items-center justify-center text-secundario">
-            <Lapis />
-          </button>
-        )}
-      </div>
+      {/* Sem seleção de texto nem o balão do iPhone: segurar abre a edição. */}
+      <button type="button" onClick={() => { if (!segurou()) abrir() }} aria-label={linha.rotulo ?? lista.nome} aria-describedby={descricao}
+        {...toques} className="w-full min-h-14 px-4 py-2 flex items-center gap-3 text-left select-none [-webkit-touch-callout:none]">
+        <IconeDaLista lista={lista} />
+        <span className="flex-1 min-w-0 flex flex-col">
+          <span className="break-words font-semibold">{lista.nome}</span>
+          {linha.sub && <span className="text-[14px] text-secundario truncate">{linha.sub}</span>}
+        </span>
+        <span id={descricao} className="shrink-0 flex items-center gap-2 text-secundario">
+          {linha.selo && <span className="rounded-[8px] bg-faixa px-2 text-[13px]">{linha.selo}</span>}
+          <span>{linha.abertos}<span className="sr-only"> em aberto</span></span>
+        </span>
+      </button>
       {editando && (
         <EdicaoDaLista lista={lista} vazia={linha.todos === 0} ocupado={ocupado} icones={icones}
           salvar={mudancas => acoes.salvar(lista, mudancas)}
@@ -277,15 +307,13 @@ type IndiceProps<L extends ListaBase> = Readonly<{
   topo?: ReactNode
   /** A linha dos tipos de lista, abaixo do título (src/TelaDeListas.tsx). */
   partes?: ReactNode
-  /** Sem o lápis na linha: segurar o dedo nela abre a edição (Compras, que também edita na tela da lista; df-2cxyr). */
-  editarAoSegurar?: boolean
 }>
 
 /** A página do índice: o título, as seções, "+ Nova lista" e as arquivadas recolhidas no fim (dá para
  * abrir, desarquivar ou apagar a vazia). Uma lista editada por vez; abrir uma lista fecha a edição.
  * Quem a monta guarda se a lista nova está aberta (`criando`) e dá o formulário dela (`novaLista`). */
 export function IndiceDeListas<L extends ListaBase>(props: IndiceProps<L>) {
-  const { aberta, titulo, oculto, carga, falha, ocupado, tentar, secoes, arquivadas, linha, icones, acoes, abrir, criando, aoCriar, novaLista, topo, partes, editarAoSegurar = false } = props
+  const { aberta, titulo, oculto, carga, falha, ocupado, tentar, secoes, arquivadas, linha, icones, acoes, abrir, criando, aoCriar, novaLista, topo, partes } = props
   const [editando, setEditando] = useState<string | null>(null)
   useVoltar(aberta && editando !== null, () => setEditando(null))
 
@@ -294,7 +322,7 @@ export function IndiceDeListas<L extends ListaBase>(props: IndiceProps<L>) {
       {listas.map(l => (
         <LinhaDaLista key={l.id} lista={l} linha={linha(l, chave)} editando={editando === l.id}
           alternar={() => setEditando(e => (e === l.id ? null : l.id))} fechar={() => setEditando(null)}
-          abrir={() => { setEditando(null); abrir(l) }} ocupado={ocupado} icones={icones} acoes={acoes} editarAoSegurar={editarAoSegurar} />
+          abrir={() => { setEditando(null); abrir(l) }} ocupado={ocupado} icones={icones} acoes={acoes} />
       ))}
     </ul>
   )

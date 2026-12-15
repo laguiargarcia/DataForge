@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
-  adicionar, anotar, apagar, darPresente, desanotar, desfazerDado, desmarcarPresente, destinos, donoDaLista, editar,
-  lerDesejos, lerListas, LIMITE_ANOTACAO, LIMITE_ANOTACOES, LIMITE_TITULO, marcarPresente, passoDoPresente,
+  adicionar, anotar, apagar, apagarLista, darPresente, desanotar, desfazerDado, desmarcarPresente, destinos, donoDaLista, editar,
+  editarLista, ICONES, lerDesejos, lerListas, LIMITE_ANOTACAO, LIMITE_ANOTACOES, LIMITE_TITULO, marcarPresente, passoDoPresente,
   PRIORIDADES, type Anotacao, type Desejo, type Lista, type Prioridade,
 } from './api'
 import type { Eu } from '../eu'
@@ -10,11 +10,12 @@ import { useDados } from '../dados'
 import { useDesfazer } from '../desfazer'
 import { Esqueleto } from '../Esqueleto'
 import { Canto } from '../Canto'
-import { classeBotao, classeDiscreto, classeFolgaDoPolegar, IconeDaLista, PertoDoPolegar, Voltar } from '../listas'
+import { classeBotao, classeDiscreto, classeFolgaDoPolegar, EdicaoNaTela, IconeQueEdita, PertoDoPolegar, Voltar } from '../listas'
 import { useVoltar } from '../voltar'
 
 // A tela de uma lista do módulo desejos (df-8x0m.23.22.3, df-q0f5n.4), para a tela de um iPhone, no
-// molde da Lista: o voltar para o índice e o nome da lista no alto, os itens da lista com as suas
+// molde da Lista: o voltar para o índice e o nome da lista no alto (o ícone com lápis edita a lista,
+// df-shar0), os itens da lista com as suas
 // anotações (a que o servidor diz ser um endereço vira link, aberto em outra aba), e os realizados
 // recolhidos no fim. Tocar num item abre-o para anotar, apagar uma anotação, mudar o título, mover
 // para outra lista, marcar realizado e apagar (sem perguntar: o aviso oferece Desfazer, e o apagar só
@@ -233,6 +234,8 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Pro
   const { carga, ocupado, falha, alterar: alterarDados, tentar } = useDados(aberta, lerDados, 'a lista')
   const [aberto, setAberto] = useState<string | null>(null)
   useVoltar(aberto !== null, () => setAberto(null))
+  const [editando, setEditando] = useState(false)
+  useVoltar(editando, () => setEditando(false))
   const [texto, setTexto] = useState('')
   const campo = useRef<HTMLInputElement>(null)
   // As mudanças otimistas dos cartões mexem só nos desejos.
@@ -291,7 +294,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Pro
         <div className="max-w-[480px] mx-auto flex flex-col gap-2">
           <div className="flex items-center gap-2">
             <Voltar aoVoltar={aoVoltar} />
-            <IconeDaLista lista={lista} />
+            <IconeQueEdita lista={lista} editando={editando} alternar={() => setEditando(e => !e)} />
             <div className="flex-1 min-w-0">
               <h1 className="m-0 font-titulo text-[26px] leading-tight font-bold text-acento break-words">{lista.nome}</h1>
               {dono && <p className="m-0 text-[14px] text-secundario truncate">{dono}</p>}
@@ -312,6 +315,10 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Pro
 
       <main className={`max-w-[480px] mx-auto px-4 ${classeFolgaDoPolegar} flex flex-col gap-3`}>
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
+        {editando && (
+          <EdicaoNaTela lista={lista} vazia={dados !== null && dados.desejos.length === 0} ocupado={ocupado} icones={ICONES}
+            alterar={alterarDados} editar={editarLista} apagar={apagarLista} fechar={() => setEditando(false)} aoApagar={aoVoltar} />
+        )}
 
         <section className="flex flex-col gap-3" aria-label="Itens da lista">
           {carga.fase === 'carregando' && <Esqueleto />}
