@@ -26,7 +26,7 @@ A module is one folder, `ninho/<modulo>/`, and gives the server three things:
 | --- | --- |
 | Routes | One FastAPI `APIRouter`, every path under `/api/<modulo>/`. The server mounts it and puts the login (a live session, `ninho/servidor/dependencias.py::entrar`) in front; the module never checks who is calling. |
 | Tables | Its own tables in the app database, named with the module's prefix. The module creates them on first use, and migrates them there too: once, in one write transaction, never losing a row of the prod database (the wishlist's lists, `ninho/desejos/desejos.py::_migrar`). No module reads or writes another module's tables. |
-| Screen | One folder in the front, `ninho/telas/src/<modulo>/`, and one entry in the list of modules that the bottom bar shows. |
+| Screen | One folder in the front, `ninho/telas/src/<modulo>/`, and one entry in the list of modules that the bottom bar shows, or a part of an entry that joins several (`de`: the Listas join `lista` and `desejos`, df-75a62). |
 
 A module whose screen queues changes without a network (`mobile-client.md`) also accepts an item id
 made on the phone, writes only the fields a change names, and keeps the `op_id`s it applied so a
@@ -60,7 +60,7 @@ has no pipeline at all.
   one another (an import-linter `independence` contract over `ninho.financas`, `ninho.lista`,
   `ninho.desejos` and `ninho.agenda`; each new module joins that list).
 - `tests/ninho/test_modulos_amarrados.py`: the modules of `pessoas.MODULOS` are the same as those of
-  that contract, of the bottom bar's `MODULOS` in `ninho/telas/src/App.tsx`, of the packages under
+  that contract, of the bottom bar's `MODULOS` in `ninho/telas/src/App.tsx` (an entry with `de` counts as the modules it joins), of the packages under
   `ninho/` and of the screen folders under `ninho/telas/src/`; a new module missing from one of them
   fails naming the place (df-ecs5f.2).
 - Each module has its route tests in `tests/ninho/` (`test_lista.py`, `test_desejos.py`, `test_agenda.py`; finances

@@ -16,7 +16,8 @@ status: pronto
   Transações and Resumo (`::DO_MES`, df-j54dc). In the Resumo the switcher holds a period of months, which the
   Resumo adds up; the Transações show the last month of it (df-ynlyt). The row of parts has only the daily ones,
   Resumo, Transações and Investimentos (`::NA_LINHA`), which fit without scrolling from the 375 px
-  iPhone up; Categorias, Conferência, Extratos and O que mudou (`::DOS_AJUSTES`) open from the shell's Ajustes
+  iPhone up; sliding the finger sideways on the content moves between them ([Comum às telas](casa.telasNinho.comumTelas.md),
+  "The parts of a screen"); Categorias, Conferência, Extratos and O que mudou (`::DOS_AJUSTES`) open from the shell's Ajustes
   (df-kzeez, [Casca](casa.telasNinho.casca.md), "Ajustes"), and show "‹ Ajustes" above
   the title in place of the row; that button and the phone's back return to the Ajustes. Finanças always opens on the
   Resumo (`::PARTE_INICIAL`) of today's month (Lucas, 2026-12-14; df-ys7ut): neither the part nor the month is in the
@@ -185,7 +186,7 @@ status: pronto
   what was sent (newest first, the person's own) shows the PDF's period, the file name, the size and when it
   went (Brasília time), and re-reads when the job ends; the job ending calls `aoTerminar`, so the Conferência
   re-reads.
-- Part switch: the seven buttons (`Financas.tsx::PARTES`) are one row that scrolls sideways when it does not
+- Part switch: the row of the daily parts (`src/partes.tsx::LinhaDePartes`) scrolls sideways when it does not
   fit (320 px), without a visible scrollbar, each target 44 px high, the open part scrolled into view when
   the screen opens or the part changes. The header stays sticky on the phone, three rows as before.
 - The month switcher (`src/financas/Mes.tsx::SeletorDeMes`, df-ynlyt): two arrows and, between them, a button with

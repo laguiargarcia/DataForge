@@ -896,7 +896,7 @@ cookies (`ninho/servidor/app.py::tela`; df-8x0m.23.29). Finanças opens on the R
 Money comes as the route gives it (`amount_signed`, reais as a JSON number) and is rounded to
 centavos only on screen.
 
-The Compras module (the module `lista`, shown as "Compras" in the bar since df-8x0m.23.22.9; `src/lista/`) opens on its
+The Compras module (the module `lista`, the part "Compras" of "Listas" in the bar since df-75a62; `src/lista/`) opens on its
 index of shopping lists (`src/lista/Indice.tsx`, df-jck71.2), like the Desejos index without owners: pinned lists on top,
 then the others, the archived ones in a collapsed "Arquivadas (n)", each with how many items are still to buy; "+ Nova
 lista" asks name, icon and colour, and the pencil edits them, pins, archives and deletes an empty list. A tap on a list
@@ -922,7 +922,7 @@ in an offset that is never the machine's, and CI runs them with `TZ=America/Sao_
 (`.github/workflows/ci.yml`): under UTC a screen that read the UTC hour would pass. Browser test:
 `dani` (agenda only), with the route mocked (`e2e/agenda.spec.ts`).
 
-The Desejos module opens on its index, "Listas" in the bar (`src/desejos/Listas.tsx`, df-q0f5n.5): it
+The Desejos module opens on its index, the part "Desejos" of "Listas" in the bar (`src/desejos/Listas.tsx`, df-q0f5n.5, df-75a62; `?tela=listas&tipo=desejos`): it
 reads `/api/desejos/listas`, `/api/pessoas` and `/api/desejos` (to count each list's open items) and
 shows "Meus presentes" on top (df-pgm5t: the gifts I marked, by person, and how many are still to give; a tap
 opens them with "Dei" and "Ainda não dei"), then the pinned lists, a group per person ("De <name>") and "Dos dois", the archived

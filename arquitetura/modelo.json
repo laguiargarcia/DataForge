@@ -341,6 +341,7 @@
           "ninho/telas/src/main.tsx",
           "ninho/telas/src/index.css",
           "ninho/telas/src/App.tsx",
+          "ninho/telas/src/TelaDeListas.tsx",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/admin",
@@ -373,6 +374,7 @@
           "ninho/telas/src/Logo.tsx",
           "ninho/telas/src/pessoas.ts",
           "ninho/telas/src/listas.tsx",
+          "ninho/telas/src/partes.tsx",
           "ninho/telas/src/quando.ts",
           "ninho/telas/src/voltar.ts",
           "ninho/telas/src/Canto.tsx",
@@ -741,7 +743,7 @@
       "title": "Tipos de task"
     },
     {
-      "description": "Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Pasta do servidor ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). O servidor é o único que grava",
+      "description": "Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Pasta do servidor ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). Gravam o servidor e a task fetch_extratos do pipeline, que guarda o OFX que o banco mandou por e-mail (df-maqba.4)",
       "id": "casaAlvo.extratosAlvo",
       "kind": "banco",
       "links": [
@@ -1496,7 +1498,7 @@
       "title": "dataforge.db"
     },
     {
-      "description": "PDFs do banco, postos à mão na pasta pelo dono ou enviados pela tela de finanças do ninho; não se refazem",
+      "description": "PDFs do banco, postos à mão na pasta pelo dono ou enviados pela tela de finanças do ninho, e os OFX que o banco manda por e-mail, enviados pela tela ou buscados na caixa pela task fetch_extratos; não se refazem",
       "id": "casaHoje.extratosHoje",
       "kind": "banco",
       "links": [
@@ -1803,7 +1805,7 @@
       "title": "functions"
     },
     {
-      "description": "Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava a partição do dia no raw",
+      "description": "Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava a partição do dia no raw. Task fetch_extratos: busca na caixa de e-mail o extrato em OFX que o banco mandou e o guarda na pasta de extratos",
       "id": "casaHoje.pipelineHoje.landingHoje",
       "kind": "componente",
       "links": [
@@ -2030,6 +2032,7 @@
           "ninho/telas/src/main.tsx",
           "ninho/telas/src/index.css",
           "ninho/telas/src/App.tsx",
+          "ninho/telas/src/TelaDeListas.tsx",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/admin",
@@ -2061,6 +2064,7 @@
           "ninho/telas/src/Logo.tsx",
           "ninho/telas/src/pessoas.ts",
           "ninho/telas/src/listas.tsx",
+          "ninho/telas/src/partes.tsx",
           "ninho/telas/src/quando.ts",
           "ninho/telas/src/voltar.ts",
           "ninho/telas/src/Canto.tsx",
@@ -2159,6 +2163,21 @@
       "tags": [],
       "technology": null,
       "title": "Dono da casa"
+    },
+    {
+      "description": "A caixa do dono no Gmail, aonde chega o extrato em OFX que ele pede no app do banco; o pipeline só lê (IMAP)",
+      "id": "emailHoje",
+      "kind": "sistemaExterno",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/caixas/email.md"
+        }
+      ],
+      "metadata": {},
+      "tags": [],
+      "technology": null,
+      "title": "Caixa de e-mail"
     },
     {
       "description": "Vê o que é compartilhado e o que é dela",
@@ -2377,12 +2396,13 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes",
+      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes; troca os tipos das Listas pela linha das partes e pelo deslizar",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
           "ninho/telas/src/App.tsx",
+          "ninho/telas/src/TelaDeListas.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/admin",
@@ -2393,16 +2413,16 @@
       "tags": [],
       "target": "casaAlvo.appCelularAlvo.comumTelasAlvo",
       "technology": null,
-      "title": "Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes"
+      "title": "Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes; troca os tipos das Listas pela linha das partes e pelo deslizar"
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.desejosTelasAlvo: Monta a tela dos desejos; o painel lê as pessoas da casa pelo cliente dela",
+      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.desejosTelasAlvo: Monta a tela dos desejos, a parte Desejos das Listas; o painel lê as pessoas da casa pelo cliente dela",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
-          "ninho/telas/src/App.tsx",
+          "ninho/telas/src/TelaDeListas.tsx",
           "ninho/telas/src/admin"
         ]
       },
@@ -2410,7 +2430,7 @@
       "tags": [],
       "target": "casaAlvo.appCelularAlvo.desejosTelasAlvo",
       "technology": null,
-      "title": "Monta a tela dos desejos; o painel lê as pessoas da casa pelo cliente dela"
+      "title": "Monta a tela dos desejos, a parte Desejos das Listas; o painel lê as pessoas da casa pelo cliente dela"
     },
     {
       "description": null,
@@ -2428,17 +2448,17 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.listaTelasAlvo: Monta a tela da lista",
+      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.listaTelasAlvo: Monta a tela da lista, a parte Compras das Listas",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/telas/src/App.tsx"
+        "codigo": "ninho/telas/src/TelaDeListas.tsx"
       },
       "source": "casaAlvo.appCelularAlvo.cascaAlvo",
       "tags": [],
       "target": "casaAlvo.appCelularAlvo.listaTelasAlvo",
       "technology": null,
-      "title": "Monta a tela da lista"
+      "title": "Monta a tela da lista, a parte Compras das Listas"
     },
     {
       "description": null,
@@ -5380,15 +5400,15 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje -> casaHoje.extratosHoje: O job extrato relê; o job backup copia",
-      "kind": "leitura",
+      "id": "casaHoje.pipelineHoje -> casaHoje.extratosHoje: A task fetch_extratos guarda o extrato que chegou por e-mail; o job extrato relê; o job backup copia",
+      "kind": null,
       "links": [],
       "metadata": {},
       "source": "casaHoje.pipelineHoje",
       "tags": [],
       "target": "casaHoje.extratosHoje",
       "technology": null,
-      "title": "O job extrato relê; o job backup copia"
+      "title": "A task fetch_extratos guarda o extrato que chegou por e-mail; o job extrato relê; o job backup copia"
     },
     {
       "description": null,
@@ -5621,31 +5641,79 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.landingHoje -> casaHoje.lagoHoje: Grava a partição do dia no raw (parquet)",
+      "id": "casaHoje.pipelineHoje.landingHoje -> casaHoje.extratosHoje: Guarda o extrato que chegou por e-mail (task fetch_extratos)",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/financas/pipeline/scripts/landing/landing2raw.py"
+        "codigo": "ninho/financas/pipeline/scripts/landing/email2extratos.py"
+      },
+      "source": "casaHoje.pipelineHoje.landingHoje",
+      "tags": [],
+      "target": "casaHoje.extratosHoje",
+      "technology": null,
+      "title": "Guarda o extrato que chegou por e-mail (task fetch_extratos)"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.pipelineHoje.landingHoje -> casaHoje.lagoHoje: Grava a partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/financas/pipeline/scripts/landing/landing2raw.py",
+          "ninho/financas/pipeline/scripts/landing/email2extratos.py"
+        ]
       },
       "source": "casaHoje.pipelineHoje.landingHoje",
       "tags": [],
       "target": "casaHoje.lagoHoje",
       "technology": null,
-      "title": "Grava a partição do dia no raw (parquet)"
+      "title": "Grava a partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed"
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.landingHoje -> casaHoje.pipelineHoje.functionsHoje: Carrega por exec: cliente Pluggy, gravação do raw",
+      "id": "casaHoje.pipelineHoje.landingHoje -> casaHoje.pipelineHoje.conferenciasHoje: Importa o leitor do extrato (task fetch_extratos)",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/financas/pipeline/scripts/landing/landing2raw.py"
+        "codigo": "ninho/financas/pipeline/scripts/landing/email2extratos.py"
+      },
+      "source": "casaHoje.pipelineHoje.landingHoje",
+      "tags": [],
+      "target": "casaHoje.pipelineHoje.conferenciasHoje",
+      "technology": null,
+      "title": "Importa o leitor do extrato (task fetch_extratos)"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.pipelineHoje.landingHoje -> casaHoje.pipelineHoje.functionsHoje: Carrega por exec: cliente Pluggy, gravação do raw, validação",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/financas/pipeline/scripts/landing/landing2raw.py",
+          "ninho/financas/pipeline/scripts/landing/email2extratos.py"
+        ]
       },
       "source": "casaHoje.pipelineHoje.landingHoje",
       "tags": [],
       "target": "casaHoje.pipelineHoje.functionsHoje",
       "technology": null,
-      "title": "Carrega por exec: cliente Pluggy, gravação do raw"
+      "title": "Carrega por exec: cliente Pluggy, gravação do raw, validação"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.pipelineHoje.landingHoje -> emailHoje: Busca os extratos em OFX que o banco mandou (task fetch_extratos do finance_daily; IMAP, só leitura)",
+      "kind": "leitura",
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/landing/email2extratos.py"
+      },
+      "source": "casaHoje.pipelineHoje.landingHoje",
+      "tags": [],
+      "target": "emailHoje",
+      "technology": null,
+      "title": "Busca os extratos em OFX que o banco mandou (task fetch_extratos do finance_daily; IMAP, só leitura)"
     },
     {
       "description": null,
@@ -6150,12 +6218,13 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes",
+      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes; troca os tipos das Listas pela linha das partes e pelo deslizar",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
           "ninho/telas/src/App.tsx",
+          "ninho/telas/src/TelaDeListas.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/admin",
@@ -6166,16 +6235,16 @@
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.comumTelasHoje",
       "technology": null,
-      "title": "Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes"
+      "title": "Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes; troca os tipos das Listas pela linha das partes e pelo deslizar"
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.desejosTelasHoje: Monta a tela dos desejos; o painel lê as pessoas da casa pelo cliente dela",
+      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.desejosTelasHoje: Monta a tela dos desejos, a parte Desejos das Listas; o painel lê as pessoas da casa pelo cliente dela",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
-          "ninho/telas/src/App.tsx",
+          "ninho/telas/src/TelaDeListas.tsx",
           "ninho/telas/src/admin"
         ]
       },
@@ -6183,7 +6252,7 @@
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.desejosTelasHoje",
       "technology": null,
-      "title": "Monta a tela dos desejos; o painel lê as pessoas da casa pelo cliente dela"
+      "title": "Monta a tela dos desejos, a parte Desejos das Listas; o painel lê as pessoas da casa pelo cliente dela"
     },
     {
       "description": null,
@@ -6201,17 +6270,17 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.listaTelasHoje: Monta a tela da lista",
+      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.listaTelasHoje: Monta a tela da lista, a parte Compras das Listas",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/telas/src/App.tsx"
+        "codigo": "ninho/telas/src/TelaDeListas.tsx"
       },
       "source": "casaHoje.telasNinhoHoje.cascaHoje",
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.listaTelasHoje",
       "technology": null,
-      "title": "Monta a tela da lista"
+      "title": "Monta a tela da lista, a parte Compras das Listas"
     },
     {
       "description": null,
