@@ -1,6 +1,7 @@
 import { useEffect, useRef, type MouseEvent, type PointerEvent } from 'react'
 
-// Segurar o dedo (ou o botão do mouse) parado sobre um elemento por meio segundo (df-66255). O dedo que anda
+// Segurar o dedo (ou o botão do mouse) parado sobre um elemento por meio segundo: nas Transações liga a seleção
+// (df-66255), no índice de Compras abre a edição da lista (df-2cxyr). O dedo que anda
 // está rolando a página, e o navegador cancela o toque: nada dispara. O Android avisa do toque longo pelo menu de
 // contexto, antes do meio segundo e às vezes cancelando o toque: com o dedo, o menu de contexto também é segurar.
 

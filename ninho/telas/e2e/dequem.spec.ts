@@ -1,8 +1,9 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { login, soAgenda, soLista } from '../playwright.config'
+import { abrirNoMes, MES } from './financas'
 
-// "De quem" nas Finanças (df-8x0m.23.6.8.10): o admin (a pessoa do login, no esqueleto) escolhe de quem são
-// os dados que a tela mostra. No esqueleto as contas do finance_demo são da ana; o beto não tem nenhuma.
+// "De quem" nas Finanças (df-8x0m.23.6.8.10): o admin (a pessoa do login, no esqueleto) escolhe, nos Ajustes
+// (df-hncv6), de quem são os dados que a tela mostra. No esqueleto as contas do finance_demo são da ana; o beto não tem nenhuma.
 // A escolha vale para todas as partes, fica no endereço (?pessoa=), e com outra pessoa a tela só lê.
 
 async function entrar(contexto: BrowserContext, quem: { nome: string }) {
@@ -30,15 +31,29 @@ function pedidos(page: Page): string[] {
 test.beforeEach(() => { problemas = [] })
 test.afterEach(() => { expect(problemas).toEqual([]) })
 
-const MES = '2026-06'
-const deQuem = (page: Page) => page.getByRole('combobox', { name: 'De quem' })
+const deQuem = (page: Page) => page.getByRole('combobox', { name: /^Ver as finanças de/ })
 const linhas = (page: Page) => page.getByRole('region', { name: 'Transações do mês' }).getByRole('listitem')
 const parte = (page: Page, nome: string) => page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: nome })
+const abrirAjustes = (page: Page) => page.getByRole('button', { name: 'Ajustes', exact: true }).first().click()
+const fecharAjustes = (page: Page) => page.getByRole('button', { name: 'Voltar', exact: true }).click()
 // As partes de pouco uso abrem pelos Ajustes (df-kzeez); a escolha do De quem fica.
 async function pelosAjustes(page: Page, nome: string) {
-  await page.getByRole('button', { name: 'Ajustes', exact: true }).first().click()
+  await abrirAjustes(page)
   await page.getByRole('region', { name: 'Finanças' }).getByRole('button', { name: nome, exact: true }).click()
 }
+/** Escolhe a pessoa nos Ajustes e volta à tela. */
+async function escolher(page: Page, rotulo: string) {
+  await abrirAjustes(page)
+  await deQuem(page).selectOption({ label: rotulo })
+  await fecharAjustes(page)
+}
+/** A escolha que os Ajustes mostram, e de volta à tela. */
+async function escolhido(page: Page, valor: string) {
+  await abrirAjustes(page)
+  await expect(deQuem(page)).toHaveValue(valor)
+  await fecharAjustes(page)
+}
+const paraAsSuas = (page: Page) => page.getByRole('button', { name: 'Voltar para as suas' })
 const SO_LEITURA = /^Você está vendo as finanças de beto, só para ler/
 
 async function idDe(page: Page, nome: string): Promise<string> {
@@ -50,14 +65,19 @@ test('o admin troca a pessoa: as Transações e o Resumo passam a ser os dela, a
   await entrar(page.context(), login)
   vigiar(page)
   const beto = await idDe(page, soLista.nome)
-  await page.goto(`?mes=${MES}`)
+  await abrirNoMes(page, 'Transações')
   await expect(linhas(page).first()).toBeVisible()
+  // Na tela de Finanças não há seletor nem cartão: a escolha fica nos Ajustes.
+  await expect(deQuem(page)).toHaveCount(0)
+  await expect(page.getByText(SO_LEITURA)).toHaveCount(0)
+  await expect(paraAsSuas(page)).toHaveCount(0)
+  await abrirAjustes(page)
   await expect(deQuem(page)).toHaveValue('')
   await expect(deQuem(page).locator('option')).toHaveText([`${login.nome} (você)`, soLista.nome, 'caio', soAgenda.nome, 'Sem dono'])
-  await expect(page.getByText(SO_LEITURA)).toHaveCount(0)
+  await fecharAjustes(page)
 
   const feitos = pedidos(page)
-  await deQuem(page).selectOption({ label: soLista.nome })
+  await escolher(page, soLista.nome)
   await expect(page).toHaveURL(new RegExp(`[?&]pessoa=${beto}(&|$)`))
   await expect(page.getByText(SO_LEITURA)).toBeVisible()
   // O beto não tem conta: o mês dele é vazio, e nada da ana fica na tela.
@@ -77,12 +97,12 @@ test('o admin troca a pessoa: as Transações e o Resumo passam a ser os dela, a
 
   // Recarregar mantém a escolha: ela está no endereço.
   await page.reload()
-  await expect(deQuem(page)).toHaveValue(beto)
   await expect(page.getByText(SO_LEITURA)).toBeVisible()
   await expect(page.getByText('Nada saiu neste mês.')).toBeVisible()
+  await escolhido(page, beto)
 
-  // De volta a ele: sem ?pessoa= no endereço, e os dados dele de novo.
-  await deQuem(page).selectOption({ label: `${login.nome} (você)` })
+  // De volta a ele, pelo botão do cartão: sem ?pessoa= no endereço, e os dados dele de novo.
+  await paraAsSuas(page).click()
   await expect(page).not.toHaveURL(/[?&]pessoa=/)
   await expect(page.getByText(SO_LEITURA)).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Para onde foi' }).getByRole('button').first()).toBeVisible()
@@ -90,18 +110,45 @@ test('o admin troca a pessoa: as Transações e o Resumo passam a ser os dela, a
   await expect(linhas(page).first()).toBeVisible()
 })
 
+test('sair leva a escolha embora: quem entra depois no mesmo aparelho vê os próprios dados', async ({ page }) => {
+  await entrar(page.context(), login)
+  // O 401 de depois do Trocar de pessoa é como a tela sabe que ninguém entrou, e o Chromium o escreve no console.
+  page.on('console', m => { if (m.type() === 'error' && !m.text().includes('401')) problemas.push(`console: ${m.text()}`) })
+  page.on('pageerror', e => problemas.push(`pageerror: ${e.message}`))
+  await abrirNoMes(page, 'Transações')
+  await expect(linhas(page).first()).toBeVisible()
+  await escolher(page, soLista.nome)
+  await expect(page.getByText(SO_LEITURA)).toBeVisible()
+  await abrirAjustes(page)
+  const conta = page.getByRole('region', { name: 'Conta' })
+  await conta.getByRole('button', { name: 'Trocar de pessoa', exact: true }).click()
+  await conta.getByRole('button', { name: 'Trocar?', exact: true }).click()
+  // Sem recarregar a página: a escolha que a casca guardava não pode valer para a sessão seguinte.
+  await page.getByRole('region', { name: 'Quem é você?' }).getByRole('button', { name: login.nome, exact: true }).click()
+  // A tela abre no Resumo do mês de hoje, que o relógio do teste põe no mês do dado de demonstração.
+  await expect(page.getByRole('combobox', { name: 'Mês' })).toHaveValue(MES)
+  await parte(page, 'Transações').click()
+  await expect(linhas(page).first()).toBeVisible()
+  await expect(page.getByText(SO_LEITURA)).toHaveCount(0)
+  await expect(page).not.toHaveURL(/[?&]pessoa=/)
+  await escolhido(page, '')
+})
+
 test('as contas sem dono: o admin as escolhe, a tela diz que só lê e não pede o que elas não têm', async ({ page }) => {
   await entrar(page.context(), login)
   vigiar(page)
   const feitos = pedidos(page)
-  await page.goto(`?mes=${MES}&pessoa=sem-dono&parte=categorias`)
-  await expect(deQuem(page)).toHaveValue('sem-dono')
+  await abrirNoMes(page, 'Resumo', '?pessoa=sem-dono')
+  await pelosAjustes(page, 'Categorias')
   await expect(page.getByText('Você está vendo as contas sem dono, só para ler')).toBeVisible()
   await expect(page.getByText('As contas sem dono não têm categorias nem regras')).toBeVisible()
-  // Categorias é dos Ajustes (df-kzeez): o voltar dela leva a eles, e o deles às Transações; a escolha fica.
+  // Categorias é dos Ajustes (df-kzeez): o voltar dela leva a eles, e o deles ao Resumo; a escolha fica.
   await page.getByRole('button', { name: 'Voltar para os ajustes' }).click()
-  await page.getByRole('button', { name: 'Voltar', exact: true }).click()
   await expect(deQuem(page)).toHaveValue('sem-dono')
+  await fecharAjustes(page)
+  await expect(page.getByText('Você está vendo as contas sem dono, só para ler')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
+  await parte(page, 'Transações').click()
   await expect(page.getByText('Nenhuma transação em junho de 2026. Elas chegam com a rodada das finanças.')).toBeVisible()
   // As linhas sem dono não têm edições (o servidor diria 422): a tela nem pede.
   expect(feitos.filter(f => f.startsWith('GET /api/financas/edicoes'))).toEqual([])
@@ -111,10 +158,10 @@ test('as contas sem dono: o admin as escolhe, a tela diz que só lê e não pede
 test('um endereço com uma pessoa que a casa não tem volta para os dados do admin', async ({ page }) => {
   await entrar(page.context(), login)
   vigiar(page)
-  await page.goto(`?mes=${MES}&pessoa=id-que-ninguem-tem`)
+  await abrirNoMes(page, 'Transações', '?pessoa=id-que-ninguem-tem')
   await expect(linhas(page).first()).toBeVisible()
-  await expect(deQuem(page)).toHaveValue('')
   await expect(page).not.toHaveURL(/[?&]pessoa=/)
+  await escolhido(page, '')
 })
 
 test('com outra pessoa escolhida nenhum controle de escrita é oferecido, e a tela diz por quê', async ({ page }) => {
@@ -155,7 +202,7 @@ test('com outra pessoa escolhida nenhum controle de escrita é oferecido, e a te
     return caminho in servidas ? r.fulfill({ json: servidas[caminho] }) : r.continue()
   })
   const feitos = pedidos(page)
-  await page.goto(`?mes=${MES}&pessoa=${beto}`)
+  await abrirNoMes(page, 'Transações', `?pessoa=${beto}`)
   await expect(page.getByText(SO_LEITURA)).toContainText('corrigir, regras, apelidos, explicações, extratos e o Aplicar são de beto')
 
   // Transações: as linhas dela não abrem, a pendência dela não oferece o Aplicar, e o aplicar do admin não aparece.
@@ -173,11 +220,14 @@ test('com outra pessoa escolhida nenhum controle de escrita é oferecido, e a te
   await expect(holdings.getByRole('button')).toHaveCount(0)
   await expect(page.getByText('Toque num deles para dar um apelido')).toHaveCount(0)
 
-  // Categorias: as regras e o dicionário dela, sem formulário nem "Adicionar".
+  // Categorias: o dicionário e as regras dela, cada um na sua aba, sem formulário nem "Adicionar".
   await pelosAjustes(page, 'Categorias')
+  const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
+  await expect(dicionario.getByRole('listitem').first()).toBeVisible()
+  await expect(dicionario.getByRole('button')).toHaveCount(0)
+  await page.getByRole('group', { name: 'Listas das categorias' }).getByRole('button', { name: /^Regras/ }).click()
   await expect(page.getByText('PADRAO FALSO')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Regras' }).getByRole('button')).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'Dicionário de categorias' }).getByRole('button')).toHaveCount(0)
 
   // Conferência: os intervalos dela abrem, sem "Marcar como explicado" no que não fecha nem "Desfazer" no marcado.
   await pelosAjustes(page, 'Conferência')
@@ -200,7 +250,7 @@ test('com outra pessoa escolhida nenhum controle de escrita é oferecido, e a te
   expect(andamentos).toBe(0)
 
   // De volta aos dados do admin, o aplicar dele volta a ser seguido: a falha aparece, com "Tentar de novo".
-  await deQuem(page).selectOption({ label: `${login.nome} (você)` })
+  await paraAsSuas(page).click()
   await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible()
   expect(andamentos).toBeGreaterThan(0)
 })
@@ -216,10 +266,12 @@ test('a resposta atrasada dos meses de quem o admin deixou de escolher não troc
     await r.fulfill({ json: { meses: ['2020-01'] } })
     chegou()
   })
-  await page.goto(`?mes=${MES}`)
+  await abrirNoMes(page, 'Transações')
   await expect(linhas(page).first()).toBeVisible()
+  await abrirAjustes(page)
   await deQuem(page).selectOption({ label: soLista.nome })
   await deQuem(page).selectOption({ label: `${login.nome} (você)` })
+  await fecharAjustes(page)
   await respondida
   await page.evaluate(() => new Promise(pronto => requestAnimationFrame(() => requestAnimationFrame(pronto))))   // a tela já tratou a resposta
   await expect(page.locator('select[aria-label="Mês"] option[value="2020-01"]')).toHaveCount(0)
@@ -237,10 +289,13 @@ test('quem não é admin não vê a escolha, e um ?pessoa= digitado no endereço
     await r.fulfill({ json: { ...eu, admin: false } })
   })
   const feitos = pedidos(page)
-  await page.goto(`?mes=${MES}&pessoa=${beto}`)
+  await abrirNoMes(page, 'Transações', `?pessoa=${beto}`)
   await expect(linhas(page).first()).toBeVisible()
-  await expect(deQuem(page)).toHaveCount(0)
   await expect(page.getByText('Você está vendo')).toHaveCount(0)
+  await abrirAjustes(page)
+  await expect(page.getByRole('region', { name: 'Finanças' }).getByRole('button', { name: 'Categorias', exact: true })).toBeVisible()
+  await expect(deQuem(page)).toHaveCount(0)
+  await fecharAjustes(page)
   await expect(page).not.toHaveURL(/[?&]pessoa=/)
   expect(feitos.length).toBeGreaterThan(0)
   expect(feitos.filter(f => f.includes('pessoa='))).toEqual([])

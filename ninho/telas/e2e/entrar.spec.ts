@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { login, soLista } from '../playwright.config'
+import { abrirParte } from './financas'
 
 // O "Quem é você?" (df-szrn9): cada teste começa num navegador sem sessão. Um 401 é esperado aqui (é
 // como a tela sabe que ninguém entrou, e o que um nome que não há mais recebe) e o Chromium o escreve
@@ -41,7 +42,7 @@ test('sem sessão a página pergunta quem é você, com um botão por pessoa da 
   await expect(page.getByRole('heading', { name: 'Quem é você?', exact: true })).toBeVisible()
   await expect(page.getByRole('img', { name: 'ninho' })).toBeVisible()
   await expect(barra(page)).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: 'Transações' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toHaveCount(0)
 
   const botoes = quemEVoce(page).getByRole('button')
   await expect(botoes).toHaveText([login.nome, soLista.nome, 'caio', 'dani'])   // as pessoas do esqueleto, na ordem em que foram criadas
@@ -60,12 +61,12 @@ test('sem sessão a página pergunta quem é você, com um botão por pessoa da 
 test('um toque no nome leva à tela da pessoa, e recarregar não pergunta de novo', async ({ page }) => {
   await page.goto('')
   await escolher(page, login.nome)
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   await expect(quemEVoce(page)).toHaveCount(0)
   await expect(barra(page).getByRole('button', { name: 'Finanças', exact: true })).toHaveAttribute('aria-current', 'page')
 
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   await expect(quemEVoce(page)).toHaveCount(0)
 })
 
@@ -91,7 +92,7 @@ test('um nome que ninguém tem mais diz isso, relê as pessoas e fica na pergunt
 
   await page.unroute('**/api/entrar')
   await escolher(page, login.nome)
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -128,7 +129,7 @@ test('um ninho sem ninguém diz onde as pessoas são criadas', async ({ page }) 
 test('Trocar de pessoa pede confirmação no segundo toque, volta à pergunta e recarregar segue nela', async ({ page }) => {
   await page.goto('')
   await escolher(page, login.nome)
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
 
   await abrirAjustes(page)
   await expect(conta(page).getByLabel('Seu nome')).toHaveValue(login.nome)
@@ -136,7 +137,7 @@ test('Trocar de pessoa pede confirmação no segundo toque, volta à pergunta e 
   await expect(conta(page).getByRole('button', { name: 'Trocar?', exact: true })).toBeVisible()   // um toque só não sai
   await conta(page).getByRole('button', { name: 'Trocar?', exact: true }).click()
   await expect(quemEVoce(page)).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Transações' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toHaveCount(0)
 
   await page.reload()
   await expect(quemEVoce(page)).toBeVisible()
@@ -199,7 +200,7 @@ test('o "Trocar?" volta a "Trocar de pessoa" sozinho, e quem ouve a tela é avis
   await expect(conta(page).getByRole('button', { name: 'Trocar de pessoa', exact: true })).toBeVisible()
   await expect(dica).toHaveCount(0)
   await page.getByRole('button', { name: 'Voltar', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()   // ninguém saiu
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()   // ninguém saiu
 })
 
 test('sair não leva a tela nem o mês de quem saiu para quem entra depois', async ({ page }) => {
@@ -216,7 +217,7 @@ test('sair não leva a tela nem o mês de quem saiu para quem entra depois', asy
   expect(new URL(page.url()).search).toBe('')
 
   await escolher(page, login.nome)
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()   // a primeira tela, não Listas, nem os Ajustes
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()   // a primeira tela, não Listas, nem os Ajustes
   await abrirAjustes(page)
   await expect(conta(page).getByRole('button', { name: 'Trocar de pessoa', exact: true })).toBeVisible()   // e não "Trocar?"
 })
@@ -248,7 +249,7 @@ test('dois toques seguidos no nome fazem um pedido de entrada só', async ({ pag
   await expect(botao).toBeVisible()
   // Dois cliques da página, um atrás do outro: o do Playwright esperaria o botão voltar a aceitar toque.
   await botao.evaluate(n => { (n as HTMLElement).click(); (n as HTMLElement).click() })
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   expect(pedidos).toBe(1)
 })
 
@@ -381,13 +382,15 @@ test('girar o aparelho e voltar deixa o item ativo à vista', async ({ page }) =
 test('o canto do cabeçalho cabe ao lado do título em cada tela e parte, do iPhone de 320 px para cima', async ({ page }) => {
   await page.goto('')
   await escolher(page, login.nome)
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
-  const enderecos = ['?parte=transacoes', '?parte=resumo', '?parte=investimentos', '?parte=categorias', '?parte=conferencia',
-    '?parte=extratos', '?tela=lista', '?tela=desejos', '?tela=agenda', '?tela=admin']
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
+  // As partes de Finanças não têm endereço (df-ys7ut): chega-se a cada uma pela tela.
+  const lugares = ['Resumo', 'Transações', 'Investimentos', 'Categorias', 'Conferência', 'Extratos',
+    '?tela=lista', '?tela=desejos', '?tela=agenda', '?tela=admin']
   for (const largura of [320, 360, 375, 390]) {
     await page.setViewportSize({ width: largura, height: 700 })
-    for (const endereco of enderecos) {
-      await page.goto(endereco)
+    for (const endereco of lugares) {
+      if (endereco.startsWith('?')) await page.goto(endereco)
+      else await abrirParte(page, endereco)
       const engrenagem = page.getByRole('button', { name: 'Ajustes', exact: true })
       const titulo = page.getByRole('heading', { level: 1 })
       await expect(titulo).toBeVisible()
@@ -406,7 +409,7 @@ test('o canto do cabeçalho cabe ao lado do título em cada tela e parte, do iPh
 test('fechar os Ajustes devolve a tela no ponto em que estava', async ({ page }) => {
   await page.goto('')
   await escolher(page, login.nome)
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   await page.goto('?tela=agenda')
   await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible()
   // Um conteúdo alto o bastante para rolar, onde quer que a agenda do esqueleto termine.
@@ -455,7 +458,7 @@ test('depois de sair, outra pessoa entra no mesmo navegador e vê só o que é d
   await escolher(page, soLista.nome)
   await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()
   await expect(barra(page).getByRole('button', { name: 'Finanças', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: 'Transações' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toHaveCount(0)
 })
 
 test('uma sessão encerrada no servidor leva a tela aberta de volta à pergunta no pedido seguinte', async ({ page, context }) => {

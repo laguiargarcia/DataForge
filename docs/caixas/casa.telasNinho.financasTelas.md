@@ -11,20 +11,28 @@ status: pronto
 ## What it does, and what not
 
 - The module shell (`src/financas/Financas.tsx::Financas`) holds the title, the switch between the parts
-  (`::PARTES`: Transações, Resumo, Investimentos, Categorias, Conferência, Extratos and O que mudou)
+  (`::PARTES`: Resumo, Transações, Investimentos, Categorias, Conferência, Extratos and O que mudou)
   and the month switcher, which applies to the open part and shows only where the month changes what is seen,
   Transações and Resumo (`::DO_MES`, df-j54dc). The row of parts has only the daily ones,
-  Transações, Resumo and Investimentos (`::NA_LINHA`), which fit without scrolling from the 375 px
+  Resumo, Transações and Investimentos (`::NA_LINHA`), which fit without scrolling from the 375 px
   iPhone up; Categorias, Conferência, Extratos and O que mudou (`::DOS_AJUSTES`) open from the shell's Ajustes
-  (df-kzeez, [Casca](casa.telasNinho.casca.md), "Ajustes") or from `?parte=`, and show "‹ Ajustes" above
-  the title in place of the row; that button and the phone's back return to the Ajustes. `?parte=` keeps the part (absent: Transações,
-  `::PARTE_INICIAL`) and `?mes=AAAA-MM` the month, else today's (`::mesInicial`, `::parteInicial`); neither enters the
-  history, so the phone's back never walks through parts or months ([Casca](casa.telasNinho.casca.md), "The phone's back"). The
+  (df-kzeez, [Casca](casa.telasNinho.casca.md), "Ajustes"), and show "‹ Ajustes" above
+  the title in place of the row; that button and the phone's back return to the Ajustes. Finanças always opens on the
+  Resumo (`::PARTE_INICIAL`) of today's month (Lucas, 2026-12-14; df-ys7ut): neither the part nor the month is in the
+  address, since the phone reopens the app on its last address and an old month stayed stuck there. Finanças drops a
+  `?mes=` or `?parte=` that an older version wrote. Switching module keeps both (the screens stay mounted); a
+  reload goes back to the Resumo of today. Neither enters the history, so the phone's back never walks through parts
+  or months ([Casca](casa.telasNinho.casca.md), "The phone's back"). The
   Transações stay mounted while the Resumo shows, with only the list hidden: an apply in progress and the
   pending edits survive, and the apply notices (pending edits, progress, failure) show in every part
   (`src/financas/Transacoes.tsx::Transacoes`, `visivel`).
-- "De quem" (df-8x0m.23.6.8.10): only the admin (`admin` of `/api/eu`) sees it, at the top of the content of every part,
-  outside the sticky header: a thin row with his own data, a card with the read-only notice with someone else's (df-j54dc) (`Financas.tsx::Financas`; rules in `src/financas/deQuem.ts`). It offers himself
+- "De quem" (df-8x0m.23.6.8.10): only the admin (`admin` of `/api/eu`) chooses it, in the
+  [Ajustes](casa.telasNinho.casca.md) ("Ver as finanças de", the last row of their Finanças section; df-hncv6, asked by Lucas on
+  2026-12-14: the selector made no sense on the screen for anyone else). The choice belongs to the shell
+  (`src/financas/deQuem.ts::useDeQuem`, called by `src/App.tsx::App`) and reaches the screen through `src/financas/deQuem.ts::VistaDaCasca`. The Finanças
+  screen shows nothing with his own data and, with someone else's, a card at the top of the content of every part, outside
+  the sticky header, with the read-only notice (df-j54dc) and "Voltar para as suas", which goes back to his own
+  (`Financas.tsx::Financas`; rules in `src/financas/deQuem.ts`). The selector offers himself
   ("<name> (você)", the default), every person of `GET /api/pessoas` (`src/pessoas.ts::lerPessoas`) and "Sem dono"; the choice holds for every
   part and stays in the address as `?pessoa=<id>` or `?pessoa=sem-dono` (himself: no parameter). The list offers
   everyone of the house, not only who has the finance module: no route says who has it, and an account can be
@@ -40,7 +48,7 @@ status: pronto
   (her pending edits still say "Há edições não aplicadas"), the admin's own apply is neither followed nor shown (no
   "Aplicando…", no failure, no "Tentar de novo": it is his, and it is followed again when he goes back to his own
   data; `src/financas/Transacoes.tsx::Transacoes`), the holdings do not open,
-  the Categorias show the two lists without forms or "Adicionar", the Conferência shows an explanation but not
+  the Categorias show the two lists, each in its tab, without forms or "Adicionar", the Conferência shows an explanation but not
   "Marcar como explicado" or "Desfazer", and the Extratos part shows a sentence instead of the upload and the list
   (`GET /extratos` is only one's own; `src/financas/deQuem.ts::extratosSoLeitura`). "Sem dono" has no edits (`/edicoes` answers 422):
   the screen does not ask for them, and the Categorias say the unowned accounts have none.
@@ -68,7 +76,7 @@ status: pronto
   each day has a header with the weekday, the day and the sum of its rows that the filters show
   (`src/financas/lote.ts::porDia`, `src/financas/formato.ts::rotuloDia`), so a row no longer repeats the date. `Linha`
   opens one row to correct or undo its subcategory (`src/financas/Linha.tsx::Linha`).
-- Several at once (df-66255): holding the finger still on a row for half a second (`src/financas/segurar.ts::useSegurar`; a
+- Several at once (df-66255): holding the finger still on a row for half a second (`src/segurar.ts::useSegurar`; a
   finger that moves more than 10 px is scrolling and selects nothing; Android's long-press, which arrives as the
   context menu, counts as the hold and the menu does not open), or "Selecionar" beside the count, turns the selection on. Then a
   tap marks or unmarks a row instead of opening it, and a bar floats above the bar of modules: "N selecionadas",
@@ -108,8 +116,10 @@ status: pronto
   Categorias (`src/financas/leitura.ts::useLeitura`). No active holding shows
   "Nenhum investimento ativo."; a failed read offers "Tentar de novo".
 - Categorias: the person's rules (pattern in the description to subcategory) and dictionary (subcategory,
-  category, type) as two lists; tapping a row opens its form, "Adicionar regra" / "Adicionar categoria"
-  opens an empty one. Create, change and delete (`src/financas/api.ts::salvarCategoria`, `::apagarCategoria`,
+  category, type), one list at a time behind two tabs at the top, each with its count (df-hncv6: "Categorias"
+  first and open by default, then "Regras", so nobody scrolls through the rules to reach the categories;
+  `src/financas/Categorias.tsx::DaPessoa`). Tapping a row opens its form; "Adicionar categoria" / "Adicionar regra", above
+  the list, opens an empty one right under it. Create, change and delete (`src/financas/api.ts::salvarCategoria`, `::apagarCategoria`,
   `::salvarRegra`, `::apagarRegra`); delete does not ask: the row hides and the
   [Desfazer](casa.telasNinho.comumTelas.md) notice ("Regra apagada: <padrão>") brings it back; the request goes when the notice
   ends (df-d0b9v; the hidden rows live above the sections, `src/financas/Categorias.tsx::useApagarDepois`, so a re-read after an
@@ -138,7 +148,7 @@ status: pronto
   `Financas.tsx::LARGURA`) and two columns from `lg` (1024 px), the open interval (sticky, under the header)
   beside the list; the header stays at 480 px in every part, so nothing in it moves when the part changes.
   The open interval stops just under the sticky header, whose height changes with the part (`--cabecalho`,
-  df-j54dc), and its height leaves out the admin's "De quem" card (`--de-quem`); both are measured heights set by
+  df-j54dc), and its height leaves out the card that says whose data it is, when there is one (`--de-quem`); both are measured heights set by
   `Financas.tsx::Financas`, so with the page at the top it still ends above the bar of modules.
   On a phone it is one column: the open interval takes the list's place (page back to the top, focus on
   "Conferência"), and going back puts the focus on that interval in the list. On the wide layout opening an
@@ -209,7 +219,7 @@ apply notices, the failed run, the apply that never started, resuming the kept r
 headers and their sums, the held finger, the finger that scrolls, Android's context menu and "Selecionar", the batch,
 its undo, the batch and the undo that stop halfway, the month changed during a batch), with
 `src/financas/lote.test.ts` for the rules; browser tests
-`e2e/tela.spec.ts` from "abre no mês do endereço…" to "o seletor de mês só oferece…" (month, Resumo and its detail, empty month, share, retry and stale answer, filters, month switcher) and "corrige a categoria de uma transação…" (correct, apply, see the new category), "nas Transações, cada dia tem a sua soma…" (the first day's sum against the route, a held mouse button turns the selection on, two rows change and the undo leaves the server's corrections as they were) and `e2e/entrar.spec.ts`
+`e2e/tela.spec.ts` from "abre sempre no Resumo do mês de hoje…" to "o seletor de mês só oferece…" (month, Resumo and its detail, empty month, share, retry and stale answer, filters, month switcher) and "corrige a categoria de uma transação…" (correct, apply, see the new category), "nas Transações, cada dia tem a sua soma…" (the first day's sum against the route, a held mouse button turns the selection on, two rows change and the undo leaves the server's corrections as they were) and `e2e/entrar.spec.ts`
 "depois de sair com um aplicar em curso…" (after Sair nothing asks about the run); the notice ones are `e2e/tela.spec.ts` "…aviso do pipeline…", "os avisos do pipeline que não leem…" and "sem rodada boa há mais de um dia…" (the real route after `finance_demo`, which leaves nothing pending, and `page.route` for a pending one); the Extratos ones are `e2e/tela.spec.ts` "nos Extratos…": the first sends a made-up PDF (made in the test, with the agency and account of the demo's bank account) to the real server, sees its row and the job `extrato` of `finance_demo` finish, and sends it again to see the 409; the others serve the busy workspace and the 502 with `page.route`. What stays unproven until prod: the real statement layout, the size limit and the system file picker on the phone. The Conferência ones are `e2e/tela.spec.ts` "na Conferência…" and "as três partes de uso diário ficam…" (finance_demo publishes no intervals, so they serve the tables with `page.route`, except the empty-table one, which uses the real routes). "De quem" is `e2e/dequem.spec.ts`: the admin picks another person and the Transações and the Resumo become hers
 (in the skeleton she has no account, so both are empty, and every read carries her id), reloading keeps the choice,
 "Sem dono", an id nobody has, the read-only parts (her reads served with `page.route` so there are rows to show, and

@@ -40,7 +40,8 @@ status: pronto
   beside the logo, opens it (`src/Canto.tsx::Canto`, given `abrir` by the shell through
   `::AjustesDaCasca`). It covers the screen and the bar and has three sections
   (`src/Ajustes.tsx::Ajustes`): **Finanças** (Categorias, Conferência, Extratos, O que mudou, for whoever has the
-  module; `::PARTES_DOS_AJUSTES`), **Casa** (the Painel, admin only) and **Conta** (the name of who is in, in a field they change themselves, `src/Ajustes.tsx::Nome`: Salvar lights up with a different name, the server's refusal stays under the field, and the new name is the shell's at once, `src/eu.ts::trocarNome`; and Trocar de pessoa).
+  module; `::PARTES_DOS_AJUSTES`; and, for the admin only, "Ver as finanças de", the selector of whose finances
+  the Finanças screen shows, df-hncv6: [Finanças](casa.telasNinho.financasTelas.md), "De quem"), **Casa** (the Painel, admin only) and **Conta** (the name of who is in, in a field they change themselves, `src/Ajustes.tsx::Nome`: Salvar lights up with a different name, the server's refusal stays under the field, and the new name is the shell's at once, `src/eu.ts::trocarNome`; and Trocar de pessoa).
   An entry opens its page with "‹ Ajustes" above its title instead of the parts' row
   (`src/Canto.tsx::TituloDosAjustes`); that button and the phone's back take the person to the start
   screen with the Ajustes open over it (`src/App.tsx::App`, `voltarAosAjustes`). The Painel of an admin
@@ -114,8 +115,8 @@ the app (built in df-ezrzv, `src/voltar.ts`).
   layer of the module they opened over (`src/voltar.ts::useVoltar` with its third argument); what opens
   from them (a part of Finanças, the Painel) is a layer that goes back to them, even when the address
   opened it directly.
-- **What does not enter the history:** the parts of Finanças (`?parte=`) and the month (`?mes=`).
-  Changing them keeps `replaceState`, so back never steps through months or tabs.
+- **What does not enter the history:** the parts of Finanças and the month. They are not in the address
+  either (df-ys7ut: Finanças always opens on the Resumo of today's month), so back never steps through months or tabs.
 - **How.** The history holds at most one entry above the page's own, a guard, while there is something
   to undo (a module other than the start one, or a layer open in the module on screen). Back takes the
   guard away; `popstate` undoes one step (the last layer of the module on screen, else the start
@@ -123,8 +124,8 @@ the app (built in df-ezrzv, `src/voltar.ts`).
   itself, so the next back leaves (`src/voltar.ts::sincronizar`, `::aoVoltar`). Each screen marks
   its layers with `useVoltar`, under the module the shell gives it (`::ModuloDaTela`, `src/App.tsx::App`);
   every address change goes through `src/voltar.ts::mudarEndereco`, which keeps the guard where it is.
-- **The address still opens straight to the place.** `?tela=`, `?parte=` and `?mes=` opened
-  directly open the right screen, as today; one press of back from there goes to the start screen
+- **The address still opens straight to the place.** `?tela=` opened
+  directly opens the right screen; one press of back from there goes to the start screen
   (or leaves it, when it is the start screen) once the person has touched the page. Before the first
   touch back leaves: Chrome skips history entries a page adds before any touch, so the guard waits
   for it (`src/voltar.ts::tocou`).

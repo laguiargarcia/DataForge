@@ -8,8 +8,9 @@ import { comMarcas, FormularioNovaLista, IndiceDeListas, type AcoesDaLista } fro
 // A tela inicial do módulo lista, rotulado "Compras" na barra (df-jck71.2, desenho aprovado: o índice
 // como o de Desejos, sem grupos por dono, porque as listas de compras são de todos): as fixadas no
 // alto, depois as outras, cada lista com o seu ícone, cor, nome e quantos itens faltam comprar; as
-// arquivadas recolhidas no fim. "+ Nova lista" pede nome, ícone e cor; o lápis renomeia, muda ícone e
-// cor, fixa, arquiva e apaga a lista vazia. Tocar numa lista abre a tela dela (Lista.tsx), com voltar.
+// arquivadas recolhidas no fim. "+ Nova lista" pede nome, ícone e cor; segurar o dedo numa lista abre a
+// edição dela (renomeia, muda ícone e cor, fixa, arquiva e apaga a lista vazia; df-2cxyr: sem lápis, que
+// fica na tela da lista). Tocar numa lista abre a tela dela (Lista.tsx), com voltar.
 // O índice fica montado e escondido enquanto uma lista está aberta, e relê ao voltar (src/dados.ts).
 
 type Dados = { listas: ListaDeCompras[]; itens: Item[] }
@@ -56,7 +57,7 @@ export function Indice({ aberta, eu }: Props) {
     <>
       <IndiceDeListas titulo="Compras" oculto={listaAberta !== null} carga={carga} falha={falha} ocupado={ocupado} tentar={tentar}
         secoes={[{ chave: 'fixadas', rotulo: 'Fixadas', listas: fixadas }, { chave: 'outras', rotulo: fixadas.length > 0 ? 'Outras' : 'Todas', listas: outras }]}
-        arquivadas={arquivadas} linha={linha} icones={ICONES} acoes={acoes} abrir={trocar}
+        arquivadas={arquivadas} linha={linha} icones={ICONES} acoes={acoes} abrir={trocar} editarAoSegurar
         criando={criando} aoCriar={() => setCriando(true)}
         novaLista={<NovaListaDeCompras ocupado={ocupado} alterar={alterar} fechar={() => setCriando(false)} />} />
       {listaAberta && <Lista key={listaAberta.id} aberta={aberta} eu={eu} lista={listaAberta} aoVoltar={() => trocar(null)} />}

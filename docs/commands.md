@@ -753,7 +753,7 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
 **The shopping lists** (`ninho/lista`, df-8x0m.23.20.1, lists df-jck71): lists shared by everyone, in
 the tables `lista_listas` and `lista_itens` of `NINHO_BANCO`. A list is `{id, nome, icone, cor, fixada,
 arquivada, ordem, criada_em}`; the first use makes Mercado and Diversos and puts the items from before in
-Mercado. Items are `{id, texto, comprado, adicionado_por, criado_em, comprado_em, lista_id, categoria}` (times in
+Mercado. Items are `{id, texto, comprado, adicionado_por, criado_em, comprado_em, lista_id}` (times in
 UTC ISO); `adicionado_por` is the name of the person logged in, as it is stored. Clearing the bought
 items moves them to the history (column `limpo_em`, df-ah1t0): they leave `/itens`, show in
 `/historico` and come back with `/desfazer-limpeza`. `/carimbo` changes with any change to the lists
@@ -772,7 +772,7 @@ curl -b ninho.cookies http://127.0.0.1:8100/api/lista/itens          # {"itens":
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"texto": "pão", "lista_id": "<id>"}' \
   http://127.0.0.1:8100/api/lista/itens                                    # 201 with the item; no lista_id: the first list not archived; unknown list: 404; empty or over 200 characters: 422
 curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"comprado": true}' \
-  http://127.0.0.1:8100/api/lista/itens/<id>                               # the item; also {"categoria": "Hortifrúti"} (null: none; not an aisle: 422), or both; unknown id: 404
+  http://127.0.0.1:8100/api/lista/itens/<id>                               # the item; unknown id: 404
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/lista/itens/<id>         # 204; unknown id: 404
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"lista_id": "<id>"}' \
   http://127.0.0.1:8100/api/lista/limpar-comprados                         # {"limpos": [ids]} moved to the history, of that list (unknown: 404); no body: of every list
@@ -879,10 +879,10 @@ is the shell: a bottom bar switches between the modules, each with its screen in
 (a new module is one entry in `MODULOS`); `?tela=<modulo>` opens one, else the first
 (df-8x0m.23.20.2). The shell first asks `GET /api/eu` whose the session is (without one it asks "Quem é você?", one touch on a name): the bar shows, and the page
 mounts, only the modules that person has (df-8x0m.23.6.3; the browser test enters as a second person,
-list only, created by the skeleton from `NINHO_ESQUELETO_NOME_LISTA`). The Finanças screen: the month's transactions by day, correct one category or several at once, "Há edições
+list only, created by the skeleton from `NINHO_ESQUELETO_NOME_LISTA`). The Finanças screen: the month's summary and its transactions by day, correct one category or several at once, "Há edições
 não aplicadas", apply while following the run, reload. The server above hands out its built `dist/` at `/` to anyone, the page, its
 scripts and the icons alike: "Quem é você?" is in it, and Safari fetches the home-screen icon without
-cookies (`ninho/servidor/app.py::tela`; df-8x0m.23.29); `?mes=AAAA-MM` opens a month, else today's.
+cookies (`ninho/servidor/app.py::tela`; df-8x0m.23.29). Finanças opens on the Resumo of today's month (df-ys7ut).
 Money comes as the route gives it (`amount_signed`, reais as a JSON number) and is rounded to
 centavos only on screen.
 
@@ -976,7 +976,8 @@ npm run dev        # Vite dev server; /api goes to a ninho server on 127.0.0.1:8
   and each test that uses a changed top-level helper (a `function`, or a `const`/`let` whose value is a
   function or a literal), directly or through another helper (df-31kds). A change elsewhere outside
   every test, on either side of the diff (an import, a `beforeEach`, a helper a `beforeEach` uses),
-  sends the whole file; a comment or blank line between statements counts for nothing. From 3 to 50
+  sends the whole file; a comment or blank line between statements counts for nothing, nor does a test
+  deleted whole (the old side shows it was a test, df-chygb). From 3 to 50
   times, within about 150 runs. A test that fails now and then shows up there, not on main later (df-h3lyp).
   `npm test` runs the tests of `src/` and of `e2e/mudados.mjs`.
 
