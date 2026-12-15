@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { Transacao } from './api'
-import { andar, anosDe, categoriasDe, contasDe, entre, escolhidosEm, filtrar, haFiltro, opcoesDeMes, SEM_CATEGORIA, SEM_FILTRO, umMes, vizinho } from './filtro'
+import { andar, anosDe, bancosDe, categoriasDe, contasDe, entre, escolhidosEm, filtrar, haFiltro, opcoesDeMes, SEM_BANCO, SEM_CATEGORIA, SEM_FILTRO, umMes, vizinho } from './filtro'
 
-const t = (id: string, descricao: string, categoria: string | null, conta = 'BANK'): Transacao => ({
-  id, date: '2026-06-01', anomes_key: 202606, description_normalized: descricao, amount_signed: -1,
-  account_type: conta, categoria, subcategoria: null, corrigida: false, revisado: true,
+const t = (id: string, descricao: string, categoria: string | null, conta = 'BANK', banco: string | null = 'Banco Azul',
+  date = '2026-06-01'): Transacao => ({
+  id, date, anomes_key: 202606, description_normalized: descricao, amount_signed: -1,
+  account_type: conta, categoria, subcategoria: null, corrigida: false, banco, revisado: true,
 })
-const txs = [t('a', 'PADARIA SÃO JOÃO', 'Alimentação'), t('b', 'Posto Shell', 'Transporte', 'CREDIT'),
-  t('c', 'Mercado Central', 'Alimentação', 'CREDIT'), t('d', 'Pix desconhecido', null)]
+const txs = [t('a', 'PADARIA SÃO JOÃO', 'Alimentação', 'BANK', 'Banco Azul', '2026-06-30'),
+  t('b', 'Posto Shell', 'Transporte', 'CREDIT', 'Banco Verde', '2026-05-31'),
+  t('c', 'Mercado Central', 'Alimentação', 'CREDIT', 'Banco Azul', '2026-05-01T09:00:00'),
+  t('d', 'Pix desconhecido', null, 'BANK', null, '2025-12-31')]
 const ids = (l: Transacao[]) => l.map(x => x.id)
 
 describe('filtrar', () => {
@@ -19,16 +22,28 @@ describe('filtrar', () => {
     expect(ids(filtrar(txs, { ...SEM_FILTRO, busca: 'MERCADO' }))).toEqual(['c'])
     expect(filtrar(txs, { ...SEM_FILTRO, busca: 'nada' })).toEqual([])
   })
+  it('o período inclui os dois dias das pontas, e uma ponta só limita daquele lado', () => {
+    expect(ids(filtrar(txs, { ...SEM_FILTRO, de: '2026-05-01', ate: '2026-05-31' }))).toEqual(['b', 'c'])
+    expect(ids(filtrar(txs, { ...SEM_FILTRO, de: '2026-05-31' }))).toEqual(['a', 'b'])
+    expect(ids(filtrar(txs, { ...SEM_FILTRO, ate: '2026-05-01' }))).toEqual(['c', 'd'])
+    expect(filtrar(txs, { ...SEM_FILTRO, de: '2026-07-01' })).toEqual([])
+  })
   it('filtra por categoria, com a sem categoria à parte', () => {
     expect(ids(filtrar(txs, { ...SEM_FILTRO, categoria: 'Alimentação' }))).toEqual(['a', 'c'])
     expect(ids(filtrar(txs, { ...SEM_FILTRO, categoria: SEM_CATEGORIA }))).toEqual(['d'])
+  })
+  it('filtra por banco, com a conta sem banco à parte', () => {
+    expect(ids(filtrar(txs, { ...SEM_FILTRO, banco: 'Banco Azul' }))).toEqual(['a', 'c'])
+    expect(ids(filtrar(txs, { ...SEM_FILTRO, banco: SEM_BANCO }))).toEqual(['d'])
   })
   it('filtra por tipo de conta', () => {
     expect(ids(filtrar(txs, { ...SEM_FILTRO, conta: 'CREDIT' }))).toEqual(['b', 'c'])
   })
   it('os filtros se somam', () => {
-    expect(ids(filtrar(txs, { busca: 'mercado', categoria: 'Alimentação', conta: 'CREDIT' }))).toEqual(['c'])
-    expect(filtrar(txs, { busca: 'mercado', categoria: 'Alimentação', conta: 'BANK' })).toEqual([])
+    expect(ids(filtrar(txs, { ...SEM_FILTRO, busca: 'mercado', categoria: 'Alimentação', conta: 'CREDIT', banco: 'Banco Azul' }))).toEqual(['c'])
+    expect(filtrar(txs, { ...SEM_FILTRO, busca: 'mercado', categoria: 'Alimentação', conta: 'BANK' })).toEqual([])
+    expect(filtrar(txs, { ...SEM_FILTRO, busca: 'mercado', banco: 'Banco Verde' })).toEqual([])
+    expect(filtrar(txs, { ...SEM_FILTRO, busca: 'mercado', ate: '2026-04-30' })).toEqual([])
   })
 })
 
@@ -37,21 +52,29 @@ describe('o que a tela oferece', () => {
     expect(categoriasDe(txs)).toEqual([SEM_CATEGORIA, 'Alimentação', 'Transporte'])
     expect(categoriasDe(txs.slice(0, 2))).toEqual(['Alimentação', 'Transporte'])
   })
+  it('bancos em ordem, com o sem banco primeiro só se houver', () => {
+    expect(bancosDe(txs)).toEqual([SEM_BANCO, 'Banco Azul', 'Banco Verde'])
+    expect(bancosDe(txs.slice(0, 2))).toEqual(['Banco Azul', 'Banco Verde'])
+  })
   it('tipos de conta sem repetir', () => {
     expect(contasDe(txs)).toEqual(['BANK', 'CREDIT'])
   })
-  it('escolhidosEm conta a categoria e a conta, não a busca', () => {
+  it('escolhidosEm conta a busca, o período (uma vez, com uma ponta ou duas), a categoria, o banco e a conta', () => {
     expect(escolhidosEm(SEM_FILTRO)).toBe(0)
-    expect(escolhidosEm({ busca: 'mercado', categoria: null, conta: null })).toBe(0)
-    expect(escolhidosEm({ busca: '', categoria: 'Groceries', conta: null })).toBe(1)
-    expect(escolhidosEm({ busca: '', categoria: null, conta: 'BANK' })).toBe(1)
-    expect(escolhidosEm({ busca: '', categoria: 'Groceries', conta: 'BANK' })).toBe(2)
+    expect(escolhidosEm({ ...SEM_FILTRO, busca: '  ' })).toBe(0)
+    expect(escolhidosEm({ ...SEM_FILTRO, busca: 'mercado' })).toBe(1)
+    expect(escolhidosEm({ ...SEM_FILTRO, de: '2026-05-01' })).toBe(1)
+    expect(escolhidosEm({ ...SEM_FILTRO, ate: '2026-05-31' })).toBe(1)
+    expect(escolhidosEm({ ...SEM_FILTRO, de: '2026-05-01', ate: '2026-05-31' })).toBe(1)
+    expect(escolhidosEm({ busca: 'x', de: '2026-05-01', ate: '', categoria: 'Groceries', banco: 'Banco Azul', conta: 'BANK' })).toBe(5)
   })
 
-  it('haFiltro vê busca só de espaços como nenhuma', () => {
+  it('haFiltro vê busca só de espaços como nenhuma, e qualquer outro filtro como filtro', () => {
     expect(haFiltro(SEM_FILTRO)).toBe(false)
     expect(haFiltro({ ...SEM_FILTRO, busca: '  ' })).toBe(false)
     expect(haFiltro({ ...SEM_FILTRO, conta: 'BANK' })).toBe(true)
+    expect(haFiltro({ ...SEM_FILTRO, banco: SEM_BANCO })).toBe(true)
+    expect(haFiltro({ ...SEM_FILTRO, ate: '2026-05-31' })).toBe(true)
   })
 })
 

@@ -14,16 +14,16 @@ function falso(...respostas: Response[]) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('api', () => {
-  it('pede as transações do mês, relativo à página', async () => {
-    const f = falso(resposta(200, { mes: '2026-06', transacoes: [{ id: 'a' }] }))
-    expect(await lerTransacoes('2026-06', null)).toEqual([{ id: 'a' }])
-    expect(f.mock.calls[0][0]).toBe('api/financas/transacoes?mes=2026-06')
+  it('pede as transações de todos os meses, relativo à página', async () => {
+    const f = falso(resposta(200, { transacoes: [{ id: 'a' }] }))
+    expect(await lerTransacoes(null)).toEqual([{ id: 'a' }])
+    expect(f.mock.calls[0][0]).toBe('api/financas/transacoes')
   })
 
   it('as seis leituras levam a pessoa escolhida pelo admin, e as linhas sem dono, no endereço', async () => {
     const f = falso(...Array.from({ length: 12 }, () => resposta(200, { transacoes: [], meses: [] })))
     for (const pessoa of ['id beto/1', 'sem-dono']) {
-      await lerTransacoes('2026-06', pessoa)
+      await lerTransacoes(pessoa)
       await lerMeses(pessoa)
       await lerResumo('2026-06', '2026-06', pessoa)
       await lerEdicoes(pessoa)
@@ -31,7 +31,7 @@ describe('api', () => {
       await lerConferencia(pessoa)
     }
     expect(f.mock.calls.map(([u]) => u)).toEqual(['id%20beto%2F1', 'sem-dono'].flatMap(p => [
-      `api/financas/transacoes?mes=2026-06&pessoa=${p}`, `api/financas/meses?pessoa=${p}`,
+      `api/financas/transacoes?pessoa=${p}`, `api/financas/meses?pessoa=${p}`,
       `api/financas/resumo?mes=2026-06&pessoa=${p}`, `api/financas/edicoes?pessoa=${p}`,
       `api/financas/investimentos?pessoa=${p}`, `api/financas/conferencia?pessoa=${p}`,
     ]))

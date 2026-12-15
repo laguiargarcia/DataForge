@@ -39,7 +39,7 @@ def test_cada_tabela_publicada_e_lida_por_uma_rota(cliente, banco, monkeypatch):
     mes = cliente.get("/api/financas/meses", auth=ANA).json()["meses"][0]
     edicoes = cliente.get("/api/financas/edicoes", auth=ANA)
     respostas = [
-        cliente.get("/api/financas/transacoes", params={"mes": mes}, auth=ANA),
+        cliente.get("/api/financas/transacoes", auth=ANA),
         cliente.get("/api/financas/resumo", params={"mes": mes}, auth=ANA),
         edicoes,
         cliente.post("/api/financas/regras", json={"padrao": "LOJA FALSA", "subcategoria": edicoes.json()[

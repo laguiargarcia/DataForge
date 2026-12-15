@@ -65,7 +65,8 @@ test.afterEach(() => {
   expect(problemas).toEqual([])
 })
 
-const linhas = (page: Page) => page.getByRole('region', { name: 'Transações do mês' }).getByRole('listitem')
+const transacoesNaTela = (page: Page) => page.getByRole('region', { name: 'Transações', exact: true })
+const linhas = (page: Page) => transacoesNaTela(page).getByRole('listitem')
 const pendencia = (page: Page) => page.getByText('Há edições não aplicadas')
 
 // Apaga os desejos das listas "Desejos" que a pessoa vê: os casos que contam com elas vazias as
@@ -91,9 +92,30 @@ test('abre sempre no Resumo do mês de hoje, mesmo com mês e parte velhos no en
   await page.getByRole('button', { name: 'Mês anterior' }).click()
   await expect(mes(page)).toHaveAttribute('value', '2026-05')
   await expect(page).not.toHaveURL(/[?&]mes=/)
+  // As Transações são de todos os meses: lá não há o Mês (df-65be2).
   await irParaParte(page, 'Transações')
-  await expect(mes(page)).toHaveAttribute('value', '2026-05')
   await expect(linhas(page).first()).toBeVisible()
+  await expect(mes(page)).toHaveCount(0)
+})
+
+test('as Transações mostram todos os meses, desenham mais ao deslizar e cabem na largura do iPhone', async ({ page }) => {
+  const { transacoes } = await (await page.request.get('api/financas/transacoes')).json() as
+    { transacoes: { anomes_key: number; description_normalized: string }[] }
+  expect(new Set(transacoes.map(t => t.anomes_key)).size).toBeGreaterThan(1)
+  await abrirParte(page, 'Transações')
+  await expect(linhas(page).first()).toBeVisible()
+  await expect(page.getByText(`${transacoes.length} transações`, { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+  // Só uma parte vem desenhada; deslizar até o fim desenha o resto, até a mais antiga.
+  expect(await linhas(page).count()).toBeLessThan(transacoes.length)
+  const mais = page.getByRole('button', { name: 'Mostrar mais' })
+  while (await mais.count()) {
+    await page.mouse.wheel(0, 20_000)
+    await page.evaluate(() => new Promise(pronto => requestAnimationFrame(() => requestAnimationFrame(pronto))))
+  }
+  await expect(linhas(page)).toHaveCount(transacoes.length)
+  await expect(linhas(page).last()).toContainText(transacoes.at(-1)!.description_normalized)
 })
 
 test('o Resumo mostra os totais do mês, abre o detalhe de uma categoria e vai às Transações', async ({ page }) => {
@@ -121,10 +143,11 @@ test('o Resumo mostra os totais do mês, abre o detalhe de uma categoria e vai �
   await expect(mes(page)).toHaveAttribute('value', '2026-05')
   await expect(page.getByRole('region', { name: 'Totais do mês' })).toBeVisible()
 
+  // As Transações são de todos os meses: sem o Mês; o do Resumo fica no endereço para a volta.
   await page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: 'Transações' }).click()
   await expect(page.getByRole('heading', { name: 'Transações', exact: true })).toBeVisible()
   await expect(linhas(page).first()).toBeVisible()
-  await expect(mes(page)).toHaveAttribute('value', '2026-05')
+  await expect(mes(page)).toHaveCount(0)
 })
 
 // O dedo que desliza de lado sobre a linha do mês: `dx` negativo é para a esquerda (o mês seguinte).
@@ -260,42 +283,54 @@ test('o Resumo que falha oferece Tentar de novo, e uma resposta velha não troca
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 500'))
 })
 
-test('a busca e os filtros afinam a lista do mês, e trocar de mês os limpa', async ({ page }) => {
-  await abrirNoMes(page, 'Transações')
+test('a busca, o período, o banco e os outros filtros ficam no painel, afinam a lista de todos os meses e se limpam', async ({ page }) => {
+  const { transacoes } = await (await page.request.get('api/financas/transacoes')).json() as
+    { transacoes: { date: string; banco: string | null }[] }
+  const quantas = (n: number) => page.getByText(n === 1 ? '1 transação' : `${n} transações`, { exact: true })
+  await abrirParte(page, 'Transações')
   await expect(linhas(page).first()).toBeVisible()
-  const todas = await linhas(page).count()
-  expect(todas).toBeGreaterThan(1)
-  const busca = page.getByRole('searchbox', { name: 'Buscar' })
+  await expect(quantas(transacoes.length)).toBeVisible()
 
-  await busca.fill('zzz-nada-assim')
-  await expect(page.getByText('Nenhuma transação com esses filtros.')).toBeVisible()
-  await page.getByRole('button', { name: 'Limpar filtros' }).click()
-  await expect(linhas(page)).toHaveCount(todas)
-  await expect(busca).toHaveValue('')
-
-  // A categoria e o tipo de conta ficam atrás do botão Filtros, que conta os escolhidos.
+  // Tudo fica atrás do botão Filtros, que conta os escolhidos.
   const filtros = page.getByRole('button', { name: /^Filtros/ })
-  await expect(page.getByRole('combobox', { name: 'Tipo de conta' })).toHaveCount(0)
+  const busca = page.getByRole('searchbox', { name: 'Buscar' })
+  await expect(busca).toHaveCount(0)
   await filtros.click()
   await expect(filtros).toHaveAttribute('aria-expanded', 'true')
-  const contas = page.getByRole('combobox', { name: 'Tipo de conta' })
-  await contas.selectOption({ index: 1 })
+  await busca.fill('zzz-nada-assim')
+  await expect(page.getByText('Nenhuma transação com esses filtros.')).toBeVisible()
   await expect(filtros).toHaveText('Filtros (1)')
-  expect(await linhas(page).count()).toBeLessThanOrEqual(todas)
-  const categoria = page.getByRole('combobox', { name: 'Categoria' })
-  await categoria.selectOption({ index: 1 })
-  await expect(filtros).toHaveText('Filtros (2)')
-  await expect(page.getByRole('button', { name: 'Limpar filtros' })).toBeVisible()
+  await page.getByRole('button', { name: 'Limpar filtros' }).click()
+  await expect(quantas(transacoes.length)).toBeVisible()
+  await expect(busca).toHaveValue('')
 
-  await page.getByRole('button', { name: 'Mês anterior' }).click()
-  await expect(mes(page)).toHaveAttribute('value', '2026-05')
-  await expect(categoria).toHaveValue('')
-  await expect(contas).toHaveValue('')
+  // O período: as do mês de junho, pelas duas pontas.
+  await page.getByLabel('De', { exact: true }).fill('2026-06-01')
+  await page.getByLabel('Até', { exact: true }).fill('2026-06-30')
+  await expect(quantas(transacoes.filter(t => t.date.startsWith('2026-06')).length)).toBeVisible()
+  await expect(filtros).toHaveText('Filtros (1)')
+
+  // O banco: as opções são os bancos das contas, e um deles afina a lista junto com o período.
+  const banco = page.getByRole('combobox', { name: 'Banco' })
+  const bancos = [...new Set(transacoes.map(t => t.banco ?? '(sem banco)'))]
+  await expect(banco.locator('option')).toHaveCount(bancos.length + 1)
+  const umBanco = bancos[0]
+  await banco.selectOption(umBanco)
+  await expect(quantas(transacoes.filter(t => t.date.startsWith('2026-06') && (t.banco ?? '(sem banco)') === umBanco).length)).toBeVisible()
+  await page.getByRole('combobox', { name: 'Tipo de conta' }).selectOption({ index: 1 })
+  await page.getByRole('combobox', { name: 'Categoria' }).selectOption({ index: 1 })
+  await expect(filtros).toHaveText('Filtros (4)')
+
+  await page.getByRole('button', { name: 'Limpar filtros' }).click()
+  await expect(filtros).toHaveText('Filtros')
+  await expect(banco).toHaveValue('')
+  await expect(page.getByLabel('De', { exact: true })).toHaveValue('')
+  await expect(quantas(transacoes.length)).toBeVisible()
 })
 
 test('o seletor de mês só oferece os meses que existem', async ({ page }) => {
   const resposta = page.waitForResponse(r => r.url().endsWith('api/financas/meses'))
-  await abrirNoMes(page, 'Transações')
+  await abrirNoMes(page)
   const { meses } = await (await resposta).json() as { meses: string[] }
   expect(meses).toContain(MES)
   const seletor = mes(page)
@@ -304,6 +339,8 @@ test('o seletor de mês só oferece os meses que existem', async ({ page }) => {
   const grade = page.getByRole('group', { name: 'Meses' })
   await expect(grade.locator('button:enabled')).toHaveCount(meses.length)
   const antigo = meses.at(-1)!
+  // No Resumo o primeiro toque marca o começo de um período; o mesmo mês de novo escolhe só ele.
+  await grade.locator(`button[value="${antigo}"]`).click()
   await grade.locator(`button[value="${antigo}"]`).click()
   await expect(grade).toBeHidden()
   await expect(seletor).toHaveAttribute('value', antigo)
@@ -315,24 +352,24 @@ test('a barra embaixo abre a Lista, e a volta a Finanças é ao Resumo do mês d
   const botao = (rotulo: string) => barra.getByRole('button', { name: rotulo, exact: true })
   const ajustes = page.getByRole('button', { name: 'Ajustes', exact: true }).first()
   const fecharAjustes = page.getByRole('button', { name: 'Voltar', exact: true })
-  await abrirNoMes(page, 'Transações')
+  await abrirNoMes(page)
   await expect(botao('Finanças')).toHaveAttribute('aria-current', 'page')
   await expect(botao('Listas')).not.toHaveAttribute('aria-current')
-  await expect(linhas(page).first()).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Totais do mês' })).toBeVisible()
   await page.getByRole('button', { name: 'Mês anterior' }).click()
   await expect(mes(page)).toHaveAttribute('value', '2026-05')
 
   // Os Ajustes abrem por cima: fechá-los devolve a parte e o mês.
   await ajustes.click()
   await fecharAjustes.click()
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   await expect(mes(page)).toHaveAttribute('value', '2026-05')
 
   await botao('Listas').click()
   await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()
   await abrirCompras(page)
   await expect(page.getByRole('region', { name: 'Itens da lista' })).toContainText('A lista está vazia.')
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeHidden()
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeHidden()
   await expect(botao('Listas')).toHaveAttribute('aria-current', 'page')
   await expect(page).toHaveURL(/\?tela=listas$/)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -1613,20 +1650,20 @@ test('nas Transações, cada dia tem a sua soma, segurar uma linha liga a seleç
   type Correcao = { transacao_id: string; subcategoria: string }
   const correcoes = async () => ((await (await page.request.get('api/financas/edicoes')).json()).correcoes as Correcao[])
     .map(c => `${c.transacao_id}=${c.subcategoria}`).sort((a, b) => a.localeCompare(b))
-  const { transacoes } = await (await page.request.get(`api/financas/transacoes?mes=${MES}`)).json() as
+  const { transacoes } = await (await page.request.get('api/financas/transacoes')).json() as
     { transacoes: { id: string; date: string; amount_signed: number }[] }
   const antes = await correcoes()
 
-  await abrirNoMes(page, 'Transações')
-  await expect(linhas(page)).toHaveCount(transacoes.length)
+  await abrirParte(page, 'Transações')
+  await expect(linhas(page).first()).toBeVisible()
   // O primeiro dia da lista: o cabeçalho diz o dia e a soma das linhas dele.
   const dia = transacoes[0].date.slice(0, 10)
   const doDia = transacoes.filter(t => t.date.slice(0, 10) === dia)
   const soma = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(doDia.reduce((s, t) => s + t.amount_signed, 0))
-  const cabecalho = page.getByRole('region', { name: 'Transações do mês' }).getByRole('heading').first()
+  const cabecalho = transacoesNaTela(page).getByRole('heading').first()
   await expect(cabecalho).toContainText(`${dia.slice(8, 10)}/${dia.slice(5, 7)}`)
   await expect(cabecalho).toContainText(soma)
-  await expect(page.getByRole('region', { name: 'Transações do mês' }).getByRole('list').first().getByRole('listitem')).toHaveCount(doDia.length)
+  await expect(transacoesNaTela(page).getByRole('list').first().getByRole('listitem')).toHaveCount(doDia.length)
 
   // Segurar o botão parado numa linha liga a seleção com ela marcada; o clique de quando ele sobe não a desmarca.
   const toque = (n: number) => linhas(page).nth(n).getByRole('button').first()
@@ -2203,7 +2240,7 @@ test('o aviso do pipeline fica no topo das telas de finanças, em qualquer parte
 })
 
 // O cabeçalho enxuto (df-j54dc): no iPhone 15 a primeira tela mostra pelo menos 5 transações inteiras acima da
-// barra, o Mês só aparece onde muda o que se vê, e nenhuma aba, select nem o botão do mês corta o texto.
+// barra, o Mês só aparece onde muda o que se vê (só no Resumo, df-65be2), e nenhuma aba, select nem o botão do mês corta o texto.
 // Corta quando a largura que o controle tem é menor que a que ele pediria para mostrar a escolha inteira.
 async function cortaTexto(controle: Locator) {
   return controle.evaluate((s: HTMLElement) => {
@@ -2240,17 +2277,18 @@ test('no iPhone 15 a primeira tela de Transações mostra 5 transações, o Mês
     expect(caixa.x + caixa.width).toBeLessThanOrEqual(390)
   }
   await page.getByRole('button', { name: /^Filtros/ }).click()
-  expect(await cortaTexto(mes(page)), 'Mês').toBe(false)
-  for (const nome of ['Categoria', 'Tipo de conta']) {
+  for (const nome of ['Categoria', 'Banco', 'Tipo de conta']) {
     expect(await cortaTexto(page.getByRole('combobox', { name: nome, exact: true })), nome).toBe(false)
   }
 
   const linhaDoMes = page.getByRole('navigation', { name: 'Mês' })
+  await expect(linhaDoMes, 'Transações').toHaveCount(0)
   for (const [parte, comMes] of [['Resumo', true], ['Investimentos', false], ['Categorias', false], ['Conferência', false],
-    ['Extratos', false], ['O que mudou', false], ['Transações', true]] as const) {
+    ['Extratos', false], ['O que mudou', false], ['Transações', false]] as const) {
     await irParaParte(page, parte)
     await expect(page.getByRole('heading', { name: parte, exact: true })).toBeVisible()
     await expect(linhaDoMes, parte).toHaveCount(comMes ? 1 : 0)
+    if (parte === 'Resumo') expect(await cortaTexto(mes(page)), 'Mês').toBe(false)
   }
 })
 
@@ -2320,10 +2358,12 @@ type Item = { id: string; anomes_key: number }
 const fila = async (page: Page) => ((await (await page.request.get('api/financas/revisoes/transacoes')).json()).transacoes as Item[])
 const paraRevisar = async (page: Page) => (await (await page.request.get('api/financas/revisoes')).json()).para_revisar as number
 const naFila = (page: Page) => page.getByRole('region', { name: 'Fila para revisar' }).getByRole('listitem')
+// A fila desenha aos poucos (df-65be2): o que conta é "N transações", não as linhas já desenhadas.
+const naFilaHa = (page: Page, n: number) => expect(page.getByText(n === 1 ? '1 transação' : `${n} transações`, { exact: true })).toBeVisible()
 const contagem = (page: Page, n: number) => page.getByRole('button', { name: `· ${n} para revisar` })
 const devolver = (page: Page, ids: string[]) => page.request.delete('api/financas/revisoes', { data: { transacao_ids: ids } })
 
-test('tocar em "N para revisar" abre a fila de todos os meses; "Revisado" tira da fila e da contagem sem recarregar, o aviso desfaz e dá para voltar ao mês', async ({ page }) => {
+test('tocar em "N para revisar" abre a fila de todos os meses; "Revisado" tira da fila e da contagem sem recarregar, o aviso desfaz e dá para voltar a todas', async ({ page }) => {
   const inicial = await fila(page)
   const n = await paraRevisar(page)
   expect(new Set(inicial.map(t => t.anomes_key)).size, 'a fila do dado sintético tem mais de um mês').toBeGreaterThan(1)
@@ -2333,7 +2373,7 @@ test('tocar em "N para revisar" abre a fila de todos os meses; "Revisado" tira d
     await contagem(page, n).click()   // de outra parte: abre a fila na parte Transações
     await expect(page.getByRole('heading', { name: 'Para revisar', exact: true })).toBeVisible()
     await expect(page.getByRole('navigation', { name: 'Mês' })).toHaveCount(0)
-    await expect(naFila(page)).toHaveCount(n)
+    await naFilaHa(page, n)
     await expect(page.getByRole('region', { name: 'Fila para revisar' }).getByRole('heading').first()).toContainText(/\/20\d\d/)
     await expect(naFila(page).first().getByText('Não revisada.')).toBeVisible()
 
@@ -2342,18 +2382,19 @@ test('tocar em "N para revisar" abre a fila de todos os meses; "Revisado" tira d
     const aviso = page.getByRole('region', { name: 'Lote' })
     await expect(aviso).toContainText('1 transação revisada.')
     await expect(contagem(page, n - 1)).toBeVisible()   // sem recarregar
-    await expect(naFila(page)).toHaveCount(n - 1)
+    await naFilaHa(page, n - 1)
     expect(await paraRevisar(page)).toBe(n - 1)
 
     await aviso.getByRole('button', { name: 'Desfazer' }).click()
     await expect(aviso).toHaveCount(0)
     await expect(contagem(page, n)).toBeVisible()
-    await expect(naFila(page)).toHaveCount(n)
+    await naFilaHa(page, n)
     expect(await paraRevisar(page)).toBe(n)
 
-    await page.getByRole('button', { name: 'Voltar ao mês' }).click()
+    await page.getByRole('button', { name: 'Voltar a todas' }).click()
     await expect(page.getByRole('heading', { name: 'Transações', exact: true })).toBeVisible()
-    await expect(page.getByRole('navigation', { name: 'Mês' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Transações', exact: true })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Mês' })).toHaveCount(0)
     await contagem(page, n).click()
     await recarregar(page, 'Transações')   // a fila não se liga sozinha ao recarregar
     await expect(page.getByRole('heading', { name: 'Transações', exact: true })).toBeVisible()
@@ -2368,7 +2409,7 @@ test('na fila, a barra de seleção marca vários como revisados de uma vez e o 
   try {
     await abrirNoMes(page)
     await contagem(page, n).click()
-    await expect(naFila(page)).toHaveCount(n)
+    await naFilaHa(page, n)
     await naFila(page).first().getByRole('button').first().hover()
     await page.mouse.down()   // segurar liga a seleção
     const selecao = page.getByRole('region', { name: 'Seleção' })
@@ -2380,12 +2421,12 @@ test('na fila, a barra de seleção marca vários como revisados de uma vez e o 
     const aviso = page.getByRole('region', { name: 'Lote' })
     await expect(aviso).toContainText('2 transações revisadas.')
     await expect(contagem(page, n - 2)).toBeVisible()
-    await expect(naFila(page)).toHaveCount(n - 2)
+    await naFilaHa(page, n - 2)
 
     await aviso.getByRole('button', { name: 'Desfazer' }).click()
     await expect(aviso).toHaveCount(0)
     await expect(contagem(page, n)).toBeVisible()
-    await expect(naFila(page)).toHaveCount(n)
+    await naFilaHa(page, n)
   } finally {
     await devolver(page, inicial.map(t => t.id))
   }
@@ -2453,8 +2494,10 @@ test('todo campo das telas tem a Quicksand de 16 px ou mais, para o Safari do iP
     await page.waitForLoadState('networkidle')
     expect(await camposPequenos(page), endereco).toEqual([])
   }
-  await abrirNoMes(page, 'Transações')   // a busca só aparece num mês com transações
+  await abrirParte(page, 'Transações')
+  await page.getByRole('button', { name: /^Filtros/ }).click()
   await expect(page.getByRole('searchbox', { name: 'Buscar' })).toBeVisible()
+  await expect(page.getByLabel('De', { exact: true })).toBeVisible()
   expect(await camposPequenos(page)).toEqual([])
   await page.goto('?tela=listas')
   await abrirCompras(page)

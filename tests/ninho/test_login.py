@@ -23,7 +23,7 @@ from tests.ninho.conftest import ANA, BETO, Cliente
 
 RUN = "00000000-0000-4000-8000-000000000000"   # fixed: a random one would give each pytest-xdist worker other test ids
 # Every route of each module, as (method, path, body, the route's own success code).
-FINANCAS = [("GET", "/api/financas/transacoes?mes=2026-01", None, 200),
+FINANCAS = [("GET", "/api/financas/transacoes", None, 200),
             ("GET", "/api/financas/meses", None, 200),
             ("GET", "/api/financas/resumo?mes=2026-01", None, 200),
             ("GET", "/api/financas/edicoes", None, 200),
@@ -104,7 +104,7 @@ def servidor(banco, tmp_path, monkeypatch):
     workspace.mkdir()
     (workspace / "workspace.yaml").write_text("name: GetFinance\n", encoding="utf-8")
     monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
-    monkeypatch.setattr(leitura, "transacoes_do_mes", lambda *_: [])
+    monkeypatch.setattr(leitura, "transacoes", lambda *_: [])
     monkeypatch.setattr(leitura, "meses", lambda *_: [])
     monkeypatch.setattr(leitura, "resumo", lambda *_: {})
     monkeypatch.setattr(edicoes, "ler", lambda *_: {"correcoes": []})

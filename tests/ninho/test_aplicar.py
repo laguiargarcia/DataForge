@@ -16,18 +16,18 @@ from tests.ninho.conftest import AUTH
 ROTA = "/api/financas/aplicar"
 
 
-def _corrigir_uma(cliente, workspace) -> tuple[str, str, str]:
-    """Correct the category of one transaction; (its id, its month, the new category)."""
+def _corrigir_uma(cliente, workspace) -> tuple[str, str]:
+    """Correct the category of one transaction; (its id, the new category)."""
     linha = pl.read_delta(str(workspace / "data" / "curated" / leitura.TABELA)).sort("id").row(0, named=True)
     categorias = cliente.get("/api/financas/edicoes", auth=AUTH).json()["categorias"]
     nova = sorted(c["subcategoria"] for c in categorias if c["subcategoria"] != linha["subcategoria"])[0]
     r = cliente.put("/api/financas/correcoes", json={"transacao_id": linha['id'], "subcategoria": nova}, auth=AUTH)
     assert r.status_code == 200, r.text
-    return linha["id"], f"{linha['anomes_key'] // 100}-{linha['anomes_key'] % 100:02d}", nova
+    return linha["id"], nova
 
 
 def test_aplicar_devolve_um_id_o_andamento_chega_a_sucesso_e_a_categoria_nova_aparece(cliente, workspace):
-    transacao, mes, nova = _corrigir_uma(cliente, workspace)
+    transacao, nova = _corrigir_uma(cliente, workspace)
     assert cliente.get("/api/financas/edicoes", auth=AUTH).json()["pendente"] is True
 
     pedido = cliente.post(ROTA, auth=AUTH)
@@ -41,7 +41,7 @@ def test_aplicar_devolve_um_id_o_andamento_chega_a_sucesso_e_a_categoria_nova_ap
     agora = cliente.get(f"{ROTA}/{run_id}", auth=AUTH)   # without waiting, the same end state
     assert agora.json()["state"] == "success"
 
-    linhas = cliente.get("/api/financas/transacoes", params={"mes": mes}, auth=AUTH).json()["transacoes"]
+    linhas = cliente.get("/api/financas/transacoes", auth=AUTH).json()["transacoes"]
     corrigida = next(linha for linha in linhas if linha["id"] == transacao)
     assert (corrigida["subcategoria"], corrigida["corrigida"]) == (nova, True)
     assert cliente.get("/api/financas/edicoes", auth=AUTH).json()["pendente"] is False

@@ -78,9 +78,9 @@ test('os Ajustes fecham com o voltar, e o que se abre por eles volta a eles, pel
 test('o voltar fecha o detalhe, a lista e o módulo, um por vez, sem andar por meses nem partes, e só então sai', async ({ page }) => {
   await abrirNoMes(page)
   await expect(titulo(page, 'Resumo')).toBeVisible()
-  // Mês e parte não entram no histórico.
-  await page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: 'Transações' }).click()
+  // Mês e parte não entram no histórico; o Mês é só do Resumo (df-65be2).
   await page.getByRole('button', { name: 'Mês anterior' }).click()
+  await page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: 'Transações' }).click()
   await page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: 'Resumo' }).click()
   await expect(mes(page)).toHaveAttribute('value', '2026-05')
   await expect(totais(page)).toBeVisible()
@@ -144,8 +144,8 @@ test('no módulo inicial, sem nada aberto, o primeiro voltar sai do app; voltar 
 })
 
 test('a linha aberta de Transações fecha com o voltar e, escondida por outra parte, não é um passo', async ({ page }) => {
-  await abrirNoMes(page, 'Transações')
-  const linha = page.getByRole('region', { name: 'Transações do mês' }).getByRole('listitem').first()
+  await abrirParte(page, 'Transações')
+  const linha = page.getByRole('region', { name: 'Transações', exact: true }).getByRole('listitem').first()
   await linha.getByRole('button').first().click()
   await expect(linha.getByLabel('Categoria')).toBeVisible()
   await voltar(page)
@@ -197,7 +197,7 @@ test('nas Categorias, o voltar fecha a linha aberta e o seguinte leva aos Ajuste
 })
 
 
-test('a fila de revisão fecha com o voltar do celular e o mês está lá; sem a fila, o voltar sai do app', async ({ page }) => {
+test('a fila de revisão fecha com o voltar do celular e as Transações estão lá; sem a fila, o voltar sai do app', async ({ page }) => {
   await page.route('**/api/financas/revisoes', r => r.fulfill({ json: { para_revisar: 2 } }))
   await page.route('**/api/financas/revisoes/transacoes', r => r.fulfill({ json: { transacoes: [] } }))
   await abrirNoMes(page)
@@ -206,7 +206,7 @@ test('a fila de revisão fecha com o voltar do celular e o mês está lá; sem a
   await expect(titulo(page, 'Para revisar')).toBeVisible()
   await voltar(page)
   await expect(titulo(page, 'Transações')).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Mês' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Transações do mês' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Mês' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Transações', exact: true })).toBeVisible()
   await saiuDoApp(page)
 })

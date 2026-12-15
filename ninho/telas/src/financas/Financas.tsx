@@ -22,10 +22,11 @@ import { LinhaDePartes, useTrocaDePartes } from '../partes'
 
 // A casca do módulo finanças (df-8x0m.23.19.3): o título, a troca entre as partes (na linha, Transações,
 // Resumo e Investimentos; pelos Ajustes, Categorias, Conferência, Extratos e O que mudou) e a troca
-// de mês (src/financas/Mes.tsx), só nas partes que leem um mês (Transações e Resumo; df-j54dc). O Resumo soma um período
-// de meses; as Transações mostram o último mês dele (df-ynlyt). Finanças abre sempre no Resumo do mês de hoje
-// (df-ys7ut), e volta a ele ao voltar de outro módulo (df-0pqkt) e ao tocar em Resumo com o Resumo aberto (df-ynlyt):
-// nem o mês nem a parte ficam no endereço, que o celular guarda ao reabrir o app. As Transações ficam montadas o tempo todo: um aplicar em curso
+// de mês (src/financas/Mes.tsx), só no Resumo, a única parte que lê um mês (df-j54dc): ele soma um período de meses
+// (df-ynlyt), e as Transações mostram todos os meses e filtram o período nos Filtros (df-65be2). Finanças abre sempre
+// no Resumo do mês de hoje (df-ys7ut), e volta a ele ao voltar de outro módulo (df-0pqkt) e ao tocar em Resumo com o
+// Resumo aberto (df-ynlyt): nem o mês nem a parte ficam no endereço, que o celular guarda ao reabrir o app. As
+// Transações ficam montadas o tempo todo: um aplicar em curso
 // e as edições não somem ao olhar o Resumo, e os avisos do aplicar aparecem em qualquer parte. Quando
 // um aplicar termina, o Resumo aberto relê. O aviso do pipeline (Avisos) fica acima de tudo, em qualquer parte.
 // De quem são os dados de todas as partes é escolha do admin, nos Ajustes (src/financas/deQuem.ts; df-8x0m.23.6.8.10,
@@ -48,8 +49,9 @@ const PARTE_INICIAL: Parte = 'resumo'
 const DOS_AJUSTES: ReadonlySet<Parte> = new Set(['categorias', 'conferencia', 'extratos', 'historico'])
 const NA_LINHA = PARTES.filter(p => !DOS_AJUSTES.has(p.id))
 const parteValida = (id: string | null | undefined) => PARTES.find(p => p.id === id)?.id
-// Só estas mostram o mês (df-j54dc); as outras leem o que vale agora, e a troca de mês nelas não mudaria nada.
-const DO_MES: ReadonlySet<Parte> = new Set(['transacoes', 'resumo'])
+// Só esta mostra o mês (df-j54dc, df-65be2); as outras leem o que vale agora ou todos os meses, e a troca de mês nelas
+// não mudaria nada.
+const DO_MES: ReadonlySet<Parte> = new Set(['resumo'])
 // A Conferência é trabalho de mesa: o conteúdo usa a largura de um PC (lista e detalhe lado a lado); as outras
 // partes seguem na coluna estreita do celular. O cabeçalho fica onde está em todas as partes.
 const LARGURA: Partial<Record<Parte, string>> = { conferencia: 'max-w-[1100px]' }
@@ -169,8 +171,8 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
             </div>
           )}
           {!dosAjustes && <LinhaDePartes rotulo="Partes de Finanças" partes={NA_LINHA} atual={parte} escolher={escolherParte} />}
-          {DO_MES.has(parte) && !naFila && <SeletorDeMes key={`${parte}-${voltas}`} periodo={parte === 'resumo' ? periodo : umMes(periodo.ate)}
-            meses={meses} varios={parte === 'resumo'} aoEscolher={setPeriodo} />}
+          {DO_MES.has(parte) && !naFila && <SeletorDeMes key={`${parte}-${voltas}`} periodo={periodo}
+            meses={meses} varios aoEscolher={setPeriodo} />}
         </div>
       </header>
 
@@ -188,7 +190,7 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
         <main key={deQuem ?? ''} ref={conteudo} {...gesto} className={`${largura} mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3`}>
           <Avisos aplicados={aplicados} paraRevisar={paraRevisar}
             aoTocarParaRevisar={soLeitura ? undefined : () => { setParte('transacoes'); setFila(true) }} />
-          <Transacoes mes={periodo.ate} pessoa={deQuem} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes}
+          <Transacoes pessoa={deQuem} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes}
             fila={fila} aoSairDaFila={() => setFila(false)} aoRevisar={aoRevisar} />
           {parte === 'resumo' && <Resumo periodo={periodo} pessoa={deQuem} aplicados={aplicados} />}
           {parte === 'investimentos' && <Investimentos pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}

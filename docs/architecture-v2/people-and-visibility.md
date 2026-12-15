@@ -174,8 +174,8 @@ children of df-8x0m.23.6.8.
 
 - **The routes and the screen.** Every finance route answers only rows of the person calling (built:
   df-8x0m.23.6.8.8; the admin asks for another person's with `?pessoa=<id>`). The routes read `fact_transaction_classified`, `report_saude`, `report_saude_categoria`,
-  `report_cartao`, `report_liquidity`, `report_investimentos` and `edicao_aplicada`
-  (`ninho/financas/leitura.py::transacoes_do_mes`, `::meses`, `::resumo`, `::existe`,
+  `report_cartao`, `report_liquidity`, `report_investimentos`, `dim_account` and `edicao_aplicada`
+  (`ninho/financas/leitura.py::transacoes`, `::meses`, `::resumo`, `::existe`,
   `::versao_aplicada`); the rest of the PC app's list in `published-tables.md` follows.
 - **The pipeline, because the dictionary is one per person** (Lucas, 2026-12-01). `classify` picks
   a category with the dictionary, rules and corrections it reads from the edits database

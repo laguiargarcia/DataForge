@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Correcao, Transacao } from './api'
-import { gravarLote, passosPara, porDia, textoDoLote, type Passo } from './lote'
+import { gravarLote, passosPara, porDia, primeirosDias, textoDoLote, type Passo } from './lote'
 
 const t = (id: string, date: string, amount_signed: number): Transacao => ({
   id, date, anomes_key: 202606, description_normalized: id, amount_signed, account_type: 'BANK',
-  categoria: null, subcategoria: null, corrigida: false, revisado: true,
+  categoria: null, subcategoria: null, corrigida: false, banco: null, revisado: true,
 })
 
 describe('porDia', () => {
@@ -19,6 +19,24 @@ describe('porDia', () => {
   it('uma data com hora cai no dia dela, e nenhuma transação não dá nenhum dia', () => {
     expect(porDia([t('a', '2026-06-30T12:00:00', 1), t('b', '2026-06-30', 2)]).map(d => d.dia)).toEqual(['2026-06-30'])
     expect(porDia([])).toEqual([])
+  })
+})
+
+describe('primeirosDias', () => {
+  const dias = porDia([t('a', '2026-06-30', 1), t('b', '2026-06-30', 1), t('c', '2026-06-29', 1),
+    t('d', '2026-06-28', 1), t('e', '2026-06-28', 1)])
+  const ids = (l: ReturnType<typeof porDia>) => l.flatMap(d => d.transacoes.map(x => x.id))
+
+  it('para no dia em que as linhas chegam ao limite, sem cortar o dia', () => {
+    expect(ids(primeirosDias(dias, 1))).toEqual(['a', 'b'])
+    expect(ids(primeirosDias(dias, 2))).toEqual(['a', 'b'])
+    expect(ids(primeirosDias(dias, 3))).toEqual(['a', 'b', 'c'])
+    expect(ids(primeirosDias(dias, 4))).toEqual(['a', 'b', 'c', 'd', 'e'])
+  })
+
+  it('com o limite acima do total, todos os dias', () => {
+    expect(primeirosDias(dias, 99)).toEqual(dias)
+    expect(primeirosDias([], 40)).toEqual([])
   })
 })
 
