@@ -22,7 +22,6 @@ import email
 import hashlib
 import imaplib
 import os
-import re
 import ssl
 import sys
 import tempfile
@@ -53,14 +52,16 @@ if not (usuario and senha):
 anexos = []   # os bytes de cada anexo .ofx das mensagens do remetente
 falhas = []   # o tipo do erro que impediu a leitura da caixa (nunca o texto dele: pode trazer o endereço)
 achadas = de_outro = 0   # mensagens que a busca devolveu, e as que não são do banco com o DMARC conferido
+certificado = ssl.create_default_context()   # confere o certificado e o nome do servidor
 try:
-    caixa = imaplib.IMAP4_SSL(SERVIDOR, ssl_context=ssl.create_default_context(), timeout=60)
+    caixa = imaplib.IMAP4_SSL(SERVIDOR, ssl_context=certificado, timeout=60)
     try:
         caixa.login(usuario, senha)
         # "Todos os e-mails" (a pasta com a marca \All, de nome traduzido) alcança o que saiu da entrada.
         # Um nome de pasta que o servidor manda como literal chega como tupla, e não é a pasta procurada.
-        todas = [re.search(rb'"[^"]*"$|\S+$', linha).group().decode() for linha in caixa.list()[1]
-                 if isinstance(linha, bytes) and rb"\All" in linha.split(b")")[0]]
+        # O nome é o fim da linha: entre aspas quando tem espaço, e vai ao select como veio.
+        todas = [(linha[linha.rindex(b'"', 0, -1):] if linha.endswith(b'"') else linha.split()[-1]).decode()
+                 for linha in caixa.list()[1] if isinstance(linha, bytes) and rb"\All" in linha.split(b")")[0]]
         caixa.select(todas[0] if todas else "INBOX", readonly=True)
         for numero in caixa.search(None, "X-GM-RAW", f'"{BUSCA}"')[1][0].split():
             # A resposta traz a mensagem numa tupla; uma mensagem apagada nesse meio tempo não traz nenhuma, e
