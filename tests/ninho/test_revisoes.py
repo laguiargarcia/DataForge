@@ -266,6 +266,62 @@ def test_sem_a_tabela_publicada_a_contagem_e_503(cliente, workspace, monkeypatch
     assert _contar(cliente).status_code == 503
 
 
+# --- the queue over all months (df-8ghce.7) ------------------------------------------------------------
+
+FILA = ROTA + "/transacoes"
+
+
+def _fila(cliente, auth=AUTH, **params):
+    return cliente.get(FILA, auth=auth, params=params)
+
+
+def test_a_fila_sao_os_nao_marcados_de_todos_os_meses_do_mais_novo_ao_mais_antigo(cliente, workspace):
+    meses = cliente.get("/api/financas/meses", auth=AUTH).json()["meses"]
+    do_mes = [t for m in meses for t in cliente.get("/api/financas/transacoes", auth=AUTH, params={"mes": m}).json()["transacoes"]]
+    assert len(meses) > 1
+
+    r = _fila(cliente)
+
+    assert r.status_code == 200, r.text
+    assert r.json() == {"transacoes": do_mes}   # every month, in the months' order, each item as /transacoes gives it
+    assert len(do_mes) == _contar(cliente).json()["para_revisar"]
+
+
+def test_marcar_tira_da_fila_e_desmarcar_devolve(cliente, workspace):
+    antes = _fila(cliente).json()["transacoes"]
+    um = antes[1]["id"]
+
+    cliente.put(ROTA, json={"transacao_ids": [um]}, auth=AUTH)
+
+    assert _fila(cliente).json()["transacoes"] == [t for t in antes if t["id"] != um]
+    cliente.request("DELETE", ROTA, json={"transacao_ids": [um]}, auth=AUTH)
+    assert _fila(cliente).json()["transacoes"] == antes
+
+
+def test_o_admin_le_a_fila_dela_a_de_sem_dono_e_vazia_e_outro_e_403(cliente, workspace):
+    (dela,) = _ids(workspace, IDS["ana"], 1)
+    cliente.put(ROTA, json={"transacao_ids": [dela]}, auth=AUTH)
+    esperada = _fila(cliente).json()
+    _dar_financas_ao_beto()
+
+    assert _fila(cliente, BETO, pessoa=IDS["ana"]).status_code == 403
+    assert cliente.get(FILA).status_code == 401
+    _admin("beto")
+    assert _fila(cliente, BETO, pessoa=IDS["ana"]).json() == esperada
+    assert dela not in {t["id"] for t in esperada["transacoes"]}
+    assert _fila(cliente, BETO).json() == {"transacoes": []}   # his own: he owns no account
+    assert _fila(cliente, BETO, pessoa="sem-dono").json() == {"transacoes": []}
+
+
+def test_sem_a_tabela_publicada_a_fila_e_503(cliente, workspace, monkeypatch):
+    def ausente(*_):
+        raise leitura.TabelaAusente
+
+    monkeypatch.setattr(leitura, "_ler", ausente)
+
+    assert _fila(cliente).status_code == 503
+
+
 # --- the triage command (df-8ghce.4) -----------------------------------------------------------------
 
 def _triar(workspace, banco, relatorio, nome="ana"):

@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { login, soLista } from '../playwright.config'
+import { abrirParte } from './financas'
 
 // O formulário de login (df-8x0m.23.31.5): cada teste começa num navegador sem sessão. Um 401 é
 // esperado aqui (é como a tela sabe que ninguém entrou, e o que a senha errada recebe) e o Chromium
@@ -44,7 +45,7 @@ test('sem sessão a página mostra o formulário, que as Senhas do iCloud sabem 
   await expect(formulario(page)).toBeVisible()
   await expect(page.getByRole('img', { name: 'ninho' })).toBeVisible()
   await expect(barra(page)).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: 'Transações' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toHaveCount(0)
 
   const nome = page.getByLabel('Nome')
   const senha = page.getByLabel('Senha')
@@ -71,12 +72,12 @@ test('nome e senha certos levam à tela da pessoa, e recarregar não pede de nov
   await page.goto('')
   await preencher(page, login.nome, login.senha)
   await page.getByLabel('Senha').press('Enter')
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   await expect(formulario(page)).toHaveCount(0)
   await expect(barra(page).getByRole('button', { name: 'Finanças', exact: true })).toHaveAttribute('aria-current', 'page')
 
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   await expect(formulario(page)).toHaveCount(0)
 })
 
@@ -103,7 +104,7 @@ test('senha errada mostra o erro, limpa a senha e fica no formulário; a certa d
 
   await page.getByLabel('Senha').fill(login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -122,7 +123,7 @@ test('Sair pede confirmação no segundo toque, volta ao formulário e recarrega
   await page.goto('')
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
 
   await abrirAjustes(page)
   await expect(conta(page)).toContainText(`Entrou como ${login.nome}`)
@@ -130,7 +131,7 @@ test('Sair pede confirmação no segundo toque, volta ao formulário e recarrega
   await expect(conta(page).getByRole('button', { name: 'Sair?', exact: true })).toBeVisible()   // um toque só não sai
   await conta(page).getByRole('button', { name: 'Sair?', exact: true }).click()
   await expect(formulario(page)).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Transações' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toHaveCount(0)
   await expect(page.getByLabel('Senha')).toHaveValue('')
 
   await page.reload()
@@ -153,7 +154,7 @@ test('o "Sair?" volta a "Sair" sozinho, e quem ouve a tela é avisado do segundo
   await expect(conta(page).getByRole('button', { name: 'Sair', exact: true })).toBeVisible()
   await expect(dica).toHaveCount(0)
   await page.getByRole('button', { name: 'Voltar', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()   // ninguém saiu
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()   // ninguém saiu
 })
 
 test('sair não leva a tela nem o mês de quem saiu para quem entra depois', async ({ page }) => {
@@ -172,7 +173,7 @@ test('sair não leva a tela nem o mês de quem saiu para quem entra depois', asy
 
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()   // a primeira tela, não Listas, nem os Ajustes
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()   // a primeira tela, não Listas, nem os Ajustes
   await abrirAjustes(page)
   await expect(conta(page).getByRole('button', { name: 'Sair', exact: true })).toBeVisible()   // e não "Sair?"
 })
@@ -204,7 +205,7 @@ test('dois envios seguidos fazem um pedido de login só', async ({ page }) => {
   await preencher(page, login.nome, login.senha)
   await page.getByLabel('Senha').press('Enter')
   await page.getByLabel('Senha').press('Enter')
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   expect(pedidos).toBe(1)
 })
 
@@ -343,13 +344,15 @@ test('o canto do cabeçalho cabe ao lado do título em cada tela e parte, do iPh
   await page.goto('')
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
-  const enderecos = ['?parte=transacoes', '?parte=resumo', '?parte=investimentos', '?parte=categorias', '?parte=conferencia',
-    '?parte=extratos', '?tela=lista', '?tela=desejos', '?tela=agenda', '?tela=admin']
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
+  // As partes de Finanças não têm endereço (df-ys7ut): chega-se a cada uma pela tela.
+  const lugares = ['Resumo', 'Transações', 'Investimentos', 'Categorias', 'Conferência', 'Extratos',
+    '?tela=lista', '?tela=desejos', '?tela=agenda', '?tela=admin']
   for (const largura of [320, 360, 375, 390]) {
     await page.setViewportSize({ width: largura, height: 700 })
-    for (const endereco of enderecos) {
-      await page.goto(endereco)
+    for (const endereco of lugares) {
+      if (endereco.startsWith('?')) await page.goto(endereco)
+      else await abrirParte(page, endereco)
       const engrenagem = page.getByRole('button', { name: 'Ajustes', exact: true })
       const titulo = page.getByRole('heading', { level: 1 })
       await expect(titulo).toBeVisible()
@@ -369,7 +372,7 @@ test('fechar os Ajustes devolve a tela no ponto em que estava', async ({ page })
   await page.goto('')
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   await page.goto('?tela=agenda')
   await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible()
   // Um conteúdo alto o bastante para rolar, onde quer que a agenda do esqueleto termine.
@@ -422,7 +425,7 @@ test('depois de sair, outra pessoa entra no mesmo navegador e vê só o que é d
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()
   await expect(barra(page).getByRole('button', { name: 'Finanças', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: 'Transações' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toHaveCount(0)
 })
 
 test('uma sessão encerrada no servidor leva a tela aberta de volta ao formulário no pedido seguinte', async ({ page, context }) => {

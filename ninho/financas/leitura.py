@@ -187,6 +187,12 @@ def ids_publicados(workspace: Path, dono: str) -> set[str]:
     return set(_ler(workspace, TABELA, lambda t: t.filter(_de(dono)).select("id"))["id"].to_list())
 
 
+def transacoes_fora_de(workspace: Path, dono: str, ids: set[str]) -> list[dict]:
+    """The transactions of ``dono`` over all months whose id is not in ``ids``, newest first: one read."""
+    return _ler(workspace, TABELA, lambda t: (
+        t.filter(_de(dono) & ~pl.col("id").is_in(list(ids))).select(COLUNAS).sort(["date", "id"], descending=True))).to_dicts()
+
+
 def para_triagem(workspace: Path, dono: str) -> list[dict]:
     """What the triage of ``dono`` judges and reports, over all months: each published transaction's ``id``,
     ``date``, ``description_normalized``, ``amount_signed`` and ``subcategoria``, one read."""
