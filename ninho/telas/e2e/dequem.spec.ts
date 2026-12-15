@@ -306,3 +306,17 @@ test('quem não é admin não vê a escolha, e um ?pessoa= digitado no endereço
   expect((await contexto.request.get(`api/financas/transacoes?mes=${MES}&pessoa=${ana}`)).status()).toBe(403)
   await contexto.close()
 })
+
+test('trocar "De quem" com a fila de revisão aberta volta ao mês, sem ler a fila da outra pessoa', async ({ page }) => {
+  await entrar(page.context(), login)
+  vigiar(page)
+  await page.goto(`?mes=${MES}`)
+  await page.getByRole('button', { name: /para revisar$/ }).click()
+  await expect(page.getByRole('heading', { name: 'Para revisar', exact: true })).toBeVisible()
+  const feitos = pedidos(page)
+  await escolher(page, soLista.nome)
+  await expect(page.getByText(SO_LEITURA)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Transações', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Para revisar', exact: true })).toHaveCount(0)
+  expect(feitos.filter(f => f.includes('revisoes/transacoes'))).toEqual([])
+})

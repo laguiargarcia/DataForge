@@ -69,9 +69,10 @@ status: pronto
   have. With another person's data the rows show the dot but no control: no "Revisado", no "Selecionar".
 - The queue mode (`src/financas/Financas.tsx::Financas` holds it, `Transacoes` takes it as the prop `fila`): tapping the count opens Transações titled "Para
   revisar", listing `GET /api/financas/revisoes/transacoes` (the not-reviewed of all months, newest first, grouped by day
-  like the month's list; the month choice is hidden), with "Voltar ao mês". Marking takes a row out of the queue and the
+  like the month's list; the month choice is hidden), with "Voltar ao mês" (also the phone's back, a `useVoltar` step; focus goes to the list). The day titles carry the year, the
+  list region is named "Fila para revisar", and the queue does not read again when the shell's month changes. Marking takes a row out of the queue and the
   count and the undo brings it back; an empty queue says "Nada para revisar". The mode is state of the shell, never
-  set by the address: a reload, or another "De quem", is back on the month.
+  set by the address: a reload, or another "De quem" (the queue belongs to the person it was opened for), is back on the month.
 - The pipeline's notice (`src/financas/Avisos.tsx::Avisos`): what the last run left pending
   (`GET /api/financas/avisos`), above everything in every part, as "N avisos do pipeline" and one line each
   (`src/financas/avisosLogica.ts::textoAviso`: a data notice says the check, the rule, the count and the run day; a failed

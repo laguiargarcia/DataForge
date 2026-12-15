@@ -15,7 +15,8 @@ import { useVoltar } from '../voltar'
 // liga a seleção, a barra embaixo muda a categoria das marcadas e o aviso que fica oferece desfazer), o aviso de edições não aplicadas e o aplicar com o andamento. Com os dados de
 // outra pessoa (o admin escolheu em "De quem") só lê: nenhuma linha abre, o Aplicar não é oferecido e o aplicar
 // dele não é seguido nem mostrado. As
-// linhas sem dono não têm edições: nem as lê.
+// linhas sem dono não têm edições: nem as lê. Com `fila` (o toque em "N para revisar", df-8ghce.6) a lista é a dos não
+// revisados de todos os meses, com o ano em cada dia, no lugar da do mês: a escolha de mês não vale nela.
 
 const FILA = 'fila'
 
@@ -61,7 +62,8 @@ function BotaoFiltros({ escolhidos, aberto, aoTocar }: Readonly<{ escolhidos: nu
 export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes, fila, aoSairDaFila, aoRevisar }: Props) {
   const soLeitura = pessoa !== null
   // O que a lista mostra: o mês, ou FILA. Uma resposta (ou um lote que gravava) de outro contexto não vale.
-  const mesAtual = useRef(fila ? FILA : mes)
+  const chave = fila ? FILA : mes
+  const mesAtual = useRef(chave)
   const [transacoes, setTransacoes] = useState<Carga<Transacao[]>>({ fase: 'carregando' })
   // null: as linhas sem dono, que não têm edições.
   const [edicoes, setEdicoes] = useState<Carga<Edicoes | null>>({ fase: 'carregando' })
@@ -100,7 +102,6 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes, fila, a
       .then(valor => setEdicoes({ fase: 'ok', valor }), e => setEdicoes({ fase: 'erro', mensagem: mensagem(e) })), [pessoa])
 
   useEffect(() => {
-    const chave = fila ? FILA : mes
     mesAtual.current = chave
     setTransacoes({ fase: 'carregando' })
     setAberta(null)
@@ -108,7 +109,7 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes, fila, a
     setLote(null)
     setFiltro(SEM_FILTRO)
     carregarTransacoes(chave)
-  }, [mes, fila, carregarTransacoes])
+  }, [chave, carregarTransacoes])
   useEffect(() => { carregarEdicoes() }, [carregarEdicoes, gravacoes])
 
   const acompanhar = useCallback((execucaoInteira: Promise<Fim> | null) => {
@@ -151,6 +152,12 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes, fila, a
   // ou o aviso somem com o botão que o tinha, ele volta para a lista em vez de cair no começo da página.
   const regiaoLista = useRef<HTMLElement>(null)
   const regiaoLote = useRef<HTMLElement>(null)
+  // Sair da fila tira o botão em que estava o foco: ele vai para a lista, não para o começo da página.
+  const estavaNaFila = useRef(fila)
+  useEffect(() => {
+    if (estavaNaFila.current && !fila && document.activeElement === document.body) regiaoLista.current?.focus({ preventScroll: true })
+    estavaNaFila.current = fila
+  }, [fila])
   const flutuante = marcadas ? 'selecao' : lote?.texto ?? null
   const flutuanteAntes = useRef(flutuante)
   useEffect(() => {
@@ -305,7 +312,7 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes, fila, a
         )}
 
         {/* Cada dia no molde da Agenda: o título em cima, as linhas num cartão. */}
-        <section ref={regiaoLista} tabIndex={-1} className="flex flex-col gap-2 outline-none" aria-label="Transações do mês">
+        <section ref={regiaoLista} tabIndex={-1} className="flex flex-col gap-2 outline-none" aria-label={fila ? 'Fila para revisar' : 'Transações do mês'}>
           {transacoes.fase === 'carregando' && <Esqueleto linhas={6} />}
           {transacoes.fase === 'erro' && (
             <div className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
@@ -322,7 +329,7 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes, fila, a
           {transacoes.fase === 'ok' && porDia(visiveis).map(({ dia, soma, transacoes: doDia }) => (
             <div key={dia} className="flex flex-col gap-2">
               <h2 id={`dia-${dia}`} className="m-0 pt-2 px-1 flex justify-between gap-3 text-[16px] font-semibold text-acento">
-                <span>{rotuloDia(dia)}</span>
+                <span>{rotuloDia(dia, fila)}</span>
                 <span className="tabular-nums text-secundario">{brl(soma)}</span>
               </h2>
               <ul className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden" aria-labelledby={`dia-${dia}`}>

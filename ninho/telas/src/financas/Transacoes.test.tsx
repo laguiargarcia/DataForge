@@ -404,9 +404,37 @@ describe('Transacoes: revisar (df-8ghce.6)', () => {
     await screen.findByText('Livraria')
     expect(screen.getByText('Padaria')).toBeTruthy()
     expect(screen.queryByText('Farmácia')).toBeNull()   // a do mês que já foi revisada não está na fila
-    expect(screen.getAllByRole('heading').map(h => h.textContent).join(' ')).toContain('02/03')   // o dia de outro mês
+    expect(screen.getAllByRole('heading').map(h => h.textContent).join(' ')).toContain('02/03/2026')   // o dia de outro mês, com o ano
+    expect(screen.getByRole('region', { name: 'Fila para revisar' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Voltar ao mês' }))
     expect(aoSair).toHaveBeenCalledOnce()
+  })
+
+  it('a fila não relê nem perde a busca quando o mês da casca muda', async () => {
+    const f = comRevisoes()
+    const aoRevisar = vi.fn()
+    const tela = (mes: string) => <Transacoes mes={mes} pessoa={null} visivel aoAplicar={() => {}} gravacoes={0} fila aoSairDaFila={() => {}} aoRevisar={aoRevisar} />
+    const { rerender } = render(tela('2026-06'))
+    await screen.findByText('Livraria')
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar' }), { target: { value: 'livr' } })
+    const leituras = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('revisoes/transacoes')).length
+    expect(leituras()).toBe(1)
+    rerender(tela('2026-05'))
+    await new Promise(passou => setTimeout(passou, 30))
+    expect(leituras()).toBe(1)
+    expect((screen.getByRole('searchbox', { name: 'Buscar' }) as HTMLInputElement).value).toBe('livr')
+    expect(f).toEqual([])
+  })
+
+  it('"Voltar ao mês" deixa o foco na lista, não no começo da página', async () => {
+    comRevisoes()
+    const aoSair = vi.fn()
+    const tela = (fila: boolean) => <Transacoes mes="2026-06" pessoa={null} visivel aoAplicar={() => {}} gravacoes={0} fila={fila} aoSairDaFila={aoSair} aoRevisar={() => {}} />
+    const { rerender } = render(tela(true))
+    await screen.findByText('Livraria')
+    rerender(tela(false))
+    await screen.findByRole('region', { name: 'Transações do mês' })
+    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Transações do mês' })))
   })
 
   it('na fila, "Revisado" tira o lançamento da fila e da contagem, e o aviso o devolve', async () => {

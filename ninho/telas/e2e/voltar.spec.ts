@@ -172,3 +172,17 @@ test('nas Categorias, o voltar fecha a linha aberta e o seguinte leva aos Ajuste
   await saiuDoApp(page)
 })
 
+
+test('a fila de revisão fecha com o voltar do celular e o mês está lá; sem a fila, o voltar sai do app', async ({ page }) => {
+  await page.route('**/api/financas/revisoes', r => r.fulfill({ json: { para_revisar: 2 } }))
+  await page.route('**/api/financas/revisoes/transacoes', r => r.fulfill({ json: { transacoes: [] } }))
+  await page.goto(`?mes=${MES}`)
+  await expect(titulo(page, 'Transações')).toBeVisible()
+  await page.getByRole('button', { name: '· 2 para revisar' }).click()
+  await expect(titulo(page, 'Para revisar')).toBeVisible()
+  await voltar(page)
+  await expect(titulo(page, 'Transações')).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Mês' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Transações do mês' })).toBeVisible()
+  await saiuDoApp(page)
+})
