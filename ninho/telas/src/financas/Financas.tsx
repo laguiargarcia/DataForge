@@ -1,12 +1,10 @@
 import { type CSSProperties, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { lerPessoas, type Pessoa } from '../pessoas'
-import type { Eu } from '../eu'
 import { lerMeses } from './api'
 import { Avisos } from './Avisos'
 import { useParaRevisar } from './paraRevisar'
 import { Categorias } from './Categorias'
 import { Conferencia } from './Conferencia'
-import { avisoSoLeitura, deQuemInicial, deQuemValido, extratosSoLeitura, opcoesDeQuem } from './deQuem'
+import { avisoSoLeitura, extratosSoLeitura, VistaDaCasca } from './deQuem'
 import { Extratos } from './Extratos'
 import { Historico } from './Historico'
 import { Investimentos } from './Investimentos'
@@ -24,9 +22,9 @@ import { mudarEndereco, useVoltar } from '../voltar'
 // (df-ys7ut): nem o mês nem a parte ficam no endereço, que o celular guarda ao reabrir o app. As Transações ficam montadas o tempo todo: um aplicar em curso
 // e as edições não somem ao olhar o Resumo, e os avisos do aplicar aparecem em qualquer parte. Quando
 // um aplicar termina, o Resumo aberto relê. O aviso do pipeline (Avisos) fica acima de tudo, em qualquer parte.
-// Só o admin vê "De quem" (df-8x0m.23.6.8.10): de quem são os dados de todas as partes, no endereço (?pessoa=).
-// Com outra pessoa (ou as contas sem dono) a tela só lê e diz por quê; o conteúdo se monta de novo a cada troca,
-// para nada de uma pessoa ficar na tela da outra.
+// De quem são os dados de todas as partes é escolha do admin, nos Ajustes (src/financas/deQuem.ts; df-8x0m.23.6.8.10,
+// df-hncv6). Com outra pessoa (ou as contas sem dono) a tela só lê, diz por quê e oferece voltar às dele; o conteúdo
+// se monta de novo a cada troca, para nada de uma pessoa ficar na tela da outra.
 
 const PARTES = [
   { id: 'resumo', rotulo: 'Resumo' },
@@ -51,20 +49,16 @@ const DO_MES: ReadonlySet<Parte> = new Set(['transacoes', 'resumo'])
 const LARGURA: Partial<Record<Parte, string>> = { conferencia: 'max-w-[1100px]' }
 const LARGURA_PADRAO = 'max-w-[480px]'
 
-/** O ?pessoa= do endereço, que só o admin usa (src/financas/deQuem.ts). */
-const pessoaPedida = () => new URLSearchParams(location.search).get('pessoa')
 
 const Seta = ({ d }: { d: string }) => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 )
 const classeSeta = 'w-11 h-11 rounded-[999px] flex items-center justify-center text-secundario disabled:opacity-40'
 
-export function Financas({ eu }: Readonly<{ eu: Eu }>) {
+export function Financas() {
   const [mes, setMes] = useState(() => mesDe(new Date()))
   const [parte, setParte] = useState<Parte>(PARTE_INICIAL)
-  const [deQuem, setDeQuem] = useState(() => deQuemInicial(eu, pessoaPedida()))
-  // As pessoas da casa, só para o admin: undefined enquanto não veio, null quando não veio.
-  const [pessoas, setPessoas] = useState<Pessoa[] | null | undefined>(undefined)
+  const { deQuem, pessoas, escolher } = useContext(VistaDaCasca)
   const [aplicados, setAplicados] = useState(0)   // quantos aplicar terminaram com esta tela aberta
   const aoAplicar = useCallback(() => setAplicados(n => n + 1), [])
   const [gravacoes, setGravacoes] = useState(0)   // quantas gravações das Categorias mudaram a versão das edições
@@ -86,20 +80,13 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
   const titulo = PARTES.find(p => p.id === parte)?.rotulo ?? ''
 
   useEffect(() => {
-    // Só o ?pessoa= é desta tela: o resto do endereço (o ?tela= da casca) fica como está. Um ?pessoa= que não
-    // vale (de quem não é admin, ou de quem a casa não tem) sai do endereço, e o ?mes= e o ?parte= que versões
-    // antigas guardavam também (df-ys7ut). Nada disso entra no histórico (src/voltar.ts).
+    // O mês e a parte não ficam no endereço (df-ys7ut): sai o ?mes= e o ?parte= que versões antigas guardavam. O
+    // resto (o ?tela= e o ?pessoa= da casca) fica como está.
     mudarEndereco(endereco => {
       endereco.delete('mes')
       endereco.delete('parte')
-      if (deQuem === null) endereco.delete('pessoa')
-      else endereco.set('pessoa', deQuem)
     })
-  }, [deQuem])
-  useEffect(() => {
-    if (!eu.admin) return
-    lerPessoas().then(lidas => { setPessoas(lidas); setDeQuem(d => deQuemValido(d, lidas)) }, () => setPessoas(null))
-  }, [eu.admin])
+  }, [])
   // Uma escolha do endereço espera a lista de pessoas, que diz se ela existe; sem a lista, o servidor decide.
   const esperando = deQuem !== null && pessoas === undefined
   const paraRevisar = useParaRevisar(deQuem, aplicados, esperando)
@@ -109,8 +96,9 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
     lerMeses(deQuem).then(lidos => { if (atual) setMeses(lidos) }, () => { if (atual) setMeses(null) })
     return () => { atual = false }
   }, [deQuem, esperando])
-  // A altura do cartão "De quem", que fica acima do conteúdo: o detalhe fixo da Conferência a desconta (--de-quem),
-  // para caber acima da barra com a página no topo.
+  // A altura do cartão que diz de quem são os dados (só com os de outra pessoa), acima do conteúdo: o detalhe fixo da
+  // Conferência a desconta (--de-quem), para caber acima da barra com a página no topo.
+  const soLeitura = deQuem !== null
   const cartaoDeQuem = useRef<HTMLElement>(null)
   const [alturaDeQuem, setAlturaDeQuem] = useState(0)
   useEffect(() => {
@@ -119,7 +107,7 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
     const medir = new ResizeObserver(() => setAlturaDeQuem(cartao.offsetHeight))
     medir.observe(cartao)
     return () => medir.disconnect()
-  }, [eu.admin])
+  }, [soLeitura])
   // A altura do cabeçalho fixo, que muda com a parte (o Mês só em algumas, a volta aos Ajustes em outras): o detalhe
   // fixo da Conferência para logo abaixo dele (--cabecalho).
   const cabecalho = useRef<HTMLElement>(null)
@@ -141,9 +129,8 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
     partes.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [parte])
   const largura = LARGURA[parte] ?? LARGURA_PADRAO
-  const soLeitura = deQuem !== null
   return (
-    <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto" style={{ '--de-quem': `${alturaDeQuem}px`, '--cabecalho': `${alturaCabecalho}px` } as CSSProperties}>
+    <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto" style={{ '--de-quem': `${soLeitura ? alturaDeQuem : 0}px`, '--cabecalho': `${alturaCabecalho}px` } as CSSProperties}>
       <header ref={cabecalho} className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-2 px-4">
         <div className="max-w-[480px] mx-auto">
           {dosAjustes ? <TituloDosAjustes titulo={titulo} aoVoltar={voltarAosAjustes} /> : (
@@ -180,18 +167,12 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
       </header>
 
       {/* Fora do cabeçalho fixo, que fica com a tela toda; o detalhe fixo da Conferência conta com a altura dele.
-          Com os próprios dados, uma linha fina; com os de outra pessoa, o cartão que diz que é só para ler (df-j54dc). */}
-      {eu.admin && (
+          Só com os dados de outra pessoa: o cartão diz que é só para ler e volta aos de quem entrou (df-j54dc, df-hncv6). */}
+      {soLeitura && (
         <section ref={cartaoDeQuem} aria-label="De quem" className={`${LARGURA_PADRAO} mx-auto px-4 pb-3`}>
-          <div className={`flex flex-col gap-2 ${soLeitura ? 'rounded-[20px] px-4 py-3 bg-ativa' : 'px-1'}`}>
-            <label className="flex items-center justify-between gap-3">
-              <span className="font-medium text-secundario shrink-0">De quem</span>
-              <select aria-label="De quem" value={deQuem ?? ''} onChange={e => setDeQuem(e.target.value || null)}
-                className={`h-11 min-w-0 rounded-[10px] px-3 font-medium text-texto ${soLeitura ? 'bg-faixa' : 'bg-cartao'}`}>
-                {opcoesDeQuem(eu, pessoas ?? null, deQuem).map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
-              </select>
-            </label>
-            {soLeitura && <p className="m-0 break-words">{avisoSoLeitura(deQuem, pessoas ?? null)}</p>}
+          <div className="rounded-[20px] px-4 py-3 bg-ativa flex flex-col gap-2 items-start">
+            <p className="m-0 break-words">{avisoSoLeitura(deQuem, pessoas ?? null)}</p>
+            <button type="button" onClick={() => escolher(null)} className="h-11 px-4 rounded-[999px] bg-cartao font-semibold">Voltar para as suas</button>
           </div>
         </section>
       )}
