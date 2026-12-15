@@ -1,4 +1,5 @@
-"""The bank statements in PDF, sent by a person (df-8x0m.23.19.8; docs/caixas/casa.extratos.md).
+"""The bank statements, in PDF or in OFX (a name ending in .ofx, df-maqba.2), sent by a person
+(df-8x0m.23.19.8; docs/caixas/casa.extratos.md). What is said of a PDF below holds for an OFX.
 
 The server writes the PDF into the folder ``extratos`` beside the app database, where the pipeline's
 ``extrato`` job reads it as input. The job leaves out a PDF it cannot read, on every run and with a data
@@ -36,8 +37,9 @@ JOB = "extrato"
 LIMITE = 20 * 1024 * 1024      # bytes: the biggest body an upload may have
 VIDA_PARCIAL = 3600            # seconds a temporary file of a dead upload stays before the next upload deletes it
 _CABECALHO = b"%PDF-"
-_PREFIXO, _SUFIXO = ".subindo-", ".parcial"   # the temporary of an upload; the job reads only *.pdf
-_NOME = re.compile(r"[a-z0-9][a-z0-9._ -]{0,95}\.pdf", re.IGNORECASE | re.ASCII)
+_PREFIXO, _SUFIXO = ".subindo-", ".parcial"   # the temporary of an upload; the job reads only *.pdf and *.ofx
+_NOME = re.compile(r"[a-z0-9][a-z0-9._ -]{0,95}\.(?:pdf|ofx)", re.IGNORECASE | re.ASCII)
+TIPOS = {".pdf": "application/pdf", ".ofx": "application/x-ofx"}   # the Content-Type an upload of each kind has
 _RESERVADOS = {"con", "prn", "aux", "nul", *(f"com{n}" for n in range(1, 10)), *(f"lpt{n}" for n in range(1, 10))}
 _TRAVA = threading.Lock()
 
@@ -70,7 +72,7 @@ def conferir_nome(nome: str) -> str:
           and nome.split(".", 1)[0].strip().lower() not in _RESERVADOS)
     if not ok:
         raise Recusa("nome", "o nome do arquivo deve ser só letras, números, espaço, ponto, hífen ou sublinhado, "
-                             "terminar em .pdf e ter até 100 caracteres")
+                             "terminar em .pdf ou .ofx e ter até 100 caracteres")
     return nome
 
 
@@ -94,16 +96,20 @@ def _conferir_pdf(dados: bytes) -> None:
         raise Recusa("invalido", "o arquivo não é um PDF")
 
 
-def _ler_extrato(dados: bytes) -> tuple:
-    """The statement read from the PDF and its period, or ``Recusa``; the text of a reader's error is not
-    sent on (it can carry content of the file)."""
+def _ofx(nome: str) -> bool:
+    return nome.lower().endswith(".ofx")
+
+
+def _ler_extrato(dados: bytes, ofx: bool) -> tuple:
+    """The statement read from the PDF (or from the OFX text) and its period, or ``Recusa``; the text of a
+    reader's error is not sent on (it can carry content of the file)."""
     try:
-        paginas = [pagina.extract_text() for pagina in PdfReader(io.BytesIO(dados)).pages]
+        paginas = dados.decode("utf-8") if ofx else [p.extract_text() for p in PdfReader(io.BytesIO(dados)).pages]
     except Exception as erro:   # pypdf raises many kinds of error on bytes that are not a readable PDF
-        raise Recusa("invalido", "o arquivo não é um PDF legível") from erro
-    layout = "o PDF não é um extrato do banco no layout conhecido"
+        raise Recusa("invalido", f"o arquivo não é um {'OFX' if ofx else 'PDF'} legível") from erro
+    layout = "o arquivo não é um extrato do banco no layout conhecido"
     try:
-        lido = extrato.ler(paginas)
+        lido = extrato.ler_ofx(paginas) if ofx else extrato.ler(paginas)
         return lido, extrato.periodo(lido)
     except extrato.LayoutDesconhecido as erro:   # its messages carry only dates and fixed texts
         raise Recusa("invalido", f"{layout}: {erro}") from erro
@@ -131,11 +137,11 @@ def _conta(workspace: Path, lido, pessoa: dict) -> str:
 
 
 def _recusar_igual(pasta: Path, resumo: str, tamanho: int) -> None:
-    """409 when the folder already has a PDF with the same bytes, under any name."""
+    """409 when the folder already has a statement with the same bytes, under any name."""
     if not pasta.is_dir():
         return
     for arquivo in pasta.iterdir():
-        if arquivo.suffix.lower() == ".pdf" and arquivo.is_file() and arquivo.stat().st_size == tamanho \
+        if arquivo.suffix.lower() in TIPOS and arquivo.is_file() and arquivo.stat().st_size == tamanho \
                 and hashlib.sha256(arquivo.read_bytes()).hexdigest() == resumo:
             raise Recusa("conflito", "este arquivo já está guardado")
 
@@ -146,9 +152,9 @@ def _agencia_e_conta(lido) -> tuple[str, ...]:
 
 
 def _mesma_conta(arquivo: Path, lido) -> bool:
-    """Whether the PDF kept in <arquivo> is a statement of the account of <lido>."""
+    """Whether the statement kept in <arquivo> is of the account of <lido>."""
     try:
-        guardado, _ = _ler_extrato(arquivo.read_bytes())
+        guardado, _ = _ler_extrato(arquivo.read_bytes(), _ofx(arquivo.name))
     except Recusa:   # a kept file that no longer reads in today's layout has no account to compare
         return False
     return _agencia_e_conta(guardado) == _agencia_e_conta(lido)
@@ -204,11 +210,12 @@ def _gravar(conn: sqlite3.Connection, pasta: Path, nome: str, dados: bytes, linh
 
 def guardar(conn: sqlite3.Connection, pasta: Path, workspace: Path, pessoa: dict, nome: str,  # noqa: PLR0913 -- the database and the folder and the workspace and who and the name and the bytes
             dados: bytes) -> dict:
-    """Keep the PDF <dados> as <nome> in <pasta>, sent by <pessoa> (``id`` and ``admin``); what the screen shows of it. ``Recusa``
+    """Keep the statement <dados> (a PDF, or an OFX when the name ends in .ofx) as <nome> in <pasta>, sent by <pessoa> (``id`` and ``admin``); what the screen shows of it. ``Recusa``
     otherwise, before the folder is made or any file written. Blocking: the route runs it off the event loop."""
     conferir_nome(nome)
-    _conferir_pdf(dados)
-    lido, periodo = _ler_extrato(dados)
+    if not _ofx(nome):
+        _conferir_pdf(dados)
+    lido, periodo = _ler_extrato(dados, _ofx(nome))
     conta = _conta(workspace, lido, pessoa)
     resumo = hashlib.sha256(dados).hexdigest()
     enviado = datetime.now(UTC).isoformat()
