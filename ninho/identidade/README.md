@@ -100,6 +100,10 @@ Titles are few and large (the name of a screen, the app's name); everything else
 Soft, warm and domestic: light colours, rounded shapes, generous space, nothing sharp or corporate.
 A screen should look like it belongs next to the drawing.
 
+Few words, no tutorials: a screen does not explain how to use it ("Toque em…", "Escreva acima…") nor
+how the pipeline works (when the Aplicar takes effect). It shows state ("falta aplicar"), errors and
+short empty states ("Nenhuma regra ainda.").
+
 ## Still open
 
 - Whether Lucas has a licence and the files of Migra for use on the web. Until then the titles use

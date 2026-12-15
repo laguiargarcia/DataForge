@@ -15,8 +15,8 @@ import { comMarcas, FormularioNovaLista, IconeDaLista, IndiceDeListas, type Acoe
 // agrupado por dono): as listas fixadas no alto, depois um grupo por dono (cada pessoa e os dois), cada
 // lista com o seu ícone, cor, nome e quantos itens tem em aberto; as arquivadas recolhidas no fim.
 // "+ Nova lista" pede nome, tipo, dono, de quem fica escondida, ícone e cor. Tocar numa lista abre a
-// tela dela (Desejos.tsx), com voltar; o lápis abre a edição: nome, ícone e cor, fixar, arquivar e
-// apagar a lista vazia. O índice fica montado e escondido enquanto uma lista está aberta, e relê ao
+// tela dela (Desejos.tsx), com voltar; segurar o dedo nela abre a edição (df-shar0; na tela da lista, o
+// ícone com lápis): nome, ícone e cor, fixar, arquivar e apagar a lista vazia. O índice fica montado e escondido enquanto uma lista está aberta, e relê ao
 // voltar (src/dados.ts). A página do índice, a linha, a edição e o formulário são de src/listas.tsx.
 // No alto, a entrada fixa "Meus presentes" (df-pgm5t) diz quantos presentes que marquei faltam dar e
 // abre a tela deles (MeusPresentes.tsx), com os mesmos dados do índice.
