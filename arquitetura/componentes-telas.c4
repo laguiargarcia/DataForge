@@ -10,7 +10,7 @@
 //   também o pedido.ts do comum, onde está o fetch de pedir; o entrar de eu.ts faz o seu fetch. Vai
 //   para o componente do servidor cujo código atende a rota: /api/lista, /api/desejos e /api/financas
 //   são routers de ninho/lista/rotas.py, ninho/desejos/rotas.py e ninho/financas/rotas.py, que o núcleo
-//   só inclui atrás do login; /api/eu, /api/entrar, /api/sair e /api/pessoas são rotas de
+//   só inclui atrás da sessão; /api/eu, /api/entrar, /api/sair e /api/pessoas são rotas de
 //   ninho/servidor/app.py.
 // - A primeira ida a '/' é do navegador, pela seta da pessoa para a casca; os arquivos do build (ícones,
 //   script, estilo) a página, que é da casca, pede ao servidor: vão na seta da casca para o núcleo. A
@@ -20,7 +20,7 @@ model {
     cascaHoje = componente 'Casca' {
       #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.casca.md 'doc'
-      description 'A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, mostra o formulário de entrar sem sessão, monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Sair e, para quem tem a marca de admin, a escolha de quem são as finanças que a tela mostra e o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma'
+      description 'A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta "Quem é você?" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, a escolha de quem são as finanças que a tela mostra e o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma'
       technology 'React, TypeScript'
       metadata {
         codigo ['ninho/telas/index.html', 'ninho/telas/public', 'ninho/telas/src/main.tsx', 'ninho/telas/src/index.css', 'ninho/telas/src/App.tsx', 'ninho/telas/src/TelaDeListas.tsx', 'ninho/telas/src/Entrar.tsx', 'ninho/telas/src/eu.ts', 'ninho/telas/src/admin', 'ninho/telas/src/Ajustes.tsx']
@@ -134,7 +134,7 @@ model {
   }
   casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular, sabe do dedo segurado' {
     metadata {
-      codigo ['ninho/telas/src/financas/Linha.tsx', 'ninho/telas/src/financas/api.ts', 'ninho/telas/src/financas/aplicar.ts', 'ninho/telas/src/financas/extratosLogica.ts', 'ninho/telas/src/financas/Financas.tsx', 'ninho/telas/src/financas/deQuem.ts', 'ninho/telas/src/financas/avisosLogica.ts', 'ninho/telas/src/financas/Categorias.tsx', 'ninho/telas/src/financas/Conferencia.tsx', 'ninho/telas/src/financas/Extratos.tsx', 'ninho/telas/src/financas/Investimentos.tsx', 'ninho/telas/src/financas/Resumo.tsx', 'ninho/telas/src/financas/Transacoes.tsx', 'ninho/telas/src/financas/Historico.tsx']
+      codigo ['ninho/telas/src/financas/Linha.tsx', 'ninho/telas/src/financas/api.ts', 'ninho/telas/src/financas/aplicar.ts', 'ninho/telas/src/financas/extratosLogica.ts', 'ninho/telas/src/financas/Financas.tsx', 'ninho/telas/src/financas/deQuem.ts', 'ninho/telas/src/financas/avisosLogica.ts', 'ninho/telas/src/financas/Categorias.tsx', 'ninho/telas/src/financas/Conferencia.tsx', 'ninho/telas/src/financas/Extratos.tsx', 'ninho/telas/src/financas/Investimentos.tsx', 'ninho/telas/src/financas/Resumo.tsx', 'ninho/telas/src/financas/Transacoes.tsx', 'ninho/telas/src/financas/Historico.tsx', 'ninho/telas/src/financas/Mes.tsx']
     }
   }
 
@@ -145,7 +145,7 @@ model {
       codigo ['ninho/celular/www/casca.js']
     }
   }
-  casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.ninhoHoje.servidorHoje 'Baixa a página e os arquivos dela (/); entra, sai e lê quem entrou (/api/entrar, /api/sair, /api/eu)' {
+  casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.ninhoHoje.servidorHoje 'Baixa a página e os arquivos dela (/); lê as pessoas da casa, entra, sai e lê quem entrou (/api/pessoas, /api/entrar, /api/sair, /api/eu)' {
     metadata {
       chamada 'http'
       codigo ['ninho/telas/index.html', 'ninho/telas/src/eu.ts', 'ninho/telas/src/pedido.ts']

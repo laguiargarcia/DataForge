@@ -13,7 +13,8 @@ status: pronto
 - The module shell (`src/financas/Financas.tsx::Financas`) holds the title, the switch between the parts
   (`::PARTES`: Resumo, Transações, Investimentos, Categorias, Conferência, Extratos and O que mudou)
   and the month switcher, which shows only where the month changes what is seen: the Resumo (`::DO_MES`, df-j54dc;
-  the Transações show every month since df-65be2). The row of parts has only the daily ones,
+  the Transações show every month since df-65be2), where it holds a period of months, which the Resumo adds up
+  (df-ynlyt). The row of parts has only the daily ones,
   Resumo, Transações and Investimentos (`::NA_LINHA`), which fit without scrolling from the 375 px
   iPhone up; sliding the finger sideways on the content moves between them ([Comum às telas](casa.telasNinho.comumTelas.md),
   "The parts of a screen"); Categorias, Conferência, Extratos and O que mudou (`::DOS_AJUSTES`) open from the shell's Ajustes
@@ -22,7 +23,8 @@ status: pronto
   Resumo (`::PARTE_INICIAL`) of today's month (Lucas, 2026-12-14; df-ys7ut): neither the part nor the month is in the
   address, since the phone reopens the app on its last address and an old month stayed stuck there. Finanças drops a
   `?mes=` or `?parte=` that an older version wrote. Leaving Finanças for another module forgets both too (Lucas, 2026-12-14;
-  df-0pqkt: `escolhida`, from the shell): coming back, or reloading, shows the Resumo of today. The Ajustes open on top
+  df-0pqkt: `escolhida`, from the shell): coming back, or reloading, shows the Resumo of today, and so does tapping
+  "Resumo" in the row with the Resumo open (df-ynlyt). The Ajustes open on top
   of the screen and are not another module: closing them returns the part and the month as they were. Neither enters the history, so the phone's back never walks through parts
   or months ([Casca](casa.telasNinho.casca.md), "The phone's back"). The
   Transações stay mounted while the Resumo shows, with only the list hidden: an apply in progress and the
@@ -56,10 +58,28 @@ status: pronto
   the screen does not ask for them, and the Categorias say the unowned accounts have none.
 - The review count (`src/financas/paraRevisar.ts::useParaRevisar`, df-8ghce.5): "· N para revisar" from `GET /api/financas/revisoes`
   (`?pessoa=` through `comPessoa`, so the admin sees the person's count). It has no row and no status region:
-  `Avisos` renders it as a `<span>` beside the quiet line under the pipeline's notices (the line's own `<p>`, alert or not,
-  keeps its exact text and role), in every part. Read-only: it filters and opens nothing yet. Zero, "Sem dono" (no read at
+  `Avisos` renders it beside the quiet line under the pipeline's notices (the line's own `<p>`, alert or not, keeps its exact
+  text and role; a stale-data alert fills the column's width and the count sits under it, outside it), in every part.
+  Tapping it (a button, only with one's own data; with another person's it is a plain `<span>`) opens Transações in the
+  queue mode (below). Zero, "Sem dono" (no read at
   all), a failed read and an address person the house may not have (not asked until the people list confirms it, like the
-  other reads) show nothing. It reads like `Avisos`: on open, when the page becomes visible again and when an apply ends.
+  other reads) show nothing. It reads like `Avisos`: on open, when the page becomes visible again, when an apply ends and
+  when a mark is written or undone (the count drops with no reload).
+- Reviewing in the list (df-8ghce.6): a not-reviewed row (`revisado: false` from `GET /transacoes`) carries a dot
+  (`aria-hidden`, with the visually hidden text "Não revisada." beside it for the screen reader) on its name line, except in "Sem dono" (no queue there); an open not-reviewed row offers
+  "Revisado", and the selection bar (df-66255) offers "Revisado" for the selected ones that are not yet (`PUT
+  /api/financas/revisoes`, ids in the body). The list changes as soon as the server answers, with no re-read, and the
+  "Lote" notice (the same one of the category batch, which also moves the focus to it each time) says "N transações
+  revisadas." with "Desfazer" (`DELETE /revisoes`). A refused mark stays on the row (alert) or in the notice, with no
+  count change; a batch that ends after the mode changed leaves no notice. It is not
+  `src/desfazer.tsx::useDesfazer`: that notice is an always-mounted `<output>`, a `role="status"` the part must not
+  have. With another person's data the rows show the dot but no control: no "Revisado", no "Selecionar".
+- The queue mode (`src/financas/fila.ts::useFila`, called by `src/financas/Financas.tsx::Financas`; `Transacoes` takes it as the prop `fila`): tapping the count opens Transações titled "Para
+  revisar", listing `GET /api/financas/revisoes/transacoes` (the not-reviewed of all months, newest first, grouped by day
+  like the full list), with "Voltar a todas" (also the phone's back, a `useVoltar` step; focus goes to the list). The day titles carry the year, and the
+  list region is named "Fila para revisar". Marking takes a row out of the queue and the
+  count and the undo brings it back; an empty queue says "Nada para revisar". The mode is state of the shell, never
+  set by the address: a reload, or another "De quem" (the queue belongs to the person it was opened for), is back on the full list.
 - The pipeline's notice (`src/financas/Avisos.tsx::Avisos`): what the last run left pending
   (`GET /api/financas/avisos`), above everything in every part, as "N avisos do pipeline" and one line each
   (`src/financas/avisosLogica.ts::textoAviso`: a data notice says the check, the rule, the count and the run day; a failed
@@ -98,7 +118,8 @@ status: pronto
   selection or a single row saved. The notice takes the focus when it shows, so a screen reader says it; when the bar or the notice goes
   away with the button that had the focus, the focus goes to the list. Nothing of this exists on another person's data.
   Each day follows the Agenda's mould: the title above, the rows in a card.
-- Resumo: what is left in the month, what came in and went out, the strips "Na conta", "Investido" and
+- Resumo: what is left in the month, or in the period of months the switcher holds (df-ynlyt: the texts then say
+  "período", and the three strips are the balances of its last month), what came in and went out, the strips "Na conta", "Investido" and
   "Próxima fatura" ("Na conta" says under it when it is the balance calculated from the transactions, because
   the bank's contradicted itself: `NOTA_SALDO_CALCULADO`, df-27rx1; and, without changing the number, when a
   balance does not close with the transactions: `NOTA_SALDO_NAO_FECHA`, df-19vnu), and "Para onde foi", the categories biggest first; tapping one opens its detail (its
@@ -190,9 +211,18 @@ status: pronto
 - Part switch: the row of the daily parts (`src/partes.tsx::LinhaDePartes`) scrolls sideways when it does not
   fit (320 px), without a visible scrollbar, each target 44 px high, the open part scrolled into view when
   the screen opens or the part changes. The header stays sticky on the phone, three rows as before.
-- The month switcher of the Resumo (arrows and a select) offers only the months `GET /api/financas/meses` returns;
-  if that read fails the arrows go one calendar month at a time (`src/financas/filtro.ts::vizinho`,
-  `::opcoesDeMes`).
+- The month switcher of the Resumo (`src/financas/Mes.tsx::SeletorDeMes`, df-ynlyt): two arrows and, between them, a button with
+  the month ("junho de 2026") or the period ("mar – jun 2026", `src/financas/formato.ts::rotuloPeriodo`). The button
+  opens a grid of months by year, newest year first, where only the months `GET /api/financas/meses` returns can be
+  tapped. The first tap only marks one month and the second picks the period between the two, in either
+  order, and closes the grid (the same month twice, or closing the grid after the first tap, picks one month, and
+  the Resumo is read once, for the choice). The button again,
+  or the phone's back, closes the grid, and the focus goes back to the button. Going back to today's month (above)
+  mounts the switcher again, closed. An
+  arrow, or a finger sliding sideways over the row (`src/financas/Mes.tsx::sentidoDoGesto`: 40 px, flatter than tall; to the left is the
+  next month), takes one step (`src/financas/filtro.ts::andar`): one month moves to the neighbour that exists
+  (`::vizinho`), and a period only grows, backwards by its first month and forwards by its last. If the read of the
+  months fails there is no grid and a step is one calendar month.
 - The filters of the Transações are applied on the device over all the rows loaded, and all sit in the panel the
   "Filtros" button opens (df-65be2, asked by Lucas on 2026-12-14): the search (description, ignoring case and accents),
   the period "De" and "Até" (both ends included, either one alone), Categoria, Banco (the `banco` of each row, the

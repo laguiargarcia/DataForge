@@ -19,10 +19,11 @@ export const brlComSinal = (valor: number | null) => (valor === null ? '—' : r
 /** "2026-06-30" vira "30/06". */
 export const diaMes = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}`
 
-/** "2026-06-30" vira "ter., 30/06": o cabeçalho de um dia da lista. */
-export function rotuloDia(data: string): string {
+/** "2026-06-30" vira "ter., 30/06": o cabeçalho de um dia da lista; `comAno` ("ter., 30/06/2026") é o da fila, que junta meses e anos. */
+export function rotuloDia(data: string, comAno = false): string {
   const dia = new Date(data.slice(0, 10) + 'T00:00:00Z')
-  return `${diaDaSemana.format(dia)}, ${diaMes(data)}`
+  const ano = comAno ? '/' + data.slice(0, 4) : ''
+  return `${diaDaSemana.format(dia)}, ${diaMes(data)}${ano}`
 }
 
 /** O mês de uma data, no fuso de quem olha. */
@@ -37,6 +38,19 @@ export function deslocar(mes: string, n: number): string {
 /** "2026-06" vira "junho de 2026". */
 export const rotuloMes = (mes: string) =>
   nomeMes.format(new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)) - 1, 1)))
+
+const mesCurto = new Intl.DateTimeFormat('pt-BR', { month: 'short', timeZone: 'UTC' })
+
+/** "2026-06" vira "jun": o mês na grade de meses e num período. */
+export const rotuloMesCurto = (mes: string) =>
+  mesCurto.format(new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)) - 1, 1))).replace('.', '')
+
+/** Um mês só é "junho de 2026"; um período é "mar – jun 2026" ou, virando o ano, "nov 2025 – jan 2026". */
+export function rotuloPeriodo(de: string, ate: string): string {
+  if (de === ate) return rotuloMes(de)
+  const inicio = de.slice(0, 4) === ate.slice(0, 4) ? rotuloMesCurto(de) : `${rotuloMesCurto(de)} ${de.slice(0, 4)}`
+  return `${inicio} – ${rotuloMesCurto(ate)} ${ate.slice(0, 4)}`
+}
 
 const CONTAS: Record<string, string> = { BANK: 'Conta', CREDIT: 'Cartão' }
 

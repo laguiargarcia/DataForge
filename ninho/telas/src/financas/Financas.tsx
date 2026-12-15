@@ -1,6 +1,7 @@
 import { type CSSProperties, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { lerConferencia, lerMeses, type LinhaConferencia } from './api'
 import { Avisos } from './Avisos'
+import { useFila } from './fila'
 import { useParaRevisar } from './paraRevisar'
 import { Categorias } from './Categorias'
 import { Conferencia } from './Conferencia'
@@ -9,8 +10,9 @@ import { avisoSoLeitura, extratosSoLeitura, VistaDaCasca } from './deQuem'
 import { Extratos } from './Extratos'
 import { Historico } from './Historico'
 import { Investimentos } from './Investimentos'
-import { opcoesDeMes, vizinho } from './filtro'
-import { deslocar, mesDe, rotuloMes } from './formato'
+import { umMes } from './filtro'
+import { mesDe } from './formato'
+import { SeletorDeMes } from './Mes'
 import { Resumo } from './Resumo'
 import { Transacoes } from './Transacoes'
 import { Esqueleto } from '../Esqueleto'
@@ -20,10 +22,11 @@ import { LinhaDePartes, useTrocaDePartes } from '../partes'
 
 // A casca do módulo finanças (df-8x0m.23.19.3): o título, a troca entre as partes (na linha, Transações,
 // Resumo e Investimentos; pelos Ajustes, Categorias, Conferência, Extratos e O que mudou) e a troca
-// de mês, só no Resumo, a única parte que lê um mês (df-j54dc; as Transações mostram todos os meses e filtram o período
-// nos Filtros, df-65be2). Finanças abre sempre no Resumo do mês de hoje (df-ys7ut), e volta a ele ao voltar de outro
-// módulo (df-0pqkt): nem o mês nem a parte ficam no endereço, que o celular guarda ao reabrir o app. As Transações
-// ficam montadas o tempo todo: um aplicar em curso
+// de mês (src/financas/Mes.tsx), só no Resumo, a única parte que lê um mês (df-j54dc): ele soma um período de meses
+// (df-ynlyt), e as Transações mostram todos os meses e filtram o período nos Filtros (df-65be2). Finanças abre sempre
+// no Resumo do mês de hoje (df-ys7ut), e volta a ele ao voltar de outro módulo (df-0pqkt) e ao tocar em Resumo com o
+// Resumo aberto (df-ynlyt): nem o mês nem a parte ficam no endereço, que o celular guarda ao reabrir o app. As
+// Transações ficam montadas o tempo todo: um aplicar em curso
 // e as edições não somem ao olhar o Resumo, e os avisos do aplicar aparecem em qualquer parte. Quando
 // um aplicar termina, o Resumo aberto relê. O aviso do pipeline (Avisos) fica acima de tudo, em qualquer parte.
 // De quem são os dados de todas as partes é escolha do admin, nos Ajustes (src/financas/deQuem.ts; df-8x0m.23.6.8.10,
@@ -53,29 +56,35 @@ const DO_MES: ReadonlySet<Parte> = new Set(['resumo'])
 // partes seguem na coluna estreita do celular. O cabeçalho fica onde está em todas as partes.
 const LARGURA: Partial<Record<Parte, string>> = { conferencia: 'max-w-[1100px]' }
 const LARGURA_PADRAO = 'max-w-[480px]'
-
-
-const Seta = ({ d }: { d: string }) => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
-)
-const classeSeta = 'w-11 h-11 rounded-[999px] flex items-center justify-center text-secundario disabled:opacity-40'
+const mesDeHoje = () => umMes(mesDe(new Date()))
 
 export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
-  const [mes, setMes] = useState(() => mesDe(new Date()))
+  const [periodo, setPeriodo] = useState(mesDeHoje)
+  const [voltas, setVoltas] = useState(0)   // quantas vezes o mês voltou ao de hoje: cada uma monta a troca de mês de novo, fechada
   const [parte, setParte] = useState<Parte>(PARTE_INICIAL)
+  const voltarAoMesDeHoje = useCallback(() => {
+    setPeriodo(mesDeHoje())
+    setVoltas(n => n + 1)
+  }, [])
+  // Tocar em Resumo com o Resumo aberto volta ao mês de hoje (df-ynlyt).
+  const escolherParte = (id: Parte) => {
+    if (id === 'resumo' && parte === 'resumo') voltarAoMesDeHoje()
+    setParte(id)
+  }
   // Deixar Finanças por outro módulo esquece o mês e a parte (Lucas, 2026-12-14; df-0pqkt): a volta é ao Resumo do mês
   // de hoje. Os Ajustes, que abrem por cima, não são outro módulo: fechá-los devolve a tela onde estava.
   useEffect(() => {
     if (escolhida) return
-    setMes(mesDe(new Date()))
+    voltarAoMesDeHoje()
     setParte(PARTE_INICIAL)
-  }, [escolhida])
+  }, [escolhida, voltarAoMesDeHoje])
   const { deQuem, pessoas, escolher } = useContext(VistaDaCasca)
   const [aplicados, setAplicados] = useState(0)   // quantos aplicar terminaram com esta tela aberta
   const aoAplicar = useCallback(() => setAplicados(n => n + 1), [])
   const [gravacoes, setGravacoes] = useState(0)   // quantas gravações das Categorias mudaram a versão das edições
   const aoGravar = useCallback(() => setGravacoes(n => n + 1), [])
   const [meses, setMeses] = useState<string[] | null>(null)   // null: ainda não veio, ou não veio (a troca anda um mês por vez)
+  const { fila, setFila } = useFila(deQuem)
   // Uma parte pedida pelos Ajustes abre aqui; o voltar dela (o do cabeçalho ou o do celular) volta aos Ajustes.
   const ajustes = useContext(AjustesDaCasca)
   const pedidaPelosAjustes = ajustes?.parte
@@ -89,6 +98,8 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
     ajustes?.voltarAosAjustes()
   }
   useVoltar(dosAjustes, voltarAosAjustes)
+  const naFila = fila && parte === 'transacoes'
+  useVoltar(naFila, () => setFila(false))   // o Voltar da fila, como o do celular
   // A bolinha da Conferência nos Ajustes (df-fjyxz): a conferência de quem entrou (não a do De quem), lida ao montar,
   // ao sair da Conferência e quando um aplicar termina. Com a Conferência aberta, é ela que diz, a cada leitura dela:
   // a mesma rota não é lida duas vezes. Uma leitura que falha não acende nada: a bolinha é um extra.
@@ -101,7 +112,7 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
     return () => { atual = false }
   }, [alertar, aplicados, naConferencia])
   const aoLerConferencia = useCallback((linhas: LinhaConferencia[] | null) => alertar?.('conferencia', temDiferenca(linhas)), [alertar])
-  const titulo = PARTES.find(p => p.id === parte)?.rotulo ?? ''
+  const titulo = naFila ? 'Para revisar' : PARTES.find(p => p.id === parte)?.rotulo ?? ''
 
   useEffect(() => {
     // O mês e a parte não ficam no endereço (df-ys7ut): sai o ?mes= e o ?parte= que versões antigas guardavam. O
@@ -113,7 +124,9 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
   }, [])
   // Uma escolha do endereço espera a lista de pessoas, que diz se ela existe; sem a lista, o servidor decide.
   const esperando = deQuem !== null && pessoas === undefined
-  const paraRevisar = useParaRevisar(deQuem, aplicados, esperando)
+  const [revisoes, setRevisoes] = useState(0)   // quantas marcas de revisado foram gravadas ou desfeitas: a contagem relê
+  const aoRevisar = useCallback(() => setRevisoes(n => n + 1), [])
+  const paraRevisar = useParaRevisar(deQuem, aplicados + revisoes, esperando)
   useEffect(() => {
     if (esperando) return
     let atual = true   // a resposta de uma escolha que já mudou (o admin trocou de pessoa antes dela chegar) não vale
@@ -144,9 +157,6 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
     return () => medir.disconnect()
   }, [])
 
-  const anterior = meses ? vizinho(meses, mes, -1) : deslocar(mes, -1)
-  const proximo = meses ? vizinho(meses, mes, 1) : deslocar(mes, 1)
-
   // Deslizar o dedo de lado troca entre as partes da linha (src/partes.tsx).
   const { conteudo, gesto } = useTrocaDePartes(NA_LINHA, parte, setParte)
   const largura = LARGURA[parte] ?? LARGURA_PADRAO
@@ -160,23 +170,9 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
               <Canto />
             </div>
           )}
-          {!dosAjustes && <LinhaDePartes rotulo="Partes de Finanças" partes={NA_LINHA} atual={parte} escolher={setParte} />}
-          {DO_MES.has(parte) && <nav className="flex items-center justify-between mt-1" aria-label="Mês">
-            <button type="button" className={classeSeta} aria-label="Mês anterior" disabled={!anterior}
-              onClick={() => anterior && setMes(anterior)}>
-              <Seta d="M15 18l-6-6 6-6" />
-            </button>
-            {meses ? (
-              <select aria-label="Mês" value={mes} onChange={e => setMes(e.target.value)}
-                className="h-11 rounded-[10px] bg-faixa px-3 font-medium text-texto">
-                {opcoesDeMes(meses, mes).map(m => <option key={m} value={m}>{rotuloMes(m)}</option>)}
-              </select>
-            ) : <span className="font-medium">{rotuloMes(mes)}</span>}
-            <button type="button" className={classeSeta} aria-label="Próximo mês" disabled={!proximo}
-              onClick={() => proximo && setMes(proximo)}>
-              <Seta d="M9 18l6-6-6-6" />
-            </button>
-          </nav>}
+          {!dosAjustes && <LinhaDePartes rotulo="Partes de Finanças" partes={NA_LINHA} atual={parte} escolher={escolherParte} />}
+          {DO_MES.has(parte) && !naFila && <SeletorDeMes key={`${parte}-${voltas}`} periodo={periodo}
+            meses={meses} varios aoEscolher={setPeriodo} />}
         </div>
       </header>
 
@@ -192,9 +188,11 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
       )}
       {esperando ? <div className={`${LARGURA_PADRAO} mx-auto px-4`}><Esqueleto /></div> : (
         <main key={deQuem ?? ''} ref={conteudo} {...gesto} className={`${largura} mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3`}>
-          <Avisos aplicados={aplicados} paraRevisar={paraRevisar} />
-          <Transacoes pessoa={deQuem} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes} />
-          {parte === 'resumo' && <Resumo mes={mes} pessoa={deQuem} aplicados={aplicados} />}
+          <Avisos aplicados={aplicados} paraRevisar={paraRevisar}
+            aoTocarParaRevisar={soLeitura ? undefined : () => { setParte('transacoes'); setFila(true) }} />
+          <Transacoes pessoa={deQuem} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes}
+            fila={fila} aoSairDaFila={() => setFila(false)} aoRevisar={aoRevisar} />
+          {parte === 'resumo' && <Resumo periodo={periodo} pessoa={deQuem} aplicados={aplicados} />}
           {parte === 'investimentos' && <Investimentos pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}
           {parte === 'categorias' && <Categorias pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}
           {parte === 'conferencia' && <Conferencia pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar}

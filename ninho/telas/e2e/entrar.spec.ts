@@ -1,10 +1,10 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
-import { login, soLista } from '../playwright.config'
+import { login, soAgenda, soLista } from '../playwright.config'
 import { abrirParte } from './financas'
 
-// O formulário de login (df-8x0m.23.31.5): cada teste começa num navegador sem sessão. Um 401 é
-// esperado aqui (é como a tela sabe que ninguém entrou, e o que a senha errada recebe) e o Chromium
-// o escreve no console; qualquer outro erro de console ou de página reprova o teste.
+// O "Quem é você?" (df-szrn9): cada teste começa num navegador sem sessão. Um 401 é esperado aqui (é
+// como a tela sabe que ninguém entrou, e o que um nome que não há mais recebe) e o Chromium o escreve
+// no console; qualquer outro erro de console ou de página reprova o teste.
 let problemas: string[] = []
 
 test.beforeEach(({ page }) => {
@@ -19,9 +19,9 @@ test.afterEach(() => {
   expect(problemas).toEqual([])
 })
 
-const formulario = (page: Page) => page.getByRole('form', { name: 'Entrar no ninho' })
+const quemEVoce = (page: Page) => page.getByRole('region', { name: 'Quem é você?' })
 const barra = (page: Page) => page.getByRole('navigation', { name: 'Módulos' })
-// O Sair fica na Conta dos Ajustes, que a engrenagem do cabeçalho abre (df-kzeez).
+// O Trocar de pessoa fica na Conta dos Ajustes, que a engrenagem do cabeçalho abre (df-kzeez).
 const conta = (page: Page) => page.getByRole('region', { name: 'Conta' })
 // Numa página dos Ajustes não há engrenagem (df-fjyxz): o "‹ Ajustes" dela leva a eles.
 async function abrirAjustes(page: Page) {
@@ -31,129 +31,191 @@ async function abrirAjustes(page: Page) {
 }
 async function sair(page: Page) {
   await abrirAjustes(page)
-  await conta(page).getByRole('button', { name: 'Sair', exact: true }).click()
-  await conta(page).getByRole('button', { name: 'Sair?', exact: true }).click()
+  await conta(page).getByRole('button', { name: 'Trocar de pessoa', exact: true }).click()
+  await conta(page).getByRole('button', { name: 'Trocar?', exact: true }).click()
 }
 
-async function preencher(page: Page, nome: string, senha: string) {
-  await page.getByLabel('Nome').fill(nome)
-  await page.getByLabel('Senha').fill(senha)
-}
+const escolher = (page: Page, nome: string) => quemEVoce(page).getByRole('button', { name: nome, exact: true }).click()
 
-test('sem sessão a página mostra o formulário, que as Senhas do iCloud sabem preencher, e nenhuma tela', async ({ page }) => {
+test('sem sessão a página pergunta quem é você, com um botão por pessoa da casa, e nenhuma tela', async ({ page }) => {
   const pedidos: string[] = []
   page.on('request', r => pedidos.push(new URL(r.url()).pathname))
   await page.goto('')
-  await expect(formulario(page)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Quem é você?', exact: true })).toBeVisible()
   await expect(page.getByRole('img', { name: 'ninho' })).toBeVisible()
   await expect(barra(page)).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toHaveCount(0)
 
-  const nome = page.getByLabel('Nome')
-  const senha = page.getByLabel('Senha')
-  await expect(nome).toHaveAttribute('autocomplete', 'username')
-  await expect(nome).toHaveAttribute('name', 'username')
-  await expect(nome).toHaveAttribute('autocapitalize', 'none')
-  await expect(senha).toHaveAttribute('autocomplete', 'current-password')
-  await expect(senha).toHaveAttribute('name', 'password')
-  await expect(senha).toHaveAttribute('type', 'password')
-  // Um campo com letra menor que 16 px faz o Safari do iPhone dar zoom ao tocar; e o campo usa a Quicksand.
-  for (const campo of [nome, senha]) {
-    expect(await campo.evaluate(e => Number.parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16)
-    expect(await campo.evaluate(e => getComputedStyle(e).fontFamily)).toMatch(/^Quicksand/)
+  const botoes = quemEVoce(page).getByRole('button')
+  await expect(botoes).toHaveText([login.nome, soLista.nome, 'caio', soAgenda.nome])   // as pessoas do esqueleto, na ordem em que foram criadas
+  await expect(page.locator('input')).toHaveCount(0)   // nada a digitar
+  for (const botao of await botoes.all()) {
+    // Um alvo de toque folgado, o nome no meio e na Quicksand.
+    expect((await botao.boundingBox())!.height).toBeGreaterThanOrEqual(48)
+    expect(await botao.evaluate(e => getComputedStyle(e).textAlign)).toBe('center')
+    expect(await botao.evaluate(e => getComputedStyle(e).fontFamily)).toMatch(/^Quicksand/)
   }
-  // O texto do botão fica no meio dele.
-  const botao = page.getByRole('button', { name: 'Entrar', exact: true })
-  expect(await botao.evaluate(e => getComputedStyle(e).textAlign)).toBe('center')
-  // Cabe na largura do iPhone, e nada dos módulos foi pedido antes do login.
+  // Cabe na largura do iPhone, e nada dos módulos foi pedido antes de alguém entrar.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  expect(pedidos.filter(p => p.startsWith('/api/') && p !== '/api/eu')).toEqual([])
+  expect(pedidos.filter(p => p.startsWith('/api/') && p !== '/api/eu' && p !== '/api/pessoas')).toEqual([])
 })
 
-test('nome e senha certos levam à tela da pessoa, e recarregar não pede de novo', async ({ page }) => {
+test('um toque no nome leva à tela da pessoa, e recarregar não pergunta de novo', async ({ page }) => {
   await page.goto('')
-  await preencher(page, login.nome, login.senha)
-  await page.getByLabel('Senha').press('Enter')
+  await escolher(page, login.nome)
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
-  await expect(formulario(page)).toHaveCount(0)
+  await expect(quemEVoce(page)).toHaveCount(0)
   await expect(barra(page).getByRole('button', { name: 'Finanças', exact: true })).toHaveAttribute('aria-current', 'page')
 
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
-  await expect(formulario(page)).toHaveCount(0)
+  await expect(quemEVoce(page)).toHaveCount(0)
 })
 
 test('o cookie da sessão não é lido pela página', async ({ page, context }) => {
   await page.goto('')
-  await preencher(page, login.nome, login.senha)
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await escolher(page, login.nome)
   await expect(barra(page)).toBeVisible()
   expect(await page.evaluate(() => document.cookie)).toBe('')
   const [cookie] = (await context.cookies()).filter(c => c.name === 'ninho_sessao')
   expect([cookie.httpOnly, cookie.secure, cookie.sameSite]).toEqual([true, true, 'Strict'])
 })
 
-test('senha errada mostra o erro, limpa a senha e fica no formulário; a certa depois entra', async ({ page }) => {
+test('um nome que ninguém tem mais diz isso, relê as pessoas e fica na pergunta; outro toque entra', async ({ page }) => {
   await page.goto('')
-  await preencher(page, login.nome, 'senha-errada-da-tela')
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await expect(page.getByRole('alert')).toHaveText('Nome ou senha errados.')
-  await expect(formulario(page)).toBeVisible()
-  await expect(page.getByLabel('Nome')).toHaveValue(login.nome)
-  await expect(page.getByLabel('Senha')).toHaveValue('')
-  await expect(page.getByLabel('Senha')).toBeFocused()   // o teclado do iPhone segue aberto no campo certo
+  await expect(quemEVoce(page).getByRole('button', { name: login.nome, exact: true })).toBeVisible()
+  // Como se a pessoa tivesse trocado de nome em outro aparelho depois de esta página ler a lista.
+  await page.route('**/api/entrar', rota => rota.fulfill({ status: 401, json: { detail: 'ninguém com esse nome' } }))
+  const releu = page.waitForRequest(r => new URL(r.url()).pathname === '/api/pessoas')
+  await escolher(page, login.nome)
+  await expect(page.getByRole('alert')).toHaveText(`${login.nome} não está mais no ninho com esse nome.`)
+  await releu
   await expect(barra(page)).toHaveCount(0)
 
-  await page.getByLabel('Senha').fill(login.senha)
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await page.unroute('**/api/entrar')
+  await escolher(page, login.nome)
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
-test('sem rede o formulário diz que não falou com o ninho, e não que a senha está errada', async ({ page }) => {
+test('sem rede no toque a tela diz que não falou com o ninho e segue na pergunta', async ({ page }) => {
   await page.goto('')
+  await expect(quemEVoce(page).getByRole('button', { name: login.nome, exact: true })).toBeVisible()
   await page.route('**/api/entrar', rota => rota.abort())
-  await preencher(page, login.nome, login.senha)
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await escolher(page, login.nome)
   await expect(page.getByRole('alert')).toContainText('Não foi possível falar com o ninho')
-  await expect(page.getByLabel('Senha')).toHaveValue(login.senha)
+  await expect(quemEVoce(page).getByRole('button', { name: login.nome, exact: true })).toBeEnabled()
   // O pedido abortado vira um erro de console, esperado aqui; qualquer outro problema segue valendo.
   problemas = problemas.filter(p => !p.includes('net::ERR_FAILED'))
 })
 
-test('Sair pede confirmação no segundo toque, volta ao formulário e recarregar segue nele', async ({ page }) => {
+test('sem conseguir ler as pessoas a tela avisa e o Tentar de novo as traz', async ({ page }) => {
+  await page.route('**/api/pessoas', rota => rota.abort())
   await page.goto('')
-  await preencher(page, login.nome, login.senha)
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Não foi possível falar com o ninho')
+  await expect(quemEVoce(page).getByRole('button', { name: login.nome, exact: true })).toHaveCount(0)
+  await page.unroute('**/api/pessoas')
+  await page.getByRole('button', { name: 'Tentar de novo', exact: true }).click()
+  await expect(quemEVoce(page).getByRole('button', { name: login.nome, exact: true })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  problemas = problemas.filter(p => !p.includes('net::ERR_FAILED'))
+})
+
+test('um ninho sem ninguém diz onde as pessoas são criadas', async ({ page }) => {
+  await page.route('**/api/pessoas', rota => rota.fulfill({ json: { pessoas: [] } }))
+  await page.goto('')
+  await expect(quemEVoce(page)).toContainText('Ainda não há ninguém no ninho. As pessoas são criadas no PC da casa.')
+  await expect(quemEVoce(page).getByRole('button')).toHaveCount(0)
+})
+
+test('Trocar de pessoa pede confirmação no segundo toque, volta à pergunta e recarregar segue nela', async ({ page }) => {
+  await page.goto('')
+  await escolher(page, login.nome)
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
 
   await abrirAjustes(page)
-  await expect(conta(page)).toContainText(`Entrou como ${login.nome}`)
-  await conta(page).getByRole('button', { name: 'Sair', exact: true }).click()
-  await expect(conta(page).getByRole('button', { name: 'Sair?', exact: true })).toBeVisible()   // um toque só não sai
-  await conta(page).getByRole('button', { name: 'Sair?', exact: true }).click()
-  await expect(formulario(page)).toBeVisible()
+  await expect(conta(page).getByLabel('Seu nome')).toHaveValue(login.nome)
+  await conta(page).getByRole('button', { name: 'Trocar de pessoa', exact: true }).click()
+  await expect(conta(page).getByRole('button', { name: 'Trocar?', exact: true })).toBeVisible()   // um toque só não sai
+  await conta(page).getByRole('button', { name: 'Trocar?', exact: true }).click()
+  await expect(quemEVoce(page)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toHaveCount(0)
-  await expect(page.getByLabel('Senha')).toHaveValue('')
 
   await page.reload()
-  await expect(formulario(page)).toBeVisible()
+  await expect(quemEVoce(page)).toBeVisible()
 })
 
-test('o "Sair?" volta a "Sair" sozinho, e quem ouve a tela é avisado do segundo toque', async ({ page }) => {
+test('nos Ajustes a pessoa troca o próprio nome: vale na hora, no "Quem é você?" e depois de recarregar', async ({ page }) => {
+  // A pessoa da agenda, que nenhum outro teste daqui usa. O nome trocado fica no servidor que as specs dividem:
+  // o finally o devolve pela rota, passe o teste ou não, para os que vêm depois acharem quem esperam.
+  const NOVO = 'Dani Nova'
+  try {
+    await page.goto('')
+    await escolher(page, soAgenda.nome)
+    await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible()
+    await abrirAjustes(page)
+    const campo = conta(page).getByLabel('Seu nome')
+    const salvar = conta(page).getByRole('button', { name: 'Salvar', exact: true })
+    await expect(campo).toHaveValue(soAgenda.nome)
+    await expect(salvar).toBeDisabled()   // nada mudou ainda
+    expect(await campo.evaluate(e => Number.parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16)   // sem zoom no iPhone
+
+    // O nome de outra pessoa é recusado pelo servidor, e o digitado fica no campo.
+    await campo.fill(login.nome.toUpperCase())
+    await salvar.click()
+    await expect(conta(page).getByRole('alert')).toHaveText(`já existe alguém com o nome ${login.nome.toUpperCase()}`)
+    await expect(campo).toHaveValue(login.nome.toUpperCase())
+    // A recusa vira um erro de console, esperado aqui; qualquer outro problema segue valendo.
+    problemas = problemas.filter(p => !p.includes('409'))
+
+    await campo.fill(`  ${NOVO} `)
+    await campo.press('Enter')
+    await expect(campo).toHaveValue(NOVO)   // como o servidor guardou, sem os espaços das pontas
+    await expect(conta(page).getByRole('alert')).toHaveCount(0)
+    await expect(salvar).toBeDisabled()
+    await page.reload()
+    await abrirAjustes(page)
+    await expect(conta(page).getByLabel('Seu nome')).toHaveValue(NOVO)   // a sessão segue, com o nome novo
+
+    await conta(page).getByRole('button', { name: 'Trocar de pessoa', exact: true }).click()
+    await conta(page).getByRole('button', { name: 'Trocar?', exact: true }).click()
+    await expect(quemEVoce(page).getByRole('button', { name: NOVO, exact: true })).toBeVisible()
+    await expect(quemEVoce(page).getByRole('button', { name: soAgenda.nome, exact: true })).toHaveCount(0)
+  } finally {
+    const pedido = page.context().request
+    await pedido.post('api/entrar', { data: { nome: NOVO } })   // 401 quando o nome nem chegou a mudar
+    await pedido.put('api/eu/nome', { data: { nome: soAgenda.nome } })
+    const casa = await (await pedido.get('api/pessoas')).json() as { pessoas: { nome: string }[] }
+    expect(casa.pessoas.map(p => p.nome)).toContain(soAgenda.nome)
+  }
+})
+
+test('quando o ninho responde com erro, a tela diz isso e não manda conferir a rede', async ({ page }) => {
+  await page.route('**/api/pessoas', rota => rota.fulfill({ status: 503, json: { detail: 'banco do app fora do ar' } }))
+  await page.goto('')
+  await expect(page.getByRole('alert')).toHaveText('O ninho respondeu com um erro. Tente de novo daqui a pouco.')
+  await page.unroute('**/api/pessoas')
+  await page.getByRole('button', { name: 'Tentar de novo', exact: true }).click()
+  await page.route('**/api/entrar', rota => rota.fulfill({ status: 503, json: { detail: 'banco do app fora do ar' } }))
+  await escolher(page, login.nome)
+  await expect(page.getByRole('alert')).toHaveText('O ninho respondeu com um erro. Tente de novo daqui a pouco.')
+  await expect(barra(page)).toHaveCount(0)
+  problemas = problemas.filter(p => !p.includes('503'))
+})
+
+test('o "Trocar?" volta a "Trocar de pessoa" sozinho, e quem ouve a tela é avisado do segundo toque', async ({ page }) => {
   await page.clock.install()
   await page.goto('')
-  await preencher(page, login.nome, login.senha)
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await escolher(page, login.nome)
   await abrirAjustes(page)
-  await conta(page).getByRole('button', { name: 'Sair', exact: true }).click()
-  const dica = conta(page).getByText('Toque em Sair de novo para confirmar.')
+  await conta(page).getByRole('button', { name: 'Trocar de pessoa', exact: true }).click()
+  const dica = conta(page).getByText('Toque em Trocar de novo para confirmar.')
   await expect(dica).toHaveCount(1)
   await expect(dica).toHaveAttribute('aria-live', 'polite')
   await page.clock.fastForward(3900)
-  await expect(conta(page).getByRole('button', { name: 'Sair?', exact: true })).toBeVisible()
+  await expect(conta(page).getByRole('button', { name: 'Trocar?', exact: true })).toBeVisible()
   await page.clock.fastForward(200)
-  await expect(conta(page).getByRole('button', { name: 'Sair', exact: true })).toBeVisible()
+  await expect(conta(page).getByRole('button', { name: 'Trocar de pessoa', exact: true })).toBeVisible()
   await expect(dica).toHaveCount(0)
   await page.getByRole('button', { name: 'Voltar', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()   // ninguém saiu
@@ -161,8 +223,7 @@ test('o "Sair?" volta a "Sair" sozinho, e quem ouve a tela é avisado do segundo
 
 test('sair não leva a tela nem o mês de quem saiu para quem entra depois', async ({ page }) => {
   await page.goto('')
-  await preencher(page, login.nome, login.senha)
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await escolher(page, login.nome)
   await barra(page).getByRole('button', { name: 'Listas', exact: true }).click()
   await page.getByRole('navigation', { name: 'Tipos de lista' }).getByRole('button', { name: 'Desejos', exact: true }).click()
   await expect(page).toHaveURL(/tela=listas&tipo=desejos/)
@@ -171,33 +232,31 @@ test('sair não leva a tela nem o mês de quem saiu para quem entra depois', asy
   await page.getByRole('region', { name: 'Finanças' }).getByRole('button', { name: 'Categorias', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Categorias', exact: true })).toBeVisible()
   await sair(page)
-  await expect(formulario(page)).toBeVisible()
+  await expect(quemEVoce(page)).toBeVisible()
   expect(new URL(page.url()).search).toBe('')
 
-  await preencher(page, login.nome, login.senha)
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await escolher(page, login.nome)
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()   // a primeira tela, não Listas, nem os Ajustes
   await abrirAjustes(page)
-  await expect(conta(page).getByRole('button', { name: 'Sair', exact: true })).toBeVisible()   // e não "Sair?"
+  await expect(conta(page).getByRole('button', { name: 'Trocar de pessoa', exact: true })).toBeVisible()   // e não "Trocar?"
 })
 
 test('quem não tem módulo nenhum vê o aviso e consegue sair', async ({ page }) => {
   await page.goto('')
-  await expect(formulario(page)).toBeVisible()
+  await expect(quemEVoce(page)).toBeVisible()
   await page.route('**/api/eu', rota => rota.fulfill({ json: { id: 'p9', nome: 'caio', modulos: [], admin: false } }))
-  await preencher(page, login.nome, login.senha)
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await escolher(page, login.nome)
   await expect(page.getByText('caio, você ainda não tem acesso a nenhuma parte do ninho.')).toBeVisible()
   await page.unroute('**/api/eu')
   const saida = page.waitForRequest(r => new URL(r.url()).pathname === '/api/sair' && r.method() === 'POST')
-  await page.getByRole('button', { name: 'Sair', exact: true }).click()
+  await page.getByRole('button', { name: 'Trocar de pessoa', exact: true }).click()
   await saida
-  await expect(formulario(page)).toBeVisible()
+  await expect(quemEVoce(page)).toBeVisible()
   await page.reload()
-  await expect(formulario(page)).toBeVisible()
+  await expect(quemEVoce(page)).toBeVisible()
 })
 
-test('dois envios seguidos fazem um pedido de login só', async ({ page }) => {
+test('dois toques seguidos no nome fazem um pedido de entrada só', async ({ page }) => {
   let pedidos = 0
   await page.route('**/api/entrar', async rota => {
     pedidos += 1
@@ -205,9 +264,10 @@ test('dois envios seguidos fazem um pedido de login só', async ({ page }) => {
     await rota.continue()
   })
   await page.goto('')
-  await preencher(page, login.nome, login.senha)
-  await page.getByLabel('Senha').press('Enter')
-  await page.getByLabel('Senha').press('Enter')
+  const botao = quemEVoce(page).getByRole('button', { name: login.nome, exact: true })
+  await expect(botao).toBeVisible()
+  // Dois cliques da página, um atrás do outro: o do Playwright esperaria o botão voltar a aceitar toque.
+  await botao.evaluate(n => { (n as HTMLElement).click(); (n as HTMLElement).click() })
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   expect(pedidos).toBe(1)
 })
@@ -221,11 +281,10 @@ test('depois de sair com um aplicar em curso, nada mais pergunta por ele ao serv
     return rota.fulfill({ json: { run_id: '00000000-0000-4000-8000-000000000001', state: 'running', finished_at: null } })
   })
   await page.goto('')
-  await preencher(page, login.nome, login.senha)
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await escolher(page, login.nome)
   await expect(page.getByText('Aplicando: recalculando as categorias…')).toBeVisible()
   await sair(page)
-  await expect(formulario(page)).toBeVisible()
+  await expect(quemEVoce(page)).toBeVisible()
   const aoSair = andamentos
   // A rede sossega: com alguém ainda acompanhando, cada resposta puxaria outro pedido e ela nunca pararia.
   await page.waitForLoadState('networkidle')
@@ -265,8 +324,7 @@ async function dentroDaLista(page: Page, item: Locator) {
 test('a barra do admin tem só os módulos, cabe sem rolar do iPhone de 320 px para cima e o ativo fica sempre à vista', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('')
-  await preencher(page, login.nome, login.senha)
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await escolher(page, login.nome)
   await expect(barra(page).getByRole('button')).toHaveText(['Finanças', 'Listas', 'Agenda'])
   const lista = barra(page).getByRole('list')
   for (const largura of [320, 360, 375, 393, 430]) {
@@ -287,8 +345,7 @@ test('a barra do admin tem só os módulos, cabe sem rolar do iPhone de 320 px p
 test('a barra que não cabe esconde itens e o esmaecido só aparece na borda que esconde', async ({ page }) => {
   await page.setViewportSize({ width: 220, height: 568 })   // mais estreito que qualquer iPhone, para os itens sobrarem
   await page.goto('')
-  await preencher(page, login.nome, login.senha)
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await escolher(page, login.nome)
   const lista = barra(page).getByRole('list')
   await expect.poll(() => esmaecido(page)).toEqual({ esquerda: false, direita: true })
   expect(await lista.evaluate(n => n.scrollWidth > n.clientWidth)).toBe(true)
@@ -301,8 +358,7 @@ test('a barra que não cabe esconde itens e o esmaecido só aparece na borda que
 test('pelo teclado, o item focado vem à vista com o anel de foco inteiro', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('')
-  await preencher(page, login.nome, login.senha)
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await escolher(page, login.nome)
   await expect(itensDaBarra(page).first()).toHaveAttribute('aria-current', 'page')
   const lista = (await barra(page).getByRole('list').boundingBox())!
   const itens = await itensDaBarra(page).all()
@@ -325,8 +381,7 @@ test('pelo teclado, o item focado vem à vista com o anel de foco inteiro', asyn
 test('girar o aparelho e voltar deixa o item ativo à vista', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('?tela=agenda')
-  await preencher(page, login.nome, login.senha)
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await escolher(page, login.nome)
   const agenda = barra(page).getByRole('button', { name: 'Agenda', exact: true })
   await expect.poll(() => dentroDaLista(page, agenda)).toBe(true)
   await girar(page, 568, 320)   // deitado, a lista alarga e o que estava rolado muda
@@ -343,8 +398,7 @@ test('girar o aparelho e voltar deixa o item ativo à vista', async ({ page }) =
 // janela cresce junto com o que passa dela, e comparar com innerWidth não pegaria nada.
 test('o canto do cabeçalho cabe ao lado do título em cada tela e parte, do iPhone de 320 px para cima', async ({ page }) => {
   await page.goto('')
-  await preencher(page, login.nome, login.senha)
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await escolher(page, login.nome)
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   // As partes de Finanças não têm endereço (df-ys7ut): chega-se a cada uma pela tela.
   const dosAjustes = ['Categorias', 'Conferência', 'Extratos', 'O que mudou', '?tela=admin']
@@ -374,8 +428,7 @@ test('o canto do cabeçalho cabe ao lado do título em cada tela e parte, do iPh
 
 test('fechar os Ajustes devolve a tela no ponto em que estava', async ({ page }) => {
   await page.goto('')
-  await preencher(page, login.nome, login.senha)
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await escolher(page, login.nome)
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   await page.goto('?tela=agenda')
   await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible()
@@ -399,8 +452,7 @@ async function girar(page: Page, width: number, height: number) {
 test('abrir com ?tela= de um item além da borda rola a barra até ele', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('?tela=agenda')
-  await preencher(page, login.nome, login.senha)
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await escolher(page, login.nome)
   const agenda = barra(page).getByRole('button', { name: 'Agenda', exact: true })
   await expect(agenda).toHaveAttribute('aria-current', 'page')
   await expect.poll(() => dentroDaLista(page, agenda)).toBe(true)
@@ -409,8 +461,7 @@ test('abrir com ?tela= de um item além da borda rola a barra até ele', async (
 test('quem tem um item só vê a barra como antes: no meio da lista, com a letra de 16 px, sem esmaecido', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('')
-  await preencher(page, soLista.nome, soLista.senha)
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await escolher(page, soLista.nome)
   await expect(itensDaBarra(page)).toHaveCount(1)
   await expect.poll(() => esmaecido(page)).toEqual({ esquerda: false, direita: false })
   await conferirBarra(page, 320)
@@ -421,28 +472,25 @@ test('quem tem um item só vê a barra como antes: no meio da lista, com a letra
 
 test('depois de sair, outra pessoa entra no mesmo navegador e vê só o que é dela', async ({ page }) => {
   await page.goto('')
-  await preencher(page, login.nome, login.senha)
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await escolher(page, login.nome)
   await sair(page)
 
-  await preencher(page, soLista.nome, soLista.senha)
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await escolher(page, soLista.nome)
   await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()
   await expect(barra(page).getByRole('button', { name: 'Finanças', exact: true })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toHaveCount(0)
 })
 
-test('uma sessão encerrada no servidor leva a tela aberta de volta ao formulário no pedido seguinte', async ({ page, context }) => {
+test('uma sessão encerrada no servidor leva a tela aberta de volta à pergunta no pedido seguinte', async ({ page, context }) => {
   await page.goto('?tela=listas')
-  await preencher(page, login.nome, login.senha)
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await escolher(page, login.nome)
   await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Mercado', exact: true }).click()
 
-  // Como uma troca de senha ou um 'pessoas sair' faria: a sessão acaba sem a tela saber.
+  // Como um 'pessoas sair' faria: a sessão acaba sem a tela saber.
   expect((await context.request.post('api/sair')).status()).toBe(204)
   await page.getByLabel('Novo item').fill('pão')
   await page.getByRole('button', { name: 'Adicionar' }).click()
-  await expect(formulario(page)).toBeVisible()
+  await expect(quemEVoce(page)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Mercado', exact: true })).toHaveCount(0)
 })

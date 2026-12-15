@@ -32,11 +32,12 @@ rebuilt.
 - The server creates the file, never its folder: a path whose folder does not exist, or that names a
   folder, is a 503 (`ninho/servidor/banco.py::caminho`), and so is a file that is not SQLite
   (`ninho/servidor/dependencias.py::conexao`). A wrong file name in an existing folder creates a new
-  empty database (`ninho/servidor/banco.py::aberto`): its `pessoas` table starts empty, so nobody can log in.
+  empty database (`ninho/servidor/banco.py::aberto`): its `pessoas` table starts empty, so the screen has nobody to offer at "Quem é você?".
 - Only the server and `python -m ninho pessoas` write to it, on the same machine
   (`ninho/servidor/banco.py:1-4`).
-- A password is never stored, only its scrypt hash; a session token never, only its SHA-256
-  (`ninho/servidor/pessoas.py::gerar_hash`, `ninho/servidor/sessoes.py::_hash`).
+- There is no password (df-szrn9): a file from when there was one loses the column of its hashes
+  the first time it is opened (`ninho/servidor/pessoas.py::_tabela`). A session token is never
+  stored, only its SHA-256 (`ninho/servidor/sessoes.py::_hash`).
 
 ## How to run and test
 

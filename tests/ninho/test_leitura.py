@@ -11,7 +11,7 @@ import polars as pl
 import pytest
 
 from ninho.financas import leitura
-from tests.ninho.conftest import ANA, AUTH, IDS, Cliente
+from tests.ninho.conftest import AUTH, IDS, Cliente
 
 ROTA = "/api/financas/transacoes"
 
@@ -31,7 +31,7 @@ def _um_mes(workspace):
     return f"{anomes // 100}-{anomes % 100:02d}", anomes
 
 
-def test_transacoes_de_todos_os_meses_com_a_senha(cliente, workspace_demo):
+def test_transacoes_de_todos_os_meses_com_sessao(cliente, workspace_demo):
     r = cliente.get(ROTA, auth=AUTH)
     assert r.status_code == 200
     transacoes = r.json()["transacoes"]
@@ -69,8 +69,8 @@ def test_transacoes_vem_da_mais_recente_para_a_mais_antiga(cliente):
     assert datas == sorted(datas, reverse=True)
 
 
-@pytest.mark.parametrize("auth", [None, ("ana", "senha-errada"), ("ana", ""), ("", ANA[1])])
-def test_sem_a_senha_certa_responde_401(cliente, auth):
+@pytest.mark.parametrize("auth", [None, "ninguem", ""])
+def test_sem_sessao_responde_401(cliente, auth):
     r = cliente.get(ROTA, auth=auth)
     assert r.status_code == 401
     assert "www-authenticate" not in r.headers   # nothing that makes a browser show its own box
@@ -106,9 +106,8 @@ def test_meses_sao_os_que_existem_do_mais_recente_ao_mais_antigo(cliente, worksp
     assert r.json() == {"meses": [f"{a // 100}-{a % 100:02d}" for a in esperados]}
 
 
-@pytest.mark.parametrize("auth", [None, ("ana", "senha-errada")])
-def test_meses_sem_a_senha_certa_responde_401(cliente, auth):
-    assert cliente.get(MESES, auth=auth).status_code == 401
+def test_meses_sem_sessao_responde_401(cliente):
+    assert cliente.get(MESES).status_code == 401
 
 
 def test_meses_sem_a_tabela_publicada_responde_503(cliente, monkeypatch, tmp_path):
@@ -134,7 +133,7 @@ TABELAS_DO_RESUMO = ("report_saude", "report_saude_categoria", "report_liquidity
 
 
 def _workspace_falso(tmp_path):
-    """A workspace with invented rows of 2026-03 (and one of 2026-02, to be left out), whose figures
+    """A workspace with invented rows of 2026-03 (and one of 2026-02, left out of the month's summary), whose figures
     are small enough to add up by hand."""
     (tmp_path / "workspace.yaml").write_text("name: GetFinance\n", encoding="utf-8")
     curated = tmp_path / "data" / "curated"
@@ -188,6 +187,37 @@ def test_resumo_do_mes_confere_com_a_conta_feita_a_mao(cliente, monkeypatch, tmp
         {"id": "c", "date": "2026-03-09", "nome": None, "valor": 30.0, "conta": "BANK"},
         {"id": "a", "date": "2026-03-05", "nome": "feira", "valor": 120.0, "conta": "CREDIT"}]
     assert [t["id"] for t in corpo["categorias"][3]["transacoes"]] == ["e"]
+
+
+def test_resumo_de_um_periodo_soma_os_meses_e_traz_os_saldos_do_ultimo(cliente, monkeypatch, tmp_path):
+    # df-ynlyt: fevereiro e março de _workspace_falso. Os saldos só existem em março, o último mês.
+    monkeypatch.setenv("NINHO_WORKSPACE", str(_workspace_falso(tmp_path)))
+    r = cliente.get(RESUMO, params={"mes": "2026-02", "ate": "2026-03"}, auth=AUTH)
+    assert r.status_code == 200
+    corpo = r.json()
+    assert {k: v for k, v in corpo.items() if k != "categorias"} == {
+        "mes": "2026-02", "entrou": 6000.0, "saiu": 410.0, "sobrou": 5590.0,
+        "fatura": 321.0, "na_conta": 1234.5, "na_conta_corrigido": False, "na_conta_nao_fecha": False, "investido": None}
+    assert [(c["grupo"], c["categoria"], c["valor"], c["parcela"], c["largura"]) for c in corpo["categorias"]] == [
+        ("Essencial", "Mercado", 210.0, 210 / 410, 1.0),
+        ("Essencial", "Transporte", 100.0, 100 / 410, 100 / 210),
+        ("Não Essencial", "Compras", 50.0, 50 / 410, 50 / 210),
+        ("Não Essencial", "Lazer", 50.0, 50 / 410, 50 / 210)]
+    assert [t["id"] for t in corpo["categorias"][0]["transacoes"]] == ["b", "c", "a", "h"]   # newest first, over the months
+
+
+def test_resumo_de_um_periodo_traz_os_saldos_do_ultimo_mes_e_nao_de_outro(cliente, monkeypatch, tmp_path):
+    # O último mês do período não tem saldo: a figura fica vazia, não a de março.
+    monkeypatch.setenv("NINHO_WORKSPACE", str(_workspace_falso(tmp_path)))
+    corpo = cliente.get(RESUMO, params={"mes": "2026-02", "ate": "2026-04"}, auth=AUTH).json()
+    assert (corpo["entrou"], corpo["na_conta"], corpo["fatura"]) == (6000.0, None, None)
+    um_mes = cliente.get(RESUMO, params={"mes": "2026-03", "ate": "2026-03"}, auth=AUTH).json()
+    assert um_mes == cliente.get(RESUMO, params={"mes": "2026-03"}, auth=AUTH).json()
+
+
+@pytest.mark.parametrize("ate", ["2026-02", "2026-13"], ids=["antes-do-mes", "invalido"])
+def test_resumo_com_ate_antes_do_mes_ou_invalido_responde_422(cliente, ate):
+    assert cliente.get(RESUMO, params={"mes": "2026-03", "ate": ate}, auth=AUTH).status_code == 422
 
 
 def test_resumo_diz_quando_o_na_conta_e_o_saldo_calculado(cliente, monkeypatch, tmp_path):
@@ -293,9 +323,8 @@ def test_resumo_sem_uma_tabela_publicada_responde_503_nomeando_a_tabela(cliente,
     assert r.json()["detail"] == f"tabela publicada ausente: {ausente}"
 
 
-@pytest.mark.parametrize("auth", [None, ("ana", "senha-errada")])
-def test_resumo_sem_a_senha_certa_responde_401(cliente, auth):
-    assert cliente.get(RESUMO, params={"mes": "2026-03"}, auth=auth).status_code == 401
+def test_resumo_sem_sessao_responde_401(cliente):
+    assert cliente.get(RESUMO, params={"mes": "2026-03"}).status_code == 401
 
 
 def test_resumo_mes_invalido_responde_422(cliente):

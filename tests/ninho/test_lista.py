@@ -42,11 +42,11 @@ def _textos(lista):
 
 
 @pytest.mark.parametrize(("metodo", "caminho", "corpo"), ROTAS)
-def test_toda_rota_pede_a_senha(lista, metodo, caminho, corpo):
+def test_toda_rota_pede_sessao(lista, metodo, caminho, corpo):
     r = lista.request(metodo, caminho, json=corpo)
     assert r.status_code == 401
     assert "www-authenticate" not in r.headers   # nothing that makes a browser show its own box
-    assert lista.request(metodo, caminho, json=corpo, auth=("ana", "outra")).status_code == 401
+    assert lista.request(metodo, caminho, json=corpo, auth="ninguem").status_code == 401
 
 
 @pytest.mark.parametrize(("metodo", "caminho", "corpo"), ROTAS)
@@ -80,7 +80,7 @@ def test_adicionar_guarda_quem_adicionou_e_tira_os_espacos(lista):
 
 def test_adicionado_por_e_o_nome_guardado_nao_o_digitado(lista):
     """The name is matched without telling case apart; the item keeps the person's name as stored."""
-    assert _adicionar(lista, "mel", auth=("  BETO ", BETO[1]))["adicionado_por"] == "beto"
+    assert _adicionar(lista, "mel", auth="  BETO ")["adicionado_por"] == "beto"
 
 
 @pytest.mark.parametrize("texto", ["", "   ", "x" * (itens.LIMITE + 1)])
@@ -238,10 +238,9 @@ def test_o_item_sobrevive_a_reabrir_o_banco(lista, banco):
 @pytest.mark.parametrize("digitado", ["José", "Jose\u0301", " josé "])
 def test_nome_com_acento_entra_e_fica_no_item(lista, banco, digitado):
     """The name as any keyboard types it (composed or not, any case) is the person's (df-8x0m.23.20.5)."""
-    senha = "senha-falsa-do-jose"
     with banco_do_app.aberto(banco) as conn:
-        pessoas.criar(conn, "José", senha, ["lista"])
-    r = lista.post("/api/lista/itens", json={"texto": "pão"}, auth=(digitado, senha))
+        pessoas.criar(conn, "José", ["lista"])
+    r = lista.post("/api/lista/itens", json={"texto": "pão"}, auth=digitado)
     assert r.status_code == 201, r.text
     assert r.json()["adicionado_por"] == "José"
 

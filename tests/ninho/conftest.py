@@ -18,8 +18,8 @@ from ninho.servidor.app import app
 from scripts import finance_workspace
 
 WORKSPACE = Path(__file__).resolve().parents[2] / finance_workspace.FOLDER
-ANA = ("ana", "senha-falsa-da-ana")
-BETO = ("beto", "senha-falsa-do-beto")
+ANA = "ana"
+BETO = "beto"
 AUTH = ANA
 MODULOS = {"ana": ["financas", "lista", "desejos"], "beto": ["lista", "desejos"]}
 # Fixed ids, so the synthetic run built once for the whole test run carries ana as the owner of its rows.
@@ -28,27 +28,27 @@ ESPERA_DO_DEMO = 900   # seconds a worker waits for the one that runs finance_de
 
 
 class Cliente(TestClient):
-    """The server as a browser sees it, over HTTPS (the session cookie is ``Secure``). ``auth=(name,
-    password)`` on a request means "asked by this person": the client logs in at ``/api/entrar`` the
-    first time it sees the pair and sends that session's cookie; a pair the server refuses leaves the
-    request without a session, like anyone who never logged in. Its own cookie jar is never used, so
-    a request without ``auth`` carries no session."""
+    """The server as a browser sees it, over HTTPS (the session cookie is ``Secure``). ``auth=<name>``
+    on a request means "asked by this person": the client says who it is at ``/api/entrar`` the first
+    time it sees the name and sends that session's cookie; a name the server refuses leaves the
+    request without a session. Its own cookie jar is never used, so a request without ``auth``
+    carries no session."""
 
     def __init__(self, servidor=app):
         super().__init__(servidor, base_url="https://testserver")
-        self.sessoes: dict[tuple[str, str], str | None] = {}
+        self.sessoes: dict[str, str | None] = {}
 
-    def entrar(self, nome: str, senha: str) -> str | None:
-        """The token of a new session of the person, or None when the server refuses the login."""
-        r = super().request("POST", "/api/entrar", json={"nome": nome, "senha": senha})
+    def entrar(self, nome: str) -> str | None:
+        """The token of a new session of the person, or None when the server knows no such name."""
+        r = super().request("POST", "/api/entrar", json={"nome": nome})
         self.cookies.clear()
         return r.cookies.get(sessoes.COOKIE)
 
     def request(self, method, url, *, auth=None, headers=None, **kwargs):
         cabecalhos = dict(headers or {})
-        if isinstance(auth, tuple):   # httpx hands its own marker when the call gives none
+        if isinstance(auth, str):   # httpx hands its own marker when the call gives none
             if auth not in self.sessoes:
-                self.sessoes[auth] = self.entrar(*auth)
+                self.sessoes[auth] = self.entrar(auth)
             if self.sessoes[auth]:
                 cabecalhos["Cookie"] = f"{sessoes.COOKIE}={self.sessoes[auth]}"
         resposta = super().request(method, url, headers=cabecalhos, **kwargs)
@@ -142,18 +142,11 @@ def workspace(workspace_demo, tmp_path):
     return finance_workspace.in_home(home)
 
 
-@pytest.fixture(autouse=True)
-def custo_baixo(monkeypatch):
-    """A cheap scrypt, so a login costs nothing; test_pessoas puts the real one back where it needs it."""
-    monkeypatch.setattr(pessoas, "_N", 2**4)
-    monkeypatch.setattr(pessoas, "_P", 1)
-
-
 def com_ana_e_beto(arquivo: Path) -> Path:
-    """<arquivo> as the app database (created when missing), with ana and beto able to log in."""
+    """<arquivo> as the app database (created when missing), with ana and beto in it."""
     with banco_do_app.aberto(arquivo) as conn:
-        for nome, senha in (ANA, BETO):
-            criada = pessoas.criar(conn, nome, senha, MODULOS[nome])
+        for nome in (ANA, BETO):
+            criada = pessoas.criar(conn, nome, MODULOS[nome])
             with conn:
                 conn.execute("UPDATE pessoas SET id = ? WHERE id = ?", (IDS[nome], criada["id"]))
     return arquivo
@@ -169,7 +162,7 @@ def banco(tmp_path, monkeypatch):
 
 @pytest.fixture
 def cliente(workspace, banco, monkeypatch):
-    """The server on the test's own workspace copy, with ana and beto able to log in."""
+    """The server on the test's own workspace copy, with ana and beto in the app database."""
     monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
     for nome in ("GETFINANCE_DATA", "MERCHANT_NORM_CONFIG"):   # never reach a job the server starts
         monkeypatch.delenv(nome, raising=False)

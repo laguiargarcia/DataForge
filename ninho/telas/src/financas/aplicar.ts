@@ -48,7 +48,7 @@ const dormirMs = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
 
 // 404: o servidor não conhece o id; 422: o guardado nem é um id. Os dois não têm o que acompanhar.
 const desconhecida = (erro: unknown) => erro instanceof ErroPedido && (erro.status === 404 || erro.status === 422)
-// 401: não há mais sessão. Insistir só bateria no servidor sem login até alguém entrar de novo.
+// 401: não há mais sessão. Insistir só bateria no servidor sem sessão até alguém entrar de novo.
 const semSessao = (erro: unknown) => erro instanceof ErroPedido && erro.status === 401
 
 export class Aplicador {

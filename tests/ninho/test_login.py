@@ -1,6 +1,6 @@
 """Who gets in where (df-8x0m.23.6.2; docs/architecture-v2/people-and-visibility.md): each module
 answers only to a person who has it (403 otherwise), 401 without a live session, and GET /api/eu says
-who is logged in. How a session opens, lives and ends is in test_sessao.py.
+whose the session is. How a session opens, lives and ends is in test_sessao.py.
 Two invented people: here ana has finances only and beto the list and the wishlist. The finance calls are
 stubbed: what is under test is who gets in, not what the route does."""
 import re
@@ -144,7 +144,7 @@ def _pedir(servidor, banco, rota, auth):
     _, metodo, caminho, corpo, _ = rota
     if "{" in caminho or "{" in str(corpo):   # an item, a wish of ana, a note and empty lists that exist, so the route answers its own success
         with banco_do_app.aberto(banco) as conn:
-            ana = pessoas.achar(conn, "ana")[0]["id"]
+            ana = pessoas.achar(conn, "ana")["id"]
             casa = desejos.Casa({ana: "ana"}, {ana})
             da_ana = next(lista["id"] for lista in desejos.listar_listas(conn, ana, casa) if lista["dono"] == ana)
             desejo = desejos.adicionar(conn, {"titulo": "livro", "lista_id": da_ana, "anotacoes": ["capa dura"]}, ana, casa)
@@ -197,22 +197,20 @@ def test_cada_rota_responde_so_a_quem_tem_o_modulo(servidor, banco, quem, rota):
 
 
 @pytest.mark.parametrize("rota", ROTAS, ids=IDS)
-@pytest.mark.parametrize("auth", [None, ("ana", "senha-errada"), ("ninguem", ANA[1]), ("", ""), ("beto", ANA[1])])
-def test_cada_rota_da_401_sem_login_valido(servidor, banco, auth, rota):
+@pytest.mark.parametrize("auth", [None, "ninguem", ""])
+def test_cada_rota_da_401_sem_sessao(servidor, banco, auth, rota):
     r = _pedir(servidor, banco, rota, auth)
     assert r.status_code == 401
     assert "www-authenticate" not in r.headers   # nothing that makes a browser show its own box
 
 
 @pytest.mark.parametrize(("quem", "modulos"), [("ana", ["financas"]), ("beto", ["lista", "desejos", "agenda"])])
-def test_eu_diz_o_id_o_nome_e_os_modulos_e_nunca_o_hash(servidor, banco, quem, modulos):
+def test_eu_diz_o_id_o_nome_e_os_modulos(servidor, banco, quem, modulos):
     r = servidor.get("/api/eu", auth=PESSOAS[quem])
     assert r.status_code == 200
     with banco_do_app.aberto(banco) as conn:
-        pessoa, guardado = pessoas.achar(conn, quem)
+        pessoa = pessoas.achar(conn, quem)
     assert r.json() == {"id": pessoa["id"], "nome": quem, "modulos": modulos, "admin": False}
-    assert guardado not in r.text
-    assert "scrypt" not in r.text
 
 
 def test_eu_diz_quem_e_admin_e_a_rota_so_de_admin_recusa_os_demais(servidor, banco):
@@ -222,7 +220,7 @@ def test_eu_diz_quem_e_admin_e_a_rota_so_de_admin_recusa_os_demais(servidor, ban
     assert servidor.get("/api/eu", auth=BETO).json()["admin"] is False
 
     with banco_do_app.aberto(banco) as conn:
-        ana, beto = (pessoas.achar(conn, nome)[0] for nome in ("ana", "beto"))
+        ana, beto = (pessoas.achar(conn, nome) for nome in ("ana", "beto"))
     assert dependencias.exigir_admin(ana) == ana
     with pytest.raises(HTTPException) as recusa:
         dependencias.exigir_admin(beto)

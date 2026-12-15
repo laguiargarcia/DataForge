@@ -1,6 +1,7 @@
 // Busca e filtros da lista de transações, aplicados no aparelho sobre todas as transações carregadas (df-65be2), e
 // os meses que o seletor do Resumo oferece.
 import type { Transacao } from './api'
+import { deslocar } from './formato'
 
 export const SEM_CATEGORIA = '(sem categoria)'
 export const SEM_BANCO = '(sem banco)'
@@ -53,6 +54,28 @@ export const haFiltro = (f: Filtro) => escolhidosEm(f) > 0
 export function vizinho(meses: string[], mes: string, sentido: -1 | 1): string | null {
   const alvos = meses.filter(m => (sentido < 0 ? m < mes : m > mes)).sort((a, b) => a.localeCompare(b))
   return (sentido < 0 ? alvos.at(-1) : alvos[0]) ?? null
+}
+
+/** Os meses que o Resumo soma, do inicial ao final (AAAA-MM); um mês só tem os dois iguais (df-ynlyt). */
+export type Periodo = Readonly<{ de: string; ate: string }>
+export const umMes = (mes: string): Periodo => ({ de: mes, ate: mes })
+/** O período entre dois meses tocados, em qualquer ordem. */
+export const entre = (a: string, b: string): Periodo => (a <= b ? { de: a, ate: b } : { de: b, ate: a })
+
+/** Um passo do seletor (seta ou deslizar). Um mês só anda para o vizinho; um período só aumenta: para trás recua o
+ * inicial, para a frente avança o final. Sem a lista de meses (`null`) anda um mês do calendário; null: não há para onde. */
+export function andar(periodo: Periodo, sentido: -1 | 1, meses: string[] | null): Periodo | null {
+  const ponta = sentido < 0 ? periodo.de : periodo.ate
+  const alvo = meses ? vizinho(meses, ponta, sentido) : deslocar(ponta, sentido)
+  if (alvo === null) return null
+  if (periodo.de === periodo.ate) return umMes(alvo)
+  return sentido < 0 ? { de: alvo, ate: periodo.ate } : { de: periodo.de, ate: alvo }
+}
+
+/** A grade de meses do seletor: cada ano que as opções tocam, o mais recente primeiro, com os seus doze meses. */
+export function anosDe(opcoes: string[]): { ano: string; meses: string[] }[] {
+  const anos = [...new Set(opcoes.map(m => m.slice(0, 4)))].sort((a, b) => b.localeCompare(a))
+  return anos.map(ano => ({ ano, meses: Array.from({ length: 12 }, (_, i) => `${ano}-${String(i + 1).padStart(2, '0')}`) }))
 }
 
 /** O que o seletor oferece: os meses que existem, do mais recente ao mais antigo, mais o mês aberto se ele não existir (a tela não o esconde). */

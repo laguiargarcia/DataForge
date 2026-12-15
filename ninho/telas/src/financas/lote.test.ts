@@ -4,7 +4,7 @@ import { gravarLote, passosPara, porDia, primeirosDias, textoDoLote, type Passo 
 
 const t = (id: string, date: string, amount_signed: number): Transacao => ({
   id, date, anomes_key: 202606, description_normalized: id, amount_signed, account_type: 'BANK',
-  categoria: null, subcategoria: null, corrigida: false, banco: null,
+  categoria: null, subcategoria: null, corrigida: false, banco: null, revisado: true,
 })
 
 describe('porDia', () => {
