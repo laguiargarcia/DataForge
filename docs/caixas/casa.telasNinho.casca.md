@@ -72,7 +72,9 @@ status: pronto
 
 ## Rules and invariants
 
-- Every screen stays mounted and hidden; it gets `aberta` and `eu` (`src/App.tsx::Modulo`, `::App`).
+- Every screen stays mounted and hidden; it gets `aberta`, `escolhida` (it is the module of the bar, even with
+  the Ajustes on top; Finanças goes back to the Resumo of today when it stops being, df-0pqkt) and `eu`
+  (`src/App.tsx::Modulo`, `::App`).
 - `?tela=` is the shell's only part of the address, written through `src/voltar.ts::mudarEndereco`; a module the person lacks falls to the first
   one they have (`src/App.tsx::App`, `src/eu.ts::telaAberta`).
 - Each login or logout calls `sessaoMudou`, so a late 401 of the old session does not log out the
