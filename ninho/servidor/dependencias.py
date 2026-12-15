@@ -21,6 +21,7 @@ from fastapi import Depends, HTTPException, Request, Response, status
 
 from ninho.servidor import banco, pessoas, sessoes
 
+
 def conexao() -> Iterator[sqlite3.Connection]:
     """A connection to the app database for one request; 503 when ``NINHO_BANCO`` is not usable: not
     set, a folder, or a file that is not SQLite (read here, before any route touches it)."""

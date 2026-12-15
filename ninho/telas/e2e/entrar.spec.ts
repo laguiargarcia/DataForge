@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
-import { login, soLista } from '../playwright.config'
+import { login, soAgenda, soLista } from '../playwright.config'
 import { abrirParte } from './financas'
 
 // O "Quem é você?" (df-szrn9): cada teste começa num navegador sem sessão. Um 401 é esperado aqui (é
@@ -45,7 +45,7 @@ test('sem sessão a página pergunta quem é você, com um botão por pessoa da 
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toHaveCount(0)
 
   const botoes = quemEVoce(page).getByRole('button')
-  await expect(botoes).toHaveText([login.nome, soLista.nome, 'caio', 'dani'])   // as pessoas do esqueleto, na ordem em que foram criadas
+  await expect(botoes).toHaveText([login.nome, soLista.nome, 'caio', soAgenda.nome])   // as pessoas do esqueleto, na ordem em que foram criadas
   await expect(page.locator('input')).toHaveCount(0)   // nada a digitar
   for (const botao of await botoes.all()) {
     // Um alvo de toque folgado, o nome no meio e na Quicksand.
@@ -144,45 +144,61 @@ test('Trocar de pessoa pede confirmação no segundo toque, volta à pergunta e 
 })
 
 test('nos Ajustes a pessoa troca o próprio nome: vale na hora, no "Quem é você?" e depois de recarregar', async ({ page }) => {
-  // Uma pessoa só deste teste: o nome trocado ficaria no servidor para os testes seguintes.
+  // A pessoa da agenda, que nenhum outro teste daqui usa. O nome trocado fica no servidor que as specs dividem:
+  // o finally o devolve pela rota, passe o teste ou não, para os que vêm depois acharem quem esperam.
+  const NOVO = 'Dani Nova'
+  try {
+    await page.goto('')
+    await escolher(page, soAgenda.nome)
+    await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible()
+    await abrirAjustes(page)
+    const campo = conta(page).getByLabel('Seu nome')
+    const salvar = conta(page).getByRole('button', { name: 'Salvar', exact: true })
+    await expect(campo).toHaveValue(soAgenda.nome)
+    await expect(salvar).toBeDisabled()   // nada mudou ainda
+    expect(await campo.evaluate(e => Number.parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16)   // sem zoom no iPhone
+
+    // O nome de outra pessoa é recusado pelo servidor, e o digitado fica no campo.
+    await campo.fill(login.nome.toUpperCase())
+    await salvar.click()
+    await expect(conta(page).getByRole('alert')).toHaveText(`já existe alguém com o nome ${login.nome.toUpperCase()}`)
+    await expect(campo).toHaveValue(login.nome.toUpperCase())
+    // A recusa vira um erro de console, esperado aqui; qualquer outro problema segue valendo.
+    problemas = problemas.filter(p => !p.includes('409'))
+
+    await campo.fill(`  ${NOVO} `)
+    await campo.press('Enter')
+    await expect(campo).toHaveValue(NOVO)   // como o servidor guardou, sem os espaços das pontas
+    await expect(conta(page).getByRole('alert')).toHaveCount(0)
+    await expect(salvar).toBeDisabled()
+    await page.reload()
+    await abrirAjustes(page)
+    await expect(conta(page).getByLabel('Seu nome')).toHaveValue(NOVO)   // a sessão segue, com o nome novo
+
+    await conta(page).getByRole('button', { name: 'Trocar de pessoa', exact: true }).click()
+    await conta(page).getByRole('button', { name: 'Trocar?', exact: true }).click()
+    await expect(quemEVoce(page).getByRole('button', { name: NOVO, exact: true })).toBeVisible()
+    await expect(quemEVoce(page).getByRole('button', { name: soAgenda.nome, exact: true })).toHaveCount(0)
+  } finally {
+    const pedido = page.context().request
+    await pedido.post('api/entrar', { data: { nome: NOVO } })   // 401 quando o nome nem chegou a mudar
+    await pedido.put('api/eu/nome', { data: { nome: soAgenda.nome } })
+    const casa = await (await pedido.get('api/pessoas')).json() as { pessoas: { nome: string }[] }
+    expect(casa.pessoas.map(p => p.nome)).toContain(soAgenda.nome)
+  }
+})
+
+test('quando o ninho responde com erro, a tela diz isso e não manda conferir a rede', async ({ page }) => {
+  await page.route('**/api/pessoas', rota => rota.fulfill({ status: 503, json: { detail: 'banco do app fora do ar' } }))
   await page.goto('')
-  await escolher(page, 'dani')
-  await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible()
-  await abrirAjustes(page)
-  const campo = conta(page).getByLabel('Seu nome')
-  const salvar = conta(page).getByRole('button', { name: 'Salvar', exact: true })
-  await expect(campo).toHaveValue('dani')
-  await expect(salvar).toBeDisabled()   // nada mudou ainda
-  expect(await campo.evaluate(e => Number.parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16)   // sem zoom no iPhone
-
-  // O nome de outra pessoa é recusado pelo servidor, e o digitado fica no campo.
-  await campo.fill(login.nome.toUpperCase())
-  await salvar.click()
-  await expect(conta(page).getByRole('alert')).toHaveText(`já existe alguém com o nome ${login.nome.toUpperCase()}`)
-  await expect(campo).toHaveValue(login.nome.toUpperCase())
-  // A recusa vira um erro de console, esperado aqui; qualquer outro problema segue valendo.
-  problemas = problemas.filter(p => !p.includes('409'))
-
-  await campo.fill('  Dani Nova ')
-  await campo.press('Enter')
-  await expect(campo).toHaveValue('Dani Nova')   // como o servidor guardou, sem os espaços das pontas
-  await expect(conta(page).getByRole('alert')).toHaveCount(0)
-  await expect(salvar).toBeDisabled()
-  await page.reload()
-  await abrirAjustes(page)
-  await expect(conta(page).getByLabel('Seu nome')).toHaveValue('Dani Nova')   // a sessão segue, com o nome novo
-
-  await conta(page).getByRole('button', { name: 'Trocar de pessoa', exact: true }).click()
-  await conta(page).getByRole('button', { name: 'Trocar?', exact: true }).click()
-  await expect(quemEVoce(page).getByRole('button', { name: 'Dani Nova', exact: true })).toBeVisible()
-  await expect(quemEVoce(page).getByRole('button', { name: 'dani', exact: true })).toHaveCount(0)
-  // De volta ao nome do esqueleto, para os testes que vêm depois.
-  await escolher(page, 'Dani Nova')
-  await abrirAjustes(page)
-  await conta(page).getByLabel('Seu nome').fill('dani')
-  await conta(page).getByRole('button', { name: 'Salvar', exact: true }).click()
-  await expect(conta(page).getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled()
-  await expect(conta(page).getByLabel('Seu nome')).toHaveValue('dani')
+  await expect(page.getByRole('alert')).toHaveText('O ninho respondeu com um erro. Tente de novo daqui a pouco.')
+  await page.unroute('**/api/pessoas')
+  await page.getByRole('button', { name: 'Tentar de novo', exact: true }).click()
+  await page.route('**/api/entrar', rota => rota.fulfill({ status: 503, json: { detail: 'banco do app fora do ar' } }))
+  await escolher(page, login.nome)
+  await expect(page.getByRole('alert')).toHaveText('O ninho respondeu com um erro. Tente de novo daqui a pouco.')
+  await expect(barra(page)).toHaveCount(0)
+  problemas = problemas.filter(p => !p.includes('503'))
 })
 
 test('o "Trocar?" volta a "Trocar de pessoa" sozinho, e quem ouve a tela é avisado do segundo toque', async ({ page }) => {

@@ -94,13 +94,22 @@ def test_renomear_aceita_trocar_so_a_caixa_do_proprio_nome(conn):
     assert pessoas.renomear(conn, ana["id"], "Ana")["nome"] == "Ana"   # the same name again changes nothing
 
 
-@pytest.mark.parametrize("repetido", ["beto", "BETO", " Beto "])
+# The accented ones are what SQLite's NOCASE lets through: only the check in Python refuses them.
+@pytest.mark.parametrize("repetido", ["élis", "ÉLIS", " Élis ", unicodedata.normalize("NFD", "élis"),
+                                      unicodedata.normalize("NFD", "ÉLIS")])
 def test_renomear_para_o_nome_de_outra_pessoa_e_recusado(conn, repetido):
     ana = pessoas.criar(conn, "ana", [])
-    pessoas.criar(conn, "beto", [])
+    pessoas.criar(conn, "élis", [])
     with pytest.raises(pessoas.Repetido):
         pessoas.renomear(conn, ana["id"], repetido)
     assert pessoas.por_id(conn, ana["id"])["nome"] == "ana"
+
+
+def test_renomear_aceita_trocar_so_a_caixa_de_um_nome_com_acento(conn):
+    elis = pessoas.criar(conn, "élis", [])
+    assert pessoas.renomear(conn, elis["id"], "Élis")["nome"] == "Élis"
+    assert pessoas.renomear(conn, elis["id"], unicodedata.normalize("NFD", "ÉLIS"))["nome"] == "ÉLIS"
+    assert [p["nome"] for p in pessoas.listar(conn)] == ["ÉLIS"]
 
 
 @pytest.mark.parametrize("nome", ["", "   ", "a" * 51, "ana\tclara", "ana\nclara"])

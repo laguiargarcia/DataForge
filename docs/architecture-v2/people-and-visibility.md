@@ -1,7 +1,7 @@
 ---
 topic: People-and-visibility contract (who uses ninho, how the server knows who it is, and what each person may open)
 read_when: Changing how a person says who they are (the session), adding a person, deciding which module or which data a person sees, marking data as someone's or shared, saying which bank account is whose or what the admin sees, or building anything that depends on who is using the app (the wishlist's three parts, the surprise gift)
-related_issues: [df-8x0m.23.6, df-8x0m.23.6.8, df-8x0m.23.31, df-8x0m.23.22, df-8x0m.23.23, df-8x0m.23]
+related_issues: [df-szrn9, df-8x0m.23.6, df-8x0m.23.6.8, df-8x0m.23.31, df-8x0m.23.22, df-8x0m.23.23, df-8x0m.23]
 code:
   - ninho/__main__.py
 status: pronto

@@ -333,6 +333,9 @@ def test_trocar_de_nome_recusa_o_de_outra_pessoa_e_o_invalido_e_pede_sessao(serv
     biscoito = {"Cookie": f"{sessoes.COOKIE}={token}"}
     repetido = servidor.put("/api/eu/nome", json={"nome": BETO.upper()}, headers=biscoito)
     assert (repetido.status_code, repetido.json()["detail"]) == (409, f"já existe alguém com o nome {BETO.upper()}")
+    # An accented name in another case: SQLite's NOCASE would let it through, the check in Python does not.
+    assert servidor.put("/api/eu/nome", json={"nome": "élis"}, headers={"Cookie": f"{sessoes.COOKIE}={_biscoito(_entrar(servidor, BETO))['valor']}"}).status_code == 200
+    assert servidor.put("/api/eu/nome", json={"nome": "ÉLIS"}, headers=biscoito).status_code == 409
     vazio = servidor.put("/api/eu/nome", json={"nome": "  "}, headers=biscoito)
     assert (vazio.status_code, vazio.json()["detail"]) == (422, "o nome não pode ser vazio")
     longo = servidor.put("/api/eu/nome", json={"nome": "a" * 51}, headers=biscoito)
