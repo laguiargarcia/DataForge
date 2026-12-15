@@ -1353,9 +1353,9 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   await expect(page.getByRole('heading', { name: 'Categorias', exact: true })).toBeVisible()
   const regras = page.getByRole('region', { name: 'Regras', exact: true })
   const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
-  const aba = (nome: string) => page.getByRole('tab', { name: new RegExp(`^${nome}`) })
+  const aba = (nome: string) => page.getByRole('group', { name: 'Listas das categorias' }).getByRole('button', { name: new RegExp(`^${nome}`) })
   // Uma lista por vez (df-hncv6): as categorias primeiro, e o Adicionar acima da lista.
-  await expect(aba('Categorias')).toHaveAttribute('aria-selected', 'true')
+  await expect(aba('Categorias')).toHaveAttribute('aria-pressed', 'true')
   await expect(regras).toHaveCount(0)
   const adicionar = (await dicionario.getByRole('button', { name: 'Adicionar categoria' }).boundingBox())!
   const primeira = (await dicionario.getByRole('listitem').first().boundingBox())!
@@ -1408,6 +1408,8 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   await regra('padraoe2eqq2').click()
   await regras.getByRole('button', { name: 'Apagar' }).click()
   await expect(regra('padraoe2eqq2')).toHaveCount(0)
+  // O número da aba é o das linhas à vista: a regra que espera o Desfazer não conta.
+  await expect(aba('Regras')).toHaveText(`Regras ${await regras.getByRole('listitem').count()}`)
   await page.getByRole('status').filter({ hasText: 'Regra apagada: padraoe2eqq2' }).getByRole('button', { name: 'Desfazer' }).click()
   await expect(regra('padraoe2eqq2')).toBeVisible()
   await regra('padraoe2eqq2').click()
@@ -1455,9 +1457,10 @@ test('nas Categorias, a recusa do servidor fica no formulário e a lista vazia d
   }))
   await page.route('**/api/financas/categorias', r => r.fulfill({ status: 409, json: { detail: 'já existe' } }))
   await page.goto('?parte=categorias')
-  await page.getByRole('tab', { name: /^Regras/ }).click()
+  const abas = page.getByRole('group', { name: 'Listas das categorias' })
+  await abas.getByRole('button', { name: 'Regras 0' }).click()
   await expect(page.getByText('Nenhuma regra ainda. Toque em Adicionar regra.')).toBeVisible()
-  await page.getByRole('tab', { name: /^Categorias/ }).click()
+  await abas.getByRole('button', { name: 'Categorias 0' }).click()
   await expect(page.getByText('Nenhuma categoria ainda. Toque em Adicionar categoria.')).toBeVisible()
   const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
   await dicionario.getByRole('button', { name: 'Adicionar categoria' }).click()

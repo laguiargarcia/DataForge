@@ -602,7 +602,7 @@ model {
       codigo ['ninho/telas/src/admin/api.ts', 'ninho/telas/src/pedido.ts']
     }
   }
-  casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.financasTelasAlvo 'Monta a tela de finanças' {
+  casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.financasTelasAlvo 'Monta a tela de finanças e guarda de quem são os dados que o admin escolheu nos Ajustes' {
     metadata {
       codigo ['ninho/telas/src/App.tsx']
     }

@@ -10,7 +10,8 @@ import { useDesfazer } from '../desfazer'
 
 // A parte Categorias do módulo finanças (df-8x0m.23.19.5): o dicionário (subcategoria → categoria → tipo)
 // e as regras (padrão na descrição → subcategoria) da pessoa, uma lista por vez, atrás de duas abas no alto
-// (df-hncv6: as categorias primeiro, sem descer pelas regras), cada uma com o seu Adicionar acima da lista,
+// (df-hncv6: as categorias primeiro, sem descer pelas regras; trocar de aba fecha o formulário aberto na outra),
+// cada uma com o seu Adicionar acima da lista,
 // para criar, mudar e apagar (apagar não pergunta: a linha some e o aviso oferece Desfazer; o pedido
 // só vai ao servidor quando o aviso termina, df-d0b9v). Cada gravação vale na hora no servidor; os
 // números só mudam no próximo aplicar, e o aviso "Há edições não aplicadas" (em Transações.tsx)
@@ -206,17 +207,22 @@ function DaPessoa({ pessoa, aplicados, aoGravar }: Props) {
   }
 
   const { categorias, regras, tipos } = carga.valor
+  // O número de cada aba é o das linhas à vista: a que espera o fim do aviso de Desfazer não conta.
+  const aVista: Record<Aba, number> = {
+    categorias: categorias.filter(c => !categoriasApagando.escondidas.has(c.subcategoria)).length,
+    regras: regras.filter(r => !regrasApagando.escondidas.has(r.padrao)).length,
+  }
 
   return (
     <div className="flex flex-col gap-3">
-      <div role="tablist" aria-label="Listas das categorias" className="flex gap-1">
+      <fieldset aria-label="Listas das categorias" className="m-0 p-0 border-0 min-w-0 flex gap-1">
         {ABAS.map(({ id, rotulo }) => (
-          <button key={id} type="button" role="tab" aria-selected={id === aba} onClick={() => setAba(id)}
+          <button key={id} type="button" aria-pressed={id === aba} onClick={() => setAba(id)}
             className={`h-11 px-4 rounded-[999px] font-semibold ${id === aba ? 'bg-marca text-texto' : 'text-secundario'}`}>
-            {rotulo} <span className="font-medium">{(id === 'categorias' ? categorias : regras).length}</span>
+            {rotulo} <span className="font-medium">{aVista[id]}</span>
           </button>
         ))}
-      </div>
+      </fieldset>
       {!soLeitura && <p className="m-0 px-1 text-[14px] text-secundario">Cada gravação vale na hora; os números mudam depois do Aplicar.</p>}
       {aba === 'regras' && <Secao<Regra>
         titulo="Regras" adicionar="Adicionar regra" vazio="Nenhuma regra ainda."

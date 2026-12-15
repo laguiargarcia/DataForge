@@ -31,7 +31,7 @@ test.beforeEach(() => { problemas = [] })
 test.afterEach(() => { expect(problemas).toEqual([]) })
 
 const MES = '2026-06'
-const deQuem = (page: Page) => page.getByRole('combobox', { name: 'De quem' })
+const deQuem = (page: Page) => page.getByRole('combobox', { name: /^Ver as finanças de/ })
 const linhas = (page: Page) => page.getByRole('region', { name: 'Transações do mês' }).getByRole('listitem')
 const parte = (page: Page, nome: string) => page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: nome })
 const abrirAjustes = (page: Page) => page.getByRole('button', { name: 'Ajustes', exact: true }).first().click()
@@ -108,6 +108,31 @@ test('o admin troca a pessoa: as Transações e o Resumo passam a ser os dela, a
   await expect(page.getByRole('region', { name: 'Para onde foi' }).getByRole('button').first()).toBeVisible()
   await parte(page, 'Transações').click()
   await expect(linhas(page).first()).toBeVisible()
+})
+
+test('sair leva a escolha embora: quem entra depois no mesmo aparelho vê os próprios dados', async ({ page }) => {
+  await entrar(page.context(), login)
+  // O 401 de depois do Sair é como a tela sabe que ninguém entrou, e o Chromium o escreve no console.
+  page.on('console', m => { if (m.type() === 'error' && !m.text().includes('401')) problemas.push(`console: ${m.text()}`) })
+  page.on('pageerror', e => problemas.push(`pageerror: ${e.message}`))
+  await page.goto(`?mes=${MES}`)
+  await expect(linhas(page).first()).toBeVisible()
+  await escolher(page, soLista.nome)
+  await expect(page.getByText(SO_LEITURA)).toBeVisible()
+  await abrirAjustes(page)
+  const conta = page.getByRole('region', { name: 'Conta' })
+  await conta.getByRole('button', { name: 'Sair', exact: true }).click()
+  await conta.getByRole('button', { name: 'Sair?', exact: true }).click()
+  // Sem recarregar a página: a escolha que a casca guardava não pode valer para a sessão seguinte.
+  await page.getByLabel('Nome').fill(login.nome)
+  await page.getByLabel('Senha').fill(login.senha)
+  await page.getByRole('button', { name: 'Entrar' }).click()
+  // O Sair limpa o endereço todo: a tela abre no mês de hoje, e o teste volta ao mês do dado de demonstração.
+  await page.getByRole('combobox', { name: 'Mês' }).selectOption(MES)
+  await expect(linhas(page).first()).toBeVisible()
+  await expect(page.getByText(SO_LEITURA)).toHaveCount(0)
+  await expect(page).not.toHaveURL(/[?&]pessoa=/)
+  await escolhido(page, '')
 })
 
 test('as contas sem dono: o admin as escolhe, a tela diz que só lê e não pede o que elas não têm', async ({ page }) => {
@@ -198,7 +223,7 @@ test('com outra pessoa escolhida nenhum controle de escrita é oferecido, e a te
   const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
   await expect(dicionario.getByRole('listitem').first()).toBeVisible()
   await expect(dicionario.getByRole('button')).toHaveCount(0)
-  await page.getByRole('tab', { name: /^Regras/ }).click()
+  await page.getByRole('group', { name: 'Listas das categorias' }).getByRole('button', { name: /^Regras/ }).click()
   await expect(page.getByText('PADRAO FALSO')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Regras' }).getByRole('button')).toHaveCount(0)
 

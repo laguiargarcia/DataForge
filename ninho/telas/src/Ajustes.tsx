@@ -13,7 +13,7 @@ export const PRAZO_SAIR = 4000
 
 /** As partes de Finanças que ficam nos Ajustes, na ordem em que aparecem. */
 export const PARTES_DOS_AJUSTES = [
-  { id: 'categorias', rotulo: 'Categorias', sub: 'As regras e o dicionário' },
+  { id: 'categorias', rotulo: 'Categorias', sub: 'O dicionário e as regras' },
   { id: 'conferencia', rotulo: 'Conferência', sub: 'Os saldos entre coletas' },
   { id: 'extratos', rotulo: 'Extratos', sub: 'Os PDFs dos bancos' },
   { id: 'historico', rotulo: 'O que mudou', sub: 'As mudanças de categorias e correções' },
@@ -99,7 +99,7 @@ export function Ajustes({ nome, financas, painel, verComo, fechar, abrirParte, a
                     <span className="font-semibold">Ver as finanças de</span>
                     <span className="text-[14px] text-secundario">As de outra pessoa, só para ler</span>
                   </span>
-                  <select aria-label="De quem" value={verComo.valor} onChange={e => verComo.escolher(e.target.value)}
+                  <select value={verComo.valor} onChange={e => verComo.escolher(e.target.value)}
                     className="h-11 min-w-0 rounded-[10px] bg-faixa px-3 font-medium text-texto">
                     {verComo.opcoes.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
                   </select>
