@@ -2,6 +2,7 @@
 de extratos. A caixa é de mentira (nenhum teste abre uma conexão), e todo valor é fictício."""
 import imaplib
 import json
+import ssl
 from email.message import EmailMessage
 
 import pytest
@@ -13,8 +14,13 @@ BANCO = "Banco Ficticio <extrato@nubank.com.br>"
 TODAS = b'(\\HasNoChildren \\All) "/" "[Gmail]/Todos os e-mails"'
 
 
-def _mensagem(*anexos, de=BANCO, nome="NU_0000000_01JUN2026_30JUN2026.ofx"):
+GMAIL = "mx.google.com; dkim=pass header.i=@nubank.com.br; spf=pass; dmarc=pass (p=REJECT) header.from=nubank.com.br"
+
+
+def _mensagem(*anexos, de=BANCO, nome="NU_0000000_01JUN2026_30JUN2026.ofx", conferida=GMAIL):
     mensagem = EmailMessage()
+    mensagem["Authentication-Results"] = conferida
+    mensagem["Authentication-Results"] = "mx.google.com; dmarc=pass (o que o remetente pôs, abaixo do do Gmail)"
     mensagem["From"], mensagem["Subject"] = de, "Seu extrato"
     mensagem.set_content("Segue o extrato pedido.")
     for anexo in anexos:
@@ -44,7 +50,9 @@ class _Caixa:
 
     def fetch(self, numero, partes):
         self.pedidos.append(("fetch", partes))
-        return "OK", [(b"cabecalho", self.mensagens[int(numero) - 1]), b")"]
+        mensagem = self.mensagens[int(numero) - 1]
+        # None: a mensagem foi apagada depois da busca. Antes da mensagem, o aviso de outra que mudou.
+        return "OK", [None] if mensagem is None else [b"7 (FLAGS (\\Seen))", (b"cabecalho", mensagem), b")"]
 
     def logout(self):
         self.pedidos.append(("logout",))
@@ -62,7 +70,7 @@ def buscar(capsys, monkeypatch):
             else:
                 monkeypatch.delenv(variavel, raising=False)
         monkeypatch.setattr(imaplib, "IMAP4_SSL",  # noqa: DF007 -- troca o servidor de e-mail da biblioteca padrão e não código do produto
-                            abrir or (lambda servidor, timeout: _Caixa(list(mensagens), list(pastas), pedidos)))
+                            abrir or (lambda servidor, ssl_context, timeout: _Caixa(list(mensagens), list(pastas), pedidos)))
         saida = _saida(_delta_util.run_script("landing", "email2extratos",
                                               ["--source", "cleansed", "--target", "extratos"], ws / "data"), capsys)
         return saida, pedidos
@@ -118,7 +126,51 @@ def test_a_mensagem_de_outro_remetente_e_ignorada(tmp_path, buscar, de):
     saida, _ = buscar(ws, [_mensagem(_ofx(JUNHO).encode(), de=de)])
     assert saida.returncode == 0, saida.stderr
     assert _guardados(ws) == []
-    assert "0 anexo(s) OFX do remetente" in saida.stdout
+    assert "1 mensagem(ns) na busca, 1 ignorada(s)" in saida.stdout
+
+
+@pytest.mark.parametrize("conferida", [
+    "mx.google.com; dkim=pass; spf=pass; dmarc=fail (p=REJECT) header.from=nubank.com.br",
+    "mx.google.com; dkim=pass; spf=pass",
+    "exemplo.org; dmarc=pass header.from=nubank.com.br",
+], ids=["dmarc-falhou", "sem-dmarc", "nao-e-do-gmail"])
+def test_o_from_do_banco_sem_o_dmarc_que_o_gmail_conferiu_e_ignorado(tmp_path, buscar, conferida):
+    ws = _workspace(tmp_path)
+    saida, _ = buscar(ws, [_mensagem(_ofx(JUNHO).encode(), conferida=conferida)])
+    assert _guardados(ws) == []
+    assert "1 ignorada(s)" in saida.stdout
+
+
+def test_a_conexao_confere_o_certificado_do_servidor(tmp_path, buscar):
+    contextos = []
+
+    def abrir(servidor, ssl_context, timeout):
+        contextos.append((servidor, ssl_context.verify_mode, ssl_context.check_hostname))
+        raise OSError("basta ver o contexto")
+    buscar(_workspace(tmp_path), abrir=abrir)
+    assert contextos == [("imap.gmail.com", ssl.CERT_REQUIRED, True)]
+
+
+def test_a_mensagem_apagada_depois_da_busca_e_a_pasta_de_nome_literal_nao_derrubam_a_task(tmp_path, buscar):
+    ws = _workspace(tmp_path)
+    literal = (b'(\\HasNoChildren) "/" {9}', b'com "aspas"')
+    saida, pedidos = buscar(ws, [None, _mensagem(_ofx(JUNHO).encode())], pastas=[literal, TODAS])
+    assert saida.returncode == 0, saida.stderr
+    assert ("select", '"[Gmail]/Todos os e-mails"', True) in pedidos
+    assert "1 mensagem(ns) na busca, 0 ignorada(s)" in saida.stdout
+    assert "1 anexo(s) OFX do remetente, 1 guardado(s)" in saida.stdout
+
+
+def test_um_nome_que_ja_existe_na_pasta_nunca_e_sobrescrito(tmp_path, buscar):
+    ws = _workspace(tmp_path)
+    buscar(ws, [_mensagem(_ofx(JUNHO).encode())])
+    guardado = ws / "data" / "extratos" / _guardados(ws)[0]
+    guardado.write_text("outro conteúdo sob o mesmo nome", encoding="utf-8")
+    saida, _ = buscar(ws, [_mensagem(_ofx(JUNHO).encode())])
+    assert saida.returncode == 0, saida.stderr
+    assert "0 guardado(s), 1 já guardado(s)" in saida.stdout
+    assert guardado.read_text(encoding="utf-8") == "outro conteúdo sob o mesmo nome"
+    assert _guardados(ws) == [guardado.name]
 
 
 def test_a_mensagem_de_um_subdominio_do_banco_vale(tmp_path, buscar):
@@ -128,7 +180,7 @@ def test_a_mensagem_de_um_subdominio_do_banco_vale(tmp_path, buscar):
 
 
 def _falha_ao_abrir(erro):
-    def abrir(servidor, timeout):
+    def abrir(servidor, ssl_context, timeout):
         raise erro
     return abrir
 
@@ -141,7 +193,7 @@ class _LoginRecusado(_Caixa):
 @pytest.mark.parametrize("abrir,tipo", [
     (_falha_ao_abrir(OSError("rede fora do ar")), "OSError"),
     (_falha_ao_abrir(TimeoutError("sem resposta")), "TimeoutError"),
-    (lambda servidor, timeout: _LoginRecusado([], [], []), "error"),
+    (lambda servidor, ssl_context, timeout: _LoginRecusado([], [], []), "error"),
 ], ids=["sem-rede", "sem-resposta", "login-recusado"])
 def test_a_caixa_fora_do_ar_avisa_e_nao_derruba_a_rodada(tmp_path, buscar, abrir, tipo):
     ws = _workspace(tmp_path)
@@ -179,7 +231,7 @@ def test_um_anexo_que_nao_e_ofx_e_um_anexo_grande_demais_nao_entram(tmp_path, bu
     ws = _workspace(tmp_path)
     pdf = _mensagem(_ofx(JUNHO).encode(), nome="NU_0000000_01JUN2026_30JUN2026.pdf")
     saida, _ = buscar(ws, [pdf])
-    assert "0 anexo(s) OFX do remetente" in saida.stdout
+    assert "0 ignorada(s), 0 anexo(s) OFX do remetente" in saida.stdout
     grande = _ofx(JUNHO).encode() + b" " * (20 * 1024 * 1024)
     saida, _ = buscar(ws, [_mensagem(grande)])
     assert "1 recusado(s)" in saida.stdout

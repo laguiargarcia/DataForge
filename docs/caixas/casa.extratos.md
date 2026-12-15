@@ -60,8 +60,8 @@ before and turned bad keeps the days it had proved (df-5exw.8.1).
   account number. It has no row in `financas_extratos_enviados`: nobody lists it on the Extratos screen, and
   an upload of the same period is refused only when its bytes are the same (the header comment of
   `ninho/financas/pipeline/scripts/landing/email2extratos.py`).
-- Writes of the server are serialised by one lock (`extratos.py::_TRAVA`); the task takes no lock and
-  links a name that cannot collide with an upload's.
+- Writes of the server are serialised by one lock (`extratos.py::_TRAVA`); the task takes no lock: it
+  links its own name and, like an upload, never over a name that exists (that attachment counts as already kept).
 - Partial uploads older than an hour are deleted at the next upload (`extratos.py::VIDA_PARCIAL`,
   `::_limpar_parciais`); until then the backup zips them, since it zips the
   whole folder. Only a killed process leaves one: `_gravar` removes its temp in `finally`.

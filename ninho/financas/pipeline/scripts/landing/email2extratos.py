@@ -6,6 +6,10 @@
 # - Sem EXTRATO_IMAP_USUARIO e EXTRATO_IMAP_SENHA no ambiente (dev, CI, a demo) não abre conexão nenhuma.
 # - Caixa fora do ar ou login recusado: deixa um achado suspicious (o aviso da tela) e termina bem; a rodada segue
 #   com os extratos que já estão na pasta.
+# - A conexão confere o certificado do servidor (o imaplib, sozinho, não confere): a senha de app abre a caixa
+#   inteira e não vai para quem só diz ser o Gmail.
+# - Uma mensagem só conta se o From é do domínio do banco e o Gmail gravou nela que o DMARC desse domínio
+#   passou (o primeiro Authentication-Results, o que o próprio Gmail põe): um From forjado não basta.
 # - Um anexo só entra se é de uma mensagem do remetente do banco, lê como extrato no layout conhecido e a agência
 #   e a conta dele casam com exatamente uma conta BANK de cleansed.accounts: o que a transform_extrato deixaria de
 #   fora com um aviso a cada rodada nem chega à pasta. Os mesmos bytes já guardados, sob qualquer nome, não entram
@@ -19,6 +23,7 @@ import hashlib
 import imaplib
 import os
 import re
+import ssl
 import sys
 import tempfile
 from email.utils import parseaddr
@@ -32,6 +37,7 @@ from ninho.financas.conferencias.extrato import contas_do_extrato, ler_ofx, peri
 SERVIDOR = "imap.gmail.com"
 REMETENTE = "nubank.com.br"   # o domínio de quem manda o extrato; um subdomínio dele também vale
 BUSCA = f"from:{REMETENTE} filename:ofx newer_than:60d"   # a sintaxe da busca do Gmail
+CONFERE = "mx.google.com;"    # como começa o Authentication-Results que o Gmail grava ao receber
 LIMITE = 20 * 1024 * 1024     # bytes: o maior anexo que entra, o mesmo teto do envio pela tela
 
 parser = argparse.ArgumentParser()
@@ -46,18 +52,29 @@ if not (usuario and senha):
 
 anexos = []   # os bytes de cada anexo .ofx das mensagens do remetente
 falhas = []   # o tipo do erro que impediu a leitura da caixa (nunca o texto dele: pode trazer o endereço)
+achadas = de_outro = 0   # mensagens que a busca devolveu, e as que não são do banco com o DMARC conferido
 try:
-    caixa = imaplib.IMAP4_SSL(SERVIDOR, timeout=60)
+    caixa = imaplib.IMAP4_SSL(SERVIDOR, ssl_context=ssl.create_default_context(), timeout=60)
     try:
         caixa.login(usuario, senha)
         # "Todos os e-mails" (a pasta com a marca \All, de nome traduzido) alcança o que saiu da entrada.
+        # Um nome de pasta que o servidor manda como literal chega como tupla, e não é a pasta procurada.
         todas = [re.search(rb'"[^"]*"$|\S+$', linha).group().decode() for linha in caixa.list()[1]
-                 if rb"\All" in linha.split(b")")[0]]
+                 if isinstance(linha, bytes) and rb"\All" in linha.split(b")")[0]]
         caixa.select(todas[0] if todas else "INBOX", readonly=True)
         for numero in caixa.search(None, "X-GM-RAW", f'"{BUSCA}"')[1][0].split():
-            mensagem = email.message_from_bytes(caixa.fetch(numero, "(BODY.PEEK[])")[1][0][1])
+            # A resposta traz a mensagem numa tupla; uma mensagem apagada nesse meio tempo não traz nenhuma, e
+            # um aviso de outra mensagem pode vir antes dela.
+            partes = [parte for parte in caixa.fetch(numero, "(BODY.PEEK[])")[1] if isinstance(parte, tuple)]
+            if not partes:
+                continue
+            achadas += 1
+            mensagem = email.message_from_bytes(partes[0][1])
             dominio = parseaddr(mensagem.get("From", ""))[1].rpartition("@")[2].lower()
-            if dominio != REMETENTE and not dominio.endswith("." + REMETENTE):
+            conferida = mensagem.get("Authentication-Results", "").lower()
+            if (dominio != REMETENTE and not dominio.endswith("." + REMETENTE)) or not (
+                    conferida.startswith(CONFERE) and "dmarc=pass" in conferida):
+                de_outro += 1
                 continue
             anexos.extend(parte.get_payload(decode=True) or b"" for parte in mensagem.walk()
                           if (parte.get_filename() or "").lower().endswith(".ofx"))
@@ -94,6 +111,9 @@ for dados in anexos:
         with os.fdopen(descritor, "wb") as saida:
             saida.write(dados)
         os.link(caminho, pasta / f"email-{de}-{ate}-{resumo[:8]}.ofx")
+    except FileExistsError:   # o nome é de um arquivo que já está lá: nunca por cima dele
+        repetidos += 1
+        continue
     finally:
         Path(caminho).unlink(missing_ok=True)
     guardados.add(resumo)
@@ -101,6 +121,7 @@ for dados in anexos:
 
 validate(pl.DataFrame({"motivo": falhas}, schema={"motivo": pl.String}), "raw.extratos_email",
          EXTRATOS_EMAIL_RULES, "motivo")
-print(f"extrato do e-mail: {len(anexos)} anexo(s) OFX do remetente, {novos} guardado(s), {repetidos} já "
+print(f"extrato do e-mail: {achadas} mensagem(ns) na busca, {de_outro} ignorada(s) (não é do banco, ou o DMARC "
+      f"não passou), {len(anexos)} anexo(s) OFX do remetente, {novos} guardado(s), {repetidos} já "
       f"guardado(s), {recusados} recusado(s) (não é um extrato no layout conhecido, ou a conta não casa com "
       "exatamente uma conta BANK)")
