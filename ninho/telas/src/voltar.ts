@@ -80,6 +80,9 @@ export function mudarEndereco(mudar: (parametros: URLSearchParams) => void) {
   history.replaceState(history.state, '', endereco())
 }
 
+/** Se o módulo tem uma camada aberta (src/partes.tsx: com ela, deslizar não troca de parte). */
+export const temCamada = (modulo: string) => camadas.some(c => c.modulo === modulo)
+
 /** O módulo de cada tela: a casca o dá a cada uma, e as camadas dela são dele. */
 export const ModuloDaTela = createContext('')
 
