@@ -10,7 +10,7 @@ import { Extratos } from './Extratos'
 import { Historico } from './Historico'
 import { Investimentos } from './Investimentos'
 import { opcoesDeMes, vizinho } from './filtro'
-import { deslocar, mesDe, mesValido, rotuloMes } from './formato'
+import { deslocar, mesDe, rotuloMes } from './formato'
 import { Resumo } from './Resumo'
 import { Transacoes } from './Transacoes'
 import { Esqueleto } from '../Esqueleto'
@@ -19,8 +19,8 @@ import { mudarEndereco, useVoltar } from '../voltar'
 
 // A casca do módulo finanças (df-8x0m.23.19.3): o título, a troca entre as partes (na linha, Transações,
 // Resumo e Investimentos; pelos Ajustes, Categorias, Conferência, Extratos e O que mudou) e a troca
-// de mês, só nas partes que leem um mês (Transações e Resumo; df-j54dc). O mês e a parte ficam no endereço (?mes= e ?parte=) para
-// recarregar a página no mesmo lugar. As Transações ficam montadas o tempo todo: um aplicar em curso
+// de mês, só nas partes que leem um mês (Transações e Resumo; df-j54dc). Finanças abre sempre no Resumo do mês de hoje
+// (df-ys7ut): nem o mês nem a parte ficam no endereço, que o celular guarda ao reabrir o app. As Transações ficam montadas o tempo todo: um aplicar em curso
 // e as edições não somem ao olhar o Resumo, e os avisos do aplicar aparecem em qualquer parte. Quando
 // um aplicar termina, o Resumo aberto relê. O aviso do pipeline (Avisos) fica acima de tudo, em qualquer parte.
 // Só o admin vê "De quem" (df-8x0m.23.6.8.10): de quem são os dados de todas as partes, no endereço (?pessoa=).
@@ -28,8 +28,8 @@ import { mudarEndereco, useVoltar } from '../voltar'
 // para nada de uma pessoa ficar na tela da outra.
 
 const PARTES = [
-  { id: 'transacoes', rotulo: 'Transações' },
   { id: 'resumo', rotulo: 'Resumo' },
+  { id: 'transacoes', rotulo: 'Transações' },
   { id: 'investimentos', rotulo: 'Investimentos' },
   { id: 'categorias', rotulo: 'Categorias' },
   { id: 'conferencia', rotulo: 'Conferência' },
@@ -37,9 +37,9 @@ const PARTES = [
   { id: 'historico', rotulo: 'O que mudou' },
 ] as const
 type Parte = (typeof PARTES)[number]['id']
-const PARTE_INICIAL: Parte = 'transacoes'
-// As de pouco uso não estão na linha das partes: abrem pelos Ajustes (src/Ajustes.tsx, df-kzeez), ou pelo
-// ?parte= do endereço, com o voltar para os Ajustes no lugar da linha.
+const PARTE_INICIAL: Parte = 'resumo'
+// As de pouco uso não estão na linha das partes: abrem pelos Ajustes (src/Ajustes.tsx, df-kzeez), com o voltar
+// para os Ajustes no lugar da linha.
 const DOS_AJUSTES: ReadonlySet<Parte> = new Set(['categorias', 'conferencia', 'extratos', 'historico'])
 const NA_LINHA = PARTES.filter(p => !DOS_AJUSTES.has(p.id))
 const parteValida = (id: string | null | undefined) => PARTES.find(p => p.id === id)?.id
@@ -50,18 +50,8 @@ const DO_MES: ReadonlySet<Parte> = new Set(['transacoes', 'resumo'])
 const LARGURA: Partial<Record<Parte, string>> = { conferencia: 'max-w-[1100px]' }
 const LARGURA_PADRAO = 'max-w-[480px]'
 
-/** O mês do endereço (?mes=AAAA-MM), para recarregar a página no mesmo mês; senão, o mês de hoje. */
-function mesInicial(): string {
-  const pedido = new URLSearchParams(location.search).get('mes')
-  return mesValido(pedido) ? pedido : mesDe(new Date())
-}
-
 /** O ?pessoa= do endereço, que só o admin usa (src/financas/deQuem.ts). */
 const pessoaPedida = () => new URLSearchParams(location.search).get('pessoa')
-
-function parteInicial(): Parte {
-  return parteValida(new URLSearchParams(location.search).get('parte')) ?? PARTE_INICIAL
-}
 
 const Seta = ({ d }: { d: string }) => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
@@ -69,8 +59,8 @@ const Seta = ({ d }: { d: string }) => (
 const classeSeta = 'w-11 h-11 rounded-[999px] flex items-center justify-center text-secundario disabled:opacity-40'
 
 export function Financas({ eu }: Readonly<{ eu: Eu }>) {
-  const [mes, setMes] = useState(mesInicial)
-  const [parte, setParte] = useState(parteInicial)
+  const [mes, setMes] = useState(() => mesDe(new Date()))
+  const [parte, setParte] = useState<Parte>(PARTE_INICIAL)
   const [deQuem, setDeQuem] = useState(() => deQuemInicial(eu, pessoaPedida()))
   // As pessoas da casa, só para o admin: undefined enquanto não veio, null quando não veio.
   const [pessoas, setPessoas] = useState<Pessoa[] | null | undefined>(undefined)
@@ -95,17 +85,16 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
   const titulo = PARTES.find(p => p.id === parte)?.rotulo ?? ''
 
   useEffect(() => {
-    // Só o ?mes=, o ?parte= e o ?pessoa= são desta tela: o resto do endereço (o ?tela= da casca) fica como está.
-    // Um ?pessoa= que não vale (de quem não é admin, ou de quem a casa não tem) sai do endereço. Nenhum
-    // deles entra no histórico: o voltar do celular não anda por meses nem por partes (src/voltar.ts).
+    // Só o ?pessoa= é desta tela: o resto do endereço (o ?tela= da casca) fica como está. Um ?pessoa= que não
+    // vale (de quem não é admin, ou de quem a casa não tem) sai do endereço, e o ?mes= e o ?parte= que versões
+    // antigas guardavam também (df-ys7ut). Nada disso entra no histórico (src/voltar.ts).
     mudarEndereco(endereco => {
-      endereco.set('mes', mes)
-      if (parte === PARTE_INICIAL) endereco.delete('parte')
-      else endereco.set('parte', parte)
+      endereco.delete('mes')
+      endereco.delete('parte')
       if (deQuem === null) endereco.delete('pessoa')
       else endereco.set('pessoa', deQuem)
     })
-  }, [mes, parte, deQuem])
+  }, [deQuem])
   useEffect(() => {
     if (!eu.admin) return
     lerPessoas().then(lidas => { setPessoas(lidas); setDeQuem(d => deQuemValido(d, lidas)) }, () => setPessoas(null))

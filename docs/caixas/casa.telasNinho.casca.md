@@ -111,8 +111,8 @@ the app (built in df-ezrzv, `src/voltar.ts`).
   layer of the module they opened over (`src/voltar.ts::useVoltar` with its third argument); what opens
   from them (a part of Finanças, the Painel) is a layer that goes back to them, even when the address
   opened it directly.
-- **What does not enter the history:** the parts of Finanças (`?parte=`) and the month (`?mes=`).
-  Changing them keeps `replaceState`, so back never steps through months or tabs.
+- **What does not enter the history:** the parts of Finanças and the month. They are not in the address
+  either (df-ys7ut: Finanças always opens on the Resumo of today's month), so back never steps through months or tabs.
 - **How.** The history holds at most one entry above the page's own, a guard, while there is something
   to undo (a module other than the start one, or a layer open in the module on screen). Back takes the
   guard away; `popstate` undoes one step (the last layer of the module on screen, else the start
@@ -120,8 +120,8 @@ the app (built in df-ezrzv, `src/voltar.ts`).
   itself, so the next back leaves (`src/voltar.ts::sincronizar`, `::aoVoltar`). Each screen marks
   its layers with `useVoltar`, under the module the shell gives it (`::ModuloDaTela`, `src/App.tsx::App`);
   every address change goes through `src/voltar.ts::mudarEndereco`, which keeps the guard where it is.
-- **The address still opens straight to the place.** `?tela=`, `?parte=` and `?mes=` opened
-  directly open the right screen, as today; one press of back from there goes to the start screen
+- **The address still opens straight to the place.** `?tela=` opened
+  directly opens the right screen; one press of back from there goes to the start screen
   (or leaves it, when it is the start screen) once the person has touched the page. Before the first
   touch back leaves: Chrome skips history entries a page adds before any touch, so the guard waits
   for it (`src/voltar.ts::tocou`).
