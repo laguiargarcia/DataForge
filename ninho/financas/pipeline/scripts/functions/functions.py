@@ -1319,6 +1319,12 @@ EXTRATOS_RUINS_RULES = [
     ("a statement file was left out (unreadable, or its account is not exactly one BANK account)", SUSPICIOUS,
      pl.col("arquivo").is_not_null()),
 ]
+# The mailbox the statements arrive in could not be read (task fetch_extratos, df-maqba.4): the run goes on
+# with the statements already in the folder. The key is the kind of error, never its text.
+EXTRATOS_EMAIL_RULES = [
+    ("the statement mailbox could not be read (login refused, or the mail server out of reach)", SUSPICIOUS,
+     pl.col("motivo").is_not_null()),
+]
 EXTRATO_DUPLICATED_POSITION = "more than one row per account, day and position"
 CLEANSED_EXTRATO_COLUMNS = ["arquivo", "account_id", "dia", "ordem", "descricao", "valor", "saldo_do_dia"]
 CLEANSED_EXTRATO_RULES = [
