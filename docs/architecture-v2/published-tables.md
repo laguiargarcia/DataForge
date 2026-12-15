@@ -110,7 +110,7 @@ the lists are of each person's own last card month. With one owner every table i
   own rows only. The writes are always of the person logged in and only on her rows: correcting
   another person's transaction is 404 (`leitura.py::existe`), explaining an interval of another
   person's account 422 "intervalo não encontrado" (`::intervalo`), naming another person's holding
-  404 (`::holdings_publicados`), splitting another person's expense 404 (`::valor`), and a rule's effect counts only her `fact_transaction` (`::fatos`).
+  404 (`::holdings_ativos`), splitting another person's expense 404 (`::valor`), and a rule's effect counts only her `fact_transaction` (`::fatos`).
   A write (and `GET /api/financas/extratos`, her list of uploads) carrying `?pessoa=` of anyone else is 403,
   the admin's too (`rotas.py::_propria`): it never lands on the person logged in in silence.
   The statement upload (`POST /api/financas/extratos`) is per person too: the PDF's account must be one of hers

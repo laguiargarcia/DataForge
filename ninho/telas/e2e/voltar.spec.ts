@@ -112,9 +112,12 @@ test('trocar de módulo não empilha, a edição de uma lista fecha com o voltar
   await expect(titulo(page, 'Desejos')).toBeVisible()
   await page.getByRole('navigation', { name: 'Tipos de lista' }).getByRole('button', { name: 'Compras', exact: true }).click()
   await expect(titulo(page, 'Compras')).toBeVisible()
-  await page.getByRole('button', { name: 'Editar Mercado' }).click()
+  // Segurar a linha abre a edição (df-2cxyr).
+  await page.getByRole('button', { name: 'Mercado', exact: true }).hover()
+  await page.mouse.down()
   const edicao = page.getByRole('form', { name: 'Editar Mercado' })
   await expect(edicao).toBeVisible()
+  await page.mouse.up()
   await voltar(page)
   await expect(edicao).toBeHidden()
   await expect(titulo(page, 'Compras')).toBeVisible()
@@ -155,17 +158,25 @@ test('a linha aberta de Transações fecha com o voltar e, escondida por outra p
 })
 
 test('a lista nova e a edição de uma lista, escondidas pela outra parte das Listas, não são um passo', async ({ page }) => {
+  const paraDesejosEVoltar = async () => {
+    await page.getByRole('navigation', { name: 'Tipos de lista' }).getByRole('button', { name: 'Desejos', exact: true }).click()
+    await expect(titulo(page, 'Desejos')).toBeVisible()
+    // Nada aberto à vista: o voltar sai das Listas para o módulo inicial.
+    await voltar(page)
+    await expect(titulo(page, 'Transações')).toBeVisible()
+  }
   await page.goto('?tela=listas')
   await expect(titulo(page, 'Compras')).toBeVisible()
-  await page.getByRole('button', { name: 'Editar Mercado' }).click()
-  await expect(page.getByRole('form', { name: 'Editar Mercado' })).toBeVisible()
   await page.getByRole('button', { name: '+ Nova lista' }).click()
   await expect(page.getByRole('form', { name: 'Nova lista' })).toBeVisible()
-  await page.getByRole('navigation', { name: 'Tipos de lista' }).getByRole('button', { name: 'Desejos', exact: true }).click()
-  await expect(titulo(page, 'Desejos')).toBeVisible()
-  // Nada aberto à vista: o voltar sai das Listas para o módulo inicial.
-  await voltar(page)
-  await expect(titulo(page, 'Transações')).toBeVisible()
+  await paraDesejosEVoltar()
+
+  await page.goto('?tela=listas')
+  await page.getByRole('button', { name: 'Mercado', exact: true }).hover()   // segurar a linha abre a edição (df-2cxyr)
+  await page.mouse.down()
+  await expect(page.getByRole('form', { name: 'Editar Mercado' })).toBeVisible()
+  await page.mouse.up()
+  await paraDesejosEVoltar()
 })
 
 test('nas Categorias, o voltar fecha a linha aberta e o seguinte leva aos Ajustes', async ({ page }) => {

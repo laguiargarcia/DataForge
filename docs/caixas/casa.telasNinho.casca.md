@@ -38,7 +38,8 @@ status: pronto
   beside the logo, opens it (`src/Canto.tsx::Canto`, given `abrir` by the shell through
   `::AjustesDaCasca`). It covers the screen and the bar and has three sections
   (`src/Ajustes.tsx::Ajustes`): **Finanças** (Categorias, Conferência, Extratos, O que mudou, for whoever has the
-  module; `::PARTES_DOS_AJUSTES`), **Casa** (the Painel, admin only) and **Conta** (who is in and Sair).
+  module; `::PARTES_DOS_AJUSTES`; and, for the admin only, "Ver as finanças de", the selector of whose finances
+  the Finanças screen shows, df-hncv6: [Finanças](casa.telasNinho.financasTelas.md), "De quem"), **Casa** (the Painel, admin only) and **Conta** (who is in and Sair).
   An entry opens its page with "‹ Ajustes" above its title instead of the parts' row
   (`src/Canto.tsx::TituloDosAjustes`); that button and the phone's back take the person to the start
   screen with the Ajustes open over it (`src/App.tsx::App`, `voltarAosAjustes`). The Painel of an admin

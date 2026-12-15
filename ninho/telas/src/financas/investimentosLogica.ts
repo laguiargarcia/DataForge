@@ -11,12 +11,11 @@ export const titulo = (h: Holding) => h.apelido ?? h.nome ?? 'Sem nome'
 /** "2027-01-15" vira "15/01/2027". */
 export const dia = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}/${data.slice(0, 4)}`
 
-/** A linha de baixo: a instituição, o tipo e o vencimento que o holding tiver, e se ele fica fora do Investido. */
+/** A linha de baixo: a instituição, o tipo e o vencimento que o holding tiver. */
 export const detalhe = (h: Holding) => [
   h.instituicao,
   h.subtipo,
   h.vencimento && `vence ${dia(h.vencimento)}`,
-  !h.conta_no_investido && 'fora do Investido',
 ].filter(Boolean).join(' · ')
 
 /** O apelido gravado ainda não é o nome publicado: vale depois do Aplicar. */

@@ -4,7 +4,7 @@ import { APELIDO_MAXIMO, apelidoValido, detalhe, dia, esperaAplicar, titulo } fr
 
 const HOLDING: Holding = {
   holding_uuid: 'uuid-falso', nome: 'CDB FALSO 110% CDI', apelido: null, instituicao: 'Banco Falso', subtipo: 'CDB',
-  vencimento: '2027-01-15', valor: 1000, conta_no_investido: true,
+  vencimento: '2027-01-15', valor: 1000,
 }
 
 describe('titulo', () => {
@@ -20,9 +20,9 @@ describe('detalhe', () => {
     expect(dia('2027-01-15')).toBe('15/01/2027')
     expect(detalhe(HOLDING)).toBe('Banco Falso · CDB · vence 15/01/2027')
   })
-  it('pula o que o holding não tem e diz quando ele fica fora do Investido', () => {
+  it('pula o que o holding não tem', () => {
     expect(detalhe({ ...HOLDING, instituicao: null, vencimento: null })).toBe('CDB')
-    expect(detalhe({ ...HOLDING, subtipo: null, vencimento: null, conta_no_investido: false })).toBe('Banco Falso · fora do Investido')
+    expect(detalhe({ ...HOLDING, subtipo: null, vencimento: null })).toBe('Banco Falso')
     expect(detalhe({ ...HOLDING, instituicao: null, subtipo: null, vencimento: null })).toBe('')
   })
 })

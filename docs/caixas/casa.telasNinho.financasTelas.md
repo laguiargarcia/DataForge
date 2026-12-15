@@ -23,8 +23,13 @@ status: pronto
   Transações stay mounted while the Resumo shows, with only the list hidden: an apply in progress and the
   pending edits survive, and the apply notices (pending edits, progress, failure) show in every part
   (`src/financas/Transacoes.tsx::Transacoes`, `visivel`).
-- "De quem" (df-8x0m.23.6.8.10): only the admin (`admin` of `/api/eu`) sees it, at the top of the content of every part,
-  outside the sticky header: a thin row with his own data, a card with the read-only notice with someone else's (df-j54dc) (`Financas.tsx::Financas`; rules in `src/financas/deQuem.ts`). It offers himself
+- "De quem" (df-8x0m.23.6.8.10): only the admin (`admin` of `/api/eu`) chooses it, in the
+  [Ajustes](casa.telasNinho.casca.md) ("Ver as finanças de", the last row of their Finanças section; df-hncv6, asked by Lucas on
+  2026-12-14: the selector made no sense on the screen for anyone else). The choice belongs to the shell
+  (`src/financas/deQuem.ts::useDeQuem`, called by `src/App.tsx::App`) and reaches the screen through `src/financas/deQuem.ts::VistaDaCasca`. The Finanças
+  screen shows nothing with his own data and, with someone else's, a card at the top of the content of every part, outside
+  the sticky header, with the read-only notice (df-j54dc) and "Voltar para as suas", which goes back to his own
+  (`Financas.tsx::Financas`; rules in `src/financas/deQuem.ts`). The selector offers himself
   ("<name> (você)", the default), every person of `GET /api/pessoas` (`src/pessoas.ts::lerPessoas`) and "Sem dono"; the choice holds for every
   part and stays in the address as `?pessoa=<id>` or `?pessoa=sem-dono` (himself: no parameter). The list offers
   everyone of the house, not only who has the finance module: no route says who has it, and an account can be
@@ -40,7 +45,7 @@ status: pronto
   (her pending edits still say "Há edições não aplicadas"), the admin's own apply is neither followed nor shown (no
   "Aplicando…", no failure, no "Tentar de novo": it is his, and it is followed again when he goes back to his own
   data; `src/financas/Transacoes.tsx::Transacoes`), the holdings do not open,
-  the Categorias show the two lists without forms or "Adicionar", the Conferência shows an explanation but not
+  the Categorias show the two lists, each in its tab, without forms or "Adicionar", the Conferência shows an explanation but not
   "Marcar como explicado" or "Desfazer", and the Extratos part shows a sentence instead of the upload and the list
   (`GET /extratos` is only one's own; `src/financas/deQuem.ts::extratosSoLeitura`). "Sem dono" has no edits (`/edicoes` answers 422):
   the screen does not ask for them, and the Categorias say the unowned accounts have none.
@@ -68,7 +73,7 @@ status: pronto
   each day has a header with the weekday, the day and the sum of its rows that the filters show
   (`src/financas/lote.ts::porDia`, `src/financas/formato.ts::rotuloDia`), so a row no longer repeats the date. `Linha`
   opens one row to correct or undo its subcategory (`src/financas/Linha.tsx::Linha`).
-- Several at once (df-66255): holding the finger still on a row for half a second (`src/financas/segurar.ts::useSegurar`; a
+- Several at once (df-66255): holding the finger still on a row for half a second (`src/segurar.ts::useSegurar`; a
   finger that moves more than 10 px is scrolling and selects nothing; Android's long-press, which arrives as the
   context menu, counts as the hold and the menu does not open), or "Selecionar" beside the count, turns the selection on. Then a
   tap marks or unmarks a row instead of opening it, and a bar floats above the bar of modules: "N selecionadas",
@@ -93,10 +98,11 @@ status: pronto
   only formats. A figure that is null shows "—"; a month with no data shows "Nada saiu neste mês."; `parcela`
   null hides the share; the bar's `largura` (0 to 1, floor 0) gets a minimum visible width of 3 %
   (`src/financas/formato.ts::larguraDaBarra`, `::percentual`). Moving to another month reloads it and closes the detail, and so does the end of an apply (`aplicados`). The detail opens scrolled to the top with the focus on "Resumo do mês".
-- Investimentos (df-jppv.6): the Investido on top and every published holding below, the ones that count in
-  the Investido first (`src/financas/Investimentos.tsx::Investimentos`, `src/financas/api.ts::lerInvestimentos`).
+- Investimentos (df-jppv.6): the Investido on top and every active holding below (the server sends only the ones
+  that count in the Investido and are worth more than zero, df-5tb8h), larger value first
+  (`src/financas/Investimentos.tsx::Investimentos`, `src/financas/api.ts::lerInvestimentos`).
   A row shows the name (the person's alias, else the published name), the institution, the type and the
-  due date the holding has, "fora do Investido" for one that does not count, and its value
+  due date the holding has, and its value
   (`src/financas/investimentosLogica.ts::titulo`, `::detalhe`). Tapping a row opens the alias: "Salvar"
   (`src/financas/api.ts::apelidar`; disabled while the text is empty or over 80 characters, `src/financas/investimentosLogica.ts::apelidoValido`) and, for a holding
   that has one, "Tirar apelido" (`src/financas/api.ts::tirarApelido`). The holding goes in the body of the request, never in the
@@ -104,11 +110,13 @@ status: pronto
   (`src/financas/investimentosLogica.ts::esperaAplicar`), and the open form shows "Nome publicado: ..." meanwhile. A refusal of the server shows in
   the form with the text kept. A write calls `aoGravar` like the Categorias, so "Há edições não aplicadas"
   shows without reloading; the list re-reads after each write and when an apply ends, like the
-  Categorias (`src/financas/leitura.ts::useLeitura`). No holding shows
-  "Nenhum investimento ainda. Eles chegam com a rodada das finanças."; a failed read offers "Tentar de novo".
+  Categorias (`src/financas/leitura.ts::useLeitura`). No active holding shows
+  "Nenhum investimento ativo."; a failed read offers "Tentar de novo".
 - Categorias: the person's rules (pattern in the description to subcategory) and dictionary (subcategory,
-  category, type) as two lists; tapping a row opens its form, "Adicionar regra" / "Adicionar categoria"
-  opens an empty one. Create, change and delete (`src/financas/api.ts::salvarCategoria`, `::apagarCategoria`,
+  category, type), one list at a time behind two tabs at the top, each with its count (df-hncv6: "Categorias"
+  first and open by default, then "Regras", so nobody scrolls through the rules to reach the categories;
+  `src/financas/Categorias.tsx::DaPessoa`). Tapping a row opens its form; "Adicionar categoria" / "Adicionar regra", above
+  the list, opens an empty one right under it. Create, change and delete (`src/financas/api.ts::salvarCategoria`, `::apagarCategoria`,
   `::salvarRegra`, `::apagarRegra`); delete does not ask: the row hides and the
   [Desfazer](casa.telasNinho.comumTelas.md) notice ("Regra apagada: <padrão>") brings it back; the request goes when the notice
   ends (df-d0b9v; the hidden rows live above the sections, `src/financas/Categorias.tsx::useApagarDepois`, so a re-read after an
@@ -137,7 +145,7 @@ status: pronto
   `Financas.tsx::LARGURA`) and two columns from `lg` (1024 px), the open interval (sticky, under the header)
   beside the list; the header stays at 480 px in every part, so nothing in it moves when the part changes.
   The open interval stops just under the sticky header, whose height changes with the part (`--cabecalho`,
-  df-j54dc), and its height leaves out the admin's "De quem" card (`--de-quem`); both are measured heights set by
+  df-j54dc), and its height leaves out the card that says whose data it is, when there is one (`--de-quem`); both are measured heights set by
   `Financas.tsx::Financas`, so with the page at the top it still ends above the bar of modules.
   On a phone it is one column: the open interval takes the list's place (page back to the top, focus on
   "Conferência"), and going back puts the focus on that interval in the list. On the wide layout opening an

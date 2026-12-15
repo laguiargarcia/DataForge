@@ -377,7 +377,8 @@
           "ninho/telas/src/partes.tsx",
           "ninho/telas/src/quando.ts",
           "ninho/telas/src/voltar.ts",
-          "ninho/telas/src/Canto.tsx"
+          "ninho/telas/src/Canto.tsx",
+          "ninho/telas/src/segurar.ts"
         ]
       },
       "tags": [
@@ -2015,7 +2016,7 @@
       "title": "Casca Android"
     },
     {
-      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, mostra o formulário de entrar sem sessão, monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Sair e, para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma",
+      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, mostra o formulário de entrar sem sessão, monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Sair e, para quem tem a marca de admin, a escolha de quem são as finanças que a tela mostra e o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma",
       "id": "casaHoje.telasNinhoHoje.cascaHoje",
       "kind": "componente",
       "links": [
@@ -2066,7 +2067,8 @@
           "ninho/telas/src/partes.tsx",
           "ninho/telas/src/quando.ts",
           "ninho/telas/src/voltar.ts",
-          "ninho/telas/src/Canto.tsx"
+          "ninho/telas/src/Canto.tsx",
+          "ninho/telas/src/segurar.ts"
         ]
       },
       "tags": [
@@ -2417,7 +2419,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.financasTelasAlvo: Monta a tela de finanças",
+      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.financasTelasAlvo: Monta a tela de finanças e guarda de quem são os dados que o admin escolheu nos Ajustes",
       "kind": null,
       "links": [],
       "metadata": {
@@ -2427,7 +2429,7 @@
       "tags": [],
       "target": "casaAlvo.appCelularAlvo.financasTelasAlvo",
       "technology": null,
-      "title": "Monta a tela de finanças"
+      "title": "Monta a tela de finanças e guarda de quem são os dados que o admin escolheu nos Ajustes"
     },
     {
       "description": null,
@@ -2581,11 +2583,12 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular",
+      "id": "casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular, sabe do dedo segurado",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
+          "ninho/telas/src/financas/Linha.tsx",
           "ninho/telas/src/financas/api.ts",
           "ninho/telas/src/financas/aplicar.ts",
           "ninho/telas/src/financas/extratosLogica.ts",
@@ -2605,7 +2608,7 @@
       "tags": [],
       "target": "casaAlvo.appCelularAlvo.comumTelasAlvo",
       "technology": null,
-      "title": "Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular"
+      "title": "Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular, sabe do dedo segurado"
     },
     {
       "description": null,
@@ -6189,7 +6192,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.financasTelasHoje: Monta a tela de finanças",
+      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.financasTelasHoje: Monta a tela de finanças e guarda de quem são os dados que o admin escolheu nos Ajustes",
       "kind": null,
       "links": [],
       "metadata": {
@@ -6199,7 +6202,7 @@
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.financasTelasHoje",
       "technology": null,
-      "title": "Monta a tela de finanças"
+      "title": "Monta a tela de finanças e guarda de quem são os dados que o admin escolheu nos Ajustes"
     },
     {
       "description": null,
@@ -6311,10 +6314,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": [
-          "ninho/telas/src/financas/Financas.tsx",
-          "ninho/telas/src/financas/deQuem.ts"
-        ]
+        "codigo": "ninho/telas/src/financas/deQuem.ts"
       },
       "source": "casaHoje.telasNinhoHoje.financasTelasHoje",
       "tags": [],
@@ -6324,11 +6324,12 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular",
+      "id": "casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular, sabe do dedo segurado",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
+          "ninho/telas/src/financas/Linha.tsx",
           "ninho/telas/src/financas/api.ts",
           "ninho/telas/src/financas/aplicar.ts",
           "ninho/telas/src/financas/extratosLogica.ts",
@@ -6348,7 +6349,7 @@
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.comumTelasHoje",
       "technology": null,
-      "title": "Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular"
+      "title": "Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular, sabe do dedo segurado"
     },
     {
       "description": null,
