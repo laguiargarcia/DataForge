@@ -43,6 +43,16 @@ async function esvaziarLista(contexto: BrowserContext) {
 
 // Compras abre no índice das listas (df-jck71.2); tocar numa lista abre os itens dela.
 const abrirCompras = (p: Page, nome = 'Mercado') => p.getByRole('button', { name: nome, exact: true }).click()
+/** Segura o botão do mouse na linha de uma lista do índice até a edição dela abrir (df-2cxyr): o clique de quando
+ * ele sobe não abre a lista. */
+async function segurarParaEditar(p: Page, linha: Locator, nome: string) {
+  await linha.hover()
+  await p.mouse.down()
+  const edicao = p.getByRole('form', { name: `Editar ${nome}` })
+  await expect(edicao).toBeVisible()
+  await p.mouse.up()
+  return edicao
+}
 
 test.beforeEach(async ({ page, baseURL }) => {
   problemas = []
@@ -512,11 +522,7 @@ test('Compras abre no índice: cada lista guarda os seus itens, a contagem segue
   // No índice não há lápis (df-2cxyr): segurar a linha abre a edição sem abrir a lista; a com itens não oferece apagar.
   const indice = page.getByRole('heading', { name: 'Compras', exact: true })
   await expect(page.getByRole('button', { name: /^Editar / })).toHaveCount(0)
-  await linha('Diversos').hover()
-  await page.mouse.down()
-  const edicaoDiversos = page.getByRole('form', { name: 'Editar Diversos' })
-  await expect(edicaoDiversos).toBeVisible()
-  await page.mouse.up()
+  const edicaoDiversos = await segurarParaEditar(page, linha('Diversos'), 'Diversos')
   await expect(indice).toBeVisible()
   await expect(edicaoDiversos.getByRole('button', { name: 'Apagar lista' })).toHaveCount(0)
   await edicaoDiversos.getByRole('button', { name: 'Fechar' }).click()
@@ -692,9 +698,10 @@ test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item,
   const cinema = linhaDaLista(page, 'Dos dois', nome)
   await expect(cinema).toBeVisible()
 
-  // Fixar leva a lista para o alto, com o dono no nome (as fixadas não estão agrupadas por dono).
-  await page.getByRole('button', { name: `Editar ${nome}` }).click()
-  await page.getByRole('button', { name: 'Fixar no alto' }).click()
+  // Fixar (segurando a linha: o índice não tem lápis) leva a lista para o alto, com o dono no nome (as fixadas
+  // não estão agrupadas por dono).
+  await expect(page.getByRole('button', { name: /^Editar / })).toHaveCount(0)
+  await (await segurarParaEditar(page, cinema, nome)).getByRole('button', { name: 'Fixar no alto' }).click()
   const fixada = linhaDaLista(page, 'Fixadas', `${nome} · Nós dois`)
   await expect(fixada).toBeVisible()
   await expect(cinema).toHaveCount(0)
@@ -713,10 +720,16 @@ test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item,
   await expect(fixada).toBeVisible()
   await expect(fixada).toHaveAccessibleDescription('1 em aberto')
 
-  // Arquivar tira a lista do alto e a recolhe nas arquivadas; com um item, ela não se apaga.
+  // Arquivar pelo ícone com lápis da tela da lista (df-shar0) tira a lista do alto e a recolhe nas arquivadas;
+  // com um item, ela não se apaga.
+  await fixada.click()
   await page.getByRole('button', { name: `Editar ${nome}` }).click()
-  await expect(page.getByRole('button', { name: 'Apagar lista' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Arquivar' }).click()
+  const edicao = page.getByRole('form', { name: `Editar ${nome}` })
+  await expect(edicao.getByRole('button', { name: 'Apagar lista' })).toHaveCount(0)
+  await edicao.getByRole('button', { name: 'Arquivar' }).click()
+  await expect(edicao).toHaveCount(0)
+  await voltar(page).click()
+  await expect(page.getByRole('heading', { name: 'Listas', exact: true })).toBeVisible()
   await expect(fixada).toHaveCount(0)
   const arquivadas = page.getByRole('list', { name: 'Arquivadas' })
   await expect(arquivadas).toBeHidden()
@@ -736,8 +749,7 @@ test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item,
   const vistasPeloCaio = (await (await doCaio.request.get('api/desejos/listas')).json()).listas as { nome: string }[]
   expect(vistasPeloCaio.map(l => l.nome)).not.toContain('Surpresa')
   await doCaio.close()
-  await page.getByRole('button', { name: 'Editar Surpresa' }).click()
-  await page.getByRole('button', { name: 'Apagar lista' }).click()
+  await (await segurarParaEditar(page, surpresa, 'Surpresa')).getByRole('button', { name: 'Apagar lista' }).click()
   await expect(surpresa).toHaveCount(0)
   await page.reload()
   await expect(linhaDaLista(page, 'De ana')).toBeVisible()

@@ -15,8 +15,10 @@ status: pronto
   ones collapsed at the end (`src/desejos/api.ts::indice`), each with its icon, colour, name, the
   person it is hidden from and its open items (`::contagem`, from `GET /api/desejos` of every list).
   "+ Nova lista" (at the bottom, near the thumb) asks name, icon, colour, type, owner and whom it is hidden from (`::escondivelDe`:
-  never the owner nor who creates it, never on a list of both); the pencil edits name, icon and
-  colour, pins, archives and deletes an empty list. The index stays mounted and hidden while a list
+  never on a list of both). The index has no pencil (df-shar0): holding the finger on a row for half a
+  second opens its edit (name, icon and colour, pin, archive, delete an empty list, "Fechar"), and on a
+  list's screen the icon with a small pencil, "Editar <name>", opens the same edit above the items
+  (`src/listas.tsx::IconeQueEdita`, `::EdicaoNaTela`; deleting goes back to the index). The index stays mounted and hidden while a list
   is open and re-reads on coming back. The page, the row, the form and the edit are shared with
   Compras (`src/listas.tsx`, [Comum às telas](casa.telasNinho.comumTelas.md)).
 - "Meus presentes" (df-pgm5t), the fixed entry on top of the index (`src/desejos/Listas.tsx::EntradaDosPresentes`),
