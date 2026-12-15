@@ -382,13 +382,13 @@ again by itself ("The deploy stops and starts the ninho server" above); update-p
 still refuses while it runs. When `Get-ScheduledTask` finds no such task, Lucas has not registered
 it yet and the server was started by hand: `Stop-Process -Id <pid>` (no `-Force`), deploy, and ask
 Lucas to register the task, which starts the server. After a deploy, the smoke test has already
-checked the routes with no password; by hand, check from Windows, with nobody's password: `/` and `/icone-180.png` answer 200, `/api/eu` and one route of each module answer 401 with no `WWW-Authenticate` header, and `POST /api/entrar` with an invented name and password answers 401. The 200 of a data route needs a session (df-8x0m.23.31). A session checks it itself with Lucas's login (Lucas, 2026-12-01; df-0ch6x): `scripts/prod/ninho-com-login.sh /api/eu "/api/financas/transacoes?mes=2026-11" ...` (quote a route with a query) logs in, prints one `<route> <status>` line per route, and logs out; it never prints the password, the token or a body. It reads `~/.config/dataforge/ninho-login.env` (outside the repository, mode 600). Only Lucas writes that file, in a WSL terminal of his own (the password is typed, never shown or kept in the shell history):
+checked the routes with no session; by hand, check from Windows, with no session: `/` and `/icone-180.png` answer 200, `/api/eu` and one route of each module answer 401 with no `WWW-Authenticate` header, and `POST /api/entrar` with an invented name answers 401. The 200 of a data route needs a session (df-8x0m.23.31). A session checks it itself as Lucas (Lucas, 2026-12-01; df-0ch6x): `scripts/prod/ninho-com-login.sh /api/eu "/api/financas/transacoes?mes=2026-11" ...` (quote a route with a query) opens a session with his name (there is no password, df-szrn9), prints one `<route> <status>` line per route, and ends the session; it never prints the name, the token or a body. It reads `~/.config/dataforge/ninho-login.env` (outside the repository, mode 600). Only Lucas writes that file, in a WSL terminal of his own, and writes it again when he changes his name in the Ajustes (the script's 401 says so: the name is all that says who he is):
 
 ```bash
-install -m 600 /dev/null ~/.config/dataforge/ninho-login.env && read -rp 'usuário do ninho: ' u && read -rsp 'senha: ' s && echo && printf 'NINHO_LOGIN_NOME=%q\nNINHO_LOGIN_SENHA=%q\n' "$u" "$s" > ~/.config/dataforge/ninho-login.env; unset u s
+install -m 600 /dev/null ~/.config/dataforge/ninho-login.env && read -rp 'seu nome no ninho: ' u && printf 'NINHO_LOGIN_NOME=%q\n' "$u" > ~/.config/dataforge/ninho-login.env; unset u
 ```
 
-Without the file the script exits 2 and says so; a session never asks for the password in the chat, never reads the file aloud and never puts its values on a command line.
+Without the file the script exits 2 and says so; a session never reads the file aloud and never puts its value on a command line (the name is a real one: it stays out of commits, beads and PRs).
 To see who holds prod:
 `scripts/prod/win.sh ps "Get-CimInstance Win32_Process | ? ExecutablePath -like '*DataForge\.venv-prod*' | Select ProcessId,ParentProcessId,CreationDate,CommandLine | Format-List"`.
 A crash of the server shows in the Windows Application log (event 1000, `pythonw.exe`) and in
