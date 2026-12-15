@@ -3,6 +3,7 @@ import { lerPessoas, type Pessoa } from '../pessoas'
 import type { Eu } from '../eu'
 import { lerMeses } from './api'
 import { Avisos } from './Avisos'
+import { useParaRevisar } from './paraRevisar'
 import { Categorias } from './Categorias'
 import { Conferencia } from './Conferencia'
 import { avisoSoLeitura, deQuemInicial, deQuemValido, extratosSoLeitura, opcoesDeQuem } from './deQuem'
@@ -112,6 +113,7 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
   }, [eu.admin])
   // Uma escolha do endereço espera a lista de pessoas, que diz se ela existe; sem a lista, o servidor decide.
   const esperando = deQuem !== null && pessoas === undefined
+  const paraRevisar = useParaRevisar(deQuem, aplicados, esperando)
   useEffect(() => {
     if (esperando) return
     let atual = true   // a resposta de uma escolha que já mudou (o admin trocou de pessoa antes dela chegar) não vale
@@ -206,7 +208,7 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
       )}
       {esperando ? <div className={`${LARGURA_PADRAO} mx-auto px-4`}><Esqueleto /></div> : (
         <main key={deQuem ?? ''} className={`${largura} mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3`}>
-          <Avisos aplicados={aplicados} />
+          <Avisos aplicados={aplicados} paraRevisar={paraRevisar} />
           <Transacoes mes={mes} pessoa={deQuem} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes} />
           {parte === 'resumo' && <Resumo mes={mes} pessoa={deQuem} aplicados={aplicados} />}
           {parte === 'investimentos' && <Investimentos pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}

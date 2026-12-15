@@ -2104,6 +2104,22 @@ test('sem rodada boa há mais de um dia, as telas de finanças avisam que os dad
   await expect(velho).toHaveCount(0)
 })
 
+test('"N para revisar" aparece ao lado da linha de quando é o dado, em qualquer parte, e some com zero', async ({ page }) => {
+  let n = 3
+  await page.route('**/api/financas/revisoes', r => r.fulfill({ json: { para_revisar: n } }))
+  await page.goto(`?mes=${MES}`)
+  const aviso = page.getByText('· 3 para revisar')
+  await expect(aviso).toBeVisible()
+  await expect(page.getByRole('status')).toHaveCount(0)
+  for (const parte of ['Resumo', 'Categorias']) {
+    await irParaParte(page, parte)
+    await expect(aviso).toBeVisible()
+  }
+  n = 0
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(page.getByText(/para revisar/)).toHaveCount(0)
+})
+
 // Abaixo de 16 px o Safari do iPhone dá zoom na página ao tocar no campo (df-tg5r6); e todo campo usa a
 // Quicksand da identidade, não a fonte do sistema do navegador (df-dv969).
 const camposPequenos = (page: Page) => page.locator('input:visible, textarea:visible, select:visible')
