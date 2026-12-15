@@ -71,12 +71,13 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   (`revisoes.py::ler_do_lago`, `::triar`, `::relatorio`; `__main__.py::_triagem`). A table the pipeline has not published (`fact_transaction_classified` or `lancamentos_suspeitos`) refuses the command before any database is opened; the report file is opened for writing (an existing one is overwritten) before any mark is made.
 - Asks for the job `reclassificar` with `dataforge run --detach --if-busy refuse` and follows it with
   `run-state --wait` (`ninho/financas/aplicar.py::pedir_job`, `::andamento`).
-- Keeps the PDF of a bank statement the logged person sends (`POST /api/financas/extratos?nome=<file name>.pdf`,
+- Keeps the PDF of a bank statement the logged person sends (`POST /api/financas/extratos?nome=<file name>.pdf` or `.ofx`,
   the raw body, `Content-Type: application/pdf`; no multipart, which is not a dependency) in `extratos` beside the app
   database, then asks for the job `extrato` (`ninho/financas/extratos.py::guardar`, `::pedir`, `aplicar.py::pedir_job`).
   The answer has `execucao` (the run to follow at `GET /api/financas/extratos/<run id>`) or, when another job holds the
   workspace, `execucao: null` and `aviso`; `POST /api/financas/extratos/job` asks again. Refusals: 413 over 20 MB (the
-  declared length first, then what arrives), 415 not `application/pdf`, 422 a name that is not a plain `.pdf` file
+  declared length first, then what arrives), 415 not `application/pdf` (a name ending in `.ofx` is an OFX statement,
+  read with `extrato.py::ler_ofx`, and its type is `application/x-ofx`: `ninho/financas/extratos.py::TIPOS`, df-maqba.2), 422 a name that is not a plain `.pdf` or `.ofx` file
   name (no device name such as `con.x.pdf`, ASCII only), content that does not start `%PDF-` and end `%%EOF`,
   that does not read, a layout the pipeline's reader does not know, or an account that does not match exactly one of her (for the admin, also nobody's) BANK
   account of `cleansed.accounts`, 409 same bytes under any name, a name already taken or the same period of the same
@@ -146,15 +147,15 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   judge the age: the screen does.
   Beside it, the backup job's `backup.json` (`avisos.py::backup`, df-fghwr): read here for the admin's
   `GET /api/admin/saude` ([Núcleo do servidor](casa.ninho.servidor.md)), not for a finance route.
-- Lists the person's holdings the pipeline published (`report_investimentos_holdings`) and keeps the alias the logged person
+- Lists the person's active holdings the pipeline published (`report_investimentos_holdings`) and keeps the alias the logged person
   gives one (`GET /api/financas/investimentos`, `PUT` and `DELETE /api/financas/investimentos/apelido`;
-  `ninho/financas/investimentos.py::listar`, `::apelidar`, `::tirar_apelido`, `leitura.py::holdings_publicados`; df-jppv.5).
-  The list answers `{"holdings": [{holding_uuid, nome, apelido, instituicao, subtipo, vencimento, valor,
-  conta_no_investido}], "investido"}`: the ones in the Investido first, larger value first; `nome` is the published
-  name, `apelido` the one she saved (applied or not) or null; `investido` is the sum of the ones that count, the same
-  number as the summary's. The alias goes in the body (`{"holding_uuid", "apelido"}`; the `DELETE` takes
+  `ninho/financas/investimentos.py::listar`, `::apelidar`, `::tirar_apelido`, `leitura.py::holdings_ativos`; df-jppv.5).
+  The list answers `{"holdings": [{holding_uuid, nome, apelido, instituicao, subtipo, vencimento, valor}], "investido"}`:
+  only the active ones, those that count in the Investido and are worth more than zero (the bank keeps sending a fully
+  withdrawn holding, worth 0; df-5tb8h), larger value first; `nome` is the published name, `apelido` the one she
+  saved (applied or not) or null; `investido` is their sum, the same number as the summary's. The alias goes in the body (`{"holding_uuid", "apelido"}`; the `DELETE` takes
   `{"holding_uuid"}`), never in the path. It is an edit of hers: her version goes up and an "apply" publishes it as
-  the holding's name. Refusals: 404 a holding that is not published or is another person's or, on `DELETE`, one with no alias of hers; 422
+  the holding's name. Refusals: 404 a holding that is not an active one of hers or, on `DELETE`, one with no alias of hers; 422
   an empty alias or one over 80 characters, and a fixed 422 that does not say the body back when a field is missing;
   503 while the table is not published.
 - Lists every published account (`dim_account`) with its owner and sets, changes or clears the owner, for the admin

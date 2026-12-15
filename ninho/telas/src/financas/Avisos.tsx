@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { lerAvisos, type AvisosDoPipeline } from './api'
 import { mensagem } from './aplicar'
+import { textoParaRevisar } from './paraRevisar'
 import { idadeDoDado, textoAviso, tituloAvisos } from './avisosLogica'
 
 // O aviso do pipeline no topo das telas de finanças (df-8x0m.23.68): o que a rodada deixou pendente (um
@@ -13,7 +14,7 @@ import { idadeDoDado, textoAviso, tituloAvisos } from './avisosLogica'
 
 type Carga = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | ({ fase: 'ok' } & AvisosDoPipeline)
 
-export function Avisos({ aplicados }: Readonly<{ aplicados: number }>) {
+export function Avisos({ aplicados, paraRevisar }: Readonly<{ aplicados: number; paraRevisar: number }>) {
   const [carga, setCarga] = useState<Carga>({ fase: 'carregando' })
   const [voltas, setVoltas] = useState(0)   // quantas vezes a página voltou a ficar visível
   useEffect(() => {
@@ -35,6 +36,7 @@ export function Avisos({ aplicados }: Readonly<{ aplicados: number }>) {
   }
   if (carga.fase !== 'ok') return null
   const idade = idadeDoDado(carga.ultima_rodada_boa, new Date())
+  const revisar = textoParaRevisar(paraRevisar)   // df-8ghce.5: a contagem dos lançamentos a revisar, sem linha própria
   return (
     <>
       {carga.avisos.length > 0 && (
@@ -47,11 +49,15 @@ export function Avisos({ aplicados }: Readonly<{ aplicados: number }>) {
           </ul>
         </section>
       )}
-      {/* A chave troca o parágrafo inteiro quando o dado envelhece, para o leitor de tela anunciar o alerta. */}
-      <p key={idade.velho ? 'alerta' : 'em-dia'} role={idade.velho ? 'alert' : undefined}
-        className={idade.velho
-          ? 'm-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta'
-          : 'm-0 px-1 text-[14px] text-secundario order-last'}>{idade.texto}</p>
+      {/* A contagem fica ao lado do parágrafo, não dentro dele: o alerta continua dizendo só a frase dele. */}
+      <div className={`flex flex-wrap items-baseline gap-x-2 ${idade.velho ? '' : 'order-last'}`}>
+        {/* A chave troca o parágrafo inteiro quando o dado envelhece, para o leitor de tela anunciar o alerta. */}
+        <p key={idade.velho ? 'alerta' : 'em-dia'} role={idade.velho ? 'alert' : undefined}
+          className={idade.velho
+            ? 'm-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta'
+            : 'm-0 px-1 text-[14px] text-secundario'}>{idade.texto}</p>
+        {revisar && <span className="text-[14px] font-medium text-secundario">{revisar}</span>}
+      </div>
     </>
   )
 }

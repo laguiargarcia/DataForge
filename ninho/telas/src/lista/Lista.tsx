@@ -1,16 +1,18 @@
 import { useCallback, useRef, useState, type FormEvent } from 'react'
 import {
-  adicionar, apagar, desfazerLimpeza, foraDaLista, lerCarimbo, lerHistorico, lerItens, lerListas, LIMITE, limparComprados, marcar, separar, sugerir,
+  adicionar, apagar, apagarLista, editarLista, ICONES, desfazerLimpeza, foraDaLista, lerCarimbo, lerHistorico, lerItens, lerListas, LIMITE, limparComprados, marcar, separar, sugerir,
   type Comprado, type Item, type Lista as ListaDeCompras,
 } from './api'
 import { useDados } from '../dados'
 import { useDesfazer } from '../desfazer'
 import { Esqueleto } from '../Esqueleto'
 import { Canto } from '../Canto'
-import { classeBotao, classeDiscreto, classeFolgaDoPolegar, IconeDaLista, PertoDoPolegar, Voltar } from '../listas'
+import { classeBotao, classeDiscreto, classeFolgaDoPolegar, comMarcas, EdicaoDaLista, IconeDaLista, Lapis, PertoDoPolegar, Voltar } from '../listas'
+import { useVoltar } from '../voltar'
 
 // A tela de uma lista de compras (df-8x0m.23.20.3, df-jck71.2), para a tela de um iPhone: o voltar
-// para o índice, o ícone e o nome da lista no alto; adicionar um item nela (o campo fica embaixo,
+// para o índice, o ícone e o nome da lista no alto, o ícone com um lápis: tocá-lo edita a lista (nome, ícone, cor, fixar,
+// arquivar, apagar a vazia, que volta ao índice; df-2cxyr); adicionar um item nela (o campo fica embaixo,
 // perto do polegar, df-8p78f), marcar e desmarcar comprado, apagar um, levar os comprados dela ao
 // histórico (com desfazer) e comprar de novo do histórico (df-ah1t0). As listas são de todos: a tela é lida ao abrir e de
 // novo cada vez que ela ou a página volta a aparecer (src/dados.ts). Quem a monta dá `key` com o id
@@ -67,6 +69,8 @@ export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
   const alterar = useCallback<Alterar>((acao, antes) =>
     alterarDados(acao, antes && (v => ({ ...v, itens: antes(v.itens) }))), [alterarDados])
   const [texto, setTexto] = useState('')
+  const [editando, setEditando] = useState(false)
+  useVoltar(editando, () => setEditando(false))
   const { aviso, oferecer } = useDesfazer()
   const campo = useRef<HTMLInputElement>(null)
 
@@ -113,7 +117,14 @@ export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
         <div className="max-w-[480px] mx-auto flex flex-col gap-2">
           <div className="flex items-center gap-2">
             <Voltar aoVoltar={aoVoltar} />
-            <IconeDaLista lista={lista} />
+            {/* O ícone da lista é o botão que a edita, com um lápis pequeno no canto: o título não perde largura. */}
+            <button type="button" aria-label={`Editar ${lista.nome}`} aria-expanded={editando} onClick={() => setEditando(e => !e)}
+              className="relative w-11 h-11 shrink-0 flex items-center justify-center">
+              <IconeDaLista lista={lista} />
+              <span aria-hidden="true" className="absolute right-0 bottom-0 w-5 h-5 rounded-[999px] bg-cartao border border-linha flex items-center justify-center text-texto">
+                <Lapis tamanho={12} />
+              </span>
+            </button>
             <h1 className="m-0 flex-1 min-w-0 font-titulo text-[26px] leading-tight font-bold text-acento break-words">{lista.nome}</h1>
             <Canto />
           </div>
@@ -144,6 +155,14 @@ export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
 
       <main className={`max-w-[480px] mx-auto px-4 ${classeFolgaDoPolegar} flex flex-col gap-3`}>
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
+        {editando && (
+          <div className="rounded-[20px] bg-cartao pt-3">
+            <EdicaoDaLista lista={lista} vazia={dados !== null && faltam.length + comprados.length === 0} ocupado={ocupado} icones={ICONES}
+              salvar={mudancas => alterarDados(() => editarLista(lista.id, mudancas).then(() => setEditando(false)))}
+              marcar={marcas => { setEditando(false); alterarDados(() => editarLista(lista.id, marcas), comMarcas<ListaDeCompras, Dados>(lista.id, marcas)) }}
+              apagar={() => alterarDados(() => apagarLista(lista.id).then(aoVoltar))} fechar={() => setEditando(false)} />
+          </div>
+        )}
 
         <section className="flex flex-col gap-3" aria-label="Itens da lista">
           {carga.fase === 'carregando' && <Esqueleto />}

@@ -8,8 +8,10 @@ import { useLeitura } from './leitura'
 import { useVoltar } from '../voltar'
 import { useDesfazer } from '../desfazer'
 
-// A parte Categorias do módulo finanças (df-8x0m.23.19.5): as regras
-// (padrão na descrição → subcategoria) e o dicionário (subcategoria → categoria → tipo) da pessoa,
+// A parte Categorias do módulo finanças (df-8x0m.23.19.5): o dicionário (subcategoria → categoria → tipo)
+// e as regras (padrão na descrição → subcategoria) da pessoa, uma lista por vez, atrás de duas abas no alto
+// (df-hncv6: as categorias primeiro, sem descer pelas regras; trocar de aba fecha o formulário aberto na outra),
+// cada uma com o seu Adicionar acima da lista,
 // para criar, mudar e apagar (apagar não pergunta: a linha some e o aviso oferece Desfazer; o pedido
 // só vai ao servidor quando o aviso termina, df-d0b9v). Cada gravação vale na hora no servidor; os
 // números só mudam no próximo aplicar, e o aviso "Há edições não aplicadas" (em Transações.tsx)
@@ -101,7 +103,12 @@ function Secao<T extends Record<string, string>>(p: SecaoProps<T>) {
 
   return (
     <section className="rounded-[20px] bg-cartao py-3 flex flex-col" aria-label={p.titulo}>
-      <h2 className="m-0 mx-4 mb-2 text-[16px] font-semibold">{p.titulo}</h2>
+      {!p.soLeitura && (
+        <div className="px-4 pb-3">
+          <button type="button" aria-expanded={aberta === NOVO} onClick={() => abrir(NOVO, p.novo)} className={botao}>{p.adicionar}</button>
+        </div>
+      )}
+      {aberta === NOVO && formulario(null)}
       {aviso && (
         <output className="block mx-4 mb-2 rounded-[16px] bg-ativa px-3 py-2">
           {aviso.resumo}
@@ -132,12 +139,6 @@ function Secao<T extends Record<string, string>>(p: SecaoProps<T>) {
           )
         })}
       </ul>
-      {!p.soLeitura && (
-        <div className="px-4 pt-2">
-          <button type="button" aria-expanded={aberta === NOVO} onClick={() => abrir(NOVO, p.novo)} className={botao}>{p.adicionar}</button>
-        </div>
-      )}
-      {aberta === NOVO && <div className="pt-3">{formulario(null)}</div>}
     </section>
   )
 }
@@ -176,7 +177,11 @@ export function Categorias(props: Props) {
   return <DaPessoa {...props} />
 }
 
+const ABAS = [{ id: 'categorias', rotulo: 'Categorias' }, { id: 'regras', rotulo: 'Regras' }] as const
+type Aba = (typeof ABAS)[number]['id']
+
 function DaPessoa({ pessoa, aplicados, aoGravar }: Props) {
+  const [aba, setAba] = useState<Aba>('categorias')
   const { aviso, oferecer } = useDesfazer()
   const ler = useCallback(() => lerEdicoes(pessoa), [pessoa])
   const { carga, carregar } = useLeitura(ler, aplicados)
@@ -202,11 +207,24 @@ function DaPessoa({ pessoa, aplicados, aoGravar }: Props) {
   }
 
   const { categorias, regras, tipos } = carga.valor
+  // O número de cada aba é o das linhas à vista: a que espera o fim do aviso de Desfazer não conta.
+  const aVista: Record<Aba, number> = {
+    categorias: categorias.filter(c => !categoriasApagando.escondidas.has(c.subcategoria)).length,
+    regras: regras.filter(r => !regrasApagando.escondidas.has(r.padrao)).length,
+  }
 
   return (
     <div className="flex flex-col gap-3">
+      <fieldset aria-label="Listas das categorias" className="m-0 p-0 border-0 min-w-0 flex gap-1">
+        {ABAS.map(({ id, rotulo }) => (
+          <button key={id} type="button" aria-pressed={id === aba} onClick={() => setAba(id)}
+            className={`h-11 px-4 rounded-[999px] font-semibold ${id === aba ? 'bg-marca text-texto' : 'text-secundario'}`}>
+            {rotulo} <span className="font-medium">{aVista[id]}</span>
+          </button>
+        ))}
+      </fieldset>
       {!soLeitura && <p className="m-0 px-1 text-[14px] text-secundario">Cada gravação vale na hora; os números mudam depois do Aplicar.</p>}
-      <Secao<Regra>
+      {aba === 'regras' && <Secao<Regra>
         titulo="Regras" adicionar="Adicionar regra" vazio="Nenhuma regra ainda."
         itens={regras} chave={r => r.padrao} novo={{ padrao: '', subcategoria: '' }}
         campos={[
@@ -216,8 +234,8 @@ function DaPessoa({ pessoa, aplicados, aoGravar }: Props) {
         linha={r => [r.padrao, r.subcategoria]}
         salvar={(antigo, r) => gravou(salvarRegra(antigo, r)).then(({ efeito }) => (efeito ? textoEfeito(efeito, r.subcategoria) : null))}
         apagando={regrasApagando} soLeitura={soLeitura}
-      />
-      <Secao<Categoria>
+      />}
+      {aba === 'categorias' && <Secao<Categoria>
         titulo="Dicionário de categorias" adicionar="Adicionar categoria" vazio="Nenhuma categoria ainda."
         itens={categorias} chave={c => c.subcategoria} novo={{ subcategoria: '', categoria: '', tipo: '' }}
         campos={[
@@ -228,7 +246,7 @@ function DaPessoa({ pessoa, aplicados, aoGravar }: Props) {
         linha={c => [c.subcategoria, `${c.categoria} · ${c.tipo}`]}
         salvar={(antiga, c) => gravou(salvarCategoria(antiga, c)).then(() => null)}
         apagando={categoriasApagando} soLeitura={soLeitura}
-      />
+      />}
       {aviso}
     </div>
   )

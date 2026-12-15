@@ -486,7 +486,7 @@ test('na Lista, um item que a outra sessão põe aparece em até 10 s com a tela
   await expect(campo).toBeFocused()
 })
 
-test('Compras abre no índice: cada lista guarda os seus itens, a contagem segue e a lista nova vazia se apaga', async ({ page }) => {
+test('Compras abre no índice: cada lista guarda os seus itens, a contagem segue, segurar a linha ou o lápis da tela da lista a edita e a vazia se apaga', async ({ page }) => {
   await page.goto('?tela=lista')
   const linha = (nome: string) => page.getByRole('button', { name: nome, exact: true })
   await expect(linha('Mercado')).toBeVisible()
@@ -516,12 +516,31 @@ test('Compras abre no índice: cada lista guarda os seus itens, a contagem segue
   await expect(page.getByRole('region', { name: 'Itens da lista' })).toContainText('A lista está vazia.')
   await voltar(page).click()
 
-  // A lista vazia se apaga pelo lápis; a com itens não oferece apagar.
-  await page.getByRole('button', { name: 'Editar Diversos' }).click()
-  await expect(page.getByRole('button', { name: 'Apagar lista' })).toHaveCount(0)
+  // No índice não há lápis (df-2cxyr): segurar a linha abre a edição sem abrir a lista; a com itens não oferece apagar.
+  const indice = page.getByRole('heading', { name: 'Compras', exact: true })
+  await expect(page.getByRole('button', { name: /^Editar / })).toHaveCount(0)
+  await linha('Diversos').hover()
+  await page.mouse.down()
+  const edicaoDiversos = page.getByRole('form', { name: 'Editar Diversos' })
+  await expect(edicaoDiversos).toBeVisible()
+  await page.mouse.up()
+  await expect(indice).toBeVisible()
+  await expect(edicaoDiversos.getByRole('button', { name: 'Apagar lista' })).toHaveCount(0)
+  await edicaoDiversos.getByRole('button', { name: 'Fechar' }).click()
+  await expect(edicaoDiversos).toHaveCount(0)
+
+  // Na tela da lista, o lápis a edita: o nome novo fica no alto; a vazia se apaga e volta ao índice.
+  await abrirCompras(page, 'Farmácia')
   await page.getByRole('button', { name: 'Editar Farmácia' }).click()
+  const edicao = page.getByRole('form', { name: 'Editar Farmácia' })
+  await edicao.getByRole('textbox', { name: 'Nome da lista' }).fill('Remédios')
+  await edicao.getByRole('button', { name: 'Salvar' }).click()
+  await expect(page.getByRole('heading', { name: 'Remédios', exact: true })).toBeVisible()
+  await expect(page.getByRole('form', { name: /^Editar / })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Editar Remédios' }).click()
   await page.getByRole('button', { name: 'Apagar lista' }).click()
-  await expect(linha('Farmácia')).toHaveCount(0)
+  await expect(indice).toBeVisible()
+  await expect(linha('Remédios')).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -1325,7 +1344,13 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   await expect(page.getByRole('heading', { name: 'Categorias', exact: true })).toBeVisible()
   const regras = page.getByRole('region', { name: 'Regras', exact: true })
   const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
-  await expect(dicionario.getByRole('button', { name: 'Adicionar categoria' })).toBeVisible()
+  const aba = (nome: string) => page.getByRole('group', { name: 'Listas das categorias' }).getByRole('button', { name: new RegExp(`^${nome}`) })
+  // Uma lista por vez (df-hncv6): as categorias primeiro, e o Adicionar acima da lista.
+  await expect(aba('Categorias')).toHaveAttribute('aria-pressed', 'true')
+  await expect(regras).toHaveCount(0)
+  const adicionar = (await dicionario.getByRole('button', { name: 'Adicionar categoria' }).boundingBox())!
+  const primeira = (await dicionario.getByRole('listitem').first().boundingBox())!
+  expect(adicionar.y + adicionar.height).toBeLessThanOrEqual(primeira.y)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
   // Categoria: criar. A faixa de pendência aparece sem recarregar a página (repetido no mesmo banco, o
@@ -1350,6 +1375,8 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   await expect(categoria('Subcat e2e$')).toHaveCount(0)
 
   // Regra: criar (a resposta traz o efeito), mudar o padrão.
+  await aba('Regras').click()
+  await expect(dicionario).toHaveCount(0)
   await regras.getByRole('button', { name: 'Adicionar regra' }).click()
   await regras.getByLabel('Padrão na descrição').fill('padraoe2eqq')
   await regras.getByLabel('Subcategoria').selectOption('Subcat e2e 2')
@@ -1364,13 +1391,16 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
 
   // Recarregar traz o que ficou gravado.
   await page.reload()
-  await expect(regra('padraoe2eqq2')).toBeVisible()
   await expect(categoria('Subcat e2e 2')).toBeVisible()
+  await aba('Regras').click()
+  await expect(regra('padraoe2eqq2')).toBeVisible()
 
   // Apagar não pergunta (df-d0b9v): a linha some e o aviso oferece Desfazer, que a devolve.
   await regra('padraoe2eqq2').click()
   await regras.getByRole('button', { name: 'Apagar' }).click()
   await expect(regra('padraoe2eqq2')).toHaveCount(0)
+  // O número da aba é o das linhas à vista: a regra que espera o Desfazer não conta.
+  await expect(aba('Regras')).toHaveText(`Regras ${await regras.getByRole('listitem').count()}`)
   await page.getByRole('status').filter({ hasText: 'Regra apagada: padraoe2eqq2' }).getByRole('button', { name: 'Desfazer' }).click()
   await expect(regra('padraoe2eqq2')).toBeVisible()
   await regra('padraoe2eqq2').click()
@@ -1381,6 +1411,7 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   const apagou = (tipo: string) =>
     page.waitForResponse(r => r.request().method() === 'DELETE' && new URL(r.url()).pathname.startsWith(`/api/financas/${tipo}/`))
   const regraApagada = apagou('regras')
+  await aba('Categorias').click()
   await categoria('Subcat e2e 2').click()
   await dicionario.getByRole('button', { name: 'Apagar' }).click()
   expect((await regraApagada).status()).toBe(204)
@@ -1389,8 +1420,11 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   await page.clock.fastForward(AVISO_DE_DESFAZER)
   expect((await categoriaApagada).status()).toBe(204)
   await page.reload()
-  await expect(regra('padraoe2eqq2')).toHaveCount(0)
+  await expect(dicionario.getByRole('listitem').first()).toBeVisible()
   await expect(categoria('Subcat e2e 2')).toHaveCount(0)
+  await aba('Regras').click()
+  await expect(regras).toBeVisible()
+  await expect(regra('padraoe2eqq2')).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
 
   // O que mudou: as três mudanças da categoria, da mais nova à mais velha, com quem as fez (df-1jt6e).
@@ -1414,8 +1448,11 @@ test('nas Categorias, a recusa do servidor fica no formulário e a lista vazia d
   }))
   await page.route('**/api/financas/categorias', r => r.fulfill({ status: 409, json: { detail: 'já existe' } }))
   await page.goto('?parte=categorias')
-  await expect(page.getByText('Nenhuma categoria ainda. Toque em Adicionar categoria.')).toBeVisible()
+  const abas = page.getByRole('group', { name: 'Listas das categorias' })
+  await abas.getByRole('button', { name: 'Regras 0' }).click()
   await expect(page.getByText('Nenhuma regra ainda. Toque em Adicionar regra.')).toBeVisible()
+  await abas.getByRole('button', { name: 'Categorias 0' }).click()
+  await expect(page.getByText('Nenhuma categoria ainda. Toque em Adicionar categoria.')).toBeVisible()
   const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
   await dicionario.getByRole('button', { name: 'Adicionar categoria' }).click()
   await expect(dicionario.getByRole('button', { name: 'Salvar' })).toBeDisabled()
@@ -1532,7 +1569,7 @@ test('nos Investimentos, a soma é o Investido do Resumo, e o apelido de um hold
 
 test('nos Investimentos, a recusa do servidor fica no formulário com o apelido digitado, e a lista vazia diz que não há nada', async ({ page }) => {
   const holding = { holding_uuid: 'holding-e2e', nome: 'CDB Fictício', apelido: null, instituicao: 'Banco Fictício', subtipo: 'CDB',
-    vencimento: '2027-01-15', valor: 1234.5, conta_no_investido: false }
+    vencimento: '2027-01-15', valor: 1234.5 }
   let holdings = [holding]
   await page.route('**/api/financas/investimentos', r => r.fulfill({ json: { holdings, investido: 0 } }))
   await page.route('**/api/financas/investimentos/apelido', r => {
@@ -1541,7 +1578,7 @@ test('nos Investimentos, a recusa do servidor fica no formulário com o apelido 
   })
   await page.goto('?parte=investimentos')
   const lista = page.getByRole('region', { name: 'Investimentos', exact: true })
-  await expect(lista.getByRole('listitem')).toContainText('Banco Fictício · CDB · vence 15/01/2027 · fora do Investido')
+  await expect(lista.getByRole('listitem')).toContainText('Banco Fictício · CDB · vence 15/01/2027')
   await lista.getByRole('button', { name: /CDB Fictício/ }).click()
   await lista.getByLabel('Apelido').fill('Meu CDB')
   await lista.getByRole('button', { name: 'Salvar' }).click()
@@ -1551,7 +1588,7 @@ test('nos Investimentos, a recusa do servidor fica no formulário com o apelido 
 
   holdings = []
   await page.reload()
-  await expect(page.getByText('Nenhum investimento ainda. Eles chegam com a rodada das finanças.')).toBeVisible()
+  await expect(page.getByText('Nenhum investimento ativo.')).toBeVisible()
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 422'))
 })
 
@@ -2003,7 +2040,6 @@ test('no iPhone 15 a primeira tela de Transações mostra 5 transações, o Mês
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`?mes=${MES}`)
   await expect(linhas(page).first()).toBeVisible()
-  await expect(page.getByRole('combobox', { name: 'De quem' })).toBeVisible()
   const barra = (await page.getByRole('navigation', { name: 'Módulos' }).boundingBox())!
   const inteiras = await linhas(page).evaluateAll((itens, fundo) => itens.filter(li => {
     const caixa = li.getBoundingClientRect()
@@ -2018,7 +2054,7 @@ test('no iPhone 15 a primeira tela de Transações mostra 5 transações, o Mês
     expect(caixa.x + caixa.width).toBeLessThanOrEqual(390)
   }
   await page.getByRole('button', { name: /^Filtros/ }).click()
-  for (const nome of ['Mês', 'De quem', 'Categoria', 'Tipo de conta']) {
+  for (const nome of ['Mês', 'Categoria', 'Tipo de conta']) {
     expect(await cortaTexto(page.getByRole('combobox', { name: nome, exact: true })), nome).toBe(false)
   }
 
@@ -2028,7 +2064,6 @@ test('no iPhone 15 a primeira tela de Transações mostra 5 transações, o Mês
     await irParaParte(page, parte)
     await expect(page.getByRole('heading', { name: parte, exact: true })).toBeVisible()
     await expect(mes, parte).toHaveCount(comMes ? 1 : 0)
-    await expect(page.getByRole('combobox', { name: 'De quem' }), parte).toBeVisible()
   }
 })
 
@@ -2074,6 +2109,22 @@ test('sem rodada boa há mais de um dia, as telas de finanças avisam que os dad
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await expect(page.getByText('Ainda sem registro de uma rodada boa do pipeline.')).toBeVisible()
   await expect(velho).toHaveCount(0)
+})
+
+test('"N para revisar" aparece ao lado da linha de quando é o dado, em qualquer parte, e some com zero', async ({ page }) => {
+  let n = 3
+  await page.route('**/api/financas/revisoes', r => r.fulfill({ json: { para_revisar: n } }))
+  await page.goto(`?mes=${MES}`)
+  const aviso = page.getByText('· 3 para revisar')
+  await expect(aviso).toBeVisible()
+  await expect(page.getByRole('status')).toHaveCount(0)
+  for (const parte of ['Resumo', 'Categorias']) {
+    await irParaParte(page, parte)
+    await expect(aviso).toBeVisible()
+  }
+  n = 0
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(page.getByText(/para revisar/)).toHaveCount(0)
 })
 
 // Abaixo de 16 px o Safari do iPhone dá zoom na página ao tocar no campo (df-tg5r6); e todo campo usa a
