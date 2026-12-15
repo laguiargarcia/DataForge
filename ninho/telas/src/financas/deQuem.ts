@@ -67,11 +67,11 @@ export function opcoesDeQuem(eu: Eu, pessoas: readonly Pessoa[] | null, escolha:
 /** O que a tela diz quando o admin olha dados que não são dele: por que nada ali se grava. */
 export function avisoSoLeitura(escolha: string, pessoas: readonly Pessoa[] | null): string {
   if (escolha === SEM_DONO) {
-    return 'Você está vendo as contas sem dono, só para ler: nada se edita nelas. O dono de uma conta se marca no Painel.'
+    return 'Você está vendo as contas sem dono, só para ler.'
   }
   const nome = pessoas?.find(p => p.id === escolha)?.nome
-  if (!nome) return 'Você está vendo as finanças de outra pessoa, só para ler: corrigir, regras, apelidos, explicações, extratos e o Aplicar são dela.'
-  return `Você está vendo as finanças de ${nome}, só para ler: corrigir, regras, apelidos, explicações, extratos e o Aplicar são de ${nome}.`
+  if (!nome) return 'Você está vendo as finanças de outra pessoa, só para ler.'
+  return `Você está vendo as finanças de ${nome}, só para ler.`
 }
 
 /** O que a parte Extratos diz no lugar do envio e da lista: o servidor só dá a quem entrou os extratos dela. */
