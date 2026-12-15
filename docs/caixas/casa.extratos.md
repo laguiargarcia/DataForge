@@ -14,7 +14,9 @@ status: pronto
 The folder `ninho-dados/extratos/` of prod, beside the house app's database (`ninho-dados/ninho.db`) and
 outside the GetFinance workspace (connection `extratos`, type `pdf_dir`, path `../../ninho-dados/extratos/`,
 `connections/connections.yaml::extratos`; Lucas, 2026-11-30, df-8x0m.23.35; moved from the workspace's
-`data/extratos/` in df-qut6.1). It holds the bank's statement PDFs. The bank exports only PDF, and a PDF
+`data/extratos/` in df-qut6.1). It holds the bank's statement PDFs and, for a bank that sends its
+statement as OFX (Nubank, by e-mail, when asked in its app), the `.ofx` files (df-maqba.2). The first bank exports
+only PDF, and a statement file
 cannot be rebuilt (the comment over `::extratos`, "No rebuild"; df-z4fh.5). The test
 `tests/test_backup.py::test_the_statement_folder_of_prod_sits_beside_the_house_app_database` keeps the
 connection beside the `banco_app` connection.
@@ -39,7 +41,8 @@ before and turned bad keeps the days it had proved (df-5exw.8.1).
 
 ## Rules and invariants
 
-- An upload must read as a statement of the known layout and match exactly one BANK account, or
+- An upload is a PDF, or an OFX when its name ends in `.ofx` (`ninho/financas/extratos.py::TIPOS`: the
+  `Content-Type` of each; the Extratos screen still offers only PDF, df-maqba.6). It must read as a statement of the known layout and match exactly one BANK account, or
   422 (`ninho/financas/extratos.py::_ler_extrato`, `::_conta`). A duplicate (the same bytes under any
   name, or the same period of the same account) is a 409 (`::_recusar_igual`, `::_recusar_mesmo_periodo`).
   The same account is the same Pluggy id in the row, or the same agency and account in the kept PDF: a

@@ -1553,7 +1553,7 @@ test('nos Investimentos, a soma é o Investido do Resumo, e o apelido de um hold
 
 test('nos Investimentos, a recusa do servidor fica no formulário com o apelido digitado, e a lista vazia diz que não há nada', async ({ page }) => {
   const holding = { holding_uuid: 'holding-e2e', nome: 'CDB Fictício', apelido: null, instituicao: 'Banco Fictício', subtipo: 'CDB',
-    vencimento: '2027-01-15', valor: 1234.5, conta_no_investido: false }
+    vencimento: '2027-01-15', valor: 1234.5 }
   let holdings = [holding]
   await page.route('**/api/financas/investimentos', r => r.fulfill({ json: { holdings, investido: 0 } }))
   await page.route('**/api/financas/investimentos/apelido', r => {
@@ -1562,7 +1562,7 @@ test('nos Investimentos, a recusa do servidor fica no formulário com o apelido 
   })
   await abrirParte(page, 'Investimentos')
   const lista = page.getByRole('region', { name: 'Investimentos', exact: true })
-  await expect(lista.getByRole('listitem')).toContainText('Banco Fictício · CDB · vence 15/01/2027 · fora do Investido')
+  await expect(lista.getByRole('listitem')).toContainText('Banco Fictício · CDB · vence 15/01/2027')
   await lista.getByRole('button', { name: /CDB Fictício/ }).click()
   await lista.getByLabel('Apelido').fill('Meu CDB')
   await lista.getByRole('button', { name: 'Salvar' }).click()
@@ -1572,7 +1572,7 @@ test('nos Investimentos, a recusa do servidor fica no formulário com o apelido 
 
   holdings = []
   await recarregar(page, 'Investimentos')
-  await expect(page.getByText('Nenhum investimento ainda. Eles chegam com a rodada das finanças.')).toBeVisible()
+  await expect(page.getByText('Nenhum investimento ativo.')).toBeVisible()
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 422'))
 })
 
@@ -2095,6 +2095,22 @@ test('sem rodada boa há mais de um dia, as telas de finanças avisam que os dad
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await expect(page.getByText('Ainda sem registro de uma rodada boa do pipeline.')).toBeVisible()
   await expect(velho).toHaveCount(0)
+})
+
+test('"N para revisar" aparece ao lado da linha de quando é o dado, em qualquer parte, e some com zero', async ({ page }) => {
+  let n = 3
+  await page.route('**/api/financas/revisoes', r => r.fulfill({ json: { para_revisar: n } }))
+  await page.goto('')
+  const aviso = page.getByText('· 3 para revisar')
+  await expect(aviso).toBeVisible()
+  await expect(page.getByRole('status')).toHaveCount(0)
+  for (const parte of ['Transações', 'Categorias']) {
+    await irParaParte(page, parte)
+    await expect(aviso).toBeVisible()
+  }
+  n = 0
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(page.getByText(/para revisar/)).toHaveCount(0)
 })
 
 // Abaixo de 16 px o Safari do iPhone dá zoom na página ao tocar no campo (df-tg5r6); e todo campo usa a

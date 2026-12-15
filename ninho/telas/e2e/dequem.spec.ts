@@ -132,7 +132,7 @@ test('com outra pessoa escolhida nenhum controle de escrita é oferecido, e a te
   const edicoes = { ...await daAna('edicoes'), pendente: true, regras: [{ padrao: 'PADRAO FALSO', subcategoria: 'Mercado' }] }
   const investimentos = {
     holdings: [{ holding_uuid: 'holding-falso', nome: 'Tesouro Falso do Beto', apelido: null, instituicao: 'Banco Falso',
-      subtipo: null, vencimento: null, valor: 10, conta_no_investido: true }],
+      subtipo: null, vencimento: null, valor: 10 }],
     investido: 10,
   }
   const intervalo = (conta: string, ate: string) => ({

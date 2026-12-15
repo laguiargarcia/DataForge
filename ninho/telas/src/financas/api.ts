@@ -103,10 +103,9 @@ export type Holding = {
   instituicao: string | null
   subtipo: string | null
   vencimento: string | null
-  valor: number | null
-  conta_no_investido: boolean
+  valor: number
 }
-/** Os holdings publicados, os que contam no Investido primeiro, e a soma dos que contam. */
+/** Os holdings ativos (contam no Investido e valem mais que zero), o maior primeiro, e a soma deles. */
 export type Investimentos = { holdings: Holding[]; investido: number }
 export const lerInvestimentos = (pessoa: DeQuem) => pedir<Investimentos>('GET', comPessoa('investimentos', pessoa))
 // O holding vai no corpo, nunca no endereço: o registro de acessos do servidor guarda o endereço.
@@ -208,3 +207,7 @@ export const enviarPdf = (pdf: Blob, nome: string) => pedir<Aceite>('POST', `ext
 export const pedirJobExtrato = () => pedir<Execucao>('POST', 'extratos/job')
 export const andamentoExtrato = (runId: string, esperar: number) =>
   pedir<Execucao>('GET', `extratos/${segmento(runId)}?esperar=${esperar}`)
+
+/** Quantos lançamentos da pessoa esperam revisão (df-8ghce.5). */
+export const lerParaRevisar = (pessoa: DeQuem) =>
+  pedir<{ para_revisar: number }>('GET', comPessoa('revisoes', pessoa)).then(c => c.para_revisar)
