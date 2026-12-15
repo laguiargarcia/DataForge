@@ -20,9 +20,7 @@ status: pronto
 - A tap on a list opens its screen (`src/lista/Lista.tsx::Lista`): "Voltar para as listas", its icon
   and name on top (as the server sends it now, else as the index gave it); a field with "Adicionar" at the
   bottom, near the thumb (`src/listas.tsx::PertoDoPolegar`, df-8p78f);
-  the items still to buy, by aisle in the order of `CORREDORES`, each aisle with how many are still to buy
-  and those without one at the end (no headings while no item has an aisle; `src/lista/api.ts::porCorredor`,
-  df-mjn1g), each row with its aisle to change; then the bought ones struck through; a tap marks or unmarks, ✕ deletes,
+  the items still to buy, then the bought ones struck through; a tap marks or unmarks, ✕ deletes,
   "Limpar comprados" moves this list's bought items to its history at once, with "Desfazer" for a few
   seconds (`src/desfazer.tsx::useDesfazer`); the history, collapsed at the end, has "Comprar de novo" on
   each text not already on the list (`src/lista/Lista.tsx::Linha`, `::Lista`, df-ah1t0).
@@ -57,7 +55,7 @@ status: pronto
 `npm test` runs `src/lista/api.test.ts`; browser tests `e2e/tela.spec.ts` "Compras abre no índice…" (the index, a new
 list, an item that stays in its list, the counts, deleting an empty list), "na Lista, adiciona um item…" (add, reload,
 mark, clear, undo, buy again from the history), "na Lista, o campo vazio mostra os mais comprados…" (frequent items, a
-suggestion without accents), "na Lista, cada item vai para um corredor…" (aisles and their counts), "na Lista, um item que a outra sessão põe…" (the ~10 s re-read, with the field kept), "sem rede, apagar falha e a releitura também…" (offline and failed re-read) and "na Lista, uma
+suggestion without accents), "na Lista, um item que a outra sessão põe…" (the ~10 s re-read, with the field kept), "sem rede, apagar falha e a releitura também…" (offline and failed re-read) and "na Lista, uma
 releitura que falha mantém os itens…" (a failed re-read keeps the items; a stale read). Commands:
 [commands.md, "The ninho screen"](../commands.md).
 
