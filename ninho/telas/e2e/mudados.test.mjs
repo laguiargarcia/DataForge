@@ -104,6 +104,10 @@ test('a', async ({ page }) => { barra({ x: 1 }) })
     const NOVA = VELHA.replace('p.x', 'p.x + 0')
     expect(alvos(NOVA, { novas: [4], velhas: [4] }, VELHA)).toEqual({ linhas: [6], quantos: 1 })
   })
+  it('um teste apagado inteiro não repete o arquivo: o lado velho diz que era um teste', () => {
+    const NOVA = VELHA.replace("test('a', async ({ page }) => { barra({ x: 1 }) })\n", '')
+    expect(alvos(NOVA, { novas: [5.5], velhas: [6] }, VELHA)).toEqual({ linhas: [], quantos: 0 })
+  })
   it('linhas que saíram de um teste ou de um comentário não pedem nada além do lado novo', () => {
     expect(alvos(VELHA, { novas: [6], velhas: [2, 6] }, VELHA)).toEqual({ linhas: [6], quantos: 1 })
   })
