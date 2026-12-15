@@ -15,7 +15,7 @@ model {
   extend casaHoje.pipelineHoje {
     landingHoje = componente 'landing' {
       link ../docs/caixas/casa.pipeline.landing.md 'doc'
-      description 'Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava a partição do dia no raw'
+      description 'Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava a partição do dia no raw. Task fetch_extratos: busca na caixa de e-mail o extrato em OFX que o banco mandou e o guarda na pasta de extratos'
       technology 'Python'
       metadata {
         codigo ['ninho/financas/pipeline/scripts/landing']
@@ -214,9 +214,9 @@ model {
   }
 
   // Quem carrega functions por exec.
-  casaHoje.pipelineHoje.landingHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: cliente Pluggy, gravação do raw' {
+  casaHoje.pipelineHoje.landingHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: cliente Pluggy, gravação do raw, validação' {
     metadata {
-      codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py']
+      codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py', 'ninho/financas/pipeline/scripts/landing/email2extratos.py']
     }
   }
   casaHoje.pipelineHoje.syntheticHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: gravação do raw' {
@@ -330,9 +330,24 @@ model {
       codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py', 'ninho/financas/pipeline/scripts/functions/functions.py']
     }
   }
-  casaHoje.pipelineHoje.landingHoje -> casaHoje.lagoHoje 'Grava a partição do dia no raw (parquet)' {
+  casaHoje.pipelineHoje.landingHoje -> casaHoje.lagoHoje 'Grava a partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed' {
     metadata {
-      codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py']
+      codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py', 'ninho/financas/pipeline/scripts/landing/email2extratos.py']
+    }
+  }
+  casaHoje.pipelineHoje.landingHoje -> casaHoje.pipelineHoje.conferenciasHoje 'Importa o leitor do extrato (task fetch_extratos)' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/landing/email2extratos.py']
+    }
+  }
+  casaHoje.pipelineHoje.landingHoje -[leitura]-> emailHoje 'Busca os extratos em OFX que o banco mandou (task fetch_extratos do finance_daily; IMAP, só leitura)' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/landing/email2extratos.py']
+    }
+  }
+  casaHoje.pipelineHoje.landingHoje -> casaHoje.extratosHoje 'Guarda o extrato que chegou por e-mail (task fetch_extratos)' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/landing/email2extratos.py']
     }
   }
   casaHoje.pipelineHoje.syntheticHoje -> casaHoje.lagoHoje 'Grava o raw sintético (parquet; finance_demo, só dev e CI)' {

@@ -100,6 +100,22 @@ tasks:
     depends_on: [dim_investments]
 
   # ── Statement branch ────────────────────────────────────────────────────────
+  # Extrato pedido no app do banco (df-maqba.4): os anexos OFX que o banco mandou para a caixa de e-mail
+  # (EXTRATO_IMAP_USUARIO e EXTRATO_IMAP_SENHA no .env; sem elas a task não abre conexão) vão para a pasta da
+  # conexão extratos, para a transform_extrato os ler nesta rodada. Só lê a caixa. Real data dep:
+  # cleansed.accounts (transform_accounts), para só guardar o extrato de exatamente uma conta BANK. Caixa fora do
+  # ar ou login recusado: um achado suspicious e a task termina bem. One attempt: a second try minutes later
+  # meets the same mailbox, and tomorrow's run looks again.
+  - name: fetch_extratos
+    script: landing/email2extratos.py
+    params:
+      source: cleansed
+      target: extratos
+    depends_on: [transform_accounts]
+    retry:
+      attempts: 1
+      delay_seconds: 0
+
   # Extrato do banco (df-z4fh.5, df-5exw.8): os PDFs de ninho-dados/extratos/ (conexão extratos) viram
   # cleansed.extrato, cleansed.extrato_saldos (o saldo de cada dia e se ele fecha com os lançamentos) e
   # cleansed.extrato_arquivos, pelo id de conta do Pluggy. Real data dep: cleansed.accounts (transform_accounts);
@@ -115,7 +131,10 @@ tasks:
     params:
       source: extratos
       target: cleansed
-    depends_on: [transform_accounts, fact_investments]
+    depends_on:
+      - transform_accounts
+      - fact_investments
+      - {task: fetch_extratos, when: completed}
     retry:
       attempts: 1
       delay_seconds: 0
@@ -351,6 +370,7 @@ tasks:
       - {task: report, when: [failed, skipped]}
       - {task: conferencia_saldo, when: failed}
       - {task: lancamentos_suspeitos, when: failed}
+      - {task: fetch_extratos, when: failed}
       - {task: transform_extrato, when: failed}
       - {task: extrato, when: failed}
       - {task: veredito_suspeitos, when: failed}

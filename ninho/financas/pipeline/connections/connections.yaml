@@ -29,7 +29,7 @@ connections:
     path: data/avisos/
   # The bank statement PDFs (df-z4fh.5): the bank only exports PDF; and the .ofx of a bank that sends OFX (df-maqba.2). The owner drops them here by hand or
   # uploads them through the ninho finance screen (the house server's POST /api/financas/extratos writes here). Read by the
-  # task `extrato`; no pipeline script writes here. No rebuild: the backup job zips it with raw.
+  # task `extrato`; the one pipeline script that writes here is the task fetch_extratos, which keeps the OFX the bank sent by e-mail (df-maqba.4). No rebuild: the backup job zips it with raw.
   # A folder of the house server beside its database (`banco_app`), outside the workspace:
   # <prod>/ninho-dados/extratos (df-8x0m.23.35, df-qut6.1).
   extratos:

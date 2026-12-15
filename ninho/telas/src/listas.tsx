@@ -297,21 +297,25 @@ function LinhaDaLista<L extends ListaBase>(props: LinhaProps<L>) {
 type Secao<L> = { chave: string; rotulo: string; listas: L[] }
 
 type IndiceProps<L extends ListaBase> = Readonly<{
+  /** A tela está à vista: escondida (pela outra parte das Listas), a lista em edição não é um passo do voltar. */
+  aberta: boolean
   titulo: string; oculto: boolean; carga: Carga<unknown>; falha: string | null; ocupado: boolean; tentar: () => void
   secoes: Secao<L>[]; arquivadas: L[]; linha: (lista: L, chave: string) => Linha; icones: readonly string[]
   acoes: AcoesDaLista<L>; abrir: (lista: L) => void
   criando: boolean; aoCriar: () => void; novaLista: ReactNode
   /** O que o módulo põe no alto, antes das seções, quando as listas chegaram (em Desejos, "Meus presentes"). */
   topo?: ReactNode
+  /** A linha dos tipos de lista, abaixo do título (src/TelaDeListas.tsx). */
+  partes?: ReactNode
 }>
 
 /** A página do índice: o título, as seções, "+ Nova lista" e as arquivadas recolhidas no fim (dá para
  * abrir, desarquivar ou apagar a vazia). Uma lista editada por vez; abrir uma lista fecha a edição.
  * Quem a monta guarda se a lista nova está aberta (`criando`) e dá o formulário dela (`novaLista`). */
 export function IndiceDeListas<L extends ListaBase>(props: IndiceProps<L>) {
-  const { titulo, oculto, carga, falha, ocupado, tentar, secoes, arquivadas, linha, icones, acoes, abrir, criando, aoCriar, novaLista, topo } = props
+  const { aberta, titulo, oculto, carga, falha, ocupado, tentar, secoes, arquivadas, linha, icones, acoes, abrir, criando, aoCriar, novaLista, topo, partes } = props
   const [editando, setEditando] = useState<string | null>(null)
-  useVoltar(editando !== null, () => setEditando(null))
+  useVoltar(aberta && editando !== null, () => setEditando(null))
 
   const linhas = (listas: readonly L[], chave: string, rotulo: string) => (
     <ul aria-label={rotulo} className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden">
@@ -330,9 +334,12 @@ export function IndiceDeListas<L extends ListaBase>(props: IndiceProps<L>) {
   return (
     <div hidden={oculto} className="min-h-dvh bg-fundo font-sans text-[16px] text-texto">
       <header className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-3 px-4">
-        <div className="max-w-[480px] mx-auto flex items-center justify-between gap-3">
-          <h1 className={CLASSE_TITULO}>{titulo}</h1>
-          <Canto />
+        <div className="max-w-[480px] mx-auto">
+          <div className="flex items-center justify-between gap-3">
+            <h1 className={CLASSE_TITULO}>{titulo}</h1>
+            <Canto />
+          </div>
+          {partes}
         </div>
       </header>
 

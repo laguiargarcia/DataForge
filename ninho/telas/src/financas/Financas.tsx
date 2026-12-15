@@ -16,6 +16,7 @@ import { Transacoes } from './Transacoes'
 import { Esqueleto } from '../Esqueleto'
 import { AjustesDaCasca, Canto, CLASSE_TITULO, TituloDosAjustes } from '../Canto'
 import { mudarEndereco, useVoltar } from '../voltar'
+import { LinhaDePartes, useTrocaDePartes } from '../partes'
 
 // A casca do módulo finanças (df-8x0m.23.19.3): o título, a troca entre as partes (na linha, Transações,
 // Resumo e Investimentos; pelos Ajustes, Categorias, Conferência, Extratos e O que mudou) e a troca
@@ -146,11 +147,8 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
   const anterior = meses ? vizinho(meses, mes, -1) : deslocar(mes, -1)
   const proximo = meses ? vizinho(meses, mes, 1) : deslocar(mes, 1)
 
-  // Os botões das partes não cabem numa linha de 320 px: a linha anda para o lado, e a parte aberta fica à vista. O respiro (p-1 com margem negativa) deixa o anel de foco inteiro, que o overflow cortaria.
-  const partes = useRef<HTMLElement>(null)
-  useEffect(() => {
-    partes.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [parte])
+  // Deslizar o dedo de lado troca entre as partes da linha (src/partes.tsx).
+  const { conteudo, gesto } = useTrocaDePartes(NA_LINHA, parte, setParte)
   const largura = LARGURA[parte] ?? LARGURA_PADRAO
   return (
     <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto" style={{ '--de-quem': `${soLeitura ? alturaDeQuem : 0}px`, '--cabecalho': `${alturaCabecalho}px` } as CSSProperties}>
@@ -162,14 +160,7 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
               <Canto />
             </div>
           )}
-          {!dosAjustes && <nav ref={partes} className="flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden -mx-1 px-1 py-1 -mb-1" aria-label="Partes de Finanças">
-            {NA_LINHA.map(({ id, rotulo }) => (
-              <button key={id} type="button" aria-current={id === parte ? 'page' : undefined} onClick={() => setParte(id)}
-                className={`h-11 px-2 rounded-[999px] font-semibold shrink-0 ${id === parte ? 'bg-marca text-texto' : 'text-secundario'}`}>
-                {rotulo}
-              </button>
-            ))}
-          </nav>}
+          {!dosAjustes && <LinhaDePartes rotulo="Partes de Finanças" partes={NA_LINHA} atual={parte} escolher={setParte} />}
           {DO_MES.has(parte) && <nav className="flex items-center justify-between mt-1" aria-label="Mês">
             <button type="button" className={classeSeta} aria-label="Mês anterior" disabled={!anterior}
               onClick={() => anterior && setMes(anterior)}>
@@ -200,7 +191,7 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
         </section>
       )}
       {esperando ? <div className={`${LARGURA_PADRAO} mx-auto px-4`}><Esqueleto /></div> : (
-        <main key={deQuem ?? ''} className={`${largura} mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3`}>
+        <main key={deQuem ?? ''} ref={conteudo} {...gesto} className={`${largura} mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3`}>
           <Avisos aplicados={aplicados} paraRevisar={paraRevisar} />
           <Transacoes pessoa={deQuem} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes} />
           {parte === 'resumo' && <Resumo mes={mes} pessoa={deQuem} aplicados={aplicados} />}

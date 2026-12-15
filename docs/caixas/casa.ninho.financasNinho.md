@@ -207,7 +207,7 @@ after ana adopts the demo, so every row is hers (`tests/ninho/conftest.py::monta
 
 ## Known traps
 
-- The folder `extratos` is made by the first upload (its parent, the app database's, must exist); a list never makes it.
+- The folder `extratos` is made by the first upload (its parent, the app database's, must exist), or by the pipeline's first statement from the mailbox ([Caixa de e-mail](email.md)); a list never makes it.
   A PDF is written to a temporary `.subindo-*.parcial` of the same folder and linked to its name, so the job never reads
   half a PDF; an upload that died leaves its temporary until the next upload deletes the ones over an hour old
   (`extratos.py::_gravar`, `::_limpar_parciais`).

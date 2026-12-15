@@ -8,8 +8,12 @@ status: pronto
 
 # landing
 
-The `fetch` task of `finance_daily` (`jobs/finance_daily/job.yaml`): one script,
-`ninho/financas/pipeline/scripts/landing/landing2raw.py`. Paths below are under `ninho/financas/pipeline/`.
+The `fetch` task of `finance_daily` (`jobs/finance_daily/job.yaml`),
+`ninho/financas/pipeline/scripts/landing/landing2raw.py`, and its task `fetch_extratos`,
+`ninho/financas/pipeline/scripts/landing/email2extratos.py` (df-maqba.4), which reads the owner's mailbox and
+keeps the statements the bank sent in the statement folder: [Caixa de e-mail](email.md) and
+[Extratos em PDF](casa.extratos.md) say what it does, and the rest of this doc is about `fetch`. Paths
+below are under `ninho/financas/pipeline/`.
 
 ## What it does, and what not
 
@@ -20,7 +24,7 @@ The `fetch` task of `finance_daily` (`jobs/finance_daily/job.yaml`): one script,
   (`scripts/landing/landing2raw.py`).
 - Every value is written as text (`scripts/functions/functions.py::write_parquet_partition`); typing is raw2cleansed's job
   ([raw2cleansed](casa.pipeline.raw2cleansed.md)).
-- It does not clean, dedupe a fetch or validate: no `validate()` call here.
+- It does not clean, dedupe a fetch or validate: no `validate()` call in `landing2raw.py`.
 - The Pluggy client and the partition writer are in `scripts/functions/functions.py`
   ([functions](casa.pipeline.functions.md)).
 
@@ -68,6 +72,7 @@ The `fetch` task of `finance_daily` (`jobs/finance_daily/job.yaml`): one script,
 | landing → functions: loaded by `exec` | [scripts-conventions.md](../scripts-conventions.md) |
 | landing → Pluggy: HTTP | [getfinance-pluggy-integration.md](../getfinance-pluggy-integration.md) |
 | landing → lake: raw partition | none written yet; df-8x0m.23.10 will |
+| landing → mailbox and landing → statement folder (`fetch_extratos`) | [Caixa de e-mail](email.md), [Extratos em PDF](casa.extratos.md) |
 | Target: landing → outras fontes, "Busca dados" (`arquitetura/componentes-alvo.c4::landingAlvo->outrasFontesAlvo`, df-8x0m.23.10; [outrasFontes](outrasFontes.md)) | to be written in df-8x0m.23.10 |
 
 ## Target

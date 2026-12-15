@@ -363,10 +363,14 @@ describe('Transacoes: todos os meses', () => {
       observe(alvo: Element) { this.vigia.alvos.push(alvo) }
       disconnect() { this.vigia.alvos = [] }
     })
-    return () => act(() => {
-      const ativo = vigias.filter(v => v.alvos.length > 0).at(-1)!
-      ativo.avisar(ativo.alvos.map(alvo => ({ isIntersecting: true, target: alvo }) as IntersectionObserverEntry), {} as IntersectionObserver)
-    })
+    // A resposta do servidor chega fora do act: o efeito que liga o vigia pode rodar depois de a linha aparecer.
+    return async () => {
+      await vi.waitFor(() => expect(vigias.some(v => v.alvos.length > 0)).toBe(true))
+      act(() => {
+        const ativo = vigias.filter(v => v.alvos.length > 0).at(-1)!
+        ativo.avisar(ativo.alvos.map(alvo => ({ isIntersecting: true, target: alvo }) as IntersectionObserverEntry), {} as IntersectionObserver)
+      })
+    }
   }
 
   it('lê todos os meses de uma vez e desenha aos poucos: chegar ao fim ou tocar em "Mostrar mais" desenha mais', async () => {
@@ -377,7 +381,7 @@ describe('Transacoes: todos os meses', () => {
     expect(contagem()).toContain('100 transações')
     expect(desenhadas()).toBe(40)
 
-    chegarAoFim()
+    await chegarAoFim()
     expect(desenhadas()).toBe(80)
     fireEvent.click(screen.getByRole('button', { name: 'Mostrar mais' }))
     expect(desenhadas()).toBe(100)
