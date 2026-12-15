@@ -1273,7 +1273,7 @@ CONFERENCIA_FATURA_RULES = [
 BALANCE_WARN_RANK = 3
 
 
-def new_balance_break_rule(today=None):
+def new_balance_break_rule(conferencia, today=None):
     # The one warning of the balance check (df-z4fh.1): the third-newest interval of an account is
     # `nao_fecha` and the account's newest snapshot arrived on the run day (`today`, run_day() by
     # default). Two snapshots later, a transaction the bank posts after a weekend or one sync late has
@@ -1282,11 +1282,16 @@ def new_balance_break_rule(today=None):
     # compared exactly, without RUN_DAY_SLACK, which would repeat it on the next day. A break that
     # becomes the third-newest on a run that fails, or an older interval that changes later, gives no
     # warning; the table still shows it (docs/architecture.md).
+    # The rule's name, which is the notice's text, says which months of statement to ask the bank's app
+    # for: the months, on the bank's clock, that the breaks of `conferencia` touch (df-maqba.5).
     newest_arrival = pl.col("coletado_em").sort_by("ate").last().over("account_uuid")
-    return ("the third-newest interval of an account does not close", SUSPICIOUS,
-            (pl.col("estado") == "nao_fecha")
-            & (pl.col("ate").rank("ordinal", descending=True).over("account_uuid") == BALANCE_WARN_RANK)
-            & (newest_arrival == pl.lit(today or run_day())))
+    check = ((pl.col("estado") == "nao_fecha")
+             & (pl.col("ate").rank("ordinal", descending=True).over("account_uuid") == BALANCE_WARN_RANK)
+             & (newest_arrival == pl.lit(today or run_day())))
+    months = (conferencia.filter(check).select(pl.concat_list("de", "ate").explode())
+              .to_series().dt.convert_time_zone("America/Sao_Paulo").dt.strftime("%Y-%m").unique().sort())
+    return ("the third-newest interval of an account does not close: ask the bank's app for the statement "
+            f"of {', '.join(months)} (Pedir extrato)", SUSPICIOUS, check)
 
 
 # The suspect transactions (df-z4fh.2): one row per (transaction, reason), with the balance-check interval

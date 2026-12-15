@@ -884,17 +884,17 @@ def _por_ofx(ws, nome="n.ofx", **opcoes):
 def test_task_le_o_ofx_ao_lado_do_pdf_e_sem_pypdf_quando_so_ha_ofx(tmp_path, rodar):
     # A conta do OFX (agência 1) casa com a mesma conta BANK do PDF (agência 0001): zeros à esquerda não contam.
     ws = _workspace(tmp_path, {"a.pdf": A})
-    _por_ofx(ws, "N.OFX")
+    _por_ofx(ws, "b.OFX")
     result = rodar(ws)
     assert result.returncode == 0, result.stderr
     assert _tabela(ws, "extrato_arquivos").select("arquivo", "account_id", "n_lancamentos", "n_saldos").rows() == [
-        ("N.OFX", BANK, 3, 1), ("a.pdf", BANK, 4, 3)]
+        ("a.pdf", BANK, 4, 3), ("b.OFX", BANK, 3, 1)]
     assert "extrato: 2 arquivo(s) lido(s)" in result.stdout
     (ws / "data" / "extratos" / "a.pdf").unlink()
     result = rodar(ws, None)
     assert result.returncode == 0, result.stderr
     assert "AVISO" not in result.stdout
-    assert _tabela(ws, "extrato_arquivos")["arquivo"].to_list() == ["N.OFX"]
+    assert _tabela(ws, "extrato_arquivos")["arquivo"].to_list() == ["b.OFX"]
 
 
 def test_task_deixa_de_fora_o_ofx_ruim_e_o_de_conta_que_nao_casa_sem_dizer_o_nome(tmp_path, rodar):

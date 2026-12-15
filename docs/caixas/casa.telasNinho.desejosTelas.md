@@ -14,11 +14,16 @@ status: pronto
   module id stays `desejos`): pinned lists on top, then one group per owner and "Dos dois", archived
   ones collapsed at the end (`src/desejos/api.ts::indice`), each with its icon, colour, name, the
   person it is hidden from and its open items (`::contagem`, from `GET /api/desejos` of every list).
-  "+ Nova lista" asks name, icon, colour, type, owner and whom it is hidden from (`::escondivelDe`:
+  "+ Nova lista" (at the bottom, near the thumb) asks name, icon, colour, type, owner and whom it is hidden from (`::escondivelDe`:
   never the owner nor who creates it, never on a list of both); the pencil edits name, icon and
   colour, pins, archives and deletes an empty list. The index stays mounted and hidden while a list
   is open and re-reads on coming back. The page, the row, the form and the edit are shared with
   Compras (`src/listas.tsx`, [Comum às telas](casa.telasNinho.comumTelas.md)).
+- "Meus presentes" (df-pgm5t), the fixed entry on top of the index (`src/desejos/Listas.tsx::EntradaDosPresentes`),
+  says how many of my marks are still to give and opens `src/desejos/MeusPresentes.tsx::MeusPresentes`: the
+  wishes I marked, grouped "Para <name>" by the list's owner, the ones still to give first
+  (`src/desejos/api.ts::meusPresentes`, `::resumoDosPresentes`), each with "Falta dar" or "Dei", its list and
+  "Dei" / "Ainda não dei". It uses the index's data (no read of its own); the step changes optimistically.
 - The screen of one list (`src/desejos/Desejos.tsx::Desejos`) gets the list the index opened and
   `aoVoltar`; it reads that list's wishes, the lists and the people together (`/api/desejos?lista=`,
   `/api/desejos/listas`, `/api/pessoas`) and shows the list as the server sends it now, else as the
@@ -27,7 +32,7 @@ status: pronto
   with its owner (`::donoDaLista`); a moved wish leaves the screen on the tap.
 - Create, edit title, move to another list, mark fulfilled, delete, add and delete notes, mark, give and unmark the
   gift: the client is `src/desejos/api.ts`, `::lerDesejos` to `::desfazerDado`; the screen's description is
-  `src/desejos/Desejos.tsx:13-20`. The behaviour in full: [commands.md, "The ninho screen"](../commands.md).
+  `src/desejos/Desejos.tsx:16-25`. The behaviour in full: [commands.md, "The ninho screen"](../commands.md).
 - Loading and re-reading come from `useDados` ([Comum às telas](casa.telasNinho.comumTelas.md)).
 
 ## Rules and invariants
@@ -38,15 +43,17 @@ status: pronto
   optimistic; "Vou dar este", then "Dei", show only on a 'desejos' list of another person (`src/desejos/Desejos.tsx::MarcaDoPresente`, `src/desejos/api.ts::passoDoPresente`); the secret is the
   server's ([people-and-visibility](../architecture-v2/people-and-visibility.md), "The first hidden
   data").
+- The priority shows with its stars and its label in text, never by colour alone, and only on a 'desejos'
+  list (`src/desejos/Desejos.tsx::MarcaDaPrioridade`, `src/desejos/api.ts::PRIORIDADES`).
 - The limits mirror `ninho/desejos/desejos.py` (`src/desejos/api.ts::LIMITE_TITULO` and the two after it).
 
 ## How to run and test
 
 `npm test` runs `src/desejos/api.test.ts`; browser tests `e2e/tela.spec.ts` "nas Listas, cria um desejo dos dois…"
 (create, link, move to another list, fulfil, delete), "nas Listas, cria uma lista simples dos dois…" (create,
-pin, open, add, back, archive), "o presente-surpresa…" (the gift in its two steps, seen by two people), "nas Listas, o Enter
+pin, open, add, back, archive), "o presente-surpresa…" (the gift in its two steps, seen by two people), "nas Listas, um desejo marcado \"Quero muito\"…" (the priority), "nas Listas, o Enter
 antes de os desejos da lista chegarem…" (an Enter before the load) and "nas Listas, um título recusado…"
-(refused title, long text, collapsed Realizados). Commands: [commands.md, "The ninho screen"](../commands.md).
+(refused title, long text, collapsed Realizados), and "nas Listas, \"Meus presentes\" no alto…" (the entry, its count and the two steps there). Commands: [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps
 

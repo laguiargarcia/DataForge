@@ -100,7 +100,7 @@ model {
   }
   casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.ninhoHoje.servidorHoje 'Pede a pessoa da sessão, as pessoas com finanças, a conexão e a pasta do ninho.db (dependencias, pessoas, banco)' {
     metadata {
-      codigo ['ninho/financas/rotas.py']
+      codigo ['ninho/financas/rotas.py', 'ninho/financas/divisoes.py']
     }
   }
   casaHoje.ninhoHoje.listaHoje -> casaHoje.ninhoHoje.servidorHoje 'Pede a pessoa da sessão e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)' {
@@ -154,7 +154,7 @@ model {
   }
   casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.pipelineHoje.regrasHoje 'Importa o pacote de regras de edição e classificação' {
     metadata {
-      codigo ['ninho/banco.py', 'ninho/financas/donos.py', 'ninho/financas/edicoes.py', 'ninho/financas/investimentos.py']
+      codigo ['ninho/banco.py', 'ninho/financas/donos.py', 'ninho/financas/edicoes.py', 'ninho/financas/investimentos.py', 'ninho/financas/revisoes.py']
     }
   }
   casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.pipelineHoje.conferenciasHoje 'Importa a conferência de saldo e o leitor do extrato' {

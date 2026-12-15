@@ -1,10 +1,11 @@
 ---
 topic: "Casca"
-read_when: "When changing the login form, who-is-logged-in, the bottom bar, the Sair button, the ?tela= address, the admin's control panel, what the phone's back undoes, or adding a module screen"
+read_when: "When changing the login form, who-is-logged-in, the bottom bar, the Ajustes page and what is in it, the Sair button, the ?tela= address, the admin's control panel, what the phone's back undoes, or adding a module screen"
 code:
   - ninho/telas/index.html
   - ninho/telas/public
   - ninho/telas/src/admin
+  - ninho/telas/src/Ajustes.tsx
   - ninho/telas/src/App.tsx
   - ninho/telas/src/Entrar.tsx
   - ninho/telas/src/eu.ts
@@ -31,9 +32,21 @@ status: pronto
 - **Modules.** `MODULOS` lists the screens; only the person's modules show and mount
   (`src/App.tsx::MODULOS`, `::App`, `src/eu.ts::permitidos`). A person with none sees a notice and Sair
   (`src/App.tsx::App`).
-- **Admin's control panel** (df-8x0m.23.6.8.9). The bar item `Painel` (`?tela=admin`) is
-  `soAdmin` in `MODULOS`: it shows for whoever `/api/eu` says has the admin mark, with or without
-  modules, never for anyone else (`src/eu.ts::permitidos`). `src/admin/Painel.tsx::Painel` lists
+- **Ajustes** (df-kzeez, approved by Lucas on 2026-12-14). What is not daily use leaves the bar and the
+  parts of Finanças for one page: a gear (`aria-label` "Ajustes") in the corner of every module's header,
+  beside the logo, opens it (`src/Canto.tsx::Canto`, given `abrir` by the shell through
+  `::AjustesDaCasca`). It covers the screen and the bar and has three sections
+  (`src/Ajustes.tsx::Ajustes`): **Finanças** (Categorias, Conferência, Extratos, O que mudou, for whoever has the
+  module; `::PARTES_DOS_AJUSTES`), **Casa** (the Painel, admin only) and **Conta** (who is in and Sair).
+  An entry opens its page with "‹ Ajustes" above its title instead of the parts' row
+  (`src/Canto.tsx::TituloDosAjustes`); that button and the phone's back take the person to the start
+  screen with the Ajustes open over it (`src/App.tsx::App`, `voltarAosAjustes`). The Painel of an admin
+  with no modules is the start screen itself and has no way back to the Ajustes. The Ajustes close with
+  their Voltar or the phone's back, back to the screen they opened over, at the scroll it had.
+- **Admin's control panel** (df-8x0m.23.6.8.9). The `Painel` (`?tela=admin`) is `soAdmin` in
+  `MODULOS`: it mounts for whoever `/api/eu` says has the admin mark, with or without modules, never
+  for anyone else (`src/eu.ts::permitidos`). It is not on the bar: it opens from the Casa section of the
+  Ajustes, or from the address. `src/admin/Painel.tsx::Painel` lists
   every published account (`GET /api/admin/contas`) with a select of the people of the house
   (`/api/pessoas`, through `src/desejos/api.ts::lerPessoas`) plus "Sem dono"; changing it sends
   `PUT /api/admin/contas` with the account in the body, never in the path
@@ -51,8 +64,9 @@ status: pronto
   (8) days old (weekly on Sunday, plus a day); a deploy that failed and is not tried again, or prod behind
   main for more than `HORAS_SEM_DEPLOY` (2) hours, the limit of `scripts/prod/deploy_status.py`. Without
   `deploy.json` (a dev clone) nothing is asked of the deploy. Nothing is sent outside the house.
-- **Sair.** Two taps (the second within 4 s), then the page leaves at once, with or without the
-  server's answer, and drops the screen and month of who left (`src/App.tsx::PRAZO_SAIR`, `::App`).
+- **Sair**, in the Conta section of the Ajustes. Two taps (the second within 4 s, `src/Ajustes.tsx::PRAZO_SAIR`),
+  then the page leaves at once, with or without the server's answer, and drops the screen, the month and
+  the open Ajustes of who left (`src/App.tsx::App`, `encerrar`).
 - It does not read any module's data; each screen does.
 
 ## Rules and invariants
@@ -63,16 +77,17 @@ status: pronto
 - Each login or logout calls `sessaoMudou`, so a late 401 of the old session does not log out the
   new one ([Comum às telas](casa.telasNinho.comumTelas.md)).
 - A new module is one entry in `MODULOS` (`src/App.tsx::MODULOS`).
-- The bottom bar slides (df-8x0m.23.76). Each module item has at least its natural width and a fixed
-  16 px label; nothing shrinks to fit. While the items fit they share the spare width, so a person
-  with one or two modules sees them spread as before. When they do not fit, the list of modules
-  scrolls sideways by touch, with its scrollbar hidden and a fade (a mask,
-  `src/index.css::.barra-deslizante`) on each edge that hides items, only on that edge. Sair stays
-  fixed at the right end, outside the scrolling part, with its two taps and its screen-reader text.
+- The bottom bar holds only the modules that are not `soAdmin` (df-kzeez): Finanças, Compras, Listas and
+  Agenda fit without scrolling from the 375 px iPhone up (pills of `px-3`). It slides
+  (df-8x0m.23.76): each module item has at least its natural width and a fixed 16 px label; nothing
+  shrinks to fit. While the items fit they share the spare width, so a person with one or two modules
+  sees them spread as before. When they do not fit (the 320 px iPhone), the list of modules scrolls
+  sideways by touch, with its scrollbar hidden and a fade (a mask, `src/index.css::.barra-deslizante`)
+  on each edge that hides items, only on that edge.
 - The bar brings an item fully into view, clear of the fade, when its screen opens, when it gets the
   keyboard focus and when the bar's width changes (a rotation): smoothly, unless the person asks for
   reduced motion. It scrolls the list itself, never the page (`src/App.tsx::trazer`,
-  `::ListaDeslizante`, `::BotaoSair`, `::useBordas`).
+  `::ListaDeslizante`, `::useBordas`).
 - A scrolling list clips what passes its box, so the focus ring of the bar's items is drawn inside
   the button (`src/index.css::.barra-deslizante`).
 - Not checked on WebKit here (only Chromium is installed): the mask during momentum scrolling and the
@@ -92,7 +107,10 @@ the app (built in df-ezrzv, `src/voltar.ts`).
   module itself goes back: an open list returns to its index (the Listas index; the same for a
   Compras list and its index), an open wish closes, an open editor closes (a list's edit, a
   transaction or category row being corrected, an investment nickname), and a detail with its Voltar
-  returns to the list it came from (a category of Resumo, an interval of Conferência).
+  returns to the list it came from (a category of Resumo, an interval of Conferência). The Ajustes are a
+  layer of the module they opened over (`src/voltar.ts::useVoltar` with its third argument); what opens
+  from them (a part of Finanças, the Painel) is a layer that goes back to them, even when the address
+  opened it directly.
 - **What does not enter the history:** the parts of Finanças (`?parte=`) and the month (`?mes=`).
   Changing them keeps `replaceState`, so back never steps through months or tabs.
 - **How.** The history holds at most one entry above the page's own, a guard, while there is something
@@ -115,7 +133,7 @@ the app (built in df-ezrzv, `src/voltar.ts`).
 Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test.ts`,
 `src/admin/api.test.ts` and `src/admin/saudeLogica.test.ts` (unit), `e2e/painel.spec.ts` (the admin marks an owner, the large screen,
 nobody else sees the panel, the backup and deploy lines),
-`e2e/entrar.spec.ts` (login, Sair, session ended on the server, the sliding bar at the iPhone widths), `e2e/voltar.spec.ts` (the phone's back with `page.goBack()`), the bar tests of
+`e2e/entrar.spec.ts` (login, Sair through the Ajustes, session ended on the server, the sliding bar at the iPhone widths), `e2e/voltar.spec.ts` (the phone's back with `page.goBack()`, the Ajustes and what they open), the bar tests of
 `e2e/tela.spec.ts` ("a barra embaixo abre a Lista…" and "quem só tem a lista vê a barra…") and the logo
 and icons test "a página servida mostra o logo do ninho e tem os ícones da identidade".
 
@@ -134,7 +152,7 @@ and icons test "a página servida mostra o logo do ninho e tem os ícones da ide
 | Casca → ninho server (`/`, `/api/entrar`, `/api/sair`, `/api/eu`) | [people-and-visibility](../architecture-v2/people-and-visibility.md), "The session" |
 | Casca (the panel) → ninho finances (`/api/admin/contas`) | [edits](../architecture-v2/edits.md), "The owner of each account" |
 | Casca (the panel) → ninho server (`/api/admin/saude`) | none; `ninho/servidor/saude.py` |
-| Casca → Comum às telas (request, 401, Logo) | none; TS import |
+| Casca → Comum às telas (request, 401, Logo, the gear's context) | none; TS import |
 | Casca → Compras, Desejos, Agenda, Finanças (mounts them; the panel reads the people through the Desejos client) | none; TS import |
 | Desejos → Casca (the `Eu` type) | none; TS import |
 | The owner and the other person → Casca: open the page on the phone (`arquitetura/componentes-telas.c4::donoHoje->cascaHoje`, `::outraHoje->cascaHoje`) | [people-and-visibility](../architecture-v2/people-and-visibility.md) |

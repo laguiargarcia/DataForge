@@ -746,15 +746,20 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
   answers the case (the entry under that `motivo` in `lancamentos_suspeitos`) and `DELETE` (body `{"transacao_id",
   "motivo"}`) undoes that answer: 404 for a case not in her queue, 422 for a decision outside the list or a `mesmo_que`
   not of hers, 503 naming the table not published (df-5exw.9).
+- `PUT /api/financas/divisoes` (body `{"transacao_id", "modo", "outra_pessoa"}`, `modo` one of `metade`, `tudo_do_outro`)
+  splits an expense of the logged person with another person who has finances, at once (no apply); `DELETE` (body
+  `{"transacao_id"}`) undoes it: 404 for a transaction not hers or not split, 422 for an income or a wrong
+  `outra_pessoa` (df-rzldh.2).
 - Tests: `pytest tests/ninho/test_leitura.py` (runs `finance_demo` on a scratch copy, ~10 s).
 
 **The shopping lists** (`ninho/lista`, df-8x0m.23.20.1, lists df-jck71): lists shared by everyone, in
 the tables `lista_listas` and `lista_itens` of `NINHO_BANCO`. A list is `{id, nome, icone, cor, fixada,
 arquivada, ordem, criada_em}`; the first use makes Mercado and Diversos and puts the items from before in
-Mercado. Items are `{id, texto, comprado, adicionado_por, criado_em, comprado_em, lista_id}` (times in
+Mercado. Items are `{id, texto, comprado, adicionado_por, criado_em, comprado_em, lista_id, categoria}` (times in
 UTC ISO); `adicionado_por` is the name of the person logged in, as it is stored. Clearing the bought
 items moves them to the history (column `limpo_em`, df-ah1t0): they leave `/itens`, show in
-`/historico` and come back with `/desfazer-limpeza`. Every route needs a person with the module
+`/historico` and come back with `/desfazer-limpeza`. `/carimbo` changes with any change to the lists
+or their items (df-7xeyb). Every route needs a person with the module
 `lista`; 503 without `NINHO_BANCO`.
 
 ```bash
@@ -769,13 +774,14 @@ curl -b ninho.cookies http://127.0.0.1:8100/api/lista/itens          # {"itens":
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"texto": "pão", "lista_id": "<id>"}' \
   http://127.0.0.1:8100/api/lista/itens                                    # 201 with the item; no lista_id: the first list not archived; unknown list: 404; empty or over 200 characters: 422
 curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"comprado": true}' \
-  http://127.0.0.1:8100/api/lista/itens/<id>                               # the item; unknown id: 404
+  http://127.0.0.1:8100/api/lista/itens/<id>                               # the item; also {"categoria": "Hortifrúti"} (null: none; not an aisle: 422), or both; unknown id: 404
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/lista/itens/<id>         # 204; unknown id: 404
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"lista_id": "<id>"}' \
   http://127.0.0.1:8100/api/lista/limpar-comprados                         # {"limpos": [ids]} moved to the history, of that list (unknown: 404); no body: of every list
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"ids": ["<id>"]}' \
   http://127.0.0.1:8100/api/lista/desfazer-limpeza                         # {"devolvidos": n}: back on their lists, bought; an id not in the history is skipped
-curl -b ninho.cookies http://127.0.0.1:8100/api/lista/historico      # {"itens": [{lista_id, texto, comprado_em}]}: each text once per list, last bought first, 30 per list
+curl -b ninho.cookies http://127.0.0.1:8100/api/lista/carimbo        # {"carimbo": "<16 hex>"}: another one after any change
+curl -b ninho.cookies http://127.0.0.1:8100/api/lista/historico      # {"itens": [{lista_id, texto, comprado_em, vezes}]}: each item once per list (no accents nor case), last bought first
 ```
 
 - Tests: `pytest tests/ninho/test_lista.py` (~2 s). Who gets in to each route of finances, the list
@@ -812,7 +818,7 @@ Only who marked unmarks or moves the step (anyone else not the owner: 409, as is
 ```bash
 curl -b ninho.cookies http://127.0.0.1:8100/api/desejos             # {"desejos": [...]}: not fulfilled first (newest on top), then fulfilled (most recent on top); notes in the order written; ?lista=<id> only that list's (unknown list: 404)
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json'   -d '{"titulo": "bicicleta", "lista_id": "<lista>", "anotacoes": ["https://exemplo.invalid/bici"]}'   http://127.0.0.1:8100/api/desejos                                       # 201 with the wish; anotacoes is optional; no list, or an unknown one: 422
-curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"realizado": true}'   http://127.0.0.1:8100/api/desejos/<id>                                  # titulo?, lista_id? (moves it), realizado?: the wish; unknown id: 404; unknown list: 422
+curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"realizado": true}'   http://127.0.0.1:8100/api/desejos/<id>                                  # titulo?, lista_id? (moves it), realizado?, prioridade? (1 em dúvida, 2 seria bom, 3 quero muito, null: none; on a 'simples' list: 422): the wish; unknown id: 404; unknown list: 422
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>                       # 204, with its notes
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"texto": "a cor azul"}'   http://127.0.0.1:8100/api/desejos/<id>/anotacoes                        # 201 with the wish, the note at the end
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>/anotacoes/<anotacao_id>  # 204; a note of another wish: 404
@@ -862,6 +868,7 @@ python -m ninho pessoas modulos <nome> lista                     # replaces the 
 python -m ninho pessoas admin <nome> [--tirar]                   # gives (or takes) the admin mark: sees everyone's finances, says which account is whose
 python -m ninho pessoas listar                                   # name, modules, 'admin' when marked, created at (UTC); never the hash
 python -m ninho financas contas-sem-dono <nome>                  # one-time: every published account nobody owns becomes <nome>'s; prints how many, never which (--workspace or NINHO_WORKSPACE)
+python -m ninho financas triagem <nome> --relatorio <arquivo>   # first load: marks as reviewed (origin triagem) what passes the criteria of docs/caixas/casa.ninho.financasNinho.md, prints counts only; the report has real values, so a path inside a git repository is refused (--workspace or NINHO_WORKSPACE)
 ```
 
 - The database is `--banco <file>` (after the action; it wins over `NINHO_BANCO`) or `NINHO_BANCO`;
@@ -892,10 +899,10 @@ The Compras module (the module `lista`, shown as "Compras" in the bar since df-8
 index of shopping lists (`src/lista/Indice.tsx`, df-jck71.2), like the Desejos index without owners: pinned lists on top,
 then the others, the archived ones in a collapsed "Arquivadas (n)", each with how many items are still to buy; "+ Nova
 lista" asks name, icon and colour, and the pencil edits them, pins, archives and deletes an empty list. A tap on a list
-opens its screen (df-8x0m.23.20.3), with "Voltar para as listas", its icon and name on top: a field with "Adicionar" on top (Enter also adds;
+opens its screen (df-8x0m.23.20.3), with "Voltar para as listas", its icon and name on top: a field with "Adicionar" at the bottom, just above the bar and the keyboard (df-8p78f; Enter also adds;
 the field clears and keeps the focus), the items to buy, then the bought ones struck through, a tap
 marks or unmarks one, ✕ deletes one, "Limpar comprados" (of this list only) shows only when something is bought; who
-added an item shows under it when not empty. The shell keeps every screen mounted and passes each
+added an item shows on its line, smaller, when it is someone else. The shell keeps every screen mounted and passes each
 `aberta`: the list reads `/api/lista` only when its screen is open, and again when it is reopened or
 the page becomes visible again (the other person may have changed it). Each change goes to the
 server and then the whole list is read again; marking and deleting show on the tap, and a tap
@@ -916,22 +923,28 @@ in an offset that is never the machine's, and CI runs them with `TZ=America/Sao_
 
 The Desejos module opens on its index, "Listas" in the bar (`src/desejos/Listas.tsx`, df-q0f5n.5): it
 reads `/api/desejos/listas`, `/api/pessoas` and `/api/desejos` (to count each list's open items) and
-shows the pinned lists on top, then a group per person ("De <name>") and "Dos dois", the archived
-ones in a collapsed "Arquivadas (n)" at the end. "+ Nova lista" asks name, icon, colour, type
+shows "Meus presentes" on top (df-pgm5t: the gifts I marked, by person, and how many are still to give; a tap
+opens them with "Dei" and "Ainda não dei"), then the pinned lists, a group per person ("De <name>") and "Dos dois", the archived
+ones in a collapsed "Arquivadas (n)" at the end. "+ Nova lista" (at the bottom, above the bar, in both indexes) asks name, icon, colour, type
 ("Desejos" or "Simples"), owner and, on a person's list, whom it is hidden from. The pencil of a row
 edits name, icon and colour, "Fixar no alto"/"Desafixar", "Arquivar"/"Desarquivar" and, on an empty
 list, "Apagar lista". A tap on a list opens it:
 The Desejos screen of one list (`src/desejos/Desejos.tsx`, df-8x0m.23.22.3, df-q0f5n.4), in the
 Lista's mould (same loading, empty, error and re-read states, the same change-then-re-read): it reads
 `GET /api/desejos?lista=<id>`, `/api/desejos/listas` and `/api/pessoas`. On top, a back button to the
-index, the list's icon on its colour, its name and its owner (a person's name or "Nós dois"). Below,
-a field adds to this list ("Novo desejo" on a 'desejos' list, "Novo item" on a 'simples' one); each
+index, the list's icon on its colour, its name and its owner (a person's name or "Nós dois"). At the
+bottom, above the bar, a field adds to this list ("Novo desejo" on a 'desejos' list, "Novo item" on a 'simples' one); each
 item shows its title and its notes, and a note the server marks `link: true` is an
 `<a target="_blank" rel="noopener noreferrer">` with the text as its href (never HTML built from the
 text). A tap on the title opens the item: add a note (one field, text or address), ✕ deletes a note,
 change the title, "Mover para" another list not archived (each named "<list> · <owner>", since the
-three migrated lists are all called "Desejos"), "Realizado" and "Apagar" (asks on the screen first).
+three migrated lists are all called "Desejos"), "Realizado" and "Apagar" (does not ask: the item hides and the notice offers "Desfazer" for 8 s; the
+delete reaches the server only when the notice ends, so undoing keeps the other person's notes and gift mark).
 Fulfilled items sit in a collapsed "Realizados (n)" at the end, where they can be unmarked or deleted.
+On a 'desejos' list an open wish has a "Prioridade" select (Quero muito ★★★, Seria bom ★★, Em dúvida ★, or
+none); the wish shows the stars and the label under its title, and the open wishes come highest priority
+first (none counts as "Seria bom"), newest on top within one (df-j8t5v). A 'simples' list shows no
+priority and refuses one; the server keeps it and it comes back when the list turns 'desejos' again.
 A person without the module `desejos` does not see it in the bar and the page never calls
 `/api/desejos` (browser test: `beto`).
 The surprise gift (df-8x0m.23.23.2): an open wish on a 'desejos' list of another person (not one's

@@ -26,9 +26,22 @@ export type Desejo = {
   criado_em: string
   anotacoes: Anotacao[]
   presente: Presente | null
+  /** null sem prioridade, e sempre numa lista simples (o servidor guarda a de antes e não a manda). */
+  prioridade: Prioridade | null
 }
 
-export type Edicao = { titulo?: string; lista_id?: string; realizado?: boolean }
+/** A prioridade de um desejo numa lista de desejos (df-j8t5v): 1 "Em dúvida", 2 "Seria bom", 3 "Quero muito". */
+export type Prioridade = 1 | 2 | 3
+
+/** Cada prioridade com o seu rótulo e o seu ícone (estrelas: quantas, tanto quer), da maior para a menor:
+ * a marca nunca é só cor. */
+export const PRIORIDADES: readonly { valor: Prioridade; rotulo: string; icone: string }[] = [
+  { valor: 3, rotulo: 'Quero muito', icone: '★★★' },
+  { valor: 2, rotulo: 'Seria bom', icone: '★★' },
+  { valor: 1, rotulo: 'Em dúvida', icone: '★' },
+]
+
+export type Edicao = { titulo?: string; lista_id?: string; realizado?: boolean; prioridade?: Prioridade | null }
 
 /** Uma lista, como o servidor a manda a quem a vê (uma lista escondida de alguém nunca chega a essa
  * pessoa). `dono` é o id de uma pessoa, ou null para os dois; `escondida_de`, o de quem não a vê. */
@@ -122,6 +135,41 @@ export function indice(listas: readonly Lista[], pessoas: readonly Pessoa[]): { 
 export function contagem(desejos: readonly Desejo[], lista: string): { abertos: number; todos: number } {
   const da = desejos.filter(d => d.lista_id === lista)
   return { abertos: da.filter(d => !d.realizado).length, todos: da.length }
+}
+
+/** Um presente que <eu> marcou, com a lista onde o desejo mora. */
+export type Promessa = { desejo: Desejo; lista: Lista }
+export type PresentesPara = { chave: string; rotulo: string; promessas: Promessa[] }
+
+/** "Meus presentes" (df-pgm5t): os desejos em que <eu> marcou "Vou dar este" ou "Dei", por pessoa (o
+ * dono da lista, na ordem das pessoas; quem saiu da casa no fim), os que faltam dar antes dos dados, e
+ * quantos faltam dar ao todo. Só chega aqui o que o servidor manda: a marca de outra pessoa não é minha,
+ * e uma lista escondida de mim não vem. */
+export function meusPresentes(desejos: readonly Desejo[], listas: readonly Lista[], pessoas: readonly Pessoa[]):
+  { grupos: PresentesPara[]; faltam: number } {
+  const porId = new Map(listas.map(l => [l.id, l]))
+  const promessas = desejos.flatMap(d => {
+    const lista = porId.get(d.lista_id)
+    return d.presente?.meu && lista?.dono ? [{ desejo: d, lista }] : []
+  })
+  const faltaAntes = (a: Promessa, b: Promessa) => Number(a.desejo.presente?.dado) - Number(b.desejo.presente?.dado)
+  const naCasa = new Set(pessoas.map(p => p.id))
+  const grupos = [
+    ...pessoas.map(p => ({ chave: p.id, rotulo: `Para ${p.nome}`, promessas: promessas.filter(x => x.lista.dono === p.id) })),
+    { chave: 'de-quem-saiu', rotulo: 'Para quem saiu da casa', promessas: promessas.filter(x => !naCasa.has(x.lista.dono ?? '')) },
+  ]
+  return {
+    grupos: grupos.filter(g => g.promessas.length > 0).map(g => ({ ...g, promessas: [...g.promessas].sort(faltaAntes) })),
+    faltam: promessas.filter(x => !x.desejo.presente?.dado).length,
+  }
+}
+
+/** O resumo do alto de "Meus presentes": quantos faltam dar, ou como começar. */
+export function resumoDosPresentes(grupos: readonly PresentesPara[], faltam: number): string {
+  const todos = grupos.reduce((n, g) => n + g.promessas.length, 0)
+  if (todos === 0) return 'Nenhum presente marcado. Num desejo de outra pessoa, toque em "Vou dar este".'
+  if (faltam === 0) return todos === 1 ? 'Você já deu o presente que marcou.' : `Você já deu os ${todos} presentes que marcou.`
+  return `Falta${faltam === 1 ? '' : 'm'} dar ${faltam} de ${todos}.`
 }
 
 /** Os ícones para escolher numa lista de Desejos (as cores são CORES de src/listas.tsx). */

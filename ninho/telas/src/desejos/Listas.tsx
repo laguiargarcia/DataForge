@@ -1,14 +1,15 @@
 import { useState, type ReactNode } from 'react'
 import {
   apagarLista, contagem, criarLista, donoDaLista, editarLista, escondivelDe, ICONES, indice, lerDesejos, lerListas,
-  type Desejo, type Lista,
+  meusPresentes, type Desejo, type Lista,
 } from './api'
 import { Desejos } from './Desejos'
+import { MeusPresentes } from './MeusPresentes'
 import type { Eu } from '../eu'
 import { lerPessoas, type Pessoa } from '../pessoas'
 import { useDados } from '../dados'
 import { useVoltar } from '../voltar'
-import { comMarcas, FormularioNovaLista, IndiceDeListas, type AcoesDaLista, type Aparencia } from '../listas'
+import { comMarcas, FormularioNovaLista, IconeDaLista, IndiceDeListas, type AcoesDaLista, type Aparencia } from '../listas'
 
 // A tela inicial do módulo desejos, rotulado "Listas" na barra (df-q0f5n.5, desenho aprovado: o índice
 // agrupado por dono): as listas fixadas no alto, depois um grupo por dono (cada pessoa e os dois), cada
@@ -17,6 +18,8 @@ import { comMarcas, FormularioNovaLista, IndiceDeListas, type AcoesDaLista, type
 // tela dela (Desejos.tsx), com voltar; o lápis abre a edição: nome, ícone e cor, fixar, arquivar e
 // apagar a lista vazia. O índice fica montado e escondido enquanto uma lista está aberta, e relê ao
 // voltar (src/dados.ts). A página do índice, a linha, a edição e o formulário são de src/listas.tsx.
+// No alto, a entrada fixa "Meus presentes" (df-pgm5t) diz quantos presentes que marquei faltam dar e
+// abre a tela deles (MeusPresentes.tsx), com os mesmos dados do índice.
 
 type Dados = { listas: Lista[]; pessoas: Pessoa[]; desejos: Desejo[] }
 // Uma função do módulo, estável: a releitura da tela depende dela.
@@ -79,14 +82,28 @@ function NovaListaDeDesejos({ pessoas, eu, ocupado, alterar, fechar }: NovaProps
   )
 }
 
+/** A entrada fixa no alto do índice: "Meus presentes" e quantos faltam dar. */
+function EntradaDosPresentes({ faltam, abrir }: Readonly<{ faltam: number; abrir: () => void }>) {
+  return (
+    <button type="button" onClick={abrir} aria-label="Meus presentes"
+      className="w-full min-h-14 rounded-[20px] bg-cartao px-4 py-2 flex items-center gap-3 text-left">
+      <IconeDaLista lista={{ icone: '🎁', cor: 'var(--color-marca)' }} />
+      <span className="flex-1 min-w-0 font-semibold">Meus presentes</span>
+      <span className="shrink-0 text-secundario">{faltam === 0 ? 'nada a dar' : `${faltam} a dar`}</span>
+    </button>
+  )
+}
+
 export function Listas({ aberta, eu }: Props) {
   const [listaAberta, setListaAberta] = useState<Lista | null>(null)
   const [criando, setCriando] = useState(false)
-  const { carga, ocupado, falha, alterar, tentar } = useDados(aberta && listaAberta === null, lerDados, 'as listas')
+  const [vendoPresentes, setVendoPresentes] = useState(false)
+  const { carga, ocupado, falha, reler, alterar, tentar } = useDados(aberta && listaAberta === null, lerDados, 'as listas')
 
   const dados = carga.fase === 'ok' ? carga.valor : null
   const pessoas = dados?.pessoas ?? []
   const { fixadas, grupos, arquivadas } = indice(dados?.listas ?? [], pessoas)
+  const presentes = meusPresentes(dados?.desejos ?? [], dados?.listas ?? [], pessoas)
 
   const trocar = (lista: Lista | null) => {
     setListaAberta(lista)
@@ -95,6 +112,11 @@ export function Listas({ aberta, eu }: Props) {
   // O voltar do celular fecha a lista aberta (volta ao índice) e a lista nova (src/voltar.ts).
   useVoltar(listaAberta !== null, () => trocar(null))
   useVoltar(criando, () => setCriando(false))
+  const verPresentes = (ver: boolean) => {
+    setVendoPresentes(ver)
+    window.scrollTo(0, 0)
+  }
+  useVoltar(vendoPresentes, () => verPresentes(false))
   const acoes: AcoesDaLista<Lista> = {
     salvar: (lista, mudancas) => alterar(() => editarLista(lista.id, mudancas)),
     marcar: (lista, marcas) => alterar(() => editarLista(lista.id, marcas), comMarcas<Lista, Dados>(lista.id, marcas)),
@@ -112,12 +134,17 @@ export function Listas({ aberta, eu }: Props) {
 
   return (
     <>
-      <IndiceDeListas titulo="Listas" oculto={listaAberta !== null} carga={carga} falha={falha} ocupado={ocupado} tentar={tentar}
+      <IndiceDeListas titulo="Listas" oculto={listaAberta !== null || vendoPresentes} carga={carga} falha={falha} ocupado={ocupado} tentar={tentar}
         secoes={[{ chave: 'fixadas', rotulo: 'Fixadas', listas: fixadas }, ...grupos]} arquivadas={arquivadas}
         linha={linha} icones={ICONES} acoes={acoes} abrir={trocar}
         criando={criando} aoCriar={() => setCriando(true)}
-        novaLista={<NovaListaDeDesejos pessoas={pessoas} eu={eu.id} ocupado={ocupado} alterar={alterar} fechar={() => setCriando(false)} />} />
-      {listaAberta && <Desejos key={listaAberta.id} aberta={aberta} eu={eu} lista={listaAberta} aoVoltar={() => trocar(null)} />}
+        novaLista={<NovaListaDeDesejos pessoas={pessoas} eu={eu.id} ocupado={ocupado} alterar={alterar} fechar={() => setCriando(false)} />}
+        topo={<EntradaDosPresentes faltam={presentes.faltam} abrir={() => verPresentes(true)} />} />
+      {vendoPresentes && (
+        <MeusPresentes grupos={presentes.grupos} faltam={presentes.faltam} ocupado={ocupado} aoVoltar={() => verPresentes(false)}
+          alterar={(acao, antes) => alterar(acao, antes && (v => ({ ...v, desejos: antes(v.desejos) })))} />
+      )}
+      {listaAberta && <Desejos key={listaAberta.id} aberta={aberta} eu={eu} lista={listaAberta} aoVoltar={() => trocar(null)} aoApagar={reler} />}
     </>
   )
 }
