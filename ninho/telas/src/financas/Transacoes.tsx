@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { andamento, corrigir, desfazer, desmarcarRevisados, lerEdicoes, lerTransacoes, marcarRevisados, pedirAplicar, type DeQuem, type Edicoes, type Execucao, type Transacao } from './api'
+import { andamento, corrigir, desfazer, desmarcarRevisados, lerEdicoes, lerFila, lerTransacoes, marcarRevisados, pedirAplicar, type DeQuem, type Edicoes, type Execucao, type Transacao } from './api'
 import { Aplicador, guardaLocal, mensagem, textoAndamento, textoFim, textoSemContato, type Fim } from './aplicar'
 import { SEM_DONO } from './deQuem'
 import { categoriasDe, contasDe, escolhidosEm, filtrar, haFiltro, SEM_FILTRO, type Filtro } from './filtro'
@@ -16,6 +16,8 @@ import { useVoltar } from '../voltar'
 // outra pessoa (o admin escolheu em "De quem") só lê: nenhuma linha abre, o Aplicar não é oferecido e o aplicar
 // dele não é seguido nem mostrado. As
 // linhas sem dono não têm edições: nem as lê.
+
+const FILA = 'fila'
 
 type Carga<T> = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; valor: T }
 
@@ -38,8 +40,10 @@ type Props = Readonly<{
   aoAplicar: () => void
   /** Quantas gravações de outra parte (as Categorias) mudaram a versão das edições: relê, para a faixa de pendência aparecer. */
   gravacoes: number
-  /** Quantas vezes a pessoa tocou em "N para revisar": cada toque liga o filtro dos não revisados. */
-  pedidosDeRevisar: number
+  /** O modo fila (df-8ghce.6): a lista é a dos não revisados de todos os meses, e a escolha de mês não vale. */
+  fila: boolean
+  /** O controle de voltar da fila à lista do mês. */
+  aoSairDaFila: () => void
   /** Uma marca de revisado foi gravada ou desfeita: a contagem do topo relê. */
   aoRevisar: () => void
 }>
@@ -54,9 +58,10 @@ function BotaoFiltros({ escolhidos, aberto, aoTocar }: Readonly<{ escolhidos: nu
   )
 }
 
-export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes, pedidosDeRevisar, aoRevisar }: Props) {
+export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes, fila, aoSairDaFila, aoRevisar }: Props) {
   const soLeitura = pessoa !== null
-  const mesAtual = useRef(mes)
+  // O que a lista mostra: o mês, ou FILA. Uma resposta (ou um lote que gravava) de outro contexto não vale.
+  const mesAtual = useRef(fila ? FILA : mes)
   const [transacoes, setTransacoes] = useState<Carga<Transacao[]>>({ fase: 'carregando' })
   // null: as linhas sem dono, que não têm edições.
   const [edicoes, setEdicoes] = useState<Carga<Edicoes | null>>({ fase: 'carregando' })
@@ -68,6 +73,8 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes, pedidos
   const [marcadas, setMarcadas] = useState<ReadonlySet<string> | null>(null)
   const [paraOnde, setParaOnde] = useState('')
   const [gravandoLote, setGravandoLote] = useState(false)
+  const [revisando, setRevisando] = useState(false)   // um "Revisado" (ou o desfazer dele) grava: o botão da categoria não diz "Mudando…"
+  const ocupado = gravandoLote || revisando
   const [lote, setLote] = useState<Lote | null>(null)
   // Escondida (outra parte de Finanças na tela), a linha aberta não é um passo do voltar: a pessoa não a vê.
   useVoltar(visivel && aberta !== null, () => setAberta(null))
@@ -84,7 +91,7 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes, pedidos
   }))
 
   const carregarTransacoes = useCallback((m: string) =>
-    lerTransacoes(m, pessoa).then(
+    (m === FILA ? lerFila(pessoa) : lerTransacoes(m, pessoa)).then(
       valor => { if (mesAtual.current === m) setTransacoes({ fase: 'ok', valor }) },
       e => { if (mesAtual.current === m) setTransacoes({ fase: 'erro', mensagem: mensagem(e) }) },
     ), [pessoa])
@@ -93,19 +100,16 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes, pedidos
       .then(valor => setEdicoes({ fase: 'ok', valor }), e => setEdicoes({ fase: 'erro', mensagem: mensagem(e) })), [pessoa])
 
   useEffect(() => {
-    mesAtual.current = mes
+    const chave = fila ? FILA : mes
+    mesAtual.current = chave
     setTransacoes({ fase: 'carregando' })
     setAberta(null)
     setMarcadas(null)
     setLote(null)
     setFiltro(SEM_FILTRO)
-    carregarTransacoes(mes)
-  }, [mes, carregarTransacoes])
+    carregarTransacoes(chave)
+  }, [mes, fila, carregarTransacoes])
   useEffect(() => { carregarEdicoes() }, [carregarEdicoes, gravacoes])
-  // O toque em "N para revisar" (no aviso do topo, em qualquer parte) liga o filtro dos não revisados.
-  useEffect(() => {
-    if (pedidosDeRevisar > 0) setFiltro(f => ({ ...f, naoRevisadas: true }))
-  }, [pedidosDeRevisar])
 
   const acompanhar = useCallback((execucaoInteira: Promise<Fim> | null) => {
     if (!execucaoInteira) return   // um aplicar já está em curso: o toque não pede outro
@@ -137,7 +141,9 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes, pedidos
   }, [aplicador, acompanhar, soLeitura])
 
   const valorEdicoes = edicoes.fase === 'ok' ? edicoes.valor : null
-  const lista = transacoes.fase === 'ok' ? transacoes.valor : []
+  const carregada = transacoes.fase === 'ok' ? transacoes.valor : []
+  // Na fila, o que acaba de ser revisado sai dela na hora, e o desfazer o traz de volta ao lugar.
+  const lista = fila ? carregada.filter(t => !t.revisado) : carregada
   const visiveis = filtrar(lista, filtro)
   const correcao = (id: string) => valorEdicoes?.correcoes.find(c => c.transacao_id === id)
 
@@ -152,7 +158,7 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes, pedidos
     flutuanteAntes.current = flutuante
     if (sumiu && document.activeElement === document.body) regiaoLista.current?.focus({ preventScroll: true })
     else if (flutuante !== null && flutuante !== 'selecao') regiaoLote.current?.focus()
-  }, [flutuante])
+  }, [flutuante, lote])
   const escolhidas = marcadas ? visiveis.filter(t => marcadas.has(t.id)) : []
 
   const ligarSelecao = (ids: string[]) => { setAberta(null); setLote(null); setParaOnde(''); setMarcadas(new Set(ids)) }
@@ -187,21 +193,39 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes, pedidos
         ? { fase: 'ok', valor: atual.valor.map(t => (mudadas.has(t.id) ? { ...t, revisado } : t)) } : atual))
       aoRevisar()
     })
+  // Um lote de revisão que termina com a pessoa em outro mês (ou saindo da fila) não deixa aviso: o que foi gravado
+  // aparece nas linhas ao voltar, como no lote de categoria.
   const desfazerRevisao = (ids: string[]) => {
-    setGravandoLote(true)
+    const doContexto = mesAtual.current
+    setRevisando(true)
     gravarRevisao(ids, false)
-      .then(() => setLote(null), (e: unknown) => setLote({ texto: `Não foi possível desfazer: ${mensagem(e)}`, falhou: true, desfazer: () => desfazerRevisao(ids) }))
-      .finally(() => setGravandoLote(false))
+      .then(() => { if (mesAtual.current === doContexto) setLote(null) },
+        (e: unknown) => { if (mesAtual.current === doContexto) setLote({ texto: `Não foi possível desfazer: ${mensagem(e)}`, falhou: true, desfazer: () => desfazerRevisao(ids) }) })
+      .finally(() => setRevisando(false))
   }
   const avisoDeRevisadas = (ids: string[]): Lote =>
     ({ texto: ids.length === 1 ? '1 transação revisada.' : `${ids.length} transações revisadas.`, falhou: false, desfazer: () => desfazerRevisao(ids) })
-  const revisarUma = (id: string) => gravarRevisao([id], true).then(() => { setAberta(null); setLote(avisoDeRevisadas([id])) })
+  const revisarUma = (id: string) => {
+    const doContexto = mesAtual.current
+    return gravarRevisao([id], true).then(() => {
+      if (mesAtual.current !== doContexto) return
+      setAberta(null)
+      setLote(avisoDeRevisadas([id]))
+    })
+  }
   const revisarEscolhidas = () => {
+    const doContexto = mesAtual.current
     const ids = escolhidas.filter(t => !t.revisado).map(t => t.id)
-    setGravandoLote(true)
+    setRevisando(true)
     gravarRevisao(ids, true)
-      .then(() => setLote(avisoDeRevisadas(ids)), (e: unknown) => setLote({ texto: `Não foi possível marcar como revisadas: ${mensagem(e)}`, falhou: true, desfazer: null }))
-      .finally(() => { setGravandoLote(false); setMarcadas(null) })
+      .then(() => avisoDeRevisadas(ids),
+        (e: unknown): Lote => ({ texto: `Não foi possível marcar como revisadas: ${mensagem(e)}`, falhou: true, desfazer: null }))
+      .then(aviso => {
+        if (mesAtual.current !== doContexto) return
+        setMarcadas(null)
+        setLote(aviso)
+      })
+      .finally(() => setRevisando(false))
   }
   const mudarCategoria = () => {
     const passos = passosPara(escolhidas, paraOnde, valorEdicoes?.correcoes ?? [])
@@ -234,6 +258,12 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes, pedidos
           </div>
         )}
         <div className={visivel ? 'contents' : 'hidden'}>
+        {fila && (
+          <div className="flex items-center justify-between gap-3 px-1">
+            <p className="m-0 text-[14px] text-secundario">Os não revisados de todos os meses</p>
+            <button type="button" className={classeLigacao} onClick={aoSairDaFila}>Voltar ao mês</button>
+          </div>
+        )}
         {edicoes.fase === 'erro' && (
           <p role="alert" className="m-0 text-[14px] text-alerta">Não foi possível ler as edições: {edicoes.mensagem}</p>
         )}
@@ -267,7 +297,7 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes, pedidos
                   <button type="button" className={classeLigacao} onClick={() => setFiltro(SEM_FILTRO)}>Limpar filtros</button>
                 )}
                 {!soLeitura && !marcadas && visiveis.length > 0 && (
-                  <button type="button" className={classeLigacao} disabled={gravandoLote} onClick={() => ligarSelecao([])}>Selecionar</button>
+                  <button type="button" className={classeLigacao} disabled={ocupado} onClick={() => ligarSelecao([])}>Selecionar</button>
                 )}
               </span>
             </div>
@@ -280,11 +310,11 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes, pedidos
           {transacoes.fase === 'erro' && (
             <div className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
               <p className="m-0">Não foi possível carregar as transações: {transacoes.mensagem}</p>
-              <button type="button" className={classeBotao} onClick={() => carregarTransacoes(mes)}>Tentar de novo</button>
+              <button type="button" className={classeBotao} onClick={() => carregarTransacoes(mesAtual.current)}>Tentar de novo</button>
             </div>
           )}
-          {transacoes.fase === 'ok' && transacoes.valor.length === 0 && (
-            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhuma transação em {rotuloMes(mes)}. Elas chegam com a rodada das finanças.</p>
+          {transacoes.fase === 'ok' && lista.length === 0 && (
+            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">{fila ? 'Nada para revisar. Os lançamentos novos chegam com a rodada das finanças.' : `Nenhuma transação em ${rotuloMes(mes)}. Elas chegam com a rodada das finanças.`}</p>
           )}
           {transacoes.fase === 'ok' && lista.length > 0 && visiveis.length === 0 && (
             <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhuma transação com esses filtros. Apague a busca ou mude os filtros acima.</p>
@@ -300,8 +330,8 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes, pedidos
                   <Linha key={t.id} transacao={t} correcao={correcao(t.id)} categorias={valorEdicoes?.categorias ?? []} soLeitura={soLeitura}
                     aberta={aberta === t.id} marcada={marcadas?.has(t.id)}
                     alternar={() => tocar(t.id)}
-                    segurar={soLeitura || marcadas || gravandoLote ? undefined : () => ligarSelecao([t.id])}
-                    revisar={revisarUma}
+                    segurar={soLeitura || marcadas || ocupado ? undefined : () => ligarSelecao([t.id])}
+                    revisar={revisarUma} comMarca={pessoa !== SEM_DONO}
                     gravado={() => { setAberta(null); setLote(null); carregarEdicoes() }} />
                 ))}
               </ul>
@@ -319,23 +349,23 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes, pedidos
                   {escolhidas.length === 1 ? '1 selecionada' : `${escolhidas.length} selecionadas`}
                 </p>
                 <span className="flex">
-                  <button type="button" className={classeLigacao} disabled={gravandoLote || escolhidas.length === visiveis.length}
+                  <button type="button" className={classeLigacao} disabled={ocupado || escolhidas.length === visiveis.length}
                     onClick={() => setMarcadas(new Set(visiveis.map(t => t.id)))}>Todas</button>
-                  <button type="button" className={classeLigacao} disabled={gravandoLote} onClick={() => setMarcadas(null)}>Cancelar</button>
+                  <button type="button" className={classeLigacao} disabled={ocupado} onClick={() => setMarcadas(null)}>Cancelar</button>
                 </span>
               </div>
               <div className="flex gap-3">
-                <select aria-label="Nova categoria" value={paraOnde} disabled={gravandoLote} onChange={e => setParaOnde(e.target.value)}
+                <select aria-label="Nova categoria" value={paraOnde} disabled={ocupado} onChange={e => setParaOnde(e.target.value)}
                   className="flex-1 min-w-0 h-11 rounded-[10px] bg-faixa px-3 text-texto">
                   <option value="" disabled>Nova categoria</option>
                   <OpcoesDeCategoria categorias={valorEdicoes?.categorias ?? []} />
                 </select>
-                <button type="button" className={classeBotao} disabled={gravandoLote || !paraOnde || escolhidas.length === 0} onClick={mudarCategoria}>
+                <button type="button" className={classeBotao} disabled={ocupado || !paraOnde || escolhidas.length === 0} onClick={mudarCategoria}>
                   {gravandoLote ? 'Mudando…' : 'Mudar'}
                 </button>
               </div>
               <button type="button" className={`${classeLigacao} self-start`} onClick={revisarEscolhidas}
-                disabled={gravandoLote || escolhidas.every(t => t.revisado)}>Revisado</button>
+                disabled={ocupado || escolhidas.every(t => t.revisado)}>Revisado</button>
             </section>
           </div>
         )}
@@ -344,9 +374,9 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes, pedidos
             <section ref={regiaoLote} tabIndex={-1} aria-label="Lote" className={`${classeCartaoFlutuante} flex items-center gap-1`}>
               <p className={`m-0 flex-1 min-w-0 break-words ${lote.falhou ? 'text-alerta' : ''}`}>{lote.texto}</p>
               {lote.desfazer && (
-                <button type="button" className={classeLigacao} disabled={gravandoLote} onClick={lote.desfazer}>Desfazer</button>
+                <button type="button" className={classeLigacao} disabled={ocupado} onClick={lote.desfazer}>Desfazer</button>
               )}
-              <button type="button" className={classeLigacao} disabled={gravandoLote} onClick={() => setLote(null)}>Fechar</button>
+              <button type="button" className={classeLigacao} disabled={ocupado} onClick={() => setLote(null)}>Fechar</button>
             </section>
           </div>
         )}

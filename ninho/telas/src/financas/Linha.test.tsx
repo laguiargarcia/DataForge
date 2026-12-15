@@ -40,7 +40,7 @@ function servidor(resposta: Response) {
 function abrir(correcao?: Correcao) {
   const gravado = vi.fn()
   render(<Linha transacao={t('Mercado', false)} correcao={correcao} categorias={categorias} soLeitura={false}
-    aberta alternar={() => {}} gravado={gravado} revisar={() => Promise.resolve()} />)
+    aberta alternar={() => {}} gravado={gravado} revisar={() => Promise.resolve()} comMarca />)
   return gravado
 }
 
@@ -86,7 +86,7 @@ describe('Linha', () => {
 
   it('só leitura, a linha não abre', () => {
     render(<Linha transacao={t('Mercado', false)} correcao={undefined} categorias={categorias} soLeitura
-      aberta alternar={() => {}} gravado={() => {}} revisar={() => Promise.resolve()} />)
+      aberta alternar={() => {}} gravado={() => {}} revisar={() => Promise.resolve()} comMarca />)
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByRole('combobox')).toBeNull()
   })

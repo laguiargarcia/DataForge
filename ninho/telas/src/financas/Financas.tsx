@@ -73,6 +73,10 @@ export function Financas() {
   const [gravacoes, setGravacoes] = useState(0)   // quantas gravações das Categorias mudaram a versão das edições
   const aoGravar = useCallback(() => setGravacoes(n => n + 1), [])
   const [meses, setMeses] = useState<string[] | null>(null)   // null: ainda não veio, ou não veio (a troca anda um mês por vez)
+  // O toque em "N para revisar" abre a fila: os não revisados de todos os meses, no lugar da lista do mês. Cada pessoa
+  // tem a sua: trocar "De quem" volta ao mês, e a fila nunca se liga sozinha ao montar.
+  const [fila, setFila] = useState(false)
+  useEffect(() => { setFila(false) }, [deQuem])
   // Uma parte pedida pelos Ajustes abre aqui; o voltar dela (o do cabeçalho ou o do celular) volta aos Ajustes.
   const ajustes = useContext(AjustesDaCasca)
   const pedidaPelosAjustes = ajustes?.parte
@@ -86,7 +90,8 @@ export function Financas() {
     ajustes?.voltarAosAjustes()
   }
   useVoltar(dosAjustes, voltarAosAjustes)
-  const titulo = PARTES.find(p => p.id === parte)?.rotulo ?? ''
+  const naFila = fila && parte === 'transacoes'
+  const titulo = naFila ? 'Para revisar' : PARTES.find(p => p.id === parte)?.rotulo ?? ''
 
   useEffect(() => {
     // Só o ?mes= e o ?parte= são desta tela: o resto do endereço (o ?tela= e o ?pessoa= da casca) fica como está.
@@ -101,7 +106,6 @@ export function Financas() {
   const esperando = deQuem !== null && pessoas === undefined
   const [revisoes, setRevisoes] = useState(0)   // quantas marcas de revisado foram gravadas ou desfeitas: a contagem relê
   const aoRevisar = useCallback(() => setRevisoes(n => n + 1), [])
-  const [pedidosDeRevisar, setPedidosDeRevisar] = useState(0)   // quantos toques em "N para revisar"
   const paraRevisar = useParaRevisar(deQuem, aplicados + revisoes, esperando)
   useEffect(() => {
     if (esperando) return
@@ -160,7 +164,7 @@ export function Financas() {
               </button>
             ))}
           </nav>}
-          {DO_MES.has(parte) && <nav className="flex items-center justify-between mt-1" aria-label="Mês">
+          {DO_MES.has(parte) && !naFila && <nav className="flex items-center justify-between mt-1" aria-label="Mês">
             <button type="button" className={classeSeta} aria-label="Mês anterior" disabled={!anterior}
               onClick={() => anterior && setMes(anterior)}>
               <Seta d="M15 18l-6-6 6-6" />
@@ -192,9 +196,9 @@ export function Financas() {
       {esperando ? <div className={`${LARGURA_PADRAO} mx-auto px-4`}><Esqueleto /></div> : (
         <main key={deQuem ?? ''} className={`${largura} mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3`}>
           <Avisos aplicados={aplicados} paraRevisar={paraRevisar}
-            aoTocarParaRevisar={soLeitura ? undefined : () => { setParte('transacoes'); setPedidosDeRevisar(n => n + 1) }} />
+            aoTocarParaRevisar={soLeitura ? undefined : () => { setParte('transacoes'); setFila(true) }} />
           <Transacoes mes={mes} pessoa={deQuem} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes}
-            pedidosDeRevisar={pedidosDeRevisar} aoRevisar={aoRevisar} />
+            fila={fila} aoSairDaFila={() => setFila(false)} aoRevisar={aoRevisar} />
           {parte === 'resumo' && <Resumo mes={mes} pessoa={deQuem} aplicados={aplicados} />}
           {parte === 'investimentos' && <Investimentos pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}
           {parte === 'categorias' && <Categorias pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}

@@ -23,11 +23,6 @@ describe('filtrar', () => {
     expect(ids(filtrar(txs, { ...SEM_FILTRO, categoria: 'Alimentação' }))).toEqual(['a', 'c'])
     expect(ids(filtrar(txs, { ...SEM_FILTRO, categoria: SEM_CATEGORIA }))).toEqual(['d'])
   })
-  it('filtra só os não revisados', () => {
-    const naoRevisada = { ...txs[0], id: 'z', revisado: false }
-    expect(ids(filtrar([...txs, naoRevisada], { ...SEM_FILTRO, naoRevisadas: true }))).toEqual(['z'])
-    expect(haFiltro({ ...SEM_FILTRO, naoRevisadas: true })).toBe(true)
-  })
   it('filtra por tipo de conta', () => {
     expect(ids(filtrar(txs, { ...SEM_FILTRO, conta: 'CREDIT' }))).toEqual(['b', 'c'])
   })

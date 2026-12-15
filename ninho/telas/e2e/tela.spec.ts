@@ -2157,25 +2157,23 @@ test('"N para revisar" aparece ao lado da linha de quando é o dado, em qualquer
 
 // Revisar na lista (df-8ghce.6): o servidor é o de verdade (as rotas de revisões), sobre o dado sintético, e cada
 // teste devolve as marcas ao que eram.
-type Item = { id: string; revisado: boolean }
-const doMes = async (page: Page) => ((await (await page.request.get(`api/financas/transacoes?mes=${MES}`)).json()).transacoes as Item[])
-const naoRevisadas = async (page: Page) => (await doMes(page)).filter(t => !t.revisado).map(t => t.id)
+type Item = { id: string; anomes_key: number }
+const fila = async (page: Page) => ((await (await page.request.get('api/financas/revisoes/transacoes')).json()).transacoes as Item[])
 const paraRevisar = async (page: Page) => (await (await page.request.get('api/financas/revisoes')).json()).para_revisar as number
 const contagem = (page: Page, n: number) => page.getByRole('button', { name: `· ${n} para revisar` })
 const devolver = (page: Page, ids: string[]) => page.request.delete('api/financas/revisoes', { data: { transacao_ids: ids } })
 
-test('tocar em "N para revisar" filtra os não revisados; "Revisado" na linha aberta marca, a contagem cai sem recarregar e o aviso desfaz', async ({ page }) => {
-  const faltam = await naoRevisadas(page)
+test('tocar em "N para revisar" abre a fila de todos os meses; "Revisado" tira da fila e da contagem sem recarregar, o aviso desfaz e dá para voltar ao mês', async ({ page }) => {
+  const inicial = await fila(page)
   const n = await paraRevisar(page)
-  expect(faltam.length, 'o dado sintético chega não revisado').toBeGreaterThan(1)
-  expect(n).toBeGreaterThanOrEqual(faltam.length)
+  expect(new Set(inicial.map(t => t.anomes_key)).size, 'a fila do dado sintético tem mais de um mês').toBeGreaterThan(1)
+  expect(n).toBe(inicial.length)
   try {
     await page.goto(`?parte=resumo&mes=${MES}`)
-    await contagem(page, n).click()   // da outra parte: abre as Transações já filtradas
-    await expect(page.getByRole('heading', { name: 'Transações', exact: true })).toBeVisible()
-    await expect(page.getByText(faltam.length === 1 ? '1 transação' : `${faltam.length} transações`, { exact: true })).toBeVisible()
-    await expect(linhas(page)).toHaveCount(faltam.length)
-    await expect(page.getByRole('button', { name: 'Limpar filtros' })).toBeVisible()
+    await contagem(page, n).click()   // de outra parte: abre a fila na parte Transações
+    await expect(page.getByRole('heading', { name: 'Para revisar', exact: true })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Mês' })).toHaveCount(0)
+    await expect(linhas(page)).toHaveCount(n)
     await expect(linhas(page).first().getByRole('img', { name: 'Não revisada' })).toBeVisible()
 
     await linhas(page).first().getByRole('button').first().click()
@@ -2183,28 +2181,33 @@ test('tocar em "N para revisar" filtra os não revisados; "Revisado" na linha ab
     const aviso = page.getByRole('region', { name: 'Lote' })
     await expect(aviso).toContainText('1 transação revisada.')
     await expect(contagem(page, n - 1)).toBeVisible()   // sem recarregar
-    await expect(linhas(page)).toHaveCount(faltam.length - 1)
+    await expect(linhas(page)).toHaveCount(n - 1)
     expect(await paraRevisar(page)).toBe(n - 1)
 
     await aviso.getByRole('button', { name: 'Desfazer' }).click()
     await expect(aviso).toHaveCount(0)
     await expect(contagem(page, n)).toBeVisible()
-    await expect(linhas(page)).toHaveCount(faltam.length)
+    await expect(linhas(page)).toHaveCount(n)
     expect(await paraRevisar(page)).toBe(n)
 
-    await page.getByRole('button', { name: 'Limpar filtros' }).click()
-    await expect(linhas(page)).toHaveCount((await doMes(page)).length)
+    await page.getByRole('button', { name: 'Voltar ao mês' }).click()
+    await expect(page.getByRole('heading', { name: 'Transações', exact: true })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Mês' })).toBeVisible()
+    await contagem(page, n).click()
+    await page.reload()   // a fila não se liga sozinha ao recarregar
+    await expect(page.getByRole('heading', { name: 'Transações', exact: true })).toBeVisible()
   } finally {
-    await devolver(page, faltam)
+    await devolver(page, inicial.map(t => t.id))
   }
 })
 
-test('a barra de seleção marca vários como revisados de uma vez e o aviso desfaz', async ({ page }) => {
-  const faltam = await naoRevisadas(page)
+test('na fila, a barra de seleção marca vários como revisados de uma vez e o aviso desfaz', async ({ page }) => {
+  const inicial = await fila(page)
   const n = await paraRevisar(page)
-  expect(faltam.length).toBeGreaterThan(1)
   try {
     await page.goto(`?mes=${MES}`)
+    await contagem(page, n).click()
+    await expect(linhas(page)).toHaveCount(n)
     await linhas(page).first().getByRole('button').first().hover()
     await page.mouse.down()   // segurar liga a seleção
     const selecao = page.getByRole('region', { name: 'Seleção' })
@@ -2216,15 +2219,29 @@ test('a barra de seleção marca vários como revisados de uma vez e o aviso des
     const aviso = page.getByRole('region', { name: 'Lote' })
     await expect(aviso).toContainText('2 transações revisadas.')
     await expect(contagem(page, n - 2)).toBeVisible()
-    for (const i of [0, 1]) await expect(linhas(page).nth(i).getByRole('img', { name: 'Não revisada' })).toHaveCount(0)
+    await expect(linhas(page)).toHaveCount(n - 2)
 
     await aviso.getByRole('button', { name: 'Desfazer' }).click()
     await expect(aviso).toHaveCount(0)
     await expect(contagem(page, n)).toBeVisible()
-    for (const i of [0, 1]) await expect(linhas(page).nth(i).getByRole('img', { name: 'Não revisada' })).toBeVisible()
+    await expect(linhas(page)).toHaveCount(n)
   } finally {
-    await devolver(page, faltam)
+    await devolver(page, inicial.map(t => t.id))
   }
+})
+
+test('uma marca que o servidor recusa fica na linha e diz por quê', async ({ page }) => {
+  await page.route('**/api/financas/revisoes', r => (r.request().method() === 'PUT'
+    ? r.fulfill({ status: 500, json: { detail: 'banco fora do ar' } }) : r.fallback()))
+  await page.goto(`?mes=${MES}`)
+  const n = await paraRevisar(page)
+  await contagem(page, n).click()
+  await linhas(page).first().getByRole('button').first().click()
+  await linhas(page).first().getByRole('button', { name: 'Revisado' }).click()
+  await expect(linhas(page).first().getByRole('alert')).toHaveText('banco fora do ar')
+  await expect(page.getByRole('region', { name: 'Lote' })).toHaveCount(0)
+  await expect(contagem(page, n)).toBeVisible()
+  problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 500'))
 })
 
 test('com os dados de outra pessoa a contagem aparece e não há controle de revisar', async ({ page }) => {
