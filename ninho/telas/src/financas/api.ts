@@ -4,7 +4,7 @@
 
 import { pedir as pedirAoServidor, segmento } from '../pedido'
 
-/** Uma linha de fact_transaction_classified, com as colunas de ninho/financas/leitura.py (COLUNAS).
+/** Uma linha de fact_transaction_classified, com as colunas de ninho/financas/leitura.py (COLUNAS) e o banco.
  * O dinheiro vem em reais, número JSON (Float64 da tabela): exato no centavo bem além de qualquer
  * valor desta casa; a tela só arredonda para 2 casas ao mostrar (brl em formato.ts). */
 export type Transacao = {
@@ -17,6 +17,8 @@ export type Transacao = {
   categoria: string | null
   subcategoria: string | null
   corrigida: boolean
+  /** O banco da conta (a instituição em dim_account), ou null quando a conta não está lá. */
+  banco: string | null
 }
 export type Categoria = { subcategoria: string; categoria: string; tipo: string }
 export type Correcao = { transacao_id: string; subcategoria: string }
@@ -54,8 +56,9 @@ export function comPessoa(caminho: string, pessoa: DeQuem): string {
   return `${caminho}${juntar}pessoa=${encodeURIComponent(pessoa)}`
 }
 
-export const lerTransacoes = (mes: string, pessoa: DeQuem) =>
-  pedir<{ mes: string; transacoes: Transacao[] }>('GET', comPessoa(`transacoes?mes=${mes}`, pessoa)).then(c => c.transacoes)
+/** Todas as transações da pessoa, de todos os meses, da mais nova à mais antiga (df-65be2). */
+export const lerTransacoes = (pessoa: DeQuem) =>
+  pedir<{ transacoes: Transacao[] }>('GET', comPessoa('transacoes', pessoa)).then(c => c.transacoes)
 export const lerMeses = (pessoa: DeQuem) => pedir<{ meses: string[] }>('GET', comPessoa('meses', pessoa)).then(c => c.meses)
 export const lerEdicoes = (pessoa: DeQuem) => pedir<Edicoes>('GET', comPessoa('edicoes', pessoa))
 export const corrigir = (id: string, subcategoria: string) =>

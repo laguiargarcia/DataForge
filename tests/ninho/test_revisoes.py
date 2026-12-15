@@ -162,8 +162,8 @@ def _todos(workspace, dono: str) -> list[str]:
     return list(leitura.fatos(workspace, dono)["id"])
 
 
-def _marcas(cliente, mes, auth=AUTH, **params):
-    r = cliente.get("/api/financas/transacoes", auth=auth, params={"mes": mes, **params})
+def _marcas(cliente, auth=AUTH, **params):
+    r = cliente.get("/api/financas/transacoes", auth=auth, params=params)
     assert r.status_code == 200, r.text
     return {t["id"]: t["revisado"] for t in r.json()["transacoes"]}
 
@@ -181,8 +181,7 @@ def test_a_leitura_nao_cria_o_arquivo_nem_a_tabela(cliente, workspace):
     arquivo.unlink(missing_ok=True)
 
     assert _contar(cliente).status_code == 200
-    mes = cliente.get("/api/financas/meses", auth=AUTH).json()["meses"][0]
-    assert not any(_marcas(cliente, mes).values())
+    assert not any(_marcas(cliente).values())
 
     assert not arquivo.exists()
 
@@ -190,13 +189,12 @@ def test_a_leitura_nao_cria_o_arquivo_nem_a_tabela(cliente, workspace):
 def test_marcar_tira_da_contagem_e_acende_o_revisado_do_lancamento(cliente, workspace):
     antes = _contar(cliente).json()["para_revisar"]
     um = _todos(workspace, IDS["ana"])[0]
-    mes = cliente.get("/api/financas/meses", auth=AUTH).json()["meses"]
-    assert all(not v for m in mes for v in _marcas(cliente, m).values())
+    assert not any(_marcas(cliente).values())
 
     cliente.put(ROTA, json={"transacao_ids": [um]}, auth=AUTH)
 
     assert _contar(cliente).json()["para_revisar"] == antes - 1
-    assert [i for m in mes for i, v in _marcas(cliente, m).items() if v] == [um]
+    assert [i for i, v in _marcas(cliente).items() if v] == [um]
     cliente.request("DELETE", ROTA, json={"transacao_ids": [um]}, auth=AUTH)
     assert _contar(cliente).json()["para_revisar"] == antes
 
@@ -236,8 +234,7 @@ def test_o_admin_com_pessoa_le_a_contagem_e_as_marcas_dela(cliente, workspace):
 
     assert _contar(cliente, BETO, pessoa=IDS["ana"]).json() == {"para_revisar": esperado}
     assert _contar(cliente, BETO).json() == {"para_revisar": 0}   # his own: he owns no account
-    meses = cliente.get("/api/financas/meses", auth=BETO, params={"pessoa": IDS["ana"]}).json()["meses"]
-    assert [i for m in meses for i, v in _marcas(cliente, m, BETO, pessoa=IDS["ana"]).items() if v] == [dela]
+    assert [i for i, v in _marcas(cliente, BETO, pessoa=IDS["ana"]).items() if v] == [dela]
 
 
 def test_sem_dono_conta_zero_e_nenhuma_marca(cliente, workspace):
@@ -246,8 +243,7 @@ def test_sem_dono_conta_zero_e_nenhuma_marca(cliente, workspace):
     cliente.put(ROTA, json={"transacao_ids": [dela]}, auth=AUTH)
 
     assert _contar(cliente, pessoa="sem-dono").json() == {"para_revisar": 0}
-    meses = cliente.get("/api/financas/meses", auth=AUTH, params={"pessoa": "sem-dono"}).json()["meses"]
-    assert not any(v for m in meses for v in _marcas(cliente, m, pessoa="sem-dono").values())
+    assert not any(_marcas(cliente, pessoa="sem-dono").values())
 
 
 def test_quem_nao_e_admin_pedindo_a_de_outra_pessoa_e_403_e_sem_sessao_e_401(cliente):
@@ -276,15 +272,14 @@ def _fila(cliente, auth=AUTH, **params):
 
 
 def test_a_fila_sao_os_nao_marcados_de_todos_os_meses_do_mais_novo_ao_mais_antigo(cliente, workspace):
-    meses = cliente.get("/api/financas/meses", auth=AUTH).json()["meses"]
-    do_mes = [t for m in meses for t in cliente.get("/api/financas/transacoes", auth=AUTH, params={"mes": m}).json()["transacoes"]]
-    assert len(meses) > 1
+    assert len(cliente.get("/api/financas/meses", auth=AUTH).json()["meses"]) > 1
+    todas = cliente.get("/api/financas/transacoes", auth=AUTH).json()["transacoes"]
 
     r = _fila(cliente)
 
     assert r.status_code == 200, r.text
-    assert r.json() == {"transacoes": do_mes}   # every month, in the months' order, each item as /transacoes gives it
-    assert len(do_mes) == _contar(cliente).json()["para_revisar"]
+    assert r.json() == {"transacoes": todas}   # every month, newest first, each item as /transacoes gives it
+    assert len(todas) == _contar(cliente).json()["para_revisar"]
 
 
 def test_marcar_tira_da_fila_e_desmarcar_devolve(cliente, workspace):

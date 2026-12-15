@@ -31,10 +31,11 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   a write with `?pessoa=` of anyone else is 403 (`rotas.py::_propria`). A statement PDF is accepted only for an
   account of hers (the admin: also one nobody owns), found in `dim_account` by `pluggy_account_id`; another person's is
   refused like an account that matches nothing, and without the owners published every upload is 503.
-- Reads the transactions of a month from `fact_transaction_classified` in `<workspace>/data/curated`,
-  only the columns in `COLUNAS`, plus `"revisado": bool` on each item: whether the person whose rows these are has
-  the mark "revisado" on it (`ninho/financas/leitura.py::transacoes_do_mes`, `revisoes.py::lidos`; always false for
-  `?pessoa=sem-dono`).
+- Reads the person's transactions of every month from `fact_transaction_classified` in `<workspace>/data/curated`
+  (df-65be2: about 300 bytes each, so the screen gets them all in one answer), only the columns in `COLUNAS`, plus
+  `"banco"`, the `institution` of the account in `dim_account` (null for an account the table does not have), and
+  `"revisado": bool` on each item: whether the person whose rows these are has the mark "revisado" on it
+  (`ninho/financas/leitura.py::transacoes`, `::_com_banco`, `revisoes.py::lidos`; always false for `?pessoa=sem-dono`).
 - Builds the summary of a month (`GET /api/financas/resumo`) from `report_saude`, `report_saude_categoria`, `report_liquidity`, `report_investimentos`, `report_cartao` and the cash lines of `fact_transaction_classified`, doing the sums the screen would otherwise do (a bar's `largura` never goes below 0; categories of equal value come in reading order, accents and case aside; `na_conta_corrigido` says the cash counts a calculated balance, false on a `report_liquidity` from before that column, df-27rx1; `na_conta_nao_fecha` the same for a balance that does not close and was not corrected, df-19vnu) (`ninho/financas/leitura.py::resumo`, `::_alfabetica`).
 - Reads the logged person's corrections, categories and edits version, and compares it with the version of
   hers the pipeline last applied (her row of `edicao_aplicada`, df-8x0m.23.6.8.5) to say whether an edit is pending
@@ -57,7 +58,7 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   published table missing is 503 (`revisoes.py::lidos`; `rotas.py::para_revisar`, `::transacoes`).
 - Gives the queue itself (`GET /api/financas/revisoes/transacoes` answers `{"transacoes": [...]}`, df-8ghce.7): the
   transactions that count counts, over all months, newest first, each item as `/transacoes` gives it with `revisado`
-  false (one read of the lake, `leitura.py::transacoes_fora_de`). It is what the screen opens when the person taps the
+  false (the same two reads, `leitura.py::transacoes_fora_de`). It is what the screen opens when the person taps the
   count, whatever month is open. Same rules as the count for `?pessoa=`, `sem-dono` (empty list) and the missing table
   (`rotas.py::fila_para_revisar`; `tests/ninho/test_revisoes.py`).
 - Triages a load by command, not by route: `python -m ninho financas triagem <nome> --relatorio <arquivo>` marks as
@@ -190,7 +191,7 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   `ninho/financas/rotas.py::pedir_aplicar`).
 - An engine that does not answer as the contract says is 502; the reason goes to the server log,
   not the screen, since it may carry paths (`ninho/financas/aplicar.py::SemMotor`, `ninho/financas/rotas.py::_sem_motor`).
-- A missing published table is 503, not an empty month (`ninho/financas/leitura.py::TabelaAusente`, `ninho/financas/rotas.py::transacoes`, `::resumo`).
+- A missing published table is 503 naming it, not an empty list (`ninho/financas/leitura.py::TabelaAusente`, `ninho/financas/rotas.py::transacoes`, `::resumo`).
 
 ## How to run and test
 

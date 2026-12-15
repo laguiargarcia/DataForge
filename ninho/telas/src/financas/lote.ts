@@ -20,6 +20,17 @@ export function porDia(transacoes: Transacao[]): Dia[] {
   return [...dias.values()]
 }
 
+/** Os primeiros dias até somarem pelo menos `linhas` transações, sempre inteiros (a soma do cabeçalho é a do dia
+ * todo): o que a lista desenha antes de a pessoa deslizar até o fim (df-65be2). */
+export function primeirosDias(dias: Dia[], linhas: number): Dia[] {
+  let contadas = 0
+  for (const [i, dia] of dias.entries()) {
+    contadas += dia.transacoes.length
+    if (contadas >= linhas) return dias.slice(0, i + 1)
+  }
+  return dias
+}
+
 /** A correção que uma transação passa a ter; null é nenhuma (a categoria das regras). */
 export type Passo = { id: string; subcategoria: string | null }
 export type Gravar = { corrigir: (id: string, subcategoria: string) => Promise<unknown>; desfazer: (id: string) => Promise<unknown> }

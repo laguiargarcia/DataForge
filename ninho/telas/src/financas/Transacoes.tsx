@@ -2,16 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { andamento, corrigir, desfazer, lerEdicoes, lerTransacoes, pedirAplicar, type DeQuem, type Edicoes, type Execucao, type Transacao } from './api'
 import { Aplicador, guardaLocal, mensagem, textoAndamento, textoFim, textoSemContato, type Fim } from './aplicar'
 import { SEM_DONO } from './deQuem'
-import { categoriasDe, contasDe, escolhidosEm, filtrar, haFiltro, SEM_FILTRO, type Filtro } from './filtro'
-import { brl, rotuloDia, rotuloMes, tipoConta } from './formato'
+import { bancosDe, categoriasDe, contasDe, escolhidosEm, filtrar, haFiltro, SEM_FILTRO, type Filtro } from './filtro'
+import { brl, rotuloDia, tipoConta } from './formato'
 import { Linha, OpcoesDeCategoria } from './Linha'
-import { gravarLote, passosPara, porDia, textoDoLote, type Passo } from './lote'
+import { gravarLote, passosPara, porDia, primeirosDias, textoDoLote, type Passo } from './lote'
 import { Esqueleto } from '../Esqueleto'
 import { useVoltar } from '../voltar'
 
-// A parte Transações do módulo finanças (df-8x0m.23.13.5), feita para a tela de um iPhone: as
-// transações do mês que a casca do módulo (Financas.tsx) escolheu, em grupos por dia com a soma do dia, busca e
-// filtros no aparelho, corrigir a categoria de uma, ou de várias de uma vez (df-66255: segurar o dedo numa linha
+// A parte Transações do módulo finanças (df-8x0m.23.13.5), feita para a tela de um iPhone: todas as transações da
+// pessoa, de todos os meses (df-65be2), lidas de uma vez e desenhadas aos poucos conforme ela desliza, em grupos por
+// dia com a soma do dia; a busca, o período, a categoria, o banco e o tipo de conta ficam atrás do botão Filtros e
+// valem no aparelho; corrigir a categoria de uma, ou de várias de uma vez (df-66255: segurar o dedo numa linha
 // liga a seleção, a barra embaixo muda a categoria das marcadas e o aviso que fica oferece desfazer), o aviso de edições não aplicadas e o aplicar com o andamento. Com os dados de
 // outra pessoa (o admin escolheu em "De quem") só lê: nenhuma linha abre, o Aplicar não é oferecido e o aplicar
 // dele não é seguido nem mostrado. As
@@ -29,7 +30,6 @@ const classeCartaoFlutuante = 'pointer-events-auto max-w-[448px] mx-auto rounded
 type Lote = { texto: string; volta: Passo[]; falhou: boolean }
 
 type Props = Readonly<{
-  mes: string
   /** De quem são as transações (null: de quem entrou, a única que grava). */
   pessoa: DeQuem
   /** Falso com outra parte aberta: a lista some, os avisos do aplicar ficam (valem para o módulo todo). */
@@ -40,25 +40,34 @@ type Props = Readonly<{
   gravacoes: number
 }>
 
-// O botão que abre a categoria e o tipo de conta, com quantos estão escolhidos.
+// Quantas linhas a lista desenha a mais a cada vez que a pessoa chega perto do fim: o iPhone não desenha bem as
+// quase duas mil de uma vez.
+const PASSO = 40
+// A que distância do fim da lista o próximo passo é desenhado, para ele já estar pronto quando o dedo chegar.
+const ANTES_DO_FIM = '800px'
+const classeCampo = 'w-full h-11 rounded-[10px] bg-faixa px-3 text-[16px] text-texto'
+
+// O botão que abre a busca e os filtros, com quantos estão escolhidos.
 function BotaoFiltros({ escolhidos, aberto, aoTocar }: Readonly<{ escolhidos: number; aberto: boolean; aoTocar: () => void }>) {
   return (
-    <button type="button" aria-expanded={aberto} aria-controls="filtros-do-mes" onClick={aoTocar}
+    <button type="button" aria-expanded={aberto} aria-controls="filtros-das-transacoes" onClick={aoTocar}
       className={`h-11 px-4 rounded-[999px] font-semibold shrink-0 ${escolhidos > 0 ? 'bg-marca' : 'bg-cartao'} text-texto`}>
       {escolhidos > 0 ? `Filtros (${escolhidos})` : 'Filtros'}
     </button>
   )
 }
 
-export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props) {
+export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes }: Props) {
   const soLeitura = pessoa !== null
-  const mesAtual = useRef(mes)
   const [transacoes, setTransacoes] = useState<Carga<Transacao[]>>({ fase: 'carregando' })
   // null: as linhas sem dono, que não têm edições.
   const [edicoes, setEdicoes] = useState<Carga<Edicoes | null>>({ fase: 'carregando' })
   const [filtro, setFiltro] = useState<Filtro>(SEM_FILTRO)
-  // A categoria e o tipo de conta ficam atrás do botão Filtros, que conta os escolhidos (df-j54dc).
+  // A busca e os filtros ficam atrás do botão Filtros, que conta os escolhidos (df-j54dc, df-65be2).
   const [filtrosAbertos, setFiltrosAbertos] = useState(false)
+  // Quantas linhas a lista desenha (em dias inteiros); um filtro novo volta ao começo.
+  const [limite, setLimite] = useState(PASSO)
+  const filtrarPor = (novo: Filtro) => { setFiltro(novo); setLimite(PASSO) }
   const [aberta, setAberta] = useState<string | null>(null)
   // null: a seleção desligada; ligada, os ids marcados (só os que os filtros mostram contam).
   const [marcadas, setMarcadas] = useState<ReadonlySet<string> | null>(null)
@@ -79,24 +88,16 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
     aoPerderContato: e => setSemContato(textoSemContato(e)),
   }))
 
-  const carregarTransacoes = useCallback((m: string) =>
-    lerTransacoes(m, pessoa).then(
-      valor => { if (mesAtual.current === m) setTransacoes({ fase: 'ok', valor }) },
-      e => { if (mesAtual.current === m) setTransacoes({ fase: 'erro', mensagem: mensagem(e) }) },
+  const carregarTransacoes = useCallback(() =>
+    lerTransacoes(pessoa).then(
+      valor => setTransacoes({ fase: 'ok', valor }),
+      e => setTransacoes({ fase: 'erro', mensagem: mensagem(e) }),
     ), [pessoa])
   const carregarEdicoes = useCallback(() =>
     (pessoa === SEM_DONO ? Promise.resolve(null) : lerEdicoes(pessoa))
       .then(valor => setEdicoes({ fase: 'ok', valor }), e => setEdicoes({ fase: 'erro', mensagem: mensagem(e) })), [pessoa])
 
-  useEffect(() => {
-    mesAtual.current = mes
-    setTransacoes({ fase: 'carregando' })
-    setAberta(null)
-    setMarcadas(null)
-    setLote(null)
-    setFiltro(SEM_FILTRO)
-    carregarTransacoes(mes)
-  }, [mes, carregarTransacoes])
+  useEffect(() => { carregarTransacoes() }, [carregarTransacoes])
   useEffect(() => { carregarEdicoes() }, [carregarEdicoes, gravacoes])
 
   const acompanhar = useCallback((execucaoInteira: Promise<Fim> | null) => {
@@ -114,7 +115,7 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
       // A faixa de andamento fica até as duas leituras voltarem, para o aviso não piscar. Parada (a
       // tela saiu ou a sessão acabou), não há o que reler.
       .then<Fim>(fim => (fim.tipo === 'parada' ? fim
-        : Promise.all([carregarTransacoes(mesAtual.current), carregarEdicoes()]).then(() => { aoAplicar(); return fim })))
+        : Promise.all([carregarTransacoes(), carregarEdicoes()]).then(() => { aoAplicar(); return fim })))
       .then(fim => encerrar(textoFim(fim)),
         (e: unknown) => encerrar(`Erro na tela ao acompanhar o aplicar: ${mensagem(e)}`))
   }, [carregarTransacoes, carregarEdicoes, aoAplicar])
@@ -131,6 +132,9 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
   const valorEdicoes = edicoes.fase === 'ok' ? edicoes.valor : null
   const lista = transacoes.fase === 'ok' ? transacoes.valor : []
   const visiveis = filtrar(lista, filtro)
+  const dias = porDia(visiveis)
+  const desenhados = primeirosDias(dias, limite)
+  const haMais = desenhados.length < dias.length
   const correcao = (id: string) => valorEdicoes?.correcoes.find(c => c.transacao_id === id)
 
   // O foco de quem usa leitor de tela ou teclado: o aviso do lote o recebe ao aparecer (e é lido), e quando a barra
@@ -147,6 +151,19 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
   }, [flutuante])
   const escolhidas = marcadas ? visiveis.filter(t => marcadas.has(t.id)) : []
 
+  // Perto do fim do que está desenhado, a lista desenha mais um passo. O vigia é refeito a cada passo: se o fim
+  // ainda estiver perto (uma tela alta), ele avisa de novo na hora. Escondida, a lista não tem fim à vista.
+  const maisAbaixo = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const alvo = maisAbaixo.current
+    if (!alvo || !visivel) return
+    const vigia = new IntersectionObserver(vistos => {
+      if (vistos.some(v => v.isIntersecting)) setLimite(l => l + PASSO)
+    }, { rootMargin: `0px 0px ${ANTES_DO_FIM} 0px` })
+    vigia.observe(alvo)
+    return () => vigia.disconnect()
+  }, [limite, haMais, visivel])
+
   const ligarSelecao = (ids: string[]) => { setAberta(null); setLote(null); setParaOnde(''); setMarcadas(new Set(ids)) }
   // O toque numa linha: com a seleção ligada marca ou desmarca; senão abre ou fecha a correção dela.
   const tocar = (id: string) => {
@@ -158,15 +175,12 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
     if (!novas.delete(id)) novas.add(id)
     return novas
   })
-  // Um lote (ou o desfazer dele) grava, relê as edições e deixa o aviso com o que foi feito. Se a pessoa trocou de
-  // mês enquanto ele gravava, o aviso não aparece no mês novo (o que foi gravado aparece nas linhas, ao voltar).
+  // Um lote (ou o desfazer dele) grava, relê as edições e deixa o aviso com o que foi feito.
   const gravar = (passos: Passo[], aviso: (volta: Passo[], erro: string | null) => Lote | null) => {
-    const doMes = mesAtual.current
     setGravandoLote(true)
     void gravarLote(passos, valorEdicoes?.correcoes ?? [], { corrigir, desfazer })
       .then(gravado => carregarEdicoes().then(() => {
         setGravandoLote(false)
-        if (mesAtual.current !== doMes) return
         setMarcadas(null)
         setLote(aviso(gravado.volta, gravado.erro))
       }))
@@ -208,56 +222,71 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
 
         {transacoes.fase === 'ok' && lista.length > 0 && (
           <search className="flex flex-col gap-2" aria-label="Busca e filtros">
-            <div className="flex gap-2">
-              <input type="search" aria-label="Buscar" placeholder="Buscar pela descrição" value={filtro.busca}
-                onChange={e => setFiltro({ ...filtro, busca: e.target.value })}
-                className="flex-1 min-w-0 h-11 rounded-[10px] bg-cartao px-3 text-texto placeholder:text-secundario" />
+            <div className="flex items-center gap-3">
               <BotaoFiltros escolhidos={escolhidosEm(filtro)} aberto={filtrosAbertos} aoTocar={() => setFiltrosAbertos(!filtrosAbertos)} />
+              <span className="flex-1 min-w-0 text-[14px] text-secundario">
+                {visiveis.length === 1 ? '1 transação' : `${visiveis.length} transações`}
+              </span>
+              {!soLeitura && !marcadas && visiveis.length > 0 && (
+                <button type="button" className={classeLigacao} disabled={gravandoLote} onClick={() => ligarSelecao([])}>Selecionar</button>
+              )}
             </div>
             {filtrosAbertos && (
-              <div id="filtros-do-mes" className="rounded-[20px] bg-cartao px-4 py-3 flex flex-col gap-3">
-                <select aria-label="Categoria" value={filtro.categoria ?? ''} className="w-full h-11 rounded-[10px] bg-faixa px-3 text-texto"
-                  onChange={e => setFiltro({ ...filtro, categoria: e.target.value || null })}>
+              <div id="filtros-das-transacoes" className="rounded-[20px] bg-cartao px-4 py-3 flex flex-col gap-3">
+                <input type="search" aria-label="Buscar" placeholder="Buscar pela descrição" value={filtro.busca}
+                  onChange={e => filtrarPor({ ...filtro, busca: e.target.value })}
+                  className={`${classeCampo} placeholder:text-secundario`} />
+                <div className="flex gap-3">
+                  <label className="flex-1 min-w-0 flex flex-col gap-1 text-[14px] text-secundario">
+                    De
+                    <input type="date" value={filtro.de} max={filtro.ate || undefined} className={classeCampo}
+                      onChange={e => filtrarPor({ ...filtro, de: e.target.value })} />
+                  </label>
+                  <label className="flex-1 min-w-0 flex flex-col gap-1 text-[14px] text-secundario">
+                    Até
+                    <input type="date" value={filtro.ate} min={filtro.de || undefined} className={classeCampo}
+                      onChange={e => filtrarPor({ ...filtro, ate: e.target.value })} />
+                  </label>
+                </div>
+                <select aria-label="Categoria" value={filtro.categoria ?? ''} className={classeCampo}
+                  onChange={e => filtrarPor({ ...filtro, categoria: e.target.value || null })}>
                   <option value="">Todas as categorias</option>
                   {categoriasDe(lista).map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
-                <select aria-label="Tipo de conta" value={filtro.conta ?? ''} className="w-full h-11 rounded-[10px] bg-faixa px-3 text-texto"
-                  onChange={e => setFiltro({ ...filtro, conta: e.target.value || null })}>
+                <select aria-label="Banco" value={filtro.banco ?? ''} className={classeCampo}
+                  onChange={e => filtrarPor({ ...filtro, banco: e.target.value || null })}>
+                  <option value="">Todos os bancos</option>
+                  {bancosDe(lista).map(b => <option key={b} value={b}>{b}</option>)}
+                </select>
+                <select aria-label="Tipo de conta" value={filtro.conta ?? ''} className={classeCampo}
+                  onChange={e => filtrarPor({ ...filtro, conta: e.target.value || null })}>
                   <option value="">Todas as contas</option>
                   {contasDe(lista).map(c => <option key={c} value={c}>{tipoConta(c)}</option>)}
                 </select>
+                {haFiltro(filtro) && (
+                  <button type="button" className={`${classeLigacao} self-start -ml-3`} onClick={() => filtrarPor(SEM_FILTRO)}>Limpar filtros</button>
+                )}
               </div>
             )}
-            <div className="flex items-center justify-between gap-3 px-1 text-[14px] text-secundario">
-              <span>{visiveis.length === 1 ? '1 transação' : `${visiveis.length} transações`}</span>
-              <span className="flex">
-                {haFiltro(filtro) && (
-                  <button type="button" className={classeLigacao} onClick={() => setFiltro(SEM_FILTRO)}>Limpar filtros</button>
-                )}
-                {!soLeitura && !marcadas && visiveis.length > 0 && (
-                  <button type="button" className={classeLigacao} disabled={gravandoLote} onClick={() => ligarSelecao([])}>Selecionar</button>
-                )}
-              </span>
-            </div>
           </search>
         )}
 
         {/* Cada dia no molde da Agenda: o título em cima, as linhas num cartão. */}
-        <section ref={regiaoLista} tabIndex={-1} className="flex flex-col gap-2 outline-none" aria-label="Transações do mês">
+        <section ref={regiaoLista} tabIndex={-1} className="flex flex-col gap-2 outline-none" aria-label="Transações">
           {transacoes.fase === 'carregando' && <Esqueleto linhas={6} />}
           {transacoes.fase === 'erro' && (
             <div className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
               <p className="m-0">Não foi possível carregar as transações: {transacoes.mensagem}</p>
-              <button type="button" className={classeBotao} onClick={() => carregarTransacoes(mes)}>Tentar de novo</button>
+              <button type="button" className={classeBotao} onClick={() => carregarTransacoes()}>Tentar de novo</button>
             </div>
           )}
           {transacoes.fase === 'ok' && transacoes.valor.length === 0 && (
-            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhuma transação em {rotuloMes(mes)}. Elas chegam com a rodada das finanças.</p>
+            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhuma transação ainda. Elas chegam com a rodada das finanças.</p>
           )}
           {transacoes.fase === 'ok' && lista.length > 0 && visiveis.length === 0 && (
-            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhuma transação com esses filtros. Apague a busca ou mude os filtros acima.</p>
+            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhuma transação com esses filtros. Mude ou limpe os filtros acima.</p>
           )}
-          {transacoes.fase === 'ok' && porDia(visiveis).map(({ dia, soma, transacoes: doDia }) => (
+          {transacoes.fase === 'ok' && desenhados.map(({ dia, soma, transacoes: doDia }) => (
             <div key={dia} className="flex flex-col gap-2">
               <h2 id={`dia-${dia}`} className="m-0 pt-2 px-1 flex justify-between gap-3 text-[16px] font-semibold text-acento">
                 <span>{rotuloDia(dia)}</span>
@@ -274,6 +303,12 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
               </ul>
             </div>
           ))}
+          {/* Chegar perto dele desenha mais (o vigia acima); o toque faz o mesmo, para quem não desliza. */}
+          {transacoes.fase === 'ok' && haMais && (
+            <button ref={maisAbaixo} type="button" className={`${classeLigacao} self-center`} onClick={() => setLimite(l => l + PASSO)}>
+              Mostrar mais
+            </button>
+          )}
         </section>
 
         {/* O fim da lista não fica debaixo da barra nem do aviso. */}

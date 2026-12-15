@@ -78,9 +78,9 @@ test('os Ajustes fecham com o voltar, e o que se abre por eles volta a eles, pel
 test('o voltar fecha o detalhe, a lista e o módulo, um por vez, sem andar por meses nem partes, e só então sai', async ({ page }) => {
   await page.goto(`?mes=${MES}`)
   await expect(titulo(page, 'Transações')).toBeVisible()
-  // Mês e parte trocam o endereço sem entrar no histórico.
-  await page.getByRole('button', { name: 'Mês anterior' }).click()
+  // Parte e mês (o do Resumo) trocam o endereço sem entrar no histórico.
   await page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: 'Resumo' }).click()
+  await page.getByRole('button', { name: 'Mês anterior' }).click()
   await expect(page).toHaveURL(/\?mes=2026-05&parte=resumo$/)
   await expect(totais(page)).toBeVisible()
 
@@ -143,7 +143,7 @@ test('no módulo inicial, sem nada aberto, o primeiro voltar sai do app; voltar 
 
 test('a linha aberta de Transações fecha com o voltar e, escondida por outra parte, não é um passo', async ({ page }) => {
   await page.goto(`?mes=${MES}`)
-  const linha = page.getByRole('region', { name: 'Transações do mês' }).getByRole('listitem').first()
+  const linha = page.getByRole('region', { name: 'Transações', exact: true }).getByRole('listitem').first()
   await linha.getByRole('button').first().click()
   await expect(linha.getByLabel('Categoria')).toBeVisible()
   await voltar(page)

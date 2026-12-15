@@ -32,7 +32,8 @@ test.afterEach(() => { expect(problemas).toEqual([]) })
 
 const MES = '2026-06'
 const deQuem = (page: Page) => page.getByRole('combobox', { name: /^Ver as finanças de/ })
-const linhas = (page: Page) => page.getByRole('region', { name: 'Transações do mês' }).getByRole('listitem')
+const transacoesNaTela = (page: Page) => page.getByRole('region', { name: 'Transações', exact: true })
+const linhas = (page: Page) => transacoesNaTela(page).getByRole('listitem')
 const parte = (page: Page, nome: string) => page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: nome })
 const abrirAjustes = (page: Page) => page.getByRole('button', { name: 'Ajustes', exact: true }).first().click()
 const fecharAjustes = (page: Page) => page.getByRole('button', { name: 'Voltar', exact: true }).click()
@@ -80,8 +81,8 @@ test('o admin troca a pessoa: as Transações e o Resumo passam a ser os dela, a
   await escolher(page, soLista.nome)
   await expect(page).toHaveURL(new RegExp(`[?&]pessoa=${beto}(&|$)`))
   await expect(page.getByText(SO_LEITURA)).toBeVisible()
-  // O beto não tem conta: o mês dele é vazio, e nada da ana fica na tela.
-  await expect(page.getByText('Nenhuma transação em junho de 2026. Elas chegam com a rodada das finanças.')).toBeVisible()
+  // O beto não tem conta: a lista dele é vazia, e nada da ana fica na tela.
+  await expect(page.getByText('Nenhuma transação ainda. Elas chegam com a rodada das finanças.')).toBeVisible()
   await expect(linhas(page)).toHaveCount(0)
   await parte(page, 'Resumo').click()
   await expect(page.getByText('Nada saiu neste mês.')).toBeVisible()
@@ -127,8 +128,7 @@ test('sair leva a escolha embora: quem entra depois no mesmo aparelho vê os pr�
   await page.getByLabel('Nome').fill(login.nome)
   await page.getByLabel('Senha').fill(login.senha)
   await page.getByRole('button', { name: 'Entrar' }).click()
-  // O Sair limpa o endereço todo: a tela abre no mês de hoje, e o teste volta ao mês do dado de demonstração.
-  await page.getByRole('combobox', { name: 'Mês' }).selectOption(MES)
+  // O Sair limpa o endereço todo; as Transações são de todos os meses e mostram as dela de novo.
   await expect(linhas(page).first()).toBeVisible()
   await expect(page.getByText(SO_LEITURA)).toHaveCount(0)
   await expect(page).not.toHaveURL(/[?&]pessoa=/)
@@ -147,7 +147,7 @@ test('as contas sem dono: o admin as escolhe, a tela diz que só lê e não pede
   await expect(deQuem(page)).toHaveValue('sem-dono')
   await fecharAjustes(page)
   await expect(page.getByText('Você está vendo as contas sem dono, só para ler')).toBeVisible()
-  await expect(page.getByText('Nenhuma transação em junho de 2026. Elas chegam com a rodada das finanças.')).toBeVisible()
+  await expect(page.getByText('Nenhuma transação ainda. Elas chegam com a rodada das finanças.')).toBeVisible()
   // As linhas sem dono não têm edições (o servidor diria 422): a tela nem pede.
   expect(feitos.filter(f => f.startsWith('GET /api/financas/edicoes'))).toEqual([])
   expect(feitos.filter(f => f.startsWith('GET /api/financas/transacoes')).every(f => f.includes('pessoa=sem-dono'))).toBe(true)
@@ -169,8 +169,8 @@ test('com outra pessoa escolhida nenhum controle de escrita é oferecido, e a te
   // O beto não tem dados no esqueleto: as leituras dele (só as que levam ?pessoa=<beto>) devolvem dados falsos,
   // pendências incluídas, que as da ana não têm: o que aparece na tela prova que cada parte pediu as dele.
   const daAna = async (caminho: string) => (await page.request.get(`api/financas/${caminho}`)).json()
-  const [primeira, ...outras] = (await daAna(`transacoes?mes=${MES}`)).transacoes
-  const transacoes = { mes: MES, transacoes: [{ ...primeira, description_normalized: 'COMPRA FALSA DO BETO' }, ...outras] }
+  const [primeira, ...outras] = (await daAna('transacoes')).transacoes
+  const transacoes = { transacoes: [{ ...primeira, description_normalized: 'COMPRA FALSA DO BETO' }, ...outras] }
   const edicoes = { ...await daAna('edicoes'), pendente: true, regras: [{ padrao: 'PADRAO FALSO', subcategoria: 'Mercado' }] }
   const investimentos = {
     holdings: [{ holding_uuid: 'holding-falso', nome: 'Tesouro Falso do Beto', apelido: null, instituicao: 'Banco Falso',
@@ -205,7 +205,7 @@ test('com outra pessoa escolhida nenhum controle de escrita é oferecido, e a te
 
   // Transações: as linhas dela não abrem, a pendência dela não oferece o Aplicar, e o aplicar do admin não aparece.
   await expect(linhas(page).first()).toContainText('COMPRA FALSA DO BETO')
-  await expect(page.getByRole('region', { name: 'Transações do mês' }).getByRole('button')).toHaveCount(0)
+  await expect(linhas(page).getByRole('button')).toHaveCount(0)
   await expect(page.getByText('Há edições não aplicadas')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Aplicar' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0)
@@ -264,8 +264,9 @@ test('a resposta atrasada dos meses de quem o admin deixou de escolher não troc
     await r.fulfill({ json: { meses: ['2020-01'] } })
     chegou()
   })
-  await page.goto(`?mes=${MES}`)
-  await expect(linhas(page).first()).toBeVisible()
+  // O Mês só aparece no Resumo (df-65be2).
+  await page.goto(`?mes=${MES}&parte=resumo`)
+  await expect(page.getByRole('region', { name: 'Totais do mês' })).toBeVisible()
   await abrirAjustes(page)
   await deQuem(page).selectOption({ label: soLista.nome })
   await deQuem(page).selectOption({ label: `${login.nome} (você)` })
@@ -297,12 +298,12 @@ test('quem não é admin não vê a escolha, e um ?pessoa= digitado no endereço
   await expect(page).not.toHaveURL(/[?&]pessoa=/)
   expect(feitos.length).toBeGreaterThan(0)
   expect(feitos.filter(f => f.includes('pessoa='))).toEqual([])
-  await expect(page.getByRole('region', { name: 'Transações do mês' }).getByRole('button').first()).toBeVisible()
+  await expect(transacoesNaTela(page).getByRole('button').first()).toBeVisible()
 
   // E o servidor também recusa: quem não é admin pedindo as finanças de outra pessoa não recebe nada.
   const ana = await idDe(page, login.nome)
   const contexto = await page.context().browser()!.newContext({ baseURL: new URL(page.url()).origin + '/' })
   await entrar(contexto, soLista)
-  expect((await contexto.request.get(`api/financas/transacoes?mes=${MES}&pessoa=${ana}`)).status()).toBe(403)
+  expect((await contexto.request.get(`api/financas/transacoes?pessoa=${ana}`)).status()).toBe(403)
   await contexto.close()
 })

@@ -6,7 +6,7 @@ import { falta, Linha } from './Linha'
 
 const t = (subcategoria: string, corrigida: boolean): Transacao => ({
   id: 'a', date: '2026-06-30', anomes_key: 202606, description_normalized: 'Mercado Central',
-  amount_signed: -10, account_type: 'Conta', categoria: 'Essencial', subcategoria, corrigida,
+  amount_signed: -10, account_type: 'Conta', categoria: 'Essencial', subcategoria, corrigida, banco: null,
 })
 
 describe('falta', () => {

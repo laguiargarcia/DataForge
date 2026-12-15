@@ -80,13 +80,18 @@ def _de(dono: str | None) -> pl.Expr:
     return pl.col("pessoa").is_null() if dono is None else pl.col("pessoa") == dono
 
 
-def transacoes_do_mes(workspace: Path, mes: date, dono: str | None) -> list[dict]:
-    """The transactions of ``dono`` in the month of ``mes`` (its ``anomes_key``), newest first."""
-    anomes = mes.year * 100 + mes.month
+def transacoes(workspace: Path, dono: str | None) -> list[dict]:
+    """The transactions of ``dono`` over all months, newest first, each with ``banco``: the institution of its
+    account in the published ``dim_account`` (None for an account the table does not have)."""
+    return _com_banco(workspace, _de(dono))
 
-    linhas = _ler(workspace, TABELA, lambda tabela: (
-        tabela.filter((pl.col("anomes_key") == anomes) & _de(dono)).select(COLUNAS).sort(["date", "id"], descending=True)))
-    return linhas.to_dicts()
+
+def _com_banco(workspace: Path, quais: pl.Expr) -> list[dict]:
+    """The transactions under ``quais`` (COLUNAS and ``banco``), newest first: two reads."""
+    bancos = _ler(workspace, CONTAS, lambda t: t.select("account_uuid", pl.col("institution").alias("banco")).unique("account_uuid"))
+    linhas = _ler(workspace, TABELA, lambda t: t.filter(quais).select(*COLUNAS, "account_uuid"))
+    return (linhas.join(bancos, on="account_uuid", how="left").drop("account_uuid")
+            .sort(["date", "id"], descending=True).to_dicts())
 
 
 def meses(workspace: Path, dono: str | None) -> list[str]:
@@ -188,9 +193,8 @@ def ids_publicados(workspace: Path, dono: str) -> set[str]:
 
 
 def transacoes_fora_de(workspace: Path, dono: str, ids: set[str]) -> list[dict]:
-    """The transactions of ``dono`` over all months whose id is not in ``ids``, newest first: one read."""
-    return _ler(workspace, TABELA, lambda t: (
-        t.filter(_de(dono) & ~pl.col("id").is_in(list(ids))).select(COLUNAS).sort(["date", "id"], descending=True))).to_dicts()
+    """The transactions of ``dono`` over all months whose id is not in ``ids``, as ``transacoes`` gives them."""
+    return _com_banco(workspace, _de(dono) & ~pl.col("id").is_in(list(ids)))
 
 
 def para_triagem(workspace: Path, dono: str) -> list[dict]:

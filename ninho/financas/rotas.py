@@ -108,15 +108,16 @@ Propria = Annotated[dict, Depends(_propria)]
 
 
 @rotas.get("/transacoes")
-def transacoes(mes: Annotated[str, Query(pattern=MES)], dono: DeQuem, workspace: Workspace) -> dict:
-    """The classified transactions of one month (``mes=AAAA-MM``), newest first."""
-    ano, numero = map(int, mes.split("-"))
+def transacoes(dono: DeQuem, workspace: Workspace) -> dict:
+    """The classified transactions of every month, newest first, each with the bank of its account (``banco``):
+    about 300 bytes each, so the screen reads them all at once and filters on the device (df-65be2)."""
     try:
-        linhas = leitura.transacoes_do_mes(workspace, date(ano, numero, 1), dono)
+        linhas = leitura.transacoes(workspace, dono)
     except leitura.TabelaAusente as erro:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
+                            f"tabela publicada ausente: {Path(str(erro)).name}") from erro
     marcadas = revisoes.lidos(workspace, dono) if dono else set()
-    return {"mes": mes, "transacoes": [{**linha, "revisado": linha["id"] in marcadas} for linha in linhas]}
+    return {"transacoes": [{**linha, "revisado": linha["id"] in marcadas} for linha in linhas]}
 
 
 @rotas.get("/meses")
@@ -425,7 +426,8 @@ def fila_para_revisar(dono: DeQuem, workspace: Workspace) -> dict:
     try:
         linhas = leitura.transacoes_fora_de(workspace, dono, revisoes.lidos(workspace, dono))
     except leitura.TabelaAusente as erro:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
+                            f"tabela publicada ausente: {Path(str(erro)).name}") from erro
     return {"transacoes": [{**linha, "revisado": False} for linha in linhas]}
 
 

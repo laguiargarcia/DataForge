@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Correcao, Edicoes, Execucao, Transacao } from './api'
 import { Transacoes } from './Transacoes'
 
 // A parte Transações renderizada contra um servidor falso: os três avisos do aplicar (andamento, falha,
-// edições pendentes), que nunca aparecem juntos, a execução que falha e a retomada do id guardado; e a lista em
-// grupos por dia, com a seleção que o dedo segurado liga, a mudança de categoria de várias e o desfazer (df-66255).
+// edições pendentes), que nunca aparecem juntos, a execução que falha e a retomada do id guardado; a lista em
+// grupos por dia, com a seleção que o dedo segurado liga, a mudança de categoria de várias e o desfazer (df-66255);
+// e a lista de todos os meses, desenhada aos poucos, com a busca e os filtros no painel (df-65be2).
 
 const transacao: Transacao = {
   id: 'a', date: '2026-06-30', anomes_key: 202606, description_normalized: 'Mercado Central',
-  amount_signed: -10, account_type: 'Conta', categoria: 'Essencial', subcategoria: 'Mercado', corrigida: false,
+  amount_signed: -10, account_type: 'Conta', categoria: 'Essencial', subcategoria: 'Mercado', corrigida: false, banco: 'Banco Azul',
 }
 const edicoes = (pendente: boolean): Edicoes => ({
   versao: 2, versao_aplicada: pendente ? 1 : 2, pendente, correcoes: [], categorias: [], regras: [], tipos: [],
@@ -35,7 +36,7 @@ function servidor(rotas: Record<string, () => Response | Promise<Response>>) {
   return f
 }
 
-const LER = 'GET api/financas/transacoes?mes=2026-06'
+const LER = 'GET api/financas/transacoes'
 const EDICOES = 'GET api/financas/edicoes'
 const APLICAR = 'POST api/financas/aplicar'
 const ANDAMENTO = 'GET api/financas/aplicar/r1?esperar=20'
@@ -43,8 +44,14 @@ const exec = (state: string, extra: Partial<Execucao> = {}): Execucao => ({ run_
 
 function mostrar(pessoa: string | null = null) {
   const aoAplicar = vi.fn()
-  render(<Transacoes mes="2026-06" pessoa={pessoa} visivel aoAplicar={aoAplicar} gravacoes={0} />)
+  render(<Transacoes pessoa={pessoa} visivel aoAplicar={aoAplicar} gravacoes={0} />)
   return aoAplicar
+}
+
+// A busca fica no painel dos Filtros: abre o painel na primeira vez.
+function buscar(texto: string) {
+  if (!screen.queryByRole('searchbox', { name: 'Buscar' })) fireEvent.click(screen.getByRole('button', { name: /^Filtros/ }))
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar' }), { target: { value: texto } })
 }
 
 const pendencia = () => screen.queryByText('Há edições não aplicadas')
@@ -59,7 +66,7 @@ describe('Transacoes: o aplicar', () => {
     let pendente = true
     const execucao = adiado()
     servidor({
-      [LER]: () => Response.json({ mes: '2026-06', transacoes: [transacao] }),
+      [LER]: () => Response.json({ transacoes: [transacao] }),
       [EDICOES]: () => Response.json(edicoes(pendente)),
       [APLICAR]: () => Response.json(exec('pending')),
       [ANDAMENTO]: () => execucao.promessa,
@@ -84,7 +91,7 @@ describe('Transacoes: o aplicar', () => {
 
   it('a execução que falha mostra a tarefa e o motivo no lugar da pendência, e tentar de novo pede outra', async () => {
     const f = servidor({
-      [LER]: () => Response.json({ mes: '2026-06', transacoes: [transacao] }),
+      [LER]: () => Response.json({ transacoes: [transacao] }),
       [EDICOES]: () => Response.json(edicoes(true)),
       [APLICAR]: () => Response.json(exec('pending')),
       [ANDAMENTO]: () => Response.json(exec('failed', { finished_at: FIM, failed_task: 'classify', reason: 'regra inválida' })),
@@ -103,7 +110,7 @@ describe('Transacoes: o aplicar', () => {
 
   it('o pedido recusado diz que o aplicar não começou', async () => {
     servidor({
-      [LER]: () => Response.json({ mes: '2026-06', transacoes: [transacao] }),
+      [LER]: () => Response.json({ transacoes: [transacao] }),
       [EDICOES]: () => Response.json(edicoes(true)),
       [APLICAR]: () => Response.json({ detail: 'O motor não respondeu' }, { status: 503 }),
     })
@@ -117,7 +124,7 @@ describe('Transacoes: o aplicar', () => {
     localStorage.setItem('ninho.aplicar.run_id', 'r1')
     const execucao = adiado()
     servidor({
-      [LER]: () => Response.json({ mes: '2026-06', transacoes: [transacao] }),
+      [LER]: () => Response.json({ transacoes: [transacao] }),
       [EDICOES]: () => Response.json(edicoes(true)),
       'GET api/financas/aplicar/r1?esperar=0': () => execucao.promessa,
     })
@@ -130,7 +137,7 @@ describe('Transacoes: o aplicar', () => {
   it('com os dados de outra pessoa, avisa a pendência mas não oferece aplicar nem segue o aplicar guardado', async () => {
     localStorage.setItem('ninho.aplicar.run_id', 'r1')
     servidor({
-      'GET api/financas/transacoes?mes=2026-06&pessoa=p2': () => Response.json({ mes: '2026-06', transacoes: [transacao] }),
+      'GET api/financas/transacoes?pessoa=p2': () => Response.json({ transacoes: [transacao] }),
       'GET api/financas/edicoes?pessoa=p2': () => Response.json(edicoes(true)),
     })
     mostrar('p2')
@@ -166,8 +173,7 @@ describe('Transacoes: os dias e o lote', () => {
       return metodo === 'PUT' ? Response.json({ transacao_id, subcategoria }) : new Response(null, { status: 204 })
     }
     const rotas: Record<string, (opcoes?: RequestInit) => Response | Promise<Response>> = {
-      [LER]: () => Response.json({ mes: '2026-06', transacoes: [transacao, b, c] }),
-      'GET api/financas/transacoes?mes=2026-05': () => Response.json({ mes: '2026-05', transacoes: [] }),
+      [LER]: () => Response.json({ transacoes: [transacao, b, c] }),
       [EDICOES]: () => Response.json({ ...edicoes(false), correcoes, categorias }),
       [`PUT ${CORRECOES}`]: gravar('PUT'),
       [`DELETE ${CORRECOES}`]: gravar('DELETE'),
@@ -184,7 +190,7 @@ describe('Transacoes: os dias e o lote', () => {
     expect(dias()).toEqual(['ter., 30/06-R$ 5,50', 'seg., 29/06-R$ 1,00'])
     expect(screen.getByRole('list', { name: /30\/06/ }).children).toHaveLength(2)
 
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar' }), { target: { value: 'farm' } })
+    buscar('farm')
     expect(dias()).toEqual(['ter., 30/06R$ 4,50'])
   })
 
@@ -231,21 +237,21 @@ describe('Transacoes: os dias e o lote', () => {
     await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Lote' })).toBeNull())
     expect(gravados.slice(2)).toEqual(['DELETE a', 'PUT b Mercado'])
     expect(screen.queryByText('→ Saúde (falta aplicar)')).toBeNull()
-    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Transações do mês' }))
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Transações' }))
   })
 
   it('"Selecionar" liga a seleção sem o dedo, "Todas" marca o que os filtros mostram e "Cancelar" a desliga', async () => {
     comCorrecoes([])
     mostrar()
     await screen.findByText('Mercado Central')
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar' }), { target: { value: 'a' } })   // Mercado Central, Farmácia e Padaria
+    buscar('a')   // Mercado Central, Farmácia e Padaria
     fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
     const barra = await selecao()
     expect(barra.textContent).toContain('0 selecionadas')
     fireEvent.click(screen.getByRole('button', { name: 'Todas' }))
     expect(barra.textContent).toContain('3 selecionadas')
     // A marcada que um filtro esconde não conta, nem muda.
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar' }), { target: { value: 'farm' } })
+    buscar('farm')
     expect(barra.textContent).toContain('1 selecionada')
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(screen.queryByRole('region', { name: 'Seleção' })).toBeNull()
@@ -322,24 +328,9 @@ describe('Transacoes: os dias e o lote', () => {
     expect(linha('Padaria').getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('trocar de mês com um lote gravando não deixa o aviso dele no mês novo', async () => {
-    comCorrecoes([])
-    const tela = render(<Transacoes mes="2026-06" pessoa={null} visivel aoAplicar={() => {}} gravacoes={0} />)
-    await screen.findByText('Mercado Central')
-    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Todas' }))
-    fireEvent.change(screen.getByRole('combobox', { name: 'Nova categoria' }), { target: { value: 'Saúde' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Mudar' }))
-    tela.rerender(<Transacoes mes="2026-05" pessoa={null} visivel aoAplicar={() => {}} gravacoes={0} />)
-    await screen.findByText(/Nenhuma transação em maio de 2026\./)
-    await new Promise(passou => setTimeout(passou, 50))
-    expect(screen.queryByRole('region', { name: 'Lote' })).toBeNull()
-    expect(screen.queryByRole('region', { name: 'Seleção' })).toBeNull()
-  })
-
   it('com os dados de outra pessoa não há seleção: nem o botão, nem o dedo segurado', async () => {
     servidor({
-      'GET api/financas/transacoes?mes=2026-06&pessoa=p2': () => Response.json({ mes: '2026-06', transacoes: [transacao] }),
+      'GET api/financas/transacoes?pessoa=p2': () => Response.json({ transacoes: [transacao] }),
       'GET api/financas/edicoes?pessoa=p2': () => Response.json(edicoes(false)),
     })
     mostrar('p2')
@@ -347,5 +338,81 @@ describe('Transacoes: os dias e o lote', () => {
     await new Promise(passou => setTimeout(passou, 600))
     expect(screen.queryByRole('region', { name: 'Seleção' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Selecionar' })).toBeNull()
+  })
+})
+
+describe('Transacoes: todos os meses', () => {
+  // Uma transação por dia, do mais novo ao mais antigo, em dois bancos e dois meses.
+  const muitas = (n: number): Transacao[] => Array.from({ length: n }, (_, i) => {
+    const dia = new Date(Date.UTC(2026, 5, 30) - i * 86_400_000).toISOString().slice(0, 10)
+    return { ...transacao, id: `t${i}`, date: dia, anomes_key: Number(dia.slice(0, 7).replace('-', '')),
+      description_normalized: `Compra ${i}`, banco: i % 2 ? 'Banco Verde' : 'Banco Azul' }
+  })
+  const desenhadas = () => screen.getByRole('region', { name: 'Transações' }).querySelectorAll('li').length
+  const contagem = () => screen.getByText(/^\d+ transaç(ão|ões)$/).textContent
+
+  /** O vigia do fim da lista, que o jsdom não tem: o teste diz quando o fim está à vista. */
+  function vigiaFalso() {
+    const vigias: { avisar: IntersectionObserverCallback; alvos: Element[] }[] = []
+    vi.stubGlobal('IntersectionObserver', class {
+      readonly vigia: { avisar: IntersectionObserverCallback; alvos: Element[] }
+      constructor(avisar: IntersectionObserverCallback) { this.vigia = { avisar, alvos: [] }; vigias.push(this.vigia) }
+      observe(alvo: Element) { this.vigia.alvos.push(alvo) }
+      disconnect() { this.vigia.alvos = [] }
+    })
+    return () => act(() => {
+      const ativo = vigias.filter(v => v.alvos.length > 0).at(-1)!
+      ativo.avisar(ativo.alvos.map(alvo => ({ isIntersecting: true, target: alvo }) as IntersectionObserverEntry), {} as IntersectionObserver)
+    })
+  }
+
+  it('lê todos os meses de uma vez e desenha aos poucos: chegar ao fim ou tocar em "Mostrar mais" desenha mais', async () => {
+    const chegarAoFim = vigiaFalso()
+    servidor({ [LER]: () => Response.json({ transacoes: muitas(100) }), [EDICOES]: () => Response.json(edicoes(false)) })
+    mostrar()
+    await screen.findByText('Compra 0')
+    expect(contagem()).toContain('100 transações')
+    expect(desenhadas()).toBe(40)
+
+    chegarAoFim()
+    expect(desenhadas()).toBe(80)
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar mais' }))
+    expect(desenhadas()).toBe(100)
+    expect(screen.queryByRole('button', { name: 'Mostrar mais' })).toBeNull()
+    expect(screen.getByText('Compra 99')).toBeTruthy()   // a mais antiga, de março
+
+    // Um filtro novo volta a desenhar do começo.
+    buscar('compra')
+    expect(desenhadas()).toBe(40)
+  })
+
+  it('o período, o banco e a busca ficam no painel dos Filtros, que conta os escolhidos e os limpa', async () => {
+    servidor({ [LER]: () => Response.json({ transacoes: muitas(30) }), [EDICOES]: () => Response.json(edicoes(false)) })
+    mostrar()
+    await screen.findByText('Compra 0')
+    expect(screen.queryByRole('searchbox', { name: 'Buscar' })).toBeNull()
+    const filtros = screen.getByRole('button', { name: 'Filtros' })
+    fireEvent.click(filtros)
+    expect(filtros.getAttribute('aria-expanded')).toBe('true')
+
+    fireEvent.change(screen.getByLabelText('De'), { target: { value: '2026-06-21' } })
+    fireEvent.change(screen.getByLabelText('Até'), { target: { value: '2026-06-30' } })
+    expect(contagem()).toContain('10 transações')
+    fireEvent.change(screen.getByRole('combobox', { name: 'Banco' }), { target: { value: 'Banco Verde' } })
+    expect(contagem()).toContain('5 transações')
+    buscar('compra 1')   // Compra 1, 3, 5, 7 e 9 são do Verde; só a 1 casa
+    expect(contagem()).toContain('1 transação')
+    expect(filtros.textContent).toBe('Filtros (3)')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }))
+    expect(contagem()).toContain('30 transações')
+    expect(filtros.textContent).toBe('Filtros')
+    expect((screen.getByLabelText('De') as HTMLInputElement).value).toBe('')
+  })
+
+  it('sem transação nenhuma, diz que elas chegam com a rodada', async () => {
+    servidor({ [LER]: () => Response.json({ transacoes: [] }), [EDICOES]: () => Response.json(edicoes(false)) })
+    mostrar()
+    expect(await screen.findByText('Nenhuma transação ainda. Elas chegam com a rodada das finanças.')).toBeTruthy()
   })
 })

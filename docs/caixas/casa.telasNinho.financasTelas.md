@@ -1,6 +1,6 @@
 ---
 topic: "Tela de finanças"
-read_when: "When changing the Finanças screen of the ninho: the month's transactions, correcting a subcategory, the pending-edits notice, or applying and following the run"
+read_when: "When changing the Finanças screen of the ninho: the transactions and their filters, correcting a subcategory, the pending-edits notice, or applying and following the run"
 code:
   - ninho/telas/src/financas
 status: pronto
@@ -12,8 +12,8 @@ status: pronto
 
 - The module shell (`src/financas/Financas.tsx::Financas`) holds the title, the switch between the parts
   (`::PARTES`: Transações, Resumo, Investimentos, Categorias, Conferência, Extratos and O que mudou)
-  and the month switcher, which applies to the open part and shows only where the month changes what is seen,
-  Transações and Resumo (`::DO_MES`, df-j54dc). The row of parts has only the daily ones,
+  and the month switcher, which shows only where the month changes what is seen: the Resumo (`::DO_MES`, df-j54dc;
+  the Transações show every month since df-65be2). The row of parts has only the daily ones,
   Transações, Resumo and Investimentos (`::NA_LINHA`), which fit without scrolling from the 375 px
   iPhone up; Categorias, Conferência, Extratos and O que mudou (`::DOS_AJUSTES`) open from the shell's Ajustes
   (df-kzeez, [Casca](casa.telasNinho.casca.md), "Ajustes") or from `?parte=`, and show "‹ Ajustes" above
@@ -69,10 +69,14 @@ status: pronto
   noon. This is the only sign of a run that never started. With no good run recorded it says "Ainda sem registro de
   uma rodada boa do pipeline." without alarm: before the first good run after df-8x0m.23.69, or if `data/avisos/` is
   lost, which no backup holds, a run that never starts still passes with only that grey line (df-8x0m.23.73).
-- Transações: the month's transactions (`src/financas/Transacoes.tsx::Transacoes`), in groups by day, newest first:
+- Transações: every transaction of the person, of all months, read in one request (`GET /api/financas/transacoes`,
+  about 300 bytes a row; df-65be2) (`src/financas/Transacoes.tsx::Transacoes`), in groups by day, newest first:
   each day has a header with the weekday, the day and the sum of its rows that the filters show
   (`src/financas/lote.ts::porDia`, `src/financas/formato.ts::rotuloDia`), so a row no longer repeats the date. `Linha`
-  opens one row to correct or undo its subcategory (`src/financas/Linha.tsx::Linha`).
+  opens one row to correct or undo its subcategory (`src/financas/Linha.tsx::Linha`). Only the first days are drawn, whole
+  days until at least 40 rows (`src/financas/lote.ts::primeirosDias`, `Transacoes.tsx::PASSO`); a "Mostrar mais" button at
+  the end of the list draws 40 more, and is pressed by itself when it comes within 800 px of the screen while the
+  person scrolls (an `IntersectionObserver`, `::ANTES_DO_FIM`). A new filter goes back to the first 40.
 - Several at once (df-66255): holding the finger still on a row for half a second (`src/segurar.ts::useSegurar`; a
   finger that moves more than 10 px is scrolling and selects nothing; Android's long-press, which arrives as the
   context menu, counts as the hold and the menu does not open), or "Selecionar" beside the count, turns the selection on. Then a
@@ -85,8 +89,7 @@ status: pronto
   para X." or, stopped halfway, "K de N mudadas para X: <the server's text>" (`::textoDoLote`), with "Desfazer", which
   gives each written row back the correction it had before (none: `DELETE`; another: `PUT` of that one), and
   "Fechar". An undo that fails keeps the notice with what is left to undo. The notice goes away with "Fechar", a new
-  selection, a single row saved or another month (a batch still writing when the month changes leaves no notice on the
-  new month). The notice takes the focus when it shows, so a screen reader says it; when the bar or the notice goes
+  selection or a single row saved. The notice takes the focus when it shows, so a screen reader says it; when the bar or the notice goes
   away with the button that had the focus, the focus goes to the list. Nothing of this exists on another person's data.
   Each day follows the Agenda's mould: the title above, the rows in a card.
 - Resumo: what is left in the month, what came in and went out, the strips "Na conta", "Investido" and
@@ -171,14 +174,16 @@ status: pronto
 - Part switch: the seven buttons (`Financas.tsx::PARTES`) are one row that scrolls sideways when it does not
   fit (320 px), without a visible scrollbar, each target 44 px high, the open part scrolled into view when
   the screen opens or the part changes. The header stays sticky on the phone, three rows as before.
-- The month switcher (arrows and a select) offers only the months `GET /api/financas/meses` returns;
+- The month switcher of the Resumo (arrows and a select) offers only the months `GET /api/financas/meses` returns;
   if that read fails the arrows go one calendar month at a time (`src/financas/filtro.ts::vizinho`,
-  `::opcoesDeMes`). Moving to another month clears the search and filters.
-- Search (description, ignoring case and accents) and the filters by category and by account type are
-  applied on the device over the loaded month. The search sits beside a "Filtros" button that opens the two
-  filters, each the full width so its text is never cut, and counts the chosen ones ("Filtros (2)";
-  `src/financas/filtro.ts::escolhidosEm`); df-j54dc (`src/financas/filtro.ts::filtrar`, `::categoriasDe`,
-  `::contasDe`).
+  `::opcoesDeMes`).
+- The filters of the Transações are applied on the device over all the rows loaded, and all sit in the panel the
+  "Filtros" button opens (df-65be2, asked by Lucas on 2026-12-14): the search (description, ignoring case and accents),
+  the period "De" and "Até" (both ends included, either one alone), Categoria, Banco (the `banco` of each row, the
+  `institution` of its account; a row with none is "(sem banco)") and Tipo de conta, each the full width so its text is
+  never cut. The button counts the chosen ones, the period as one ("Filtros (2)"; `src/financas/filtro.ts::escolhidosEm`),
+  and "Limpar filtros" shows in the panel while one is chosen. Beside the button, "N transações" counts what the filters
+  show (`src/financas/filtro.ts::filtrar`, `::categoriasDe`, `::bancosDe`, `::contasDe`).
 - "Há edições não aplicadas" shows while the edits are pending, nothing is applying and no apply error
   shows (`src/financas/Transacoes.tsx::Transacoes`).
 - "Aplicar" asks the server for the job and follows it until it ends (`src/financas/aplicar.ts::Aplicador`).
@@ -214,9 +219,10 @@ status: pronto
 component tests `src/financas/{Linha,Transacoes}.test.tsx` (save, refused save and undo of a row; the three exclusive
 apply notices, the failed run, the apply that never started, resuming the kept run id, the read-only person; the day
 headers and their sums, the held finger, the finger that scrolls, Android's context menu and "Selecionar", the batch,
-its undo, the batch and the undo that stop halfway, the month changed during a batch), with
+its undo, the batch and the undo that stop halfway; all months drawn 40 at a time as the list nears the end, and the
+panel with search, period, bank and the count), with
 `src/financas/lote.test.ts` for the rules; browser tests
-`e2e/tela.spec.ts` from "abre no mês do endereço…" to "o seletor de mês só oferece…" (month, Resumo and its detail, empty month, share, retry and stale answer, filters, month switcher) and "corrige a categoria de uma transação…" (correct, apply, see the new category), "nas Transações, cada dia tem a sua soma…" (the first day's sum against the route, a held mouse button turns the selection on, two rows change and the undo leaves the server's corrections as they were) and `e2e/entrar.spec.ts`
+`e2e/tela.spec.ts` from "as Transações mostram todos os meses…" to "o seletor de mês só oferece…" (all months and the scroll, Resumo and its detail, empty month, share, retry and stale answer, the filters' panel, month switcher) and "corrige a categoria de uma transação…" (correct, apply, see the new category), "nas Transações, cada dia tem a sua soma…" (the first day's sum against the route, a held mouse button turns the selection on, two rows change and the undo leaves the server's corrections as they were) and `e2e/entrar.spec.ts`
 "depois de sair com um aplicar em curso…" (after Sair nothing asks about the run); the notice ones are `e2e/tela.spec.ts` "…aviso do pipeline…", "os avisos do pipeline que não leem…" and "sem rodada boa há mais de um dia…" (the real route after `finance_demo`, which leaves nothing pending, and `page.route` for a pending one); the Extratos ones are `e2e/tela.spec.ts` "nos Extratos…": the first sends a made-up PDF (made in the test, with the agency and account of the demo's bank account) to the real server, sees its row and the job `extrato` of `finance_demo` finish, and sends it again to see the 409; the others serve the busy workspace and the 502 with `page.route`. What stays unproven until prod: the real statement layout, the size limit and the system file picker on the phone. The Conferência ones are `e2e/tela.spec.ts` "na Conferência…" and "as três partes de uso diário ficam…" (finance_demo publishes no intervals, so they serve the tables with `page.route`, except the empty-table one, which uses the real routes). "De quem" is `e2e/dequem.spec.ts`: the admin picks another person and the Transações and the Resumo become hers
 (in the skeleton she has no account, so both are empty, and every read carries her id), reloading keeps the choice,
 "Sem dono", an id nobody has, the read-only parts (her reads served with `page.route` so there are rows to show, and

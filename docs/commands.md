@@ -382,7 +382,7 @@ again by itself ("The deploy stops and starts the ninho server" above); update-p
 still refuses while it runs. When `Get-ScheduledTask` finds no such task, Lucas has not registered
 it yet and the server was started by hand: `Stop-Process -Id <pid>` (no `-Force`), deploy, and ask
 Lucas to register the task, which starts the server. After a deploy, the smoke test has already
-checked the routes with no password; by hand, check from Windows, with nobody's password: `/` and `/icone-180.png` answer 200, `/api/eu` and one route of each module answer 401 with no `WWW-Authenticate` header, and `POST /api/entrar` with an invented name and password answers 401. The 200 of a data route needs a session (df-8x0m.23.31). A session checks it itself with Lucas's login (Lucas, 2026-12-01; df-0ch6x): `scripts/prod/ninho-com-login.sh /api/eu "/api/financas/transacoes?mes=2026-11" ...` (quote a route with a query) logs in, prints one `<route> <status>` line per route, and logs out; it never prints the password, the token or a body. It reads `~/.config/dataforge/ninho-login.env` (outside the repository, mode 600). Only Lucas writes that file, in a WSL terminal of his own (the password is typed, never shown or kept in the shell history):
+checked the routes with no password; by hand, check from Windows, with nobody's password: `/` and `/icone-180.png` answer 200, `/api/eu` and one route of each module answer 401 with no `WWW-Authenticate` header, and `POST /api/entrar` with an invented name and password answers 401. The 200 of a data route needs a session (df-8x0m.23.31). A session checks it itself with Lucas's login (Lucas, 2026-12-01; df-0ch6x): `scripts/prod/ninho-com-login.sh /api/eu /api/financas/transacoes "/api/financas/resumo?mes=2026-11" ...` (quote a route with a query) logs in, prints one `<route> <status>` line per route, and logs out; it never prints the password, the token or a body. It reads `~/.config/dataforge/ninho-login.env` (outside the repository, mode 600). Only Lucas writes that file, in a WSL terminal of his own (the password is typed, never shown or kept in the shell history):
 
 ```bash
 install -m 600 /dev/null ~/.config/dataforge/ninho-login.env && read -rp 'usuário do ninho: ' u && read -rsp 'senha: ' s && echo && printf 'NINHO_LOGIN_NOME=%q\nNINHO_LOGIN_SENHA=%q\n' "$u" "$s" > ~/.config/dataforge/ninho-login.env; unset u s
@@ -653,7 +653,7 @@ NINHO_WORKSPACE=$DATAFORGE_HOME/ninho/financas/pipeline NINHO_DATAFORGE_HOME=$DA
 curl -c ninho.cookies -H 'Content-Type: application/json' -d '{"nome": "<name>", "senha": "<password>"}' \
   http://127.0.0.1:8100/api/entrar                                    # 204 and the session cookie, kept in the file; 401 for a wrong login
 curl -b ninho.cookies http://127.0.0.1:8100/api/eu                     # {"id", "nome", "modulos"}: who is logged in
-curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/transacoes?mes=2026-03'
+curl -b ninho.cookies http://127.0.0.1:8100/api/financas/transacoes   # every month, newest first, each with its bank
 curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/resumo?mes=2026-03'  # totals and the outgoings by category, ready to show
 curl -b ninho.cookies http://127.0.0.1:8100/api/financas/edicoes     # corrections, categories, version, pendente
 curl -b ninho.cookies http://127.0.0.1:8100/api/financas/avisos      # what the pipeline left pending (data warnings); empty after a good run
@@ -718,10 +718,12 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
 - `GET /api/admin/contas` and `PUT /api/admin/contas` (`{"account_uuid": ..., "pessoa_id": <id> | null}`): whose each
   published account is, for a person with the admin mark only, 403 to anyone else
   (`docs/architecture-v2/edits.md`, "The owner of each account").
-- `GET /api/financas/transacoes?mes=AAAA-MM`: `{"mes", "transacoes": [...]}`, the rows of
-  `fact_transaction_classified` whose `anomes_key` is that month, newest first, with the columns
-  in `ninho/financas/leitura.py` (`COLUNAS`). 401 without a valid login, 403 to a person without `financas`, 422 for a bad `mes`, 503
-  when the table does not exist yet (the pipeline has not run there).
+- `GET /api/financas/transacoes`: `{"transacoes": [...]}`, the person's rows of
+  `fact_transaction_classified` over all months, newest first, with the columns in `ninho/financas/leitura.py`
+  (`COLUNAS`), plus `banco` (the `institution` of the account in `dim_account`, `null` for an account it does not
+  have) and `revisado` (df-65be2: ~300 bytes a row, so the screen reads them all at once). 401 without a valid login,
+  403 to a person without `financas`, 503 naming the table when `fact_transaction_classified` or `dim_account` does
+  not exist yet (the pipeline has not run there).
 - `GET /api/financas/meses`: `{"meses": ["AAAA-MM", ...]}`, the months that have rows in
   `fact_transaction_classified`, newest first. Same 401, 403 and 503 as the route above.
 - `GET /api/financas/resumo?mes=AAAA-MM`: the month's summary, the arithmetic done by the server:

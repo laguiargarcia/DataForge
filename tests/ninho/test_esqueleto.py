@@ -20,12 +20,10 @@ import polars as pl
 import pytest
 
 from ninho import banco as banco_de_edicoes
-from ninho.financas import leitura
 from ninho.financas.regras import edicao
 from ninho.servidor import app as servidor
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import pessoas, sessoes
-from scripts import finance_workspace
 from tests.ninho.conftest import ANA, BETO
 
 ESQUELETO = Path(__file__).resolve().parents[2] / "scripts" / "dev" / "esqueleto.py"
@@ -108,7 +106,6 @@ def test_o_login_do_esqueleto_nao_chega_ao_finance_demo_nem_ao_servidor(tmp_path
 
 def test_o_esqueleto_le_corrige_aplica_e_mostra_o_resultado(esqueleto):
     base, home, processo, log = esqueleto
-    workspace = finance_workspace.in_home(home)
     with httpx.Client(base_url=base, timeout=120) as http:
         assert http.get("/api/financas/edicoes").status_code == 401   # nobody in without a session
         assert http.post("/api/entrar", json={"nome": ANA[0], "senha": "senha-errada"}).status_code == 401
@@ -133,11 +130,9 @@ def test_o_esqueleto_le_corrige_aplica_e_mostra_o_resultado(esqueleto):
         else:
             assert pagina.status_code == 404
 
-        # Read: the transactions of a month of the synthetic run, through the domain route.
-        anomes = pl.read_delta(str(workspace / "data" / "curated" / leitura.TABELA))["anomes_key"].max()
-        mes = f"{anomes // 100}-{anomes % 100:02d}"
-        linhas = http.get("/api/financas/transacoes", params={"mes": mes}).json()["transacoes"]
-        assert linhas, f"nenhuma transação em {mes}"
+        # Read: the transactions of the synthetic run, through the domain route.
+        linhas = http.get("/api/financas/transacoes").json()["transacoes"]
+        assert linhas, "nenhuma transação publicada"
         alvo = linhas[0]
 
         # Correct: one category, saved in the app database; the published table waits for "apply".
@@ -146,7 +141,7 @@ def test_o_esqueleto_le_corrige_aplica_e_mostra_o_resultado(esqueleto):
         nova = sorted(c["subcategoria"] for c in edicoes["categorias"] if c["subcategoria"] != alvo["subcategoria"])[0]
         assert http.put("/api/financas/correcoes", json={"transacao_id": alvo["id"], "subcategoria": nova}).status_code == 200
         assert http.get("/api/financas/edicoes").json()["pendente"] is True
-        antes = next(linha for linha in http.get("/api/financas/transacoes", params={"mes": mes}).json()["transacoes"]
+        antes = next(linha for linha in http.get("/api/financas/transacoes").json()["transacoes"]
                      if linha["id"] == alvo["id"])
         assert antes["subcategoria"] == alvo["subcategoria"]
 
@@ -161,7 +156,7 @@ def test_o_esqueleto_le_corrige_aplica_e_mostra_o_resultado(esqueleto):
         assert (fim.json()["state"], fim.json()["failed_task"]) == ("success", None), fim.text
 
         # The result: the published table has the corrected category and nothing is pending.
-        depois = next(linha for linha in http.get("/api/financas/transacoes", params={"mes": mes}).json()["transacoes"]
+        depois = next(linha for linha in http.get("/api/financas/transacoes").json()["transacoes"]
                       if linha["id"] == alvo["id"])
         assert (depois["subcategoria"], depois["corrigida"]) == (nova, True)
         assert http.get("/api/financas/edicoes").json()["pendente"] is False

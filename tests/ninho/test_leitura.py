@@ -1,6 +1,7 @@
 """The ninho server reads the published table fact_transaction_classified of the synthetic run
 (df-8x0m.23.13.2): `dataforge run GetFinance finance_demo` on a scratch copy writes the lake, and the
-route of the month's transactions answers from it, read-only, only to a person logged in who has finances.
+route of the transactions (all months, each with its bank; df-65be2) answers from it, read-only, only to a
+person logged in who has finances.
 """
 
 import shutil
@@ -30,63 +31,67 @@ def _um_mes(workspace):
     return f"{anomes // 100}-{anomes % 100:02d}", anomes
 
 
-def test_transacoes_do_mes_com_a_senha(cliente, workspace_demo):
-    mes, anomes = _um_mes(workspace_demo)
-    r = cliente.get(ROTA, params={"mes": mes}, auth=AUTH)
+def test_transacoes_de_todos_os_meses_com_a_senha(cliente, workspace_demo):
+    r = cliente.get(ROTA, auth=AUTH)
     assert r.status_code == 200
-    corpo = r.json()
-    assert corpo["mes"] == mes
-    esperadas = _tabela(workspace_demo).filter(pl.col("anomes_key") == anomes)
-    assert esperadas.height > 0
-    assert len(corpo["transacoes"]) == esperadas.height
-    assert {t["id"] for t in corpo["transacoes"]} == set(esperadas["id"].to_list())
-    assert all(set(t) == {*leitura.COLUNAS, "revisado"} for t in corpo["transacoes"])
-    assert all(t["anomes_key"] == anomes for t in corpo["transacoes"])
+    transacoes = r.json()["transacoes"]
+    esperadas = _tabela(workspace_demo)
+    assert esperadas["anomes_key"].n_unique() > 1
+    assert len(transacoes) == esperadas.height
+    assert {t["id"] for t in transacoes} == set(esperadas["id"].to_list())
+    assert all(set(t) == {*leitura.COLUNAS, "banco", "revisado"} for t in transacoes)
 
 
-def test_transacoes_vem_da_mais_recente_para_a_mais_antiga(cliente, workspace_demo):
-    mes, _ = _um_mes(workspace_demo)
-    datas = [t["date"] for t in cliente.get(ROTA, params={"mes": mes}, auth=AUTH).json()["transacoes"]]
+def test_cada_transacao_traz_o_banco_da_conta_dela(cliente, monkeypatch, workspace):
+    # The demo has one bank: each account gets its own invented one, so a wrong join shows.
+    caminho = workspace / "data" / "curated" / leitura.CONTAS
+    contas = pl.read_delta(str(caminho)).with_columns(institution=pl.lit("Banco ") + pl.col("account_uuid"))
+    contas.write_delta(str(caminho), mode="overwrite")
+    banco_de = dict(contas.select("account_uuid", "institution").iter_rows())
+    conta_de = dict(_tabela(workspace).select("id", "account_uuid").iter_rows())
+    assert len(set(conta_de.values())) > 1
+    monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
+    transacoes = cliente.get(ROTA, auth=AUTH).json()["transacoes"]
+    assert [t["banco"] for t in transacoes] == [banco_de[conta_de[t["id"]]] for t in transacoes]
+
+
+def test_conta_que_o_dim_account_nao_tem_vem_sem_banco(cliente, monkeypatch, workspace):
+    contas = workspace / "data" / "curated" / leitura.CONTAS
+    pl.read_delta(str(contas)).head(0).write_delta(str(contas), mode="overwrite")
+    monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
+    transacoes = cliente.get(ROTA, auth=AUTH).json()["transacoes"]
+    assert transacoes
+    assert all(t["banco"] is None for t in transacoes)
+
+
+def test_transacoes_vem_da_mais_recente_para_a_mais_antiga(cliente):
+    datas = [t["date"] for t in cliente.get(ROTA, auth=AUTH).json()["transacoes"]]
     assert datas == sorted(datas, reverse=True)
 
 
-def test_mes_sem_transacao_devolve_lista_vazia(cliente):
-    r = cliente.get(ROTA, params={"mes": "1999-01"}, auth=AUTH)
-    assert r.status_code == 200
-    assert r.json()["transacoes"] == []
-
-
 @pytest.mark.parametrize("auth", [None, ("ana", "senha-errada"), ("ana", ""), ("", ANA[1])])
-def test_sem_a_senha_certa_responde_401(cliente, workspace_demo, auth):
-    mes, _ = _um_mes(workspace_demo)
-    r = cliente.get(ROTA, params={"mes": mes}, auth=auth)
+def test_sem_a_senha_certa_responde_401(cliente, auth):
+    r = cliente.get(ROTA, auth=auth)
     assert r.status_code == 401
     assert "www-authenticate" not in r.headers   # nothing that makes a browser show its own box
     assert "transacoes" not in r.json()
 
 
-def test_sem_ninho_banco_ninguem_entra(cliente, monkeypatch, workspace_demo):
+def test_sem_ninho_banco_ninguem_entra(cliente, monkeypatch):
     """The people are in the app database: without it nobody can be checked, finances included."""
     monkeypatch.delenv("NINHO_BANCO")
-    mes, _ = _um_mes(workspace_demo)
-    assert cliente.get(ROTA, params={"mes": mes}, auth=AUTH).status_code == 503
-
-
-@pytest.mark.parametrize("mes", ["0000-13", "0000-0", "26-03", "marco", ""])
-def test_mes_invalido_responde_422(cliente, mes):
-    assert cliente.get(ROTA, params={"mes": mes}, auth=AUTH).status_code == 422
+    assert cliente.get(ROTA, auth=AUTH).status_code == 503
 
 
 def test_sem_a_tabela_publicada_responde_503(cliente, monkeypatch, tmp_path):
     monkeypatch.setenv("NINHO_WORKSPACE", str(tmp_path))
-    assert cliente.get(ROTA, params={"mes": "2026-01"}, auth=AUTH).status_code == 503
+    assert cliente.get(ROTA, auth=AUTH).status_code == 503
 
 
 def test_a_leitura_nao_escreve_no_lago(cliente, workspace_demo):
-    curated = workspace_demo / "data" / "curated" / leitura.TABELA
+    curated = workspace_demo / "data" / "curated"
     antes = sorted((p.relative_to(curated), p.stat().st_mtime_ns) for p in curated.rglob("*"))
-    mes, _ = _um_mes(workspace_demo)
-    cliente.get(ROTA, params={"mes": mes}, auth=AUTH)
+    cliente.get(ROTA, auth=AUTH)
     assert sorted((p.relative_to(curated), p.stat().st_mtime_ns) for p in curated.rglob("*")) == antes
 
 
@@ -114,12 +119,13 @@ def test_meses_sem_a_tabela_publicada_responde_503(cliente, monkeypatch, tmp_pat
     assert leitura.TABELA in r.json()["detail"]
 
 
-def test_transacoes_sem_a_tabela_publicada_num_workspace_certo_responde_503(cliente, monkeypatch, tmp_path):
-    (tmp_path / "workspace.yaml").write_text("name: GetFinance\n", encoding="utf-8")
-    monkeypatch.setenv("NINHO_WORKSPACE", str(tmp_path))
-    r = cliente.get(ROTA, params={"mes": "2026-01"}, auth=AUTH)
+@pytest.mark.parametrize("ausente", [leitura.TABELA, leitura.CONTAS])
+def test_transacoes_sem_uma_tabela_publicada_responde_503_nomeando_a_tabela(cliente, monkeypatch, workspace, ausente):
+    shutil.rmtree(workspace / "data" / "curated" / ausente)
+    monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
+    r = cliente.get(ROTA, auth=AUTH)
     assert r.status_code == 503
-    assert leitura.TABELA in r.json()["detail"]
+    assert r.json()["detail"] == f"tabela publicada ausente: {ausente}"
 
 
 RESUMO = "/api/financas/resumo"
