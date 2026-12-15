@@ -70,7 +70,9 @@ async function irParaParte(page: Page, nome: string) {
     }
     return page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: nome }).click()
   }
-  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+  // Numa parte dos Ajustes não há engrenagem (df-fjyxz): o "‹ Ajustes" leva a eles.
+  const voltar = page.getByRole('button', { name: 'Voltar para os ajustes' })
+  await (await voltar.count() ? voltar : page.getByRole('button', { name: 'Ajustes', exact: true })).click()
   await page.getByRole('region', { name: 'Finanças' }).getByRole('button', { name: nome, exact: true }).click()
 }
 
@@ -1770,6 +1772,36 @@ test('na Conferência, cada tabela ausente tem a sua mensagem, e a do finance_de
   await page.goto('?parte=conferencia&mes=2026-06')
   await expect(page.getByText('Nenhum intervalo ainda. O primeiro aparece depois de duas coletas do saldo.')).toBeVisible()   // as rotas de verdade, sobre a tabela vazia do demo
   await expect(page.getByText('A conferência pelo saldo ainda não foi calculada')).toHaveCount(0)
+})
+
+// A diferença acumulada não soma os explicados (df-fjyxz). Fora da tolerância ela fica no tom de alerta, e a engrenagem
+// e o item Conferência dos Ajustes ganham a bolinha, que o leitor de tela ouve pela descrição; explicada, nada disso.
+test('na Conferência, a diferença acumulada sem os explicados fica vermelha e acende a bolinha da engrenagem e do item', async ({ page }) => {
+  let intervalos = [intervaloE2e(), intervaloE2e({ ate: '2026-09-06T12:00:00+00:00', diferenca: -80, estado: 'explicado', explicacao: 'tarifa' })]
+  await page.route('**/api/financas/conferencia', r => r.fulfill({ json: { intervalos, suspeitos: [], explicacoes: [] } }))
+  await page.goto('')
+  const engrenagem = page.getByRole('button', { name: 'Ajustes', exact: true })
+  await expect(engrenagem).toHaveAccessibleDescription('Há o que conferir nos Ajustes.')
+  await engrenagem.click()
+  const financas = page.getByRole('region', { name: 'Finanças' })
+  await expect(financas.getByRole('button', { name: 'Categorias', exact: true })).toHaveAccessibleDescription('')
+  await expect(financas.getByRole('button', { name: 'Conferência', exact: true })).toHaveAccessibleDescription('A diferença acumulada não fecha.')
+  await financas.getByRole('button', { name: 'Conferência', exact: true }).click()
+  const resumo = page.getByRole('region', { name: 'Resumo da conferência' })
+  // 120 do que não fecha; os -80 explicados não entram (a diferenca_acumulada da tabela diria outra coisa).
+  await expect(resumo.getByText(/^\+R\$\s120,00$/)).toHaveCSS('color', 'rgb(163, 59, 44)')
+  // A página dos Ajustes não tem engrenagem: o voltar dela já leva a eles.
+  await expect(page.getByRole('button', { name: 'Voltar para os ajustes' })).toBeVisible()
+  await expect(engrenagem).toHaveCount(0)
+
+  intervalos = [intervaloE2e({ estado: 'explicado', explicacao: 'tarifa' })]
+  await page.goto('?parte=conferencia')
+  await expect(resumo.getByText(/^R\$\s0,00$/)).toHaveCSS('color', 'rgb(61, 90, 143)')
+  await page.goto('')
+  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
+  await expect(engrenagem).toHaveAccessibleDescription('')
+  await engrenagem.click()
+  await expect(financas.getByRole('button', { name: 'Conferência', exact: true })).toHaveAccessibleDescription('')
 })
 
 // Um extrato falso no layout que o leitor do pipeline conhece (ninho/financas/conferencias/extrato.py), em PDF feito aqui:

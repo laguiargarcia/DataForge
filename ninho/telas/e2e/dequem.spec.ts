@@ -34,9 +34,11 @@ const MES = '2026-06'
 const deQuem = (page: Page) => page.getByRole('combobox', { name: 'De quem' })
 const linhas = (page: Page) => page.getByRole('region', { name: 'Transações do mês' }).getByRole('listitem')
 const parte = (page: Page, nome: string) => page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: nome })
-// As partes de pouco uso abrem pelos Ajustes (df-kzeez); a escolha do De quem fica.
+// As partes de pouco uso abrem pelos Ajustes (df-kzeez); a escolha do De quem fica. Numa delas não há engrenagem
+// (df-fjyxz): o "‹ Ajustes" leva a eles.
 async function pelosAjustes(page: Page, nome: string) {
-  await page.getByRole('button', { name: 'Ajustes', exact: true }).first().click()
+  const voltar = page.getByRole('button', { name: 'Voltar para os ajustes' })
+  await (await voltar.count() ? voltar : page.getByRole('button', { name: 'Ajustes', exact: true }).first()).click()
   await page.getByRole('region', { name: 'Finanças' }).getByRole('button', { name: nome, exact: true }).click()
 }
 const SO_LEITURA = /^Você está vendo as finanças de beto, só para ler/

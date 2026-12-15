@@ -1,9 +1,10 @@
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useId } from 'react'
 import { Logo } from './Logo'
 
 // O canto direito do cabeçalho de cada tela (df-kzeez): a engrenagem que abre os Ajustes e o logo. Os
 // Ajustes são da casca (src/Ajustes.tsx), que dá aqui como abri-los e como voltar a eles; fora da casca
-// (um teste de componente) não há engrenagem.
+// (um teste de componente) não há engrenagem. Uma página aberta pelos Ajustes não tem a engrenagem: o
+// voltar dela já leva a eles (df-fjyxz).
 
 /** O que a casca dá às telas sobre os Ajustes. `parte`: a parte de Finanças que os Ajustes pediram
  * (`vez` muda a cada pedido, para o mesmo pedido de novo valer). */
@@ -14,6 +15,10 @@ export type Ajustes = {
   /** O voltar de uma página aberta pelos Ajustes: vai à tela inicial com os Ajustes abertos por cima. */
   voltarAosAjustes: () => void
   parte: { id: string; vez: number } | null
+  /** As partes dos Ajustes que pedem atenção (df-fjyxz): a engrenagem e o item delas ganham a bolinha. */
+  alertas: ReadonlySet<string>
+  /** Uma tela diz se uma parte dos Ajustes pede atenção (a Conferência, pelas Finanças). */
+  alertar: (parte: string, sim: boolean) => void
 }
 export const AjustesDaCasca = createContext<Ajustes | null>(null)
 
@@ -24,16 +29,27 @@ const Engrenagem = () => (
   </svg>
 )
 
-/** A engrenagem (um alvo de 44 px, no tom secundário) e o logo, lado a lado. Abaixo de 360 px (o iPhone de
- * 320 px) o logo sai do canto: com ele, um título como "Investimentos" não caberia nem a 24 px. */
-export function Canto() {
+/** A bolinha de quem pede atenção (df-fjyxz): pequena, no tom de alerta. Só se vê; quem a põe diz o mesmo em
+ * texto pelo aria-describedby. */
+export const Bolinha = ({ className = '' }: Readonly<{ className?: string }>) => (
+  <span aria-hidden="true" className={`block w-2 h-2 rounded-[999px] bg-alerta ${className}`} />
+)
+
+/** A engrenagem (um alvo de 44 px, no tom secundário) e o logo, lado a lado; com uma parte dos Ajustes pedindo
+ * atenção, a engrenagem ganha a bolinha. Abaixo de 360 px (o iPhone de 320 px) o logo sai do canto: com ele, um
+ * título como "Investimentos" não caberia nem a 24 px. `engrenagem` false: só o logo (as páginas dos Ajustes). */
+export function Canto({ engrenagem = true }: Readonly<{ engrenagem?: boolean }>) {
   const ajustes = useContext(AjustesDaCasca)
+  const aviso = useId()
+  const alerta = (ajustes?.alertas.size ?? 0) > 0
   return (
     <div className="shrink-0 flex items-center gap-1">
-      {ajustes && (
-        <button type="button" aria-label="Ajustes" onClick={ajustes.abrir}
-          className="w-11 h-11 rounded-[999px] flex items-center justify-center text-secundario">
+      {engrenagem && ajustes && (
+        <button type="button" aria-label="Ajustes" aria-describedby={alerta ? aviso : undefined} onClick={ajustes.abrir}
+          className="relative w-11 h-11 rounded-[999px] flex items-center justify-center text-secundario">
           <Engrenagem />
+          {alerta && <Bolinha className="absolute top-2 right-2 ring-2 ring-fundo" />}
+          {alerta && <span id={aviso} hidden>Há o que conferir nos Ajustes.</span>}
         </button>
       )}
       <span className="hidden min-[360px]:block"><Logo /></span>
@@ -56,13 +72,14 @@ export function BotaoVoltar({ rotulo, texto, aoVoltar }: Readonly<{ rotulo: stri
 }
 
 /** O cabeçalho de uma página aberta pelos Ajustes (uma parte de Finanças, o Painel): numa linha o voltar
- * para eles e o canto, na outra o título, que assim tem a largura toda até no iPhone de 320 px. */
+ * para eles e o logo (sem a engrenagem: o voltar já leva aos Ajustes), na outra o título, que assim tem a
+ * largura toda até no iPhone de 320 px. */
 export function TituloDosAjustes({ titulo, aoVoltar }: Readonly<{ titulo: string; aoVoltar: () => void }>) {
   return (
     <>
       <div className="flex items-center justify-between gap-2">
         <BotaoVoltar rotulo="Voltar para os ajustes" texto="Ajustes" aoVoltar={aoVoltar} />
-        <Canto />
+        <Canto engrenagem={false} />
       </div>
       <h1 className={CLASSE_TITULO}>{titulo}</h1>
     </>

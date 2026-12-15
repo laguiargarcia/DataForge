@@ -1,13 +1,14 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
-import { desfazerExplicacao, explicar, lerConferencia, type DeQuem } from './api'
+import { desfazerExplicacao, explicar, lerConferencia, type DeQuem, type LinhaConferencia } from './api'
 import { Esqueleto } from '../Esqueleto'
 import { mensagem } from './aplicar'
 import { montarConferencia, type Conferencia as Montada, type Intervalo, type Suspeito } from './conferenciaLogica'
 import { useVoltar } from '../voltar'
 
 // A parte Conferência do módulo finanças (df-8x0m.23.19.7), com as regras de conferencia.ts:
-// a diferença acumulada de cada conta, os intervalos entre coletas (os que não fecham primeiro), os
-// lançamentos suspeitos de cada um e a divergência que a pessoa sabe explicar. É trabalho de mesa, então
+// a diferença acumulada de cada conta (sem os explicados, vermelha quando não fecha; df-fjyxz), os intervalos
+// entre coletas (os que não fecham primeiro), os lançamentos suspeitos de cada um e a divergência que a pessoa
+// sabe explicar. É trabalho de mesa, então
 // o desenho parte da tela grande: o resumo (ou o intervalo aberto) ao lado da lista de intervalos. No
 // celular uma coluna só: a lista e o resumo; ao abrir um intervalo ele toma o lugar da lista.
 // Gravar ou apagar uma explicação muda a versão das edições (`aoGravar`): a faixa de pendência aparece.
@@ -50,7 +51,7 @@ function Resumo({ c }: Readonly<{ c: Montada }>) {
       {c.contas.map(x => (
         <div key={x.conta} className="flex flex-col gap-1">
           <span className="text-secundario break-words">Diferença acumulada · {x.conta}</span>
-          <span className="text-[40px] leading-none font-semibold tracking-[-0.02em] text-acento tabular-nums">{x.valor}</span>
+          <span className={`text-[40px] leading-none font-semibold tracking-[-0.02em] tabular-nums ${x.naoFecha ? 'text-alerta' : 'text-acento'}`}>{x.valor}</span>
           <span className="text-[14px] text-secundario">Até {x.ate} · {x.rotuloEstado}</span>
         </div>
       ))}
@@ -59,7 +60,7 @@ function Resumo({ c }: Readonly<{ c: Montada }>) {
         <p className="m-0 text-[14px] text-secundario">Cartão e lançamentos fora dos intervalos da conferência.</p>
         <Suspeitos itens={c.semIntervalo} vazio="Nenhum." />
       </div>
-      <p className="m-0 text-[13px] text-secundario">Horários de Brasília.</p>
+      <p className="m-0 text-[13px] text-secundario">A diferença acumulada não soma os intervalos explicados. Horários de Brasília.</p>
     </section>
   )
 }
@@ -191,13 +192,15 @@ function Lista({ c, ativo, escolher, escondida, secao }: Readonly<{ c: Montada; 
   )
 }
 
-export function Conferencia({ pessoa, aplicados, aoGravar }: Readonly<{
+export function Conferencia({ pessoa, aplicados, aoGravar, aoLer }: Readonly<{
   /** De quem é a conferência (null: de quem entrou, a única que marca uma explicação). */
   pessoa: DeQuem
   /** Quantos aplicar terminaram: a conferência publicada pode ter mudado, relê. */
   aplicados: number
   /** Uma gravação mudou a versão das edições: quem mostra a faixa de pendência relê. */
   aoGravar: () => void
+  /** Cada leitura que chega, com os intervalos: a bolinha dos Ajustes (df-fjyxz), só com os dados de quem entrou. */
+  aoLer?: (linhas: LinhaConferencia[] | null) => void
 }>) {
   const [carga, setCarga] = useState<Carga>({ fase: 'carregando' })
   const [ativo, setAtivo] = useState<string | null>(null)
@@ -207,10 +210,14 @@ export function Conferencia({ pessoa, aplicados, aoGravar }: Readonly<{
     const minha = ++leitura.current
     if (!silencioso) setCarga({ fase: 'carregando' })
     return lerConferencia(pessoa).then(
-      d => { if (leitura.current === minha) setCarga({ fase: 'ok', valor: montarConferencia(d.intervalos, d.suspeitos, d.explicacoes) }) },
+      d => {
+        if (leitura.current !== minha) return
+        setCarga({ fase: 'ok', valor: montarConferencia(d.intervalos, d.suspeitos, d.explicacoes) })
+        aoLer?.(d.intervalos)
+      },
       e => { if (leitura.current === minha) setCarga({ fase: 'erro', mensagem: mensagem(e) }) },
     )
-  }, [pessoa])
+  }, [pessoa, aoLer])
   useEffect(() => {
     carregar(false)
     return () => { leitura.current++ }
