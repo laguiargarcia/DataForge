@@ -125,9 +125,11 @@ def test_marcar_desconhecido_e_404(lista):
     assert lista.patch("/api/lista/itens/nao-existe", json={"comprado": True}, auth=AUTH).status_code == 404
 
 
-def test_marcar_sem_comprado_e_422(lista):
+@pytest.mark.parametrize("corpo", [{}, {"comprado": True, "categoria": "Hortifrúti"}])
+def test_marcar_sem_comprado_ou_com_outro_campo_e_422_e_nada_muda(lista, corpo):
     item = _adicionar(lista, "arroz")
-    assert lista.patch(f"/api/lista/itens/{item['id']}", json={}, auth=AUTH).status_code == 422
+    assert lista.patch(f"/api/lista/itens/{item['id']}", json=corpo, auth=AUTH).status_code == 422
+    assert _textos(lista) == [("arroz", False)]
 
 
 def test_apagar_um_item(lista):
