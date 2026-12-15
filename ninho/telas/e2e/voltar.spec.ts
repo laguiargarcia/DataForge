@@ -1,10 +1,11 @@
 import { test, expect, type Page } from '@playwright/test'
 import { login } from '../playwright.config'
+import { abrirNoMes, abrirParte } from './financas'
 
 // O voltar do celular (decisão df-c0vna, df-ezrzv; src/voltar.ts): o page.goBack() faz o que o botão
 // do Android e o gesto do iPhone fazem. Cada voltar desfaz um passo (uma camada aberta, depois o módulo
 // que não é o inicial) e só então sai do app, para a página de antes (about:blank no teste). O mês e a
-// parte de Finanças não são passos.
+// parte de Finanças não são passos. Finanças abre no Resumo (df-ys7ut).
 
 let problemas: string[] = []
 
@@ -20,7 +21,7 @@ test.afterEach(() => {
   expect(problemas).toEqual([])
 })
 
-const MES = '2026-06'
+const mes = (page: Page) => page.getByRole('combobox', { name: 'Mês' })
 const barra = (page: Page) => page.getByRole('navigation', { name: 'Módulos' })
 const titulo = (page: Page, nome: string) => page.getByRole('heading', { name: nome, exact: true })
 const totais = (page: Page) => page.getByRole('region', { name: 'Totais do mês' })
@@ -40,8 +41,8 @@ async function abrirAjustes(page: Page) {
 }
 
 test('os Ajustes fecham com o voltar, e o que se abre por eles volta a eles, pelo voltar ou pelo botão do cabeçalho', async ({ page }) => {
-  await page.goto(`?mes=${MES}`)
-  await expect(titulo(page, 'Transações')).toBeVisible()
+  await page.goto('')
+  await expect(titulo(page, 'Resumo')).toBeVisible()
   await barra(page).getByRole('button', { name: 'Agenda', exact: true }).click()
   await expect(page).toHaveURL(/tela=agenda/)
 
@@ -61,7 +62,7 @@ test('os Ajustes fecham com o voltar, e o que se abre por eles volta a eles, pel
   await voltar(page)
   await expect(titulo(page, 'Ajustes')).toBeVisible()
   await voltar(page)
-  await expect(titulo(page, 'Transações')).toBeVisible()
+  await expect(titulo(page, 'Resumo')).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Partes de Finanças' })).toBeVisible()
 
   // O Painel também: o Voltar do cabeçalho leva aos Ajustes, e o deles à tela inicial.
@@ -71,17 +72,18 @@ test('os Ajustes fecham com o voltar, e o que se abre por eles volta a eles, pel
   await page.getByRole('button', { name: 'Voltar para os ajustes' }).click()
   await expect(titulo(page, 'Ajustes')).toBeVisible()
   await page.getByRole('button', { name: 'Voltar', exact: true }).click()
-  await expect(titulo(page, 'Transações')).toBeVisible()
+  await expect(titulo(page, 'Resumo')).toBeVisible()
   await saiuDoApp(page)
 })
 
 test('o voltar fecha o detalhe, a lista e o módulo, um por vez, sem andar por meses nem partes, e só então sai', async ({ page }) => {
-  await page.goto(`?mes=${MES}`)
-  await expect(titulo(page, 'Transações')).toBeVisible()
-  // Parte e mês (o do Resumo) trocam o endereço sem entrar no histórico.
-  await page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: 'Resumo' }).click()
+  await abrirNoMes(page)
+  await expect(titulo(page, 'Resumo')).toBeVisible()
+  // Mês e parte não entram no histórico; o Mês é só do Resumo (df-65be2).
   await page.getByRole('button', { name: 'Mês anterior' }).click()
-  await expect(page).toHaveURL(/\?mes=2026-05&parte=resumo$/)
+  await page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: 'Transações' }).click()
+  await page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: 'Resumo' }).click()
+  await expect(mes(page)).toHaveValue('2026-05')
   await expect(totais(page)).toBeVisible()
 
   // O detalhe de uma categoria do Resumo fecha com o voltar, e o Resumo fica no mesmo mês.
@@ -89,7 +91,7 @@ test('o voltar fecha o detalhe, a lista e o módulo, um por vez, sem andar por m
   await expect(totais(page)).toBeHidden()
   await voltar(page)
   await expect(totais(page)).toBeVisible()
-  await expect(page).toHaveURL(/\?mes=2026-05&parte=resumo$/)
+  await expect(mes(page)).toHaveValue('2026-05')
 
   // Compras: a lista aberta volta ao índice, o índice volta a Finanças.
   await barra(page).getByRole('button', { name: 'Compras', exact: true }).click()
@@ -102,17 +104,17 @@ test('o voltar fecha o detalhe, a lista e o módulo, um por vez, sem andar por m
   await expect(page).toHaveURL(/tela=lista/)
   await voltar(page)
   await expect(titulo(page, 'Resumo')).toBeVisible()
-  await expect(page).toHaveURL(/\?mes=2026-05&parte=resumo$/)
+  await expect(mes(page)).toHaveValue('2026-05')
 
   await saiuDoApp(page)
 })
 
 test('trocar de módulo não empilha, a edição de uma lista fecha com o voltar e o endereço direto abre a tela', async ({ page }) => {
-  await page.goto(`?tela=desejos&mes=${MES}`)
+  await page.goto('?tela=desejos')
   await expect(titulo(page, 'Listas')).toBeVisible()
   await barra(page).getByRole('button', { name: 'Compras', exact: true }).click()
   await expect(titulo(page, 'Compras')).toBeVisible()
-  // Segurar a linha abre a edição (df-2cxyr).
+  // Segurar a linha abre a edição (df-2cxyr): o índice não tem lápis.
   await page.getByRole('button', { name: 'Mercado', exact: true }).hover()
   await page.mouse.down()
   const edicao = page.getByRole('form', { name: 'Editar Mercado' })
@@ -126,23 +128,23 @@ test('trocar de módulo não empilha, a edição de uma lista fecha com o voltar
   await expect(page).toHaveURL(/tela=agenda/)
   // Três módulos depois, um voltar só leva ao inicial.
   await voltar(page)
-  await expect(titulo(page, 'Transações')).toBeVisible()
-  await expect(page).toHaveURL(new RegExp(`\\?mes=${MES}$`))
+  await expect(titulo(page, 'Resumo')).toBeVisible()
+  await expect(page).not.toHaveURL(/\?/)
   await saiuDoApp(page)
 })
 
 test('no módulo inicial, sem nada aberto, o primeiro voltar sai do app; voltar ao inicial pela barra também tira o passo', async ({ page }) => {
-  await page.goto(`?mes=${MES}`)
-  await expect(titulo(page, 'Transações')).toBeVisible()
+  await page.goto('')
+  await expect(titulo(page, 'Resumo')).toBeVisible()
   await barra(page).getByRole('button', { name: 'Listas', exact: true }).click()
   await expect(titulo(page, 'Listas')).toBeVisible()
   await barra(page).getByRole('button', { name: 'Finanças', exact: true }).click()
-  await expect(titulo(page, 'Transações')).toBeVisible()
+  await expect(titulo(page, 'Resumo')).toBeVisible()
   await saiuDoApp(page)
 })
 
 test('a linha aberta de Transações fecha com o voltar e, escondida por outra parte, não é um passo', async ({ page }) => {
-  await page.goto(`?mes=${MES}`)
+  await abrirParte(page, 'Transações')
   const linha = page.getByRole('region', { name: 'Transações', exact: true }).getByRole('listitem').first()
   await linha.getByRole('button').first().click()
   await expect(linha.getByLabel('Categoria')).toBeVisible()
@@ -158,17 +160,17 @@ test('a linha aberta de Transações fecha com o voltar e, escondida por outra p
 })
 
 test('nas Categorias, o voltar fecha a linha aberta e o seguinte leva aos Ajustes', async ({ page }) => {
-  await page.goto('?parte=categorias')
+  await abrirParte(page, 'Categorias')
   const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
   await dicionario.getByRole('listitem').first().getByRole('button').click()
   await expect(dicionario.getByRole('button', { name: 'Salvar' })).toBeVisible()
   await voltar(page)
   await expect(dicionario.getByRole('button', { name: 'Salvar' })).toBeHidden()
-  // Categorias é dos Ajustes (df-kzeez): aberta pelo endereço também, volta a eles.
+  // Categorias é dos Ajustes (df-kzeez): o voltar leva a eles.
   await voltar(page)
   await expect(titulo(page, 'Ajustes')).toBeVisible()
   await voltar(page)
-  await expect(titulo(page, 'Transações')).toBeVisible()
+  await expect(titulo(page, 'Resumo')).toBeVisible()
   await saiuDoApp(page)
 })
 

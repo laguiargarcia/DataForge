@@ -1,5 +1,6 @@
 import { test, expect, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { login, soDesejos, soLista } from '../playwright.config'
+import { abrirNoMes, abrirParte, irParaParte, MES, recarregar } from './financas'
 
 // Abre uma sessão da pessoa no servidor: o cookie fica no contexto, e a página já abre com ele.
 // Estes testes são das telas, então entram direto pela rota; o formulário de login tem os seus em
@@ -42,6 +43,16 @@ async function esvaziarLista(contexto: BrowserContext) {
 
 // Compras abre no índice das listas (df-jck71.2); tocar numa lista abre os itens dela.
 const abrirCompras = (p: Page, nome = 'Mercado') => p.getByRole('button', { name: nome, exact: true }).click()
+/** Segura o botão do mouse na linha de uma lista do índice até a edição dela abrir (df-2cxyr): o clique de quando
+ * ele sobe não abre a lista. */
+async function segurarParaEditar(p: Page, linha: Locator, nome: string) {
+  await linha.hover()
+  await p.mouse.down()
+  const edicao = p.getByRole('form', { name: `Editar ${nome}` })
+  await expect(edicao).toBeVisible()
+  await p.mouse.up()
+  return edicao
+}
 
 test.beforeEach(async ({ page, baseURL }) => {
   problemas = []
@@ -54,26 +65,10 @@ test.afterEach(() => {
   expect(problemas).toEqual([])
 })
 
-// Junho de 2026 tem transações no finance_demo (gerador sintético determinístico).
-const MES = '2026-06'
 const transacoesNaTela = (page: Page) => page.getByRole('region', { name: 'Transações', exact: true })
 const linhas = (page: Page) => transacoesNaTela(page).getByRole('listitem')
 const mes = (page: Page) => page.getByRole('combobox', { name: 'Mês' })
 const pendencia = (page: Page) => page.getByText('Há edições não aplicadas')
-// As partes de pouco uso (Categorias, Conferência, Extratos) ficam nos Ajustes (df-kzeez); as outras, na linha das partes.
-async function irParaParte(page: Page, nome: string) {
-  if (['Transações', 'Resumo', 'Investimentos'].includes(nome)) {
-    // De uma parte dos Ajustes, a linha das partes volta pelos Ajustes.
-    const voltar = page.getByRole('button', { name: 'Voltar para os ajustes' })
-    if (await voltar.count()) {
-      await voltar.click()
-      await page.getByRole('button', { name: 'Voltar', exact: true }).click()
-    }
-    return page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: nome }).click()
-  }
-  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
-  await page.getByRole('region', { name: 'Finanças' }).getByRole('button', { name: nome, exact: true }).click()
-}
 
 // Apaga os desejos das listas "Desejos" que a pessoa vê: os casos que contam com elas vazias as
 // esvaziam no começo, porque o CI repete um caso mudado no mesmo banco (e2e/mudados.mjs).
@@ -86,13 +81,30 @@ async function esvaziarDesejos(page: Page) {
   }
 }
 
-test('as Transações mostram todos os meses, sem o Mês, desenham mais ao deslizar e cabem na largura do iPhone', async ({ page }) => {
+// O celular reabre o app no último endereço: um ?mes= ou ?parte= de antes não prende Finanças (df-ys7ut).
+test('abre sempre no Resumo do mês de hoje, mesmo com mês e parte velhos no endereço, cabe na largura do iPhone e troca de mês', async ({ page }) => {
+  await abrirNoMes(page, 'Resumo', '?mes=2025-11&parte=transacoes')
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button').first()).toHaveText('Resumo')
+  await expect(mes(page)).toHaveValue(MES)
+  await expect(page).not.toHaveURL(/[?&](mes|parte)=/)
+  await expect(page.getByRole('region', { name: 'Totais do mês' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await page.getByRole('button', { name: 'Mês anterior' }).click()
+  await expect(mes(page)).toHaveValue('2026-05')
+  await expect(page).not.toHaveURL(/[?&]mes=/)
+  // As Transações são de todos os meses: lá não há o Mês (df-65be2).
+  await irParaParte(page, 'Transações')
+  await expect(linhas(page).first()).toBeVisible()
+  await expect(mes(page)).toHaveCount(0)
+})
+
+test('as Transações mostram todos os meses, desenham mais ao deslizar e cabem na largura do iPhone', async ({ page }) => {
   const { transacoes } = await (await page.request.get('api/financas/transacoes')).json() as
     { transacoes: { anomes_key: number; description_normalized: string }[] }
   expect(new Set(transacoes.map(t => t.anomes_key)).size).toBeGreaterThan(1)
-  await page.goto(`?mes=${MES}`)
+  await abrirParte(page, 'Transações')
   await expect(linhas(page).first()).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Mês' })).toHaveCount(0)
   await expect(page.getByText(`${transacoes.length} transações`, { exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
@@ -108,7 +120,7 @@ test('as Transações mostram todos os meses, sem o Mês, desenham mais ao desli
 })
 
 test('o Resumo mostra os totais do mês, abre o detalhe de uma categoria e vai às Transações', async ({ page }) => {
-  await page.goto(`?mes=${MES}&parte=resumo`)
+  await abrirNoMes(page)
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Totais do mês' }).getByText('Sobrou este mês')).toBeVisible()
   await expect(page.getByText('Próxima fatura')).toBeVisible()
@@ -129,7 +141,7 @@ test('o Resumo mostra os totais do mês, abre o detalhe de uma categoria e vai �
   await expect(page.getByRole('region', { name: 'Totais do mês' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Mês anterior' }).click()
-  await expect(page).toHaveURL(/\?mes=2026-05&parte=resumo$/)
+  await expect(mes(page)).toHaveValue('2026-05')
   await expect(page.getByRole('region', { name: 'Totais do mês' })).toBeVisible()
 
   // As Transações são de todos os meses: sem o Mês; o do Resumo fica no endereço para a volta.
@@ -137,7 +149,6 @@ test('o Resumo mostra os totais do mês, abre o detalhe de uma categoria e vai �
   await expect(page.getByRole('heading', { name: 'Transações', exact: true })).toBeVisible()
   await expect(linhas(page).first()).toBeVisible()
   await expect(mes(page)).toHaveCount(0)
-  await expect(page).toHaveURL(/\?mes=2026-05$/)
 })
 
 const RESUMO_VAZIO = { mes: MES, entrou: null, saiu: null, sobrou: null, fatura: null, na_conta: null, investido: null, categorias: [] }
@@ -148,7 +159,7 @@ const resumoDe = (mes: string, categoria: string, parcela: number | null) => ({
 
 test('o Resumo de um mês sem dados mostra traços e diz que nada saiu', async ({ page }) => {
   await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: RESUMO_VAZIO }))
-  await page.goto(`?mes=${MES}&parte=resumo`)
+  await abrirNoMes(page)
   await expect(page.getByText('Nada saiu neste mês.')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Totais do mês' }).getByText('—')).toHaveCount(6)
 })
@@ -160,7 +171,7 @@ test('enquanto o Resumo não chega, a tela mostra o esqueleto anunciado como Car
     await solto
     return r.fulfill({ json: resumoDe(MES, 'Mercado', 0.5) })
   })
-  await page.goto(`?mes=${MES}&parte=resumo`)
+  await abrirNoMes(page)
   // Depois do título: antes dele, o esqueleto na tela pode ser o da casca, não o do Resumo.
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   await expect(page.getByRole('main').getByRole('status').filter({ hasText: 'Carregando…' })).toBeVisible()
@@ -171,7 +182,7 @@ test('enquanto o Resumo não chega, a tela mostra o esqueleto anunciado como Car
 
 test('no Resumo, o Na conta diz quando é o saldo calculado ou quando não fecha, e o que fecha não diz nada', async ({ page }) => {
   await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: resumoDe(MES, 'Mercado', null) }))
-  await page.goto(`?mes=${MES}&parte=resumo`)
+  await abrirNoMes(page)
   await expect(page.getByText('Na conta')).toBeVisible()
   await expect(page.getByText(/Calculado pelos lançamentos/)).toHaveCount(0)
   await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: { ...resumoDe(MES, 'Mercado', null), na_conta_corrigido: true } }))
@@ -192,7 +203,7 @@ test('no Resumo, o Na conta diz quando é o saldo calculado ou quando não fecha
 
 test('no Resumo, sem parcela a categoria não mostra a fatia, e com parcela mostra', async ({ page }) => {
   await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: resumoDe(MES, 'Mercado', null) }))
-  await page.goto(`?mes=${MES}&parte=resumo`)
+  await abrirNoMes(page)
   await page.getByRole('button', { name: /Mercado/ }).click()
   await expect(page.getByRole('region', { name: 'Detalhe de Mercado' })).toBeVisible()
   await expect(page.getByText('do que saiu')).toHaveCount(0)
@@ -215,7 +226,7 @@ test('o Resumo que falha oferece Tentar de novo, e uma resposta velha não troca
     }
     return r.fulfill({ json: resumoDe(mesPedido, 'DoMesNovo', 0.5) })
   })
-  await page.goto(`?mes=${MES}&parte=resumo`)
+  await abrirNoMes(page)
   await expect(page.getByText('Não foi possível carregar o resumo')).toBeVisible()
   falhar = false
   await page.getByRole('button', { name: 'Tentar de novo' }).click()
@@ -234,7 +245,7 @@ test('a busca, o período, o banco e os outros filtros ficam no painel, afinam a
   const { transacoes } = await (await page.request.get('api/financas/transacoes')).json() as
     { transacoes: { date: string; banco: string | null }[] }
   const quantas = (n: number) => page.getByText(n === 1 ? '1 transação' : `${n} transações`, { exact: true })
-  await page.goto(`?mes=${MES}`)
+  await abrirParte(page, 'Transações')
   await expect(linhas(page).first()).toBeVisible()
   await expect(quantas(transacoes.length)).toBeVisible()
 
@@ -277,7 +288,7 @@ test('a busca, o período, o banco e os outros filtros ficam no painel, afinam a
 
 test('o seletor de mês só oferece os meses que existem', async ({ page }) => {
   const resposta = page.waitForResponse(r => r.url().endsWith('api/financas/meses'))
-  await page.goto(`?mes=${MES}&parte=resumo`)
+  await abrirNoMes(page)
   const { meses } = await (await resposta).json() as { meses: string[] }
   expect(meses).toContain(MES)
   const seletor = mes(page)
@@ -285,14 +296,14 @@ test('o seletor de mês só oferece os meses que existem', async ({ page }) => {
   await expect(seletor.locator('option')).toHaveCount(meses.length)
   const antigo = meses.at(-1)!
   await seletor.selectOption(antigo)
-  await expect(page).toHaveURL(new RegExp(`\\?mes=${antigo}&parte=resumo$`))
+  await expect(seletor).toHaveValue(antigo)
   await expect(page.getByRole('button', { name: 'Mês anterior' })).toBeDisabled()
 })
 
-test('a barra embaixo abre a Lista e volta para Finanças no mesmo mês', async ({ page }) => {
+test('a barra embaixo abre a Lista e volta para Finanças no mesmo mês, e recarregar a leva ao mês de hoje', async ({ page }) => {
   const barra = page.getByRole('navigation', { name: 'Módulos' })
   const botao = (rotulo: string) => barra.getByRole('button', { name: rotulo, exact: true })
-  await page.goto(`?mes=${MES}&parte=resumo`)
+  await abrirNoMes(page)
   await expect(botao('Finanças')).toHaveAttribute('aria-current', 'page')
   await expect(botao('Compras')).not.toHaveAttribute('aria-current')
   await expect(page.getByRole('region', { name: 'Totais do mês' })).toBeVisible()
@@ -305,18 +316,21 @@ test('a barra embaixo abre a Lista e volta para Finanças no mesmo mês', async 
   await expect(page.getByRole('region', { name: 'Itens da lista' })).toContainText('A lista está vazia.')
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeHidden()
   await expect(botao('Compras')).toHaveAttribute('aria-current', 'page')
-  await expect(page).toHaveURL(/\?mes=2026-05&parte=resumo&tela=lista$/)
+  await expect(page).toHaveURL(/\?tela=lista$/)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-
-  // Recarregar fica na mesma tela, no índice.
-  await page.reload()
-  await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()
 
   await botao('Finanças').click()
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   await expect(mes(page)).toHaveValue('2026-05')
   await expect(page.getByRole('region', { name: 'Totais do mês' })).toBeVisible()
-  await expect(page).toHaveURL(/\?mes=2026-05&parte=resumo$/)
+
+  // Recarregar fica na mesma tela, no índice; Finanças volta ao Resumo do mês de hoje (df-ys7ut).
+  await botao('Compras').click()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()
+  await botao('Finanças').click()
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
+  await expect(mes(page)).toHaveValue(MES)
 })
 
 test('quem só tem a lista vê a barra sem Finanças nem Listas, abre direto na Lista e não pede nada às finanças', async ({ browser, baseURL }) => {
@@ -331,7 +345,7 @@ test('quem só tem a lista vê a barra sem Finanças nem Listas, abre direto na 
   page.on('pageerror', e => erros.push(e.message))
 
   // O endereço pede as finanças, que ela não tem: cai na primeira tela dela.
-  await page.goto(`?tela=financas&mes=${MES}`)
+  await page.goto('?tela=financas')
   await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()
   const barra = page.getByRole('navigation', { name: 'Módulos' })
   // Só o módulo dela: o Sair fica nos Ajustes.
@@ -401,7 +415,7 @@ test('na Lista, adiciona um item, recarrega, marca como comprado, limpa, desfaz 
   // A Lista fica montada e escondida atrás de Finanças: ela só pede /api/lista quando é aberta.
   const pedidosLista: string[] = []
   page.on('request', r => { if (new URL(r.url()).pathname.includes('/api/lista/')) pedidosLista.push(r.url()) })
-  await page.goto(`?mes=${MES}`)
+  await abrirNoMes(page, 'Transações')
   await expect(linhas(page).first()).toBeVisible()
   expect(pedidosLista).toEqual([])
   await page.getByRole('navigation', { name: 'Módulos' }).getByRole('button', { name: 'Compras', exact: true }).click()
@@ -543,11 +557,7 @@ test('Compras abre no índice: cada lista guarda os seus itens, a contagem segue
   // No índice não há lápis (df-2cxyr): segurar a linha abre a edição sem abrir a lista; a com itens não oferece apagar.
   const indice = page.getByRole('heading', { name: 'Compras', exact: true })
   await expect(page.getByRole('button', { name: /^Editar / })).toHaveCount(0)
-  await linha('Diversos').hover()
-  await page.mouse.down()
-  const edicaoDiversos = page.getByRole('form', { name: 'Editar Diversos' })
-  await expect(edicaoDiversos).toBeVisible()
-  await page.mouse.up()
+  const edicaoDiversos = await segurarParaEditar(page, linha('Diversos'), 'Diversos')
   await expect(indice).toBeVisible()
   await expect(edicaoDiversos.getByRole('button', { name: 'Apagar lista' })).toHaveCount(0)
   await edicaoDiversos.getByRole('button', { name: 'Fechar' }).click()
@@ -590,7 +600,7 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   // Montada e escondida, a tela das listas não pede nada antes de ser aberta.
   const pedidosDesejos: string[] = []
   page.on('request', r => { if (new URL(r.url()).pathname.startsWith('/api/desejos')) pedidosDesejos.push(r.url()) })
-  await page.goto(`?mes=${MES}`)
+  await abrirNoMes(page, 'Transações')
   await expect(linhas(page).first()).toBeVisible()
   expect(pedidosDesejos).toEqual([])
   await page.getByRole('navigation', { name: 'Módulos' }).getByRole('button', { name: 'Listas', exact: true }).click()
@@ -600,7 +610,7 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   // O índice: um grupo por pessoa e o dos dois, cada um com a sua lista "Desejos".
   for (const grupo of ['De ana', 'De beto', 'Dos dois']) await expect(linhaDaLista(page, grupo)).toBeVisible()
   await abrirLista(page, 'Dos dois')
-  await expect(page.getByText('Nós dois', { exact: true })).toBeVisible()
+  await expect(page.getByRole('banner').getByText('Nós dois', { exact: true })).toBeVisible()
   const regiao = itensDaLista(page)
   await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
 
@@ -697,13 +707,15 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
 })
 
 test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item, volta, arquiva e a acha nas arquivadas; uma escondida do caio não chega a ele e, vazia, se apaga', async ({ page, browser, baseURL }) => {
+  // Um nome desta rodada: o CI repete o teste no mesmo banco, e a lista arquivada de uma rodada fica.
+  const nome = `Cinema ${Math.random().toString(36).slice(2, 8)}`
   await page.goto('?tela=desejos')
   await expect(linhaDaLista(page, 'Dos dois')).toBeVisible()
   await page.getByRole('button', { name: '+ Nova lista' }).click()
   const nova = page.getByRole('form', { name: 'Nova lista' })
   const criar = nova.getByRole('button', { name: 'Criar lista' })
   await expect(criar).toBeDisabled()
-  await nova.getByRole('textbox', { name: 'Nome da lista' }).fill('Cinema')
+  await nova.getByRole('textbox', { name: 'Nome da lista' }).fill(nome)
   await nova.getByRole('group', { name: 'Ícone' }).getByRole('button', { name: '🎬' }).click()
   await nova.getByRole('group', { name: 'Cor' }).getByRole('button', { name: 'Verde' }).click()
   await expect(nova.getByRole('group', { name: 'Tipo' }).getByRole('button', { name: 'Simples' })).toHaveAttribute('aria-pressed', 'true')
@@ -718,19 +730,20 @@ test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item,
   expect(await cabeNaLargura(page)).toBe(true)
   await criar.click()
   await expect(nova).toHaveCount(0)
-  const cinema = linhaDaLista(page, 'Dos dois', 'Cinema')
+  const cinema = linhaDaLista(page, 'Dos dois', nome)
   await expect(cinema).toBeVisible()
 
-  // Fixar leva a lista para o alto, com o dono no nome (as fixadas não estão agrupadas por dono).
-  await page.getByRole('button', { name: 'Editar Cinema' }).click()
-  await page.getByRole('button', { name: 'Fixar no alto' }).click()
-  const fixada = linhaDaLista(page, 'Fixadas', 'Cinema · Nós dois')
+  // Fixar (segurando a linha: o índice não tem lápis) leva a lista para o alto, com o dono no nome (as fixadas
+  // não estão agrupadas por dono).
+  await expect(page.getByRole('button', { name: /^Editar / })).toHaveCount(0)
+  await (await segurarParaEditar(page, cinema, nome)).getByRole('button', { name: 'Fixar no alto' }).click()
+  const fixada = linhaDaLista(page, 'Fixadas', `${nome} · Nós dois`)
   await expect(fixada).toBeVisible()
   await expect(cinema).toHaveCount(0)
 
   // Abre, adiciona um item (lista simples: "item", sem presente-surpresa) e volta.
   await fixada.click()
-  await expect(page.getByRole('heading', { name: 'Cinema', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: nome, exact: true })).toBeVisible()
   const novo = page.getByRole('textbox', { name: 'Novo item' })
   await novo.fill('filme de domingo')
   await novo.press('Enter')
@@ -742,16 +755,22 @@ test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item,
   await expect(fixada).toBeVisible()
   await expect(fixada).toHaveAccessibleDescription('1 em aberto')
 
-  // Arquivar tira a lista do alto e a recolhe nas arquivadas; com um item, ela não se apaga.
-  await page.getByRole('button', { name: 'Editar Cinema' }).click()
-  await expect(page.getByRole('button', { name: 'Apagar lista' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Arquivar' }).click()
+  // Arquivar pelo ícone com lápis da tela da lista (df-shar0) tira a lista do alto e a recolhe nas arquivadas;
+  // com um item, ela não se apaga.
+  await fixada.click()
+  await page.getByRole('button', { name: `Editar ${nome}` }).click()
+  const edicao = page.getByRole('form', { name: `Editar ${nome}` })
+  await expect(edicao.getByRole('button', { name: 'Apagar lista' })).toHaveCount(0)
+  await edicao.getByRole('button', { name: 'Arquivar' }).click()
+  await expect(edicao).toHaveCount(0)
+  await voltar(page).click()
+  await expect(page.getByRole('heading', { name: 'Listas', exact: true })).toBeVisible()
   await expect(fixada).toHaveCount(0)
   const arquivadas = page.getByRole('list', { name: 'Arquivadas' })
   await expect(arquivadas).toBeHidden()
   await page.reload()
-  await page.getByText('Arquivadas (1)').click()
-  await expect(arquivadas.getByRole('button', { name: 'Cinema · Nós dois', exact: true })).toBeVisible()
+  await page.getByText(/^Arquivadas \(\d+\)$/).click()
+  await expect(arquivadas.getByRole('button', { name: `${nome} · Nós dois`, exact: true })).toBeVisible()
 
   // Uma lista da ana escondida do caio: a linha diz de quem, e o caio nem a recebe; vazia, ela se apaga.
   await page.getByRole('button', { name: '+ Nova lista' }).click()
@@ -765,8 +784,7 @@ test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item,
   const vistasPeloCaio = (await (await doCaio.request.get('api/desejos/listas')).json()).listas as { nome: string }[]
   expect(vistasPeloCaio.map(l => l.nome)).not.toContain('Surpresa')
   await doCaio.close()
-  await page.getByRole('button', { name: 'Editar Surpresa' }).click()
-  await page.getByRole('button', { name: 'Apagar lista' }).click()
+  await (await segurarParaEditar(page, surpresa, 'Surpresa')).getByRole('button', { name: 'Apagar lista' }).click()
   await expect(surpresa).toHaveCount(0)
   await page.reload()
   await expect(linhaDaLista(page, 'De ana')).toBeVisible()
@@ -1301,6 +1319,16 @@ test('na Lista, a primeira leitura que falha oferece Tentar de novo, a recusa de
   problemas = problemas.filter(p => !/^console: Failed to load resource: the server responded with a status of (503|422)/.test(p))
 })
 
+// Aplica pela rota de verdade o que outro teste deixou pendente e espera a execução acabar.
+async function aplicarPendentes(page: Page) {
+  if (!(await (await page.request.get('api/financas/edicoes')).json()).pendente) return
+  const pedido = await page.request.post('api/financas/aplicar')
+  expect(pedido.status()).toBe(202)
+  const { run_id } = await pedido.json()
+  await expect.poll(async () => (await (await page.request.get(`api/financas/aplicar/${run_id}?esperar=30`)).json()).state,
+    { timeout: 150_000 }).toBe('success')
+}
+
 test('corrige a categoria de uma transação, aplica e vê a categoria nova', async ({ page }) => {
   // Um aplicar em curso nunca vira dois (df-8x0m.23.13.10): toque duplo e recarregar não pedem outro.
   const pedidosAplicar: string[] = []
@@ -1312,7 +1340,9 @@ test('corrige a categoria de uma transação, aplica e vê a categoria nova', as
     if (r.method() === 'GET' && caminho.includes('/api/financas/aplicar/')) acompanhados.push(caminho)
     if (r.method() === 'GET' && caminho.endsWith('/api/financas/resumo')) leiturasDoResumo++
   })
-  await page.goto(`?mes=${MES}`)
+  // O CI repete este teste no mesmo banco, depois de outros que deixam edições pendentes: começa sem nenhuma.
+  await aplicarPendentes(page)
+  await abrirNoMes(page, 'Transações')
   const linha = linhas(page).first()
   const categoria = linha.locator('[data-campo="categoria"]')
   const antes = await categoria.innerText()
@@ -1357,14 +1387,14 @@ test('corrige a categoria de uma transação, aplica e vê a categoria nova', as
   await expect(linha).toContainText('corrigida')
   await expect(linha).not.toContainText('falta aplicar')
 
-  await page.reload()
+  await recarregar(page, 'Transações')
   await expect(linhas(page).first().locator('[data-campo="categoria"]')).toHaveText(nova)
   await expect(pendencia(page)).toHaveCount(0)
 })
 
 test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendência aparece sem recarregar', async ({ page }) => {
   await page.clock.install()   // o apagar espera o fim do aviso de Desfazer: o teste o adianta
-  await page.goto('?parte=categorias')
+  await abrirParte(page, 'Categorias')
   await expect(page.getByRole('heading', { name: 'Categorias', exact: true })).toBeVisible()
   const regras = page.getByRole('region', { name: 'Regras', exact: true })
   const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
@@ -1414,7 +1444,7 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   await expect(regra('padraoe2eqq2')).toBeVisible()
 
   // Recarregar traz o que ficou gravado.
-  await page.reload()
+  await recarregar(page, 'Categorias')
   await expect(categoria('Subcat e2e 2')).toBeVisible()
   await aba('Regras').click()
   await expect(regra('padraoe2eqq2')).toBeVisible()
@@ -1443,7 +1473,7 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   const categoriaApagada = apagou('categorias')
   await page.clock.fastForward(AVISO_DE_DESFAZER)
   expect((await categoriaApagada).status()).toBe(204)
-  await page.reload()
+  await recarregar(page, 'Categorias')
   await expect(dicionario.getByRole('listitem').first()).toBeVisible()
   await expect(categoria('Subcat e2e 2')).toHaveCount(0)
   await aba('Regras').click()
@@ -1471,7 +1501,7 @@ test('nas Categorias, a recusa do servidor fica no formulário e a lista vazia d
     json: { versao: 0, versao_aplicada: null, pendente: false, correcoes: [], categorias: [], regras: [], tipos: ['Fixo'] },
   }))
   await page.route('**/api/financas/categorias', r => r.fulfill({ status: 409, json: { detail: 'já existe' } }))
-  await page.goto('?parte=categorias')
+  await abrirParte(page, 'Categorias')
   const abas = page.getByRole('group', { name: 'Listas das categorias' })
   await abas.getByRole('button', { name: 'Regras 0' }).click()
   await expect(page.getByText('Nenhuma regra ainda. Toque em Adicionar regra.')).toBeVisible()
@@ -1499,7 +1529,7 @@ test('nas Transações, cada dia tem a sua soma, segurar uma linha liga a seleç
     { transacoes: { id: string; date: string; amount_signed: number }[] }
   const antes = await correcoes()
 
-  await page.goto(`?mes=${MES}`)
+  await abrirParte(page, 'Transações')
   await expect(linhas(page).first()).toBeVisible()
   // O primeiro dia da lista: o cabeçalho diz o dia e a soma das linhas dele.
   const dia = transacoes[0].date.slice(0, 10)
@@ -1548,7 +1578,7 @@ test('nas Transações, cada dia tem a sua soma, segurar uma linha liga a seleç
 })
 
 test('nos Investimentos, a soma é o Investido do Resumo, e o apelido de um holding é gravado, fica ao recarregar e é tirado', async ({ page }) => {
-  await page.goto('?parte=investimentos')
+  await abrirParte(page, 'Investimentos')
   await expect(page.getByRole('heading', { name: 'Investimentos', exact: true })).toBeVisible()
   const lista = page.getByRole('region', { name: 'Investimentos', exact: true })
   const itens = lista.getByRole('listitem')
@@ -1577,7 +1607,7 @@ test('nos Investimentos, a soma é o Investido do Resumo, e o apelido de um hold
   await expect(pendencia(page)).toBeVisible()
 
   // Recarregar traz o apelido gravado; abrir mostra o nome publicado, que ainda é o de antes.
-  await page.reload()
+  await recarregar(page, 'Investimentos')
   await expect(apelidado).toBeVisible()
   await apelidado.getByRole('button').first().click()
   await expect(apelidado.getByLabel('Apelido')).toHaveValue('Reserva e2e')
@@ -1600,7 +1630,7 @@ test('nos Investimentos, a recusa do servidor fica no formulário com o apelido 
     expect(r.request().postDataJSON()).toEqual({ holding_uuid: 'holding-e2e', apelido: 'Meu CDB' })
     return r.fulfill(recusa(422, 'o servidor recusou'))
   })
-  await page.goto('?parte=investimentos')
+  await abrirParte(page, 'Investimentos')
   const lista = page.getByRole('region', { name: 'Investimentos', exact: true })
   await expect(lista.getByRole('listitem')).toContainText('Banco Fictício · CDB · vence 15/01/2027')
   await lista.getByRole('button', { name: /CDB Fictício/ }).click()
@@ -1611,7 +1641,7 @@ test('nos Investimentos, a recusa do servidor fica no formulário com o apelido 
   await expect(lista.getByRole('button', { name: 'Salvar' })).toBeEnabled()
 
   holdings = []
-  await page.reload()
+  await recarregar(page, 'Investimentos')
   await expect(page.getByText('Nenhum investimento ativo.')).toBeVisible()
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 422'))
 })
@@ -1619,7 +1649,7 @@ test('nos Investimentos, a recusa do servidor fica no formulário com o apelido 
 test('os Investimentos que falham oferecem Tentar de novo', async ({ page }) => {
   let falha = true
   await page.route('**/api/financas/investimentos', r => (falha ? r.fulfill(recusa(503, 'tabela publicada ausente')) : r.fallback()))
-  await page.goto('?parte=investimentos')
+  await abrirParte(page, 'Investimentos')
   await expect(page.getByRole('alert')).toContainText('Não foi possível carregar os investimentos: tabela publicada ausente')
   falha = false
   await page.getByRole('button', { name: 'Tentar de novo' }).click()
@@ -1666,7 +1696,7 @@ async function servidorDeConferencia(page: Page, tabelas: { intervalos: unknown[
 
 test('na Conferência, abre um intervalo, marca e desfaz a explicação, e a pendência aparece sem recarregar', async ({ page }) => {
   const pedidos = await servidorDeConferencia(page, { intervalos: [intervaloE2e()], suspeitos: [suspeitoE2e] })
-  await page.goto('?parte=conferencia')
+  await abrirParte(page, 'Conferência')
   await expect(page.getByRole('heading', { name: 'Conferência', exact: true })).toBeVisible()
   const resumo = page.getByRole('region', { name: 'Resumo da conferência' })
   await expect(resumo).toContainText('Diferença acumulada · conta-e2e')
@@ -1708,7 +1738,7 @@ test('na Conferência, abre um intervalo, marca e desfaz a explicação, e a pen
 test('na Conferência, a recusa do servidor fica no formulário com o motivo digitado', async ({ page }) => {
   await servidorDeConferencia(page, { intervalos: [intervaloE2e()], suspeitos: [] })
   await page.route('**/api/financas/explicacoes', r => r.fulfill({ status: 422, json: { detail: 'esse intervalo já fecha' } }))
-  await page.goto('?parte=conferencia')
+  await abrirParte(page, 'Conferência')
   await page.getByRole('region', { name: 'Intervalos entre coletas' }).getByRole('button').click()
   const detalhe = page.getByRole('region', { name: 'Intervalo', exact: true })
   await detalhe.getByRole('button', { name: 'Marcar como explicado' }).click()
@@ -1737,7 +1767,7 @@ test('a Conferência que falha oferece Tentar de novo, e uma resposta velha não
   await page.route('**/api/financas/edicoes', r => r.fulfill({ json: edicoesE2e(true) }))
   await page.route('**/api/financas/aplicar', r => r.fulfill({ status: 202, json: { run_id: '0b1f3a52-5f0e-4b2a-9d63-1f2f8f6a7c11', state: 'running' } }))
   await page.route(/\/api\/financas\/aplicar\/[^/]+$/, r => r.fulfill({ json: { run_id: '0b1f3a52-5f0e-4b2a-9d63-1f2f8f6a7c11', state: 'success', finished_at: '2026-09-08T16:00:00+00:00' } }))
-  await page.goto('?parte=conferencia')
+  await abrirParte(page, 'Conferência')
   await expect(page.getByText('Não foi possível carregar a conferência: quebrou')).toBeVisible()
   await page.getByRole('button', { name: 'Tentar de novo' }).click()
   await expect.poll(() => leituras).toBe(2)
@@ -1755,7 +1785,7 @@ test('a Conferência que falha oferece Tentar de novo, e uma resposta velha não
 test('na Conferência, num PC o resumo e a lista ficam lado a lado e abrir um intervalo não tira a lista do lugar', async ({ page }) => {
   await servidorDeConferencia(page, { intervalos: [intervaloE2e(), intervaloE2e({ account_uuid: 'conta-e2e-2', ate: '2026-09-07T15:30:00.123456+00:00', estado: 'fecha', diferenca: 0 })], suspeitos: [suspeitoE2e] })
   await page.setViewportSize({ width: 1280, height: 800 })
-  await page.goto('?parte=conferencia')
+  await abrirParte(page, 'Conferência')
   await expect(page.getByRole('heading', { name: 'Conferência', exact: true })).toBeVisible()
 
   const resumo = await page.getByRole('region', { name: 'Resumo da conferência' }).boundingBox()
@@ -1782,7 +1812,7 @@ test('na Conferência, num PC o detalhe mais alto que a janela rola até o últi
   const muitos = Array.from({ length: 30 }, (_, n) => ({ ...suspeitoE2e, transaction_id: `tx-${n}`, description: `Loja Fictícia ${n}` }))
   await servidorDeConferencia(page, { intervalos: [intervaloE2e()], suspeitos: muitos })
   await page.setViewportSize({ width: 1280, height: 800 })
-  await page.goto('?parte=conferencia')
+  await abrirParte(page, 'Conferência')
   await page.getByRole('region', { name: 'Intervalos entre coletas' }).getByRole('button').click()
   const detalhe = page.getByRole('region', { name: 'Intervalo', exact: true })
   const ultimo = detalhe.getByText('Loja Fictícia 29', { exact: true })
@@ -1796,11 +1826,11 @@ test('na Conferência, num PC o detalhe mais alto que a janela rola até o últi
 
 test('na Conferência, cada tabela ausente tem a sua mensagem, e a do finance_demo, sem intervalos, diz que não há nenhum', async ({ page }) => {
   await servidorDeConferencia(page, { intervalos: null, suspeitos: null })
-  await page.goto('?parte=conferencia')
+  await abrirParte(page, 'Conferência')
   await expect(page.getByText('A conferência pelo saldo ainda não foi calculada neste workspace.')).toBeVisible()
   await expect(page.getByText('Os lançamentos suspeitos ainda não foram calculados neste workspace.')).toBeVisible()
   await page.unrouteAll({ behavior: 'ignoreErrors' })
-  await page.goto('?parte=conferencia&mes=2026-06')
+  await abrirParte(page, 'Conferência')
   await expect(page.getByText('Nenhum intervalo ainda. O primeiro aparece depois de duas coletas do saldo.')).toBeVisible()   // as rotas de verdade, sobre a tabela vazia do demo
   await expect(page.getByText('A conferência pelo saldo ainda não foi calculada')).toHaveCount(0)
 })
@@ -1846,7 +1876,7 @@ const escolherPdf = (page: Page, nome: string, corpo: Buffer, mimeType = 'applic
 // A lista vazia vem de uma rota simulada: o servidor do teste guarda os PDFs dos outros casos (e das repetições do CI).
 test('nos Extratos, sem extrato enviado a lista diz para escolher o PDF', async ({ page }) => {
   await page.route('**/api/financas/extratos', r => r.fulfill({ json: { arquivos: [] } }))
-  await page.goto('?parte=extratos')
+  await abrirParte(page, 'Extratos')
   await expect(page.getByText('Nenhum extrato enviado ainda. Escolha o PDF acima.')).toBeVisible()
 })
 
@@ -1857,7 +1887,7 @@ test('nos Extratos, envia um PDF falso, vê a linha na lista e o job refazer o v
   const nome = `extrato-falso-${ano}.pdf`
   let pdfs = 0
   page.on('request', r => { if (r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/api/financas/extratos')) pdfs++ })
-  await page.goto('?parte=extratos')
+  await abrirParte(page, 'Extratos')
   await expect(page.getByRole('heading', { name: 'Extratos', exact: true })).toBeVisible()
   const seletor = page.locator('input[type=file]')
   await expect(seletor).toHaveAttribute('accept', 'application/pdf')
@@ -1885,7 +1915,7 @@ test('nos Extratos, envia um PDF falso, vê a linha na lista e o job refazer o v
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
   // A mesma lista depois de recarregar, e o mesmo PDF sob outro nome: o servidor recusa e a tela mostra o texto dele.
-  await page.reload()
+  await recarregar(page, 'Extratos')
   await expect(linha).toHaveCount(1)
   const antes = await extratos(page).getByRole('listitem').count()
   await escolherPdf(page, 'extrato-falso-copia.pdf', pdf)
@@ -1896,7 +1926,7 @@ test('nos Extratos, envia um PDF falso, vê a linha na lista e o job refazer o v
 })
 
 test('nos Extratos, um arquivo que não é um extrato é recusado com o texto do servidor, e o botão volta', async ({ page }) => {
-  await page.goto('?parte=extratos')
+  await abrirParte(page, 'Extratos')
   await escolherPdf(page, 'lixo.pdf', Buffer.from('isto não é um PDF'))
   await expect(page.getByRole('alert')).toContainText('Extrato recusado: o arquivo não é um PDF')
   await expect(page.getByRole('button', { name: 'Escolher PDF' })).toBeEnabled()
@@ -1924,7 +1954,7 @@ test('nos Extratos, o envio em curso não deixa enviar duas vezes, e com o works
     pedidosDoJob.push(rota.request().method())
     return rota.fulfill({ status: 409, json: { detail: 'o job finance_daily está rodando; tente de novo quando acabar' } })
   })
-  await page.goto('?parte=extratos')
+  await abrirParte(page, 'Extratos')
   await escolherPdf(page, 'ocupado.pdf', pdfFalso(EXTRATO_A))
   await expect(page.getByText('Enviando o extrato…')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Enviando…' })).toBeDisabled()
@@ -1951,7 +1981,7 @@ test('nos Extratos, um 502 diz que o PDF foi guardado e a lista que falha oferec
     if (leituras === 1) return rota.fulfill({ status: 500, json: { detail: 'banco fora do ar' } })
     return rota.fallback()
   })
-  await page.goto('?parte=extratos')
+  await abrirParte(page, 'Extratos')
   await expect(page.getByText('Não foi possível carregar os extratos: banco fora do ar')).toBeVisible()
   await page.getByRole('button', { name: 'Tentar de novo' }).click()
   await expect(page.getByText('Não foi possível carregar os extratos')).toHaveCount(0)
@@ -1963,10 +1993,10 @@ test('nos Extratos, um 502 diz que o PDF foi guardado e a lista que falha oferec
 
 test('as três partes de uso diário ficam numa linha que não passa da tela no iPhone de 320 px e cabe sem andar a partir de 375 px, com o cabeçalho fixo e cada alvo de 44 px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
-  await page.goto('?parte=investimentos')
+  await abrirParte(page, 'Investimentos')
   const linha = page.getByRole('navigation', { name: 'Partes de Finanças' })
   const botoes = linha.getByRole('button')
-  await expect(botoes).toHaveText(['Transações', 'Resumo', 'Investimentos'])
+  await expect(botoes).toHaveText(['Resumo', 'Transações', 'Investimentos'])
   const caixaDaLinha = (await linha.boundingBox())!
   expect(caixaDaLinha.x + caixaDaLinha.width).toBeLessThanOrEqual(320)
   expect(await page.getByRole('banner').evaluate(h => getComputedStyle(h).position)).toBe('sticky')
@@ -1978,7 +2008,7 @@ test('as três partes de uso diário ficam numa linha que não passa da tela no 
   const aberta = (await linha.getByRole('button', { name: 'Investimentos' }).boundingBox())!   // a parte aberta já foi trazida à vista
   expect(aberta.x).toBeGreaterThanOrEqual(0)
   expect(aberta.x + aberta.width).toBeLessThanOrEqual(320)
-  await linha.getByRole('button', { name: 'Transações' }).click()
+  await linha.getByRole('button', { name: 'Resumo' }).click()
   const primeira = (await botoes.first().boundingBox())!
   expect(primeira.x).toBeGreaterThanOrEqual(0)
   // A partir do iPhone de 375 px as três cabem sem andar.
@@ -1987,7 +2017,7 @@ test('as três partes de uso diário ficam numa linha que não passa da tela no 
 })
 
 test('a página servida mostra o logo do ninho e tem os ícones da identidade', async ({ page, request }) => {
-  await page.goto(`?mes=${MES}`)
+  await page.goto('')
   const logo = page.getByRole('img', { name: 'ninho' }).first()
   await expect(logo).toBeVisible()
   expect(await logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
@@ -2004,7 +2034,7 @@ const avisosDoPipeline = (page: Page) => page.getByRole('region', { name: 'Aviso
 test('depois de uma rodada boa, nenhum aviso do pipeline aparece nas telas de finanças', async ({ page }) => {
   // A rota de verdade: o finance_demo não acha dado suspeito e deixa o arquivo de avisos sem nada pendente.
   const lidos = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/api/financas/avisos'))
-  await page.goto(`?mes=${MES}`)
+  await abrirNoMes(page, 'Transações')
   const corpo = await (await lidos).json()
   expect(corpo.avisos).toEqual([])
   // O finance_demo que o servidor do teste rodou terminou bem agora há pouco: a tela diz de quando é o dado, sem alarmar.
@@ -2019,7 +2049,7 @@ test('o aviso do pipeline fica no topo das telas de finanças, em qualquer parte
     { kind: 'data', key: 'raw.x: regra falsa', check: 'raw.x', rule: 'regra falsa', count: 3, date: '2026-06-15' },
     { kind: 'run', key: 'failed', tasks: 'fetch, transform', date: '2026-06-16' },
   ] } }))
-  await page.goto(`?mes=${MES}`)
+  await abrirNoMes(page, 'Transações')
   const avisos = avisosDoPipeline(page)
   await expect(avisos.getByRole('heading', { name: '2 avisos do pipeline' })).toBeVisible()
   await expect(avisos.getByRole('listitem')).toHaveText([
@@ -2062,7 +2092,7 @@ test('no iPhone 15 a primeira tela de Transações mostra 5 transações, o Mês
     return rota.fulfill({ response: resposta, json: { ...await resposta.json(), pendente: false } })
   })
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto(`?mes=${MES}`)
+  await abrirNoMes(page, 'Transações')
   await expect(linhas(page).first()).toBeVisible()
   const barra = (await page.getByRole('navigation', { name: 'Módulos' }).boundingBox())!
   const inteiras = await linhas(page).evaluateAll((itens, fundo) => itens.filter(li => {
@@ -2096,7 +2126,7 @@ test('no iPhone 15 a primeira tela de Transações mostra 5 transações, o Mês
 test('o aviso do pipeline some quando a página volta a ficar visível depois de uma rodada boa', async ({ page }) => {
   let pendentes = [{ kind: 'data', key: 'raw.x: regra falsa', check: 'raw.x', rule: 'regra falsa', count: 3, date: '2026-06-15' }]
   await page.route('**/api/financas/avisos', r => r.fulfill({ json: { avisos: pendentes, ultima_rodada_boa: new Date().toISOString() } }))
-  await page.goto(`?mes=${MES}`)
+  await page.goto('')
   await expect(avisosDoPipeline(page).getByRole('heading', { name: '1 aviso do pipeline' })).toBeVisible()
   pendentes = []   // a rodada boa seguinte limpou o arquivo
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
@@ -2105,7 +2135,7 @@ test('o aviso do pipeline some quando a página volta a ficar visível depois de
 
 test('os avisos do pipeline que não leem dizem que não leram, e o resto da tela segue', async ({ page }) => {
   await page.route('**/api/financas/avisos', r => r.fulfill({ status: 500, json: { detail: 'quebrou' } }))
-  await page.goto(`?mes=${MES}`)
+  await abrirNoMes(page, 'Transações')
   await expect(page.getByRole('alert').filter({ hasText: 'Não foi possível ler os avisos do pipeline' })).toBeVisible()
   await expect(linhas(page).first()).toBeVisible()
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 500'))
@@ -2116,7 +2146,7 @@ test('sem rodada boa há mais de um dia, as telas de finanças avisam que os dad
   const haTresDias = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000 - 60 * 1000).toISOString()
   let ultima: string | null = haTresDias
   await page.route('**/api/financas/avisos', r => r.fulfill({ json: { avisos: [], ultima_rodada_boa: ultima } }))
-  await page.goto(`?mes=${MES}`)
+  await page.goto('')
   const velho = page.getByRole('alert').filter({ hasText: /^Atualizado em \d{2}\/\d{2} às \d{2}:\d{2}: os dados podem estar velhos\.$/ })
   await expect(velho).toBeVisible()
   await expect(avisosDoPipeline(page)).toHaveCount(0)
@@ -2140,11 +2170,11 @@ test('sem rodada boa há mais de um dia, as telas de finanças avisam que os dad
 test('"N para revisar" aparece ao lado da linha de quando é o dado, em qualquer parte, e some com zero', async ({ page }) => {
   let n = 3
   await page.route('**/api/financas/revisoes', r => r.fulfill({ json: { para_revisar: n } }))
-  await page.goto(`?mes=${MES}`)
+  await page.goto('')
   const aviso = page.getByText('· 3 para revisar')
   await expect(aviso).toBeVisible()
   await expect(page.getByRole('status')).toHaveCount(0)
-  for (const parte of ['Resumo', 'Categorias']) {
+  for (const parte of ['Transações', 'Categorias']) {
     await irParaParte(page, parte)
     await expect(aviso).toBeVisible()
   }
@@ -2160,13 +2190,17 @@ const camposPequenos = (page: Page) => page.locator('input:visible, textarea:vis
     || !getComputedStyle(c).fontFamily.startsWith('Quicksand')).map(c => c.outerHTML))
 
 test('todo campo das telas tem a Quicksand de 16 px ou mais, para o Safari do iPhone não dar zoom ao tocar', async ({ page }) => {
-  for (const endereco of ['?parte=resumo', '?parte=investimentos', '?parte=conferencia', '?parte=extratos',
-    '?tela=lista', '?tela=desejos', '?tela=agenda', '?tela=admin']) {
+  for (const parte of ['Resumo', 'Investimentos', 'Conferência', 'Extratos']) {
+    await abrirParte(page, parte)
+    await page.waitForLoadState('networkidle')
+    expect(await camposPequenos(page), parte).toEqual([])
+  }
+  for (const endereco of ['?tela=lista', '?tela=desejos', '?tela=agenda', '?tela=admin']) {
     await page.goto(endereco)
     await page.waitForLoadState('networkidle')
     expect(await camposPequenos(page), endereco).toEqual([])
   }
-  await page.goto(`?mes=${MES}`)
+  await abrirParte(page, 'Transações')
   await page.getByRole('button', { name: /^Filtros/ }).click()
   await expect(page.getByRole('searchbox', { name: 'Buscar' })).toBeVisible()
   await expect(page.getByLabel('De', { exact: true })).toBeVisible()
@@ -2175,7 +2209,7 @@ test('todo campo das telas tem a Quicksand de 16 px ou mais, para o Safari do iP
   await abrirCompras(page)
   await expect(page.getByRole('textbox', { name: 'Novo item' })).toBeVisible()
   expect(await camposPequenos(page)).toEqual([])
-  await page.goto('?parte=categorias')
+  await abrirParte(page, 'Categorias')
   const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
   await dicionario.getByRole('button', { name: 'Adicionar categoria' }).click()
   await expect(dicionario.getByLabel('Subcategoria')).toBeVisible()

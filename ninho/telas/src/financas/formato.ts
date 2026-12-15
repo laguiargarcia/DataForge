@@ -25,10 +25,6 @@ export function rotuloDia(data: string): string {
   return `${diaDaSemana.format(dia)}, ${diaMes(data)}`
 }
 
-const MES = /^\d{4}-(0[1-9]|1[0-2])$/
-
-export const mesValido = (texto: string | null): texto is string => texto !== null && MES.test(texto)
-
 /** O mês de uma data, no fuso de quem olha. */
 export const mesDe = (hoje: Date) => `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`
 
