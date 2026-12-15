@@ -578,7 +578,7 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   // O índice: um grupo por pessoa e o dos dois, cada um com a sua lista "Desejos".
   for (const grupo of ['De ana', 'De beto', 'Dos dois']) await expect(linhaDaLista(page, grupo)).toBeVisible()
   await abrirLista(page, 'Dos dois')
-  await expect(page.getByText('Nós dois', { exact: true })).toBeVisible()
+  await expect(page.getByRole('banner').getByText('Nós dois', { exact: true })).toBeVisible()
   const regiao = itensDaLista(page)
   await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
 
@@ -675,13 +675,15 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
 })
 
 test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item, volta, arquiva e a acha nas arquivadas; uma escondida do caio não chega a ele e, vazia, se apaga', async ({ page, browser, baseURL }) => {
+  // Um nome desta rodada: o CI repete o teste no mesmo banco, e a lista arquivada de uma rodada fica.
+  const nome = `Cinema ${Math.random().toString(36).slice(2, 8)}`
   await page.goto('?tela=desejos')
   await expect(linhaDaLista(page, 'Dos dois')).toBeVisible()
   await page.getByRole('button', { name: '+ Nova lista' }).click()
   const nova = page.getByRole('form', { name: 'Nova lista' })
   const criar = nova.getByRole('button', { name: 'Criar lista' })
   await expect(criar).toBeDisabled()
-  await nova.getByRole('textbox', { name: 'Nome da lista' }).fill('Cinema')
+  await nova.getByRole('textbox', { name: 'Nome da lista' }).fill(nome)
   await nova.getByRole('group', { name: 'Ícone' }).getByRole('button', { name: '🎬' }).click()
   await nova.getByRole('group', { name: 'Cor' }).getByRole('button', { name: 'Verde' }).click()
   await expect(nova.getByRole('group', { name: 'Tipo' }).getByRole('button', { name: 'Simples' })).toHaveAttribute('aria-pressed', 'true')
@@ -696,19 +698,19 @@ test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item,
   expect(await cabeNaLargura(page)).toBe(true)
   await criar.click()
   await expect(nova).toHaveCount(0)
-  const cinema = linhaDaLista(page, 'Dos dois', 'Cinema')
+  const cinema = linhaDaLista(page, 'Dos dois', nome)
   await expect(cinema).toBeVisible()
 
   // Fixar leva a lista para o alto, com o dono no nome (as fixadas não estão agrupadas por dono).
-  await page.getByRole('button', { name: 'Editar Cinema' }).click()
+  await page.getByRole('button', { name: `Editar ${nome}` }).click()
   await page.getByRole('button', { name: 'Fixar no alto' }).click()
-  const fixada = linhaDaLista(page, 'Fixadas', 'Cinema · Nós dois')
+  const fixada = linhaDaLista(page, 'Fixadas', `${nome} · Nós dois`)
   await expect(fixada).toBeVisible()
   await expect(cinema).toHaveCount(0)
 
   // Abre, adiciona um item (lista simples: "item", sem presente-surpresa) e volta.
   await fixada.click()
-  await expect(page.getByRole('heading', { name: 'Cinema', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: nome, exact: true })).toBeVisible()
   const novo = page.getByRole('textbox', { name: 'Novo item' })
   await novo.fill('filme de domingo')
   await novo.press('Enter')
@@ -721,15 +723,15 @@ test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item,
   await expect(fixada).toHaveAccessibleDescription('1 em aberto')
 
   // Arquivar tira a lista do alto e a recolhe nas arquivadas; com um item, ela não se apaga.
-  await page.getByRole('button', { name: 'Editar Cinema' }).click()
+  await page.getByRole('button', { name: `Editar ${nome}` }).click()
   await expect(page.getByRole('button', { name: 'Apagar lista' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Arquivar' }).click()
   await expect(fixada).toHaveCount(0)
   const arquivadas = page.getByRole('list', { name: 'Arquivadas' })
   await expect(arquivadas).toBeHidden()
   await page.reload()
-  await page.getByText('Arquivadas (1)').click()
-  await expect(arquivadas.getByRole('button', { name: 'Cinema · Nós dois', exact: true })).toBeVisible()
+  await page.getByText(/^Arquivadas \(\d+\)$/).click()
+  await expect(arquivadas.getByRole('button', { name: `${nome} · Nós dois`, exact: true })).toBeVisible()
 
   // Uma lista da ana escondida do caio: a linha diz de quem, e o caio nem a recebe; vazia, ela se apaga.
   await page.getByRole('button', { name: '+ Nova lista' }).click()
@@ -1279,6 +1281,16 @@ test('na Lista, a primeira leitura que falha oferece Tentar de novo, a recusa de
   problemas = problemas.filter(p => !/^console: Failed to load resource: the server responded with a status of (503|422)/.test(p))
 })
 
+// Aplica pela rota de verdade o que outro teste deixou pendente e espera a execução acabar.
+async function aplicarPendentes(page: Page) {
+  if (!(await (await page.request.get('api/financas/edicoes')).json()).pendente) return
+  const pedido = await page.request.post('api/financas/aplicar')
+  expect(pedido.status()).toBe(202)
+  const { run_id } = await pedido.json()
+  await expect.poll(async () => (await (await page.request.get(`api/financas/aplicar/${run_id}?esperar=30`)).json()).state,
+    { timeout: 150_000 }).toBe('success')
+}
+
 test('corrige a categoria de uma transação, aplica e vê a categoria nova', async ({ page }) => {
   // Um aplicar em curso nunca vira dois (df-8x0m.23.13.10): toque duplo e recarregar não pedem outro.
   const pedidosAplicar: string[] = []
@@ -1290,6 +1302,8 @@ test('corrige a categoria de uma transação, aplica e vê a categoria nova', as
     if (r.method() === 'GET' && caminho.includes('/api/financas/aplicar/')) acompanhados.push(caminho)
     if (r.method() === 'GET' && caminho.endsWith('/api/financas/resumo')) leiturasDoResumo++
   })
+  // O CI repete este teste no mesmo banco, depois de outros que deixam edições pendentes: começa sem nenhuma.
+  await aplicarPendentes(page)
   await abrirNoMes(page, 'Transações')
   const linha = linhas(page).first()
   const categoria = linha.locator('[data-campo="categoria"]')
