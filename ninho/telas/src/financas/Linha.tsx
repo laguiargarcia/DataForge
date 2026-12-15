@@ -49,9 +49,12 @@ const Marca = ({ marcada }: Readonly<{ marcada: boolean }>) => (
   </span>
 )
 
-/** A marca do lançamento que ainda não foi revisado: um ponto da cor do acento, na linha do nome. */
+/** A marca do lançamento que ainda não foi revisado: um ponto da cor do acento, na linha do nome, e o texto só para o leitor de tela. */
 const NaoRevisada = () => (
-  <span role="img" aria-label="Não revisada" className="inline-block size-2 rounded-full bg-acento mr-2 align-middle" />
+  <>
+    <span aria-hidden="true" className="inline-block size-2 rounded-full bg-acento mr-2 align-middle" />
+    <span className="sr-only">Não revisada. </span>
+  </>
 )
 
 const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e))

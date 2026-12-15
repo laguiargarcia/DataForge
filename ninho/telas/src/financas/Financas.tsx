@@ -1,6 +1,7 @@
 import { type CSSProperties, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { lerConferencia, lerMeses, type DeQuem, type LinhaConferencia } from './api'
+import { lerConferencia, lerMeses, type LinhaConferencia } from './api'
 import { Avisos } from './Avisos'
+import { useFila } from './fila'
 import { useParaRevisar } from './paraRevisar'
 import { Categorias } from './Categorias'
 import { Conferencia } from './Conferencia'
@@ -65,13 +66,7 @@ export function Financas() {
   const [gravacoes, setGravacoes] = useState(0)   // quantas gravações das Categorias mudaram a versão das edições
   const aoGravar = useCallback(() => setGravacoes(n => n + 1), [])
   const [meses, setMeses] = useState<string[] | null>(null)   // null: ainda não veio, ou não veio (a troca anda um mês por vez)
-  // O toque em "N para revisar" abre a fila: os não revisados de todos os meses, no lugar da lista do mês. Cada pessoa
-  // tem a sua: trocar "De quem" volta ao mês, e a fila nunca se liga sozinha ao montar.
-  // A fila é de quem estava na tela quando abriu: com outra pessoa ela não vale nem por um quadro.
-  const [filaDe, setFilaDe] = useState<{ de: DeQuem } | null>(null)
-  const fila = filaDe !== null && filaDe.de === deQuem
-  const setFila = useCallback((aberta: boolean) => setFilaDe(aberta ? { de: deQuem } : null), [deQuem])
-  useEffect(() => { setFilaDe(null) }, [deQuem])
+  const { fila, setFila } = useFila(deQuem)
   // Uma parte pedida pelos Ajustes abre aqui; o voltar dela (o do cabeçalho ou o do celular) volta aos Ajustes.
   const ajustes = useContext(AjustesDaCasca)
   const pedidaPelosAjustes = ajustes?.parte

@@ -62,7 +62,7 @@ status: pronto
   other reads) show nothing. It reads like `Avisos`: on open, when the page becomes visible again, when an apply ends and
   when a mark is written or undone (the count drops with no reload).
 - Reviewing in the list (df-8ghce.6): a not-reviewed row (`revisado: false` from `GET /transacoes`) carries a dot
-  (`role="img"`, "Não revisada") on its name line, except in "Sem dono" (no queue there); an open not-reviewed row offers
+  (`aria-hidden`, with the visually hidden text "Não revisada." beside it for the screen reader) on its name line, except in "Sem dono" (no queue there); an open not-reviewed row offers
   "Revisado", and the selection bar (df-66255) offers "Revisado" for the selected ones that are not yet (`PUT
   /api/financas/revisoes`, ids in the body). The list changes as soon as the server answers, with no re-read, and the
   "Lote" notice (the same one of the category batch, which also moves the focus to it each time) says "N transações
@@ -70,7 +70,7 @@ status: pronto
   count change; a batch that ends after the month (or the mode) changed leaves no notice. It is not
   `src/desfazer.tsx::useDesfazer`: that notice is an always-mounted `<output>`, a `role="status"` the part must not
   have. With another person's data the rows show the dot but no control: no "Revisado", no "Selecionar".
-- The queue mode (`src/financas/Financas.tsx::Financas` holds it, `Transacoes` takes it as the prop `fila`): tapping the count opens Transações titled "Para
+- The queue mode (`src/financas/fila.ts::useFila`, called by `src/financas/Financas.tsx::Financas`; `Transacoes` takes it as the prop `fila`): tapping the count opens Transações titled "Para
   revisar", listing `GET /api/financas/revisoes/transacoes` (the not-reviewed of all months, newest first, grouped by day
   like the month's list; the month choice is hidden), with "Voltar ao mês" (also the phone's back, a `useVoltar` step; focus goes to the list). The day titles carry the year, the
   list region is named "Fila para revisar", and the queue does not read again when the shell's month changes. Marking takes a row out of the queue and the

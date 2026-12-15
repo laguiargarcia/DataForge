@@ -2211,7 +2211,7 @@ test('tocar em "N para revisar" abre a fila de todos os meses; "Revisado" tira d
     await expect(page.getByRole('navigation', { name: 'Mês' })).toHaveCount(0)
     await expect(naFila(page)).toHaveCount(n)
     await expect(page.getByRole('region', { name: 'Fila para revisar' }).getByRole('heading').first()).toContainText(/\/20\d\d/)
-    await expect(naFila(page).first().getByRole('img', { name: 'Não revisada' })).toBeVisible()
+    await expect(naFila(page).first().getByText('Não revisada.')).toBeVisible()
 
     await naFila(page).first().getByRole('button').first().click()
     await naFila(page).first().getByRole('button', { name: 'Revisado' }).click()
@@ -2291,7 +2291,7 @@ test('com os dados de outra pessoa a contagem aparece e não há controle de rev
   await expect(page.getByText('· 4 para revisar')).toBeVisible()
   await expect(page.getByRole('button', { name: /para revisar/ })).toHaveCount(0)
   await expect(linhas(page)).toHaveCount(1)
-  await expect(linhas(page).first().getByRole('img', { name: 'Não revisada' })).toBeVisible()
+  await expect(linhas(page).first().getByText('Não revisada.')).toBeVisible()
   await expect(linhas(page).first().getByRole('button')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Revisado' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Selecionar' })).toHaveCount(0)

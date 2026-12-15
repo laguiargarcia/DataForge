@@ -358,7 +358,7 @@ describe('Transacoes: revisar (df-8ghce.6)', () => {
   const REVISOES = 'api/financas/revisoes'
   const FILA = 'GET api/financas/revisoes/transacoes'
   const linha = (nome: string) => screen.getByRole('button', { name: new RegExp(nome) })
-  const pontos = () => screen.queryAllByRole('img', { name: 'Não revisada' })
+  const pontos = () => screen.queryAllByText('Não revisada.')
 
   /** O servidor que guarda as marcas: devolve os pedidos de marcar e desmarcar; `recusa` faz o servidor responder 500 a esse método. */
   function comRevisoes(recusa?: 'PUT' | 'DELETE') {
@@ -463,7 +463,7 @@ describe('Transacoes: revisar (df-8ghce.6)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
     fireEvent.click(screen.getByRole('button', { name: 'Todas' }))
     fireEvent.click(screen.getByRole('button', { name: 'Revisado' }))
-    await screen.findByText(/Nada para revisar/)
+    expect(await screen.findByText(/Nada para revisar/)).toBeTruthy()
   })
 
   it('a barra de seleção marca vários de uma vez, só os que faltam, e o aviso desfaz', async () => {
