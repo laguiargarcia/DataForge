@@ -72,6 +72,6 @@ describe('avisoSoLeitura', () => {
 describe('extratosSoLeitura', () => {
   it('de outra pessoa, os extratos são dela; das contas sem dono, se enviam nos do admin', () => {
     expect(extratosSoLeitura('id-beto')).toContain('ficam com quem os enviou')
-    expect(extratosSoLeitura(SEM_DONO)).toContain('se envia nos seus Extratos')
+    expect(extratosSoLeitura(SEM_DONO)).toContain('se envia nos seus Extratos: nos Ajustes')
   })
 })

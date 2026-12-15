@@ -4,7 +4,7 @@ import { Logo } from './Logo'
 
 // Os Ajustes (df-kzeez, aprovado por Lucas em 2026-12-14): o que não é de uso diário sai da barra e das
 // partes de Finanças e fica aqui, atrás da engrenagem do cabeçalho de cada tela (src/Canto.tsx). Finanças:
-// Categorias, Conferência e Extratos, para quem tem o módulo; Casa: o Painel, só para o admin; Conta: quem
+// Categorias, Conferência e Extratos, para quem tem o módulo, e "Ver as finanças de", só para o admin (df-hncv6); Casa: o Painel, só para o admin; Conta: quem
 // entrou e o Sair, com os dois toques. Os Ajustes cobrem a tela, sem a barra, e fecham pelo Voltar ou pelo
 // voltar do celular (src/voltar.ts).
 
@@ -67,12 +67,17 @@ function Sair({ aoSair }: Readonly<{ aoSair: () => void }>) {
   )
 }
 
+/** A escolha do admin de ver as finanças de outra pessoa (src/financas/deQuem.ts): valor vazio é quem entrou. */
+type VerComo = Readonly<{ opcoes: { valor: string; rotulo: string }[]; valor: string; escolher: (valor: string) => void }>
+
 type Props = Readonly<{
   nome: string; financas: boolean; painel: boolean
+  /** Só para o admin com o módulo Finanças. */
+  verComo?: VerComo
   fechar: () => void; abrirParte: (id: string) => void; abrirPainel: () => void; sair: () => void
 }>
 
-export function Ajustes({ nome, financas, painel, fechar, abrirParte, abrirPainel, sair }: Props) {
+export function Ajustes({ nome, financas, painel, verComo, fechar, abrirParte, abrirPainel, sair }: Props) {
   return (
     <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto">
       <header className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-3 px-4">
@@ -87,6 +92,20 @@ export function Ajustes({ nome, financas, painel, fechar, abrirParte, abrirPaine
         {financas && (
           <Secao titulo="Finanças">
             {PARTES_DOS_AJUSTES.map(p => <Item key={p.id} rotulo={p.rotulo} sub={p.sub} aoTocar={() => abrirParte(p.id)} />)}
+            {verComo && (
+              <li>
+                <label className="min-h-14 px-4 py-2 flex items-center justify-between gap-3">
+                  <span className="min-w-0 flex flex-col">
+                    <span className="font-semibold">Ver as finanças de</span>
+                    <span className="text-[14px] text-secundario">As de outra pessoa, só para ler</span>
+                  </span>
+                  <select aria-label="De quem" value={verComo.valor} onChange={e => verComo.escolher(e.target.value)}
+                    className="h-11 min-w-0 rounded-[10px] bg-faixa px-3 font-medium text-texto">
+                    {verComo.opcoes.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+                  </select>
+                </label>
+              </li>
+            )}
           </Secao>
         )}
         {painel && (
