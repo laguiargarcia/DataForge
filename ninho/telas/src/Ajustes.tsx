@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { BotaoVoltar, CLASSE_TITULO } from './Canto'
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { BotaoVoltar, Bolinha, CLASSE_TITULO } from './Canto'
 import { LIMITE_NOME, trocarNome, type Eu } from './eu'
 import { Logo } from './Logo'
 
@@ -8,15 +8,16 @@ import { Logo } from './Logo'
 // Categorias, Conferência e Extratos, para quem tem o módulo, e "Ver as finanças de", só para o admin (df-hncv6); Casa: o Painel, só para o admin; Conta: o nome
 // de quem entrou, que a própria pessoa troca, e o "Trocar de pessoa" (df-szrn9), com os dois toques, que leva
 // ao "Quem é você?". Os Ajustes cobrem a tela, sem a barra, e fecham pelo Voltar ou pelo
-// voltar do celular (src/voltar.ts).
+// voltar do celular (src/voltar.ts). Uma parte que pede atenção (a Conferência com diferença; df-fjyxz) tem a
+// bolinha ao lado do nome, a mesma da engrenagem.
 
 /** Quanto (ms) o "Trocar?" espera pelo segundo toque antes de voltar a "Trocar de pessoa". */
 export const PRAZO_SAIR = 4000
 
-/** As partes de Finanças que ficam nos Ajustes, na ordem em que aparecem. */
+/** As partes de Finanças que ficam nos Ajustes, na ordem em que aparecem; `alerta`: o que a bolinha quer dizer. */
 export const PARTES_DOS_AJUSTES = [
   { id: 'categorias', rotulo: 'Categorias', sub: 'O dicionário e as regras' },
-  { id: 'conferencia', rotulo: 'Conferência', sub: 'Os saldos entre coletas' },
+  { id: 'conferencia', rotulo: 'Conferência', sub: 'Os saldos entre coletas', alerta: 'A diferença acumulada não fecha.' },
   { id: 'extratos', rotulo: 'Extratos', sub: 'Os PDFs dos bancos' },
   { id: 'historico', rotulo: 'O que mudou', sub: 'As mudanças de categorias e correções' },
 ] as const
@@ -34,13 +35,18 @@ function Secao({ titulo, children }: Readonly<{ titulo: string; children: ReactN
   )
 }
 
-function Item({ rotulo, sub, aoTocar }: Readonly<{ rotulo: string; sub: string; aoTocar: () => void }>) {
+function Item({ rotulo, sub, alerta, aoTocar }: Readonly<{ rotulo: string; sub: string; alerta?: string; aoTocar: () => void }>) {
+  const aviso = useId()
   return (
     <li className="border-b border-linha last:border-b-0">
-      <button type="button" onClick={aoTocar} aria-label={rotulo}
+      <button type="button" onClick={aoTocar} aria-label={rotulo} aria-describedby={alerta ? aviso : undefined}
         className="w-full min-h-14 px-4 py-2 flex items-center gap-3 text-left">
         <span className="flex-1 min-w-0 flex flex-col">
-          <span className="font-semibold">{rotulo}</span>
+          <span className="font-semibold flex items-center gap-2">
+            {rotulo}
+            {alerta && <Bolinha />}
+            {alerta && <span id={aviso} hidden>{alerta}</span>}
+          </span>
           <span className="text-[14px] text-secundario">{sub}</span>
         </span>
         <span className="shrink-0 text-secundario"><Seta /></span>
@@ -110,13 +116,15 @@ type VerComo = Readonly<{ opcoes: { valor: string; rotulo: string }[]; valor: st
 
 type Props = Readonly<{
   nome: string; financas: boolean; painel: boolean
+  /** As partes que pedem atenção (src/Canto.tsx::Ajustes): o item delas ganha a bolinha. */
+  alertas: ReadonlySet<string>
   /** Só para o admin com o módulo Finanças. */
   verComo?: VerComo
   fechar: () => void; abrirParte: (id: string) => void; abrirPainel: () => void; sair: () => void
   aoRenomear: (eu: Eu) => void
 }>
 
-export function Ajustes({ nome, financas, painel, verComo, fechar, abrirParte, abrirPainel, sair, aoRenomear }: Props) {
+export function Ajustes({ nome, financas, painel, alertas, verComo, fechar, abrirParte, abrirPainel, sair, aoRenomear }: Props) {
   return (
     <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto">
       <header className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-3 px-4">
@@ -130,7 +138,10 @@ export function Ajustes({ nome, financas, painel, verComo, fechar, abrirParte, a
       <main className="max-w-[480px] mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-4">
         {financas && (
           <Secao titulo="Finanças">
-            {PARTES_DOS_AJUSTES.map(p => <Item key={p.id} rotulo={p.rotulo} sub={p.sub} aoTocar={() => abrirParte(p.id)} />)}
+            {PARTES_DOS_AJUSTES.map(p => (
+              <Item key={p.id} rotulo={p.rotulo} sub={p.sub} alerta={'alerta' in p && alertas.has(p.id) ? p.alerta : undefined}
+                aoTocar={() => abrirParte(p.id)} />
+            ))}
             {verComo && (
               <li>
                 <label className="min-h-14 px-4 py-2 flex items-center justify-between gap-3">

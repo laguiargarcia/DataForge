@@ -31,7 +31,7 @@ async function aplicar(contexto: BrowserContext) {
     { timeout: 120_000 }).toBe('success')
   expect((await (await contexto.request.get('api/financas/edicoes')).json()).pendente).toBe(false)
 }
-const pendente = (page: Page) => page.getByText('Há marcas que ainda não valem. Valem na próxima rodada das finanças')
+const pendente = (page: Page) => page.getByText('Há marcas que só valem na próxima rodada das finanças')
 
 test('o admin abre o painel, vê as contas dele, tira o dono de uma, marca outro, e o aviso de marca não aplicada segue ao recarregar até o aplicar', async ({ page }) => {
   await entrar(page.context(), login)

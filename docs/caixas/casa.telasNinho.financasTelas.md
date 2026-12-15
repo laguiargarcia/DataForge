@@ -126,7 +126,7 @@ status: pronto
   Aplicar does not show them again), and a refusal then brings the row back with "Não foi possível apagar: …" in its section. A refusal of the server (422, 409, 404) shows in the form with the
   row kept. Saving a rule shows what it does to the published transactions
   (`src/financas/efeito.ts::textoEfeito`); null effect (no published table) shows nothing. An empty list
-  is the normal state of a new person ("Nenhuma categoria ainda.", "Nenhuma regra ainda.", followed, for whoever can edit, by "Toque em Adicionar categoria." / "Toque em Adicionar regra."). A write
+  is the normal state of a new person ("Nenhuma categoria ainda.", "Nenhuma regra ainda."). A write
   changes the edits' version, so `Categorias` calls `aoGravar` and `Transacoes` re-reads
   the edits (`gravacoes`): "Há edições não aplicadas" shows without reloading. The lists re-read after
   each write and when an apply ends (`src/financas/Categorias.tsx::Categorias`, `::Secao`).
@@ -142,8 +142,18 @@ status: pronto
   no longer the mark's, beyond the pipeline's 0.005, so it is not accepted: undo and mark again). A write
   calls `aoGravar` like the Categorias, so "Há edições não aplicadas" shows without reloading, and focus goes
   to the explanation block. Each missing table has its own message (`src/financas/conferenciaLogica.ts::SEM_CONFERENCIA`, `::SEM_SUSPEITOS`);
-  no interval at all says "Nenhum intervalo ainda. O primeiro aparece depois de duas coletas do saldo.". Reads are numbered: an older answer arriving late does not
+  no interval at all says "Nenhum intervalo ainda.". Reads are numbered: an older answer arriving late does not
   win; a failed read offers "Tentar de novo".
+- The accumulated difference (df-fjyxz, Lucas 2026-12-14) is the sum of the account's intervals minus the
+  `explicado` ones, to the cent (`src/financas/conferenciaLogica.ts::contasAtuais`); the table's
+  `diferenca_acumulada` sums them all and is not used. Beyond `::TOLERANCIA` (R$ 1,00, the pipeline's
+  `conferencia_saldo.py::TOLERANCIA`: the intervals that close add a few cents of yield, so at the cent it would
+  never be zero) the number is in the error colour, and the module tells the shell (`alertar('conferencia', …)`
+  from `src/financas/Financas.tsx::Financas`, through `src/financas/conferenciaLogica.ts::temDiferenca`) so the gear and the Conferência entry of the
+  Ajustes get the red dot ([Casca](casa.telasNinho.casca.md), "Ajustes"). That read is always of who is in, not of
+  the admin's "De quem": Finanças reads it on mount, on leaving the Conferência and when an apply ends; while the
+  Conferência is open it says it itself after each of its reads (`aoLer`, only with the data of who is in), so the
+  route is not read twice. A failed read lights nothing.
 - Layout of the Conferência: the content uses `max-w-[1100px]` (the other parts `480px`,
   `Financas.tsx::LARGURA`) and two columns from `lg` (1024 px), the open interval (sticky, under the header)
   beside the list; the header stays at 480 px in every part, so nothing in it moves when the part changes.
