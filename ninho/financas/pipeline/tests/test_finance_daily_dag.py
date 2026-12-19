@@ -60,6 +60,7 @@ def _duckdb_connections():
 def test_job_loads_and_has_all_branches():
     job = _load()
     expected = {
+        "rede",   # waits for the network before fetch (df-7p0bm.2)
         "fetch",
         "calendar",
         "clear_findings",
@@ -142,9 +143,9 @@ def test_dims_run_after_their_cleansed_builder():
 def test_everything_runs_after_fetch_except_calendar():
     job = _load()
     lvl = _level_index(job)
-    assert lvl["fetch"] == 0
+    assert (lvl["rede"], lvl["fetch"]) == (0, 1)
     for name in _names(job.tasks):
-        if name in ("fetch", "calendar"):
+        if name in ("rede", "fetch", "calendar"):
             continue
         assert lvl[name] > lvl["fetch"], f"{name} must depend on fetch"
 

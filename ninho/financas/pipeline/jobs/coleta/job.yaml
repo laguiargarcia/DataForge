@@ -11,7 +11,8 @@ name: coleta
 # fetch_extratos and alert_failure included (a run that fetched is a good run whose end the screen shows as the
 # age of the data), so a copy would only be a third list to keep equal; (2) in a copy, a skipped novidade
 # would skip report and data_warnings, and job_failed (`when: skipped` on both) would fail the run.
-# The sub-job runs with finance_daily's own retries and .env. A failure in it fails diario and the run; the
+# The sub-job runs with finance_daily's own retries and .env: its rede (the long wait for the network, for
+# 06:00) passes at once here, and its fetch gives up in about a minute. A failure in it fails diario and the run; the
 # run's failed task is found by its run id (the sub-job's rows carry it).
 env_file: .env
 retry:

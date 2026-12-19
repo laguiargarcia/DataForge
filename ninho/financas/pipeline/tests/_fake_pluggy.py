@@ -284,9 +284,9 @@ def frozen_now(instant):
 
 def make_workspace(ws):
     """A temp workspace holding byte-for-byte copies of this checkout's landing scripts (landing2raw.py,
-    novidade.py), functions.py and connections/: each script runs unmodified (its own exec of functions.py
+    novidade.py, rede.py), functions.py and connections/: each script runs unmodified (its own exec of functions.py
     included), and the raw connection resolves through the real _workspace_root / connections.yaml to ws/data/raw."""
-    for rel in ("functions/functions.py", "landing/landing2raw.py", "landing/novidade.py"):
+    for rel in ("functions/functions.py", "landing/landing2raw.py", "landing/novidade.py", "landing/rede.py"):
         (ws / "scripts" / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(_delta_util.SCRIPTS / rel, ws / "scripts" / rel)
     shutil.copytree(_delta_util.ROOT / "connections", ws / "connections")

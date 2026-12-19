@@ -13,19 +13,29 @@ retry:
 # no shared file lock. The branches are chained for data-dependency correctness;
 # the data volumes are tiny, so true parallel branches would not add value today.
 tasks:
-  # fetch is the one task that needs the network. At the 06:00 trigger the machine may be waking
+  # rede waits for the network before fetch (df-7p0bm.2). At the 06:00 trigger the machine may be waking
   # up with no DNS yet: on 2026-11-12 the engine default (3 attempts 30 s apart) was spent in about
   # a minute, all three on getaddrinfo (DataForge df-muzy). 7 attempts 300 s apart wait up to
   # 30 min for the network without redoing anything else. The retry is per task: the job-level
-  # `retry:` above does not reach tasks (DataForge df-a16k).
-  - name: fetch
-    script: landing/landing2raw.py
-    params:
-      target: raw
+  # `retry:` above does not reach tasks (DataForge df-a16k). It only asks whether the Pluggy answers.
+  - name: rede
+    script: landing/rede.py
     depends_on: []
     retry:
       attempts: 7
       delay_seconds: 300
+
+  # fetch, once the network is up, tries 3 times 30 s apart: the job coleta runs this job while a person
+  # looks at the Finanças screen, and a Pluggy that keeps failing must not hold the workspace for half an
+  # hour (the Aplicar is refused while it is busy).
+  - name: fetch
+    script: landing/landing2raw.py
+    params:
+      target: raw
+    depends_on: [rede]
+    retry:
+      attempts: 3
+      delay_seconds: 30
 
   # Calendar regenerates the dim_calendar Delta table at data/curated/dim_calendar/ —
   # its own Delta directory, no shared lock, floats independently of the medallion branches.

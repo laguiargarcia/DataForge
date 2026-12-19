@@ -9,7 +9,8 @@ status: pronto
 # landing
 
 The `fetch` task of `finance_daily` (`jobs/finance_daily/job.yaml`),
-`ninho/financas/pipeline/scripts/landing/landing2raw.py`, and its task `fetch_extratos`,
+`ninho/financas/pipeline/scripts/landing/landing2raw.py`, the `rede` task before it and the `novidade` task of the job
+`coleta` (both below), and its task `fetch_extratos`,
 `ninho/financas/pipeline/scripts/landing/email2extratos.py` (df-maqba.4), which reads the owner's mailbox and
 keeps the statements the bank sent in the statement folder: [Caixa de e-mail](email.md) and
 [Extratos em PDF](casa.extratos.md) say what it does, and the rest of this doc is about `fetch`. Paths
@@ -28,6 +29,25 @@ below are under `ninho/financas/pipeline/`.
 - The Pluggy client and the partition writer are in `scripts/functions/functions.py`
   ([functions](casa.pipeline.functions.md)).
 
+## The coleta condicional (df-7p0bm.2)
+
+The job `coleta` (`jobs/coleta/job.yaml`, no schedule) is the daily job only when the Pluggy has something new; the
+ninho asks for it when the Finanças screen opens and from the Atualizar agora of a bank. Its first task, `novidade`
+(`scripts/landing/novidade.py`), asks `GET /items/{id}` of each item of `ITEM_IDS` and compares its `lastUpdatedAt`
+with the newest one `raw/items` holds for the same id, over every fetch:
+
+- nothing newer: it exits with the engine's skip code (`scripts/functions/functions.py::SKIP_EXIT_CODE`,
+  [engine](../subsystems/engine.md), "A task that skips itself"), the run ends a success in a second or two and
+  writes nothing;
+- a newer `lastUpdatedAt`, or an id `raw/items` never had (a reconnect gives a new id): exit 0, and the task
+  `diario` runs `finance_daily` whole as a sub-job, with the same run id;
+- an item with status `LOGIN_ERROR` (its MeuPluggy authorization ran out, df-favtx; its lists would come back
+  empty with no error): the task fails and nothing is fetched.
+
+The key is the item's id (`raw.items.id`), never `raw.items.item` (its position, later the row of the app's item
+table, df-qrc49.3); the output names items by position only. Tests: `tests/test_novidade.py`, and how the job
+ends in each case, `tests/test_job_wiring.py`.
+
 ## Rules and invariants
 
 - **All fetches before any write** (df-ahua.10.1, the comment over the fetch loop of `landing2raw.py`): a failed Pluggy call
@@ -42,8 +62,10 @@ below are under `ninho/financas/pipeline/`.
 
 - Runs only in prod, from the trigger or by hand (see CLAUDE.md, "Any session may run any prod
   job"); needs `.env` with the Pluggy credentials and `ITEM_IDS` (`scripts/functions/functions.py::ITEMS_ID`).
-- Retry is per task: 7 attempts 300 s apart to wait for the network at wake-up
-  (the comment over `fetch` in `jobs/finance_daily/job.yaml`, df-muzy).
+- Retry is per task: the task `rede` (`scripts/landing/rede.py`) waits for the network at wake-up, 7 attempts
+  300 s apart (df-muzy), and passes on any HTTP answer of the Pluggy; `fetch`, after it, tries 3 times 30 s apart,
+  so a coleta asked for from the screen does not hold the workspace for half an hour (the comments over both in
+  `jobs/finance_daily/job.yaml`, df-7p0bm.2).
 - Tests with a fake Pluggy, no network: `tests/test_landing2raw.py`,
   `tests/test_landing2raw_fake_pluggy.py`, `tests/test_pluggy_client.py`; crash sweep of the raw
   partition in `tests/test_landing2raw_fake_pluggy.py::sweep` and the `test_crash_sweep_*` tests after it, with the helper `tests/_landing_crash.py`

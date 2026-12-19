@@ -3358,7 +3358,8 @@
         "codigo": [
           "ninho/financas/pipeline/scripts/landing/landing2raw.py",
           "ninho/financas/pipeline/scripts/functions/functions.py",
-          "ninho/financas/pipeline/scripts/landing/novidade.py"
+          "ninho/financas/pipeline/scripts/landing/novidade.py",
+          "ninho/financas/pipeline/scripts/landing/rede.py"
         ]
       },
       "source": "casaAlvo.pipelineAlvo.landingAlvo",
@@ -5697,7 +5698,8 @@
         "codigo": [
           "ninho/financas/pipeline/scripts/landing/landing2raw.py",
           "ninho/financas/pipeline/scripts/landing/email2extratos.py",
-          "ninho/financas/pipeline/scripts/landing/novidade.py"
+          "ninho/financas/pipeline/scripts/landing/novidade.py",
+          "ninho/financas/pipeline/scripts/landing/rede.py"
         ]
       },
       "source": "casaHoje.pipelineHoje.landingHoje",
@@ -5729,7 +5731,8 @@
         "codigo": [
           "ninho/financas/pipeline/scripts/landing/landing2raw.py",
           "ninho/financas/pipeline/scripts/functions/functions.py",
-          "ninho/financas/pipeline/scripts/landing/novidade.py"
+          "ninho/financas/pipeline/scripts/landing/novidade.py",
+          "ninho/financas/pipeline/scripts/landing/rede.py"
         ]
       },
       "source": "casaHoje.pipelineHoje.landingHoje",
