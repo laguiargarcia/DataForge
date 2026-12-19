@@ -3357,7 +3357,9 @@
       "metadata": {
         "codigo": [
           "ninho/financas/pipeline/scripts/landing/landing2raw.py",
-          "ninho/financas/pipeline/scripts/functions/functions.py"
+          "ninho/financas/pipeline/scripts/functions/functions.py",
+          "ninho/financas/pipeline/scripts/landing/novidade.py",
+          "ninho/financas/pipeline/scripts/landing/rede.py"
         ]
       },
       "source": "casaAlvo.pipelineAlvo.landingAlvo",
@@ -5671,20 +5673,21 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.landingHoje -> casaHoje.lagoHoje: Grava a partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed",
+      "id": "casaHoje.pipelineHoje.landingHoje -> casaHoje.lagoHoje: Grava a partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed e a task novidade lê raw.items",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
           "ninho/financas/pipeline/scripts/landing/landing2raw.py",
-          "ninho/financas/pipeline/scripts/landing/email2extratos.py"
+          "ninho/financas/pipeline/scripts/landing/email2extratos.py",
+          "ninho/financas/pipeline/scripts/landing/novidade.py"
         ]
       },
       "source": "casaHoje.pipelineHoje.landingHoje",
       "tags": [],
       "target": "casaHoje.lagoHoje",
       "technology": null,
-      "title": "Grava a partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed"
+      "title": "Grava a partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed e a task novidade lê raw.items"
     },
     {
       "description": null,
@@ -5708,7 +5711,9 @@
       "metadata": {
         "codigo": [
           "ninho/financas/pipeline/scripts/landing/landing2raw.py",
-          "ninho/financas/pipeline/scripts/landing/email2extratos.py"
+          "ninho/financas/pipeline/scripts/landing/email2extratos.py",
+          "ninho/financas/pipeline/scripts/landing/novidade.py",
+          "ninho/financas/pipeline/scripts/landing/rede.py"
         ]
       },
       "source": "casaHoje.pipelineHoje.landingHoje",
@@ -5739,7 +5744,9 @@
       "metadata": {
         "codigo": [
           "ninho/financas/pipeline/scripts/landing/landing2raw.py",
-          "ninho/financas/pipeline/scripts/functions/functions.py"
+          "ninho/financas/pipeline/scripts/functions/functions.py",
+          "ninho/financas/pipeline/scripts/landing/novidade.py",
+          "ninho/financas/pipeline/scripts/landing/rede.py"
         ]
       },
       "source": "casaHoje.pipelineHoje.landingHoje",

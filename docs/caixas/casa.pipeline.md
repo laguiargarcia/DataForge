@@ -13,7 +13,7 @@ status: pronto
 # Pipeline GetFinance / Pipeline do módulo finanças
 
 The finance pipeline: the jobs of `ninho/financas/pipeline` (`finance_daily`, `finance_demo`,
-`refazer`, `backup`, each a `jobs/<job>/job.yaml`) and the scripts their tasks
+`refazer`, `coleta`, `backup`, each a `jobs/<job>/job.yaml`) and the scripts their tasks
 run. DataForge launches each task as its own Python process (`docs/subsystems/engine.md`); the
 pipeline owns no server and no scheduler. What the data is and how its tests work: the workspace's
 `README.md`. Its own docs: `ninho/financas/pipeline/docs/architecture.md` (data flow and layer schemas)

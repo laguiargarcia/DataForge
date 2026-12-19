@@ -32,7 +32,7 @@ jobs ([agendador](agendador.md)).
   by walking up to the folder that holds `connections/connections.yaml`
   (`scripts/functions/functions.py::_workspace_root`).
 - `task.script` is relative to `scripts/` (`docs/scripts-conventions.md`).
-- The job's comments are the record of why a param has its value (e.g. `fetch` retry,
+- The job's comments are the record of why a param has its value (e.g. the `rede` and `fetch` retries,
   `jobs/finance_daily/job.yaml`, df-muzy).
 - A job that writes a published table ends with the task `conferir_publicadas`, after the last
   writer of one, which checks every published table ([publicadas](casa.pipeline.publicadas.md), df-8x0m.23.45.2).

@@ -1,7 +1,7 @@
 """The apply's job (refazer, df-5exw.13): finance_daily without the fetches, which the Aplicar of the app and
 the upload of a statement ask for (ninho/financas/aplicar.py, JOB: tests/ninho/test_aplicar.py pins that it names this job).
 
-What is pinned: refazer is finance_daily without fetch (Pluggy), fetch_extratos (the mailbox) and alert_failure
+What is pinned: refazer is finance_daily without rede and fetch (Pluggy), fetch_extratos (the mailbox) and alert_failure
 (the run notice and the age of the data are the daily's), every other task with the same script, params, retry
 and edges, so the two never drift apart; it reads the daily's .env and has no schedule. And, in the three jobs,
 no task reads the edits before dim_accounts, which records the version classify may call applied.
@@ -17,7 +17,7 @@ from tests import _delta_util
 
 WORKSPACE = _delta_util.ROOT
 # The daily's tasks the apply does not run.
-SO_NO_DIARIO = {"fetch", "fetch_extratos", "alert_failure"}
+SO_NO_DIARIO = {"rede", "fetch", "fetch_extratos", "alert_failure"}
 
 
 def _tasks(job_name):

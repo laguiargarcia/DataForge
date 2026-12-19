@@ -400,7 +400,7 @@ they are deploy.sh's, with the ninho screens built into the ninho one (df-n8ac.5
 ## Running a prod job by hand (df-9m6m)
 
 Any session may run any prod job to test something, without asking (Lucas, 2026-11-18). Today:
-GetFinance `finance_daily`, `refazer`, `backup`. A job's writes (raw partition, cleansed,
+GetFinance `finance_daily`, `refazer`, `coleta` (the daily only when the Pluggy has something new), `backup`. A job's writes (raw partition, cleansed,
 curated, `job_runs`, backup zips) are the pipeline's own, not an experiment's. Run it from the clone
 or a worktree, with nothing to build by hand (df-vqiis):
 

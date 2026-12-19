@@ -753,7 +753,7 @@ model {
   }
   casaAlvo.pipelineAlvo.landingAlvo -> pluggyAlvo 'Busca contas, transações, faturas e investimentos (task fetch do finance_daily)' {
     metadata {
-      codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py', 'ninho/financas/pipeline/scripts/functions/functions.py']
+      codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py', 'ninho/financas/pipeline/scripts/functions/functions.py', 'ninho/financas/pipeline/scripts/landing/novidade.py', 'ninho/financas/pipeline/scripts/landing/rede.py']
     }
   }
   casaAlvo.pipelineAlvo.raw2cleansedAlvo -[leitura]-> casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo 'Lê o mapa de estabelecimentos (config/merchant_normalization.yaml)' {

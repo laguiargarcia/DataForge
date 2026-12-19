@@ -285,12 +285,12 @@ def frozen_now(instant):
 
 
 def make_workspace(ws):
-    """A temp workspace holding byte-for-byte copies of this checkout's landing2raw.py, functions.py
-    and connections/: the script runs unmodified (its own exec of functions.py included), and the raw
-    connection resolves through the real _workspace_root / connections.yaml to ws/data/raw. One line of the
-    copied connections.yaml changes: the app database (banco_app), which the real file keeps outside the
-    workspace, is APP_DB inside ws, so each test has its own and a copy of ws carries it."""
-    for rel in ("functions/functions.py", "landing/landing2raw.py"):
+    """A temp workspace holding byte-for-byte copies of this checkout's landing scripts (landing2raw.py,
+    novidade.py, rede.py), functions.py and connections/: each script runs unmodified (its own exec of functions.py
+    included), and the raw connection resolves through the real _workspace_root / connections.yaml to ws/data/raw.
+    One line of the copied connections.yaml changes: the app database (banco_app), which the real file keeps outside
+    the workspace, is APP_DB inside ws, so each test has its own and a copy of ws carries it."""
+    for rel in ("functions/functions.py", "landing/landing2raw.py", "landing/novidade.py", "landing/rede.py"):
         (ws / "scripts" / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(_delta_util.SCRIPTS / rel, ws / "scripts" / rel)
     shutil.copytree(_delta_util.ROOT / "connections", ws / "connections")
@@ -326,12 +326,22 @@ def run_landing(ws, now=DEFAULT_NOW):
     """Run ws's landing2raw.py --target raw in this process, as `python landing2raw.py` would, with
     datetime.now() frozen at `now`. Exceptions and SystemExit propagate. The caller has set the env
     (FAKE_ENV), the items (set_items) and called install()."""
-    script = ws / "scripts" / "landing" / "landing2raw.py"
-    ns = {"__file__": str(script), "__name__": "__main__"}
-    old_argv, sys.argv = sys.argv, [str(script), "--target", "raw"]
+    return run_script(ws, "landing2raw.py", ["--target", "raw"], now)
+
+
+def run_script(ws, name, argv, now=DEFAULT_NOW):
+    """Run ws's scripts/landing/<name> with `argv` in this process, as run_landing does. The code is compiled under
+    the checkout's file name, which holds the same bytes, so coverage counts the lines the tests run in the repo's
+    script (SonarQube Cloud read novidade.py and rede.py as untested, df-7p0bm.2; _delta_util's fix, df-mpih). Its
+    __file__ sits in ws's scripts/landing, so its exec of functions.py and _workspace_root find ws, under ANOTHER
+    name: coverage takes __file__ over the code's file name when the two share a name, and would count the copy."""
+    script = ws / "scripts" / "landing" / name
+    checkout = _delta_util.SCRIPTS / "landing" / name
+    ns = {"__file__": str(script.with_name(f"em_ws_{name}")), "__name__": "__main__"}
+    old_argv, sys.argv = sys.argv, [str(script), *argv]
     try:
         with frozen_now(now):
-            exec(compile(script.read_text(encoding="utf-8"), str(script), "exec"), ns)
+            exec(compile(script.read_text(encoding="utf-8"), str(checkout), "exec"), ns)
     finally:
         sys.argv = old_argv
     return ns

@@ -28,6 +28,8 @@ SYNTHETIC_FETCH = "synthetic/generate_synthetic_data.py"
 DEMO_ONLY = {"seed_edicao"}
 # The demo's own edges: calendar waits for the synthetic fetch, so a refused fetch writes nothing.
 DEMO_EDGES = {"calendar": {"fetch"}}
+# The daily's own tasks: rede waits for the network the synthetic fetch does not need (df-7p0bm.2).
+DAILY_ONLY = {"rede"}
 
 
 def _tasks(job_name):
@@ -51,9 +53,9 @@ def test_demo_needs_no_credentials():
 
 def test_demo_runs_the_same_pipeline_as_finance_daily():
     daily, demo = _tasks("finance_daily"), _tasks("finance_demo")
-    assert set(demo) == set(daily) | DEMO_ONLY
+    assert set(demo) == (set(daily) - DAILY_ONLY) | DEMO_ONLY
     for name, task in daily.items():
-        if name == "fetch":
+        if name == "fetch" or name in DAILY_ONLY:
             continue
         shared = _comparable(demo[name], drop_edges=DEMO_ONLY | DEMO_EDGES.get(name, set()))
         expected = _comparable(task)
