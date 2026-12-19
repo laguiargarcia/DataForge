@@ -748,6 +748,9 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   // Tocar abre o desejo: a descrição e o link, cada um na sua parte (df-haihx); o link ganha "https://".
   await titulo.click()
   await expect(titulo).toHaveAttribute('aria-expanded', 'true')
+  // Aberto, o desejo só mostra; o Editar traz os campos (df-zfrqh).
+  await expect(page.getByRole('textbox', { name: 'Nova descrição' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
   const nota = page.getByRole('textbox', { name: 'Nova descrição' })
   await nota.fill('a azul, aro 29')
   await nota.press('Enter')
@@ -759,8 +762,8 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   await expect(anotacoes.getByRole('link')).toHaveCount(1)
   await expect(descricao.getByRole('listitem')).toHaveCount(1)
 
-  // O endereço é um link que abre em outra aba; não é seguido (o domínio .invalid não existe).
-  const link = anotacoes.getByRole('link', { name: LINK })
+  // O endereço é um link que abre em outra aba, com o texto sem "https://"; não é seguido (o domínio .invalid não existe).
+  const link = anotacoes.getByRole('link', { name: 'exemplo.invalid/bicicleta', exact: true })
   await expect(link).toHaveAttribute('href', LINK)
   await expect(link).toHaveAttribute('target', '_blank')
   await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
@@ -769,7 +772,7 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   for (const alvo of [voltar(page), titulo, link, page.getByRole('button', { name: `Apagar a anotação ${LINK}` }),
     page.getByRole('button', { name: 'Anotar' }), page.getByRole('button', { name: 'Incluir' }), page.getByRole('combobox', { name: /^Mover para/ }),
     page.getByRole('combobox', { name: /^Prioridade/ }), page.getByRole('button', { name: 'Realizado' }),
-    page.getByRole('button', { name: 'Apagar desejo' })]) {
+    page.getByRole('button', { name: 'Apagar desejo' }), page.getByRole('button', { name: 'Pronto' })]) {
     const caixa = (await alvo.boundingBox())!
     expect(Math.min(caixa.width, caixa.height)).toBeGreaterThanOrEqual(44)
   }
@@ -781,11 +784,17 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   await abrirLista(page, 'Dos dois')
   // Fechado, o desejo mostra só o título: nem a descrição nem o link.
   await expect(titulo).toBeVisible()
-  await expect(page.getByRole('link', { name: LINK })).toHaveCount(0)
+  await expect(page.getByRole('link')).toHaveCount(0)
   await expect(page.getByText('a azul, aro 29')).toHaveCount(0)
+  // Aberto, mostra a descrição e o link, sem campos nem apagar.
   await titulo.click()
-  await expect(anotacoes.getByRole('link', { name: LINK })).toHaveAttribute('target', '_blank')
+  await expect(anotacoes.getByRole('link')).toHaveAttribute('href', LINK)
   await expect(descricao.getByRole('listitem')).toHaveText(['a azul, aro 29'])
+  const cartao = abertosDe(page).getByRole('listitem').filter({ has: titulo })
+  for (const campo of [cartao.getByRole('textbox'), cartao.getByRole('combobox'), cartao.getByRole('button', { name: /^Apagar / })]) {
+    await expect(campo).toHaveCount(0)
+  }
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
 
   // Mover para a lista da ana (cada destino com o seu dono, as três se chamam "Desejos"): some daqui e aparece lá.
   await page.getByRole('combobox', { name: /^Mover para/ }).selectOption({ label: 'Desejos · ana' })
@@ -813,6 +822,7 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   await expect(realizado).toBeVisible()
   await realizado.click()
   await expect(page.getByRole('button', { name: 'Desmarcar realizado' })).toBeVisible()
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
   // Apagar não pergunta (df-d0b9v): o desejo some e o aviso oferece Desfazer, que o devolve.
   await page.getByRole('button', { name: 'Apagar desejo' }).click()
   await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
@@ -822,6 +832,7 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   await expect(realizado).toBeVisible()
   // Sem Desfazer, sair da lista leva o apagar ao servidor.
   await realizado.click()
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
   await page.getByRole('button', { name: 'Apagar desejo' }).click()
   await expect(page.getByText('Realizados (1)')).toHaveCount(0)
   const apagou = page.waitForResponse(r => r.request().method() === 'DELETE' && new URL(r.url()).pathname.startsWith('/api/desejos/'),
@@ -879,6 +890,7 @@ test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item,
   await novo.press('Enter')
   const filme = abertosDe(page).getByRole('button', { name: 'filme de domingo', exact: true })
   await filme.click()
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Apagar item' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Vou dar este' })).toHaveCount(0)
   await voltar(page).click()
@@ -939,6 +951,7 @@ test('nas Listas, um desejo marcado "Quero muito" sobe na lista e mostra o rótu
   // O mais novo vem em cima; marcado "Quero muito", o antigo passa à frente e mostra ícone e rótulo.
   expect((await titulos()).map(t => t.trim()).filter(t => t === antigo || t === novo)).toEqual([novo, antigo])
   await abertosDe(page).getByRole('button', { name: antigo, exact: true }).click()
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
   const prioridade = page.getByRole('combobox', { name: 'Prioridade' })
   expect(await menorLado(prioridade)).toBeGreaterThanOrEqual(44)
   await prioridade.selectOption({ label: '★★★ Quero muito' })
@@ -956,6 +969,7 @@ test('nas Listas, um desejo marcado "Quero muito" sobe na lista e mostra o rótu
   await page.reload()
   await abrirLista(page, 'Dos dois', simples)
   await abertosDe(page).getByRole('button', { name: 'pão', exact: true }).click()
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Realizado' })).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Prioridade' })).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
@@ -1189,6 +1203,7 @@ test('nas Listas, um título recusado fica no campo, um título e um endereço l
   await abrirLista(page, 'De ana')
   await criar('violão')
   await abertos.getByRole('button', { name: 'violão', exact: true }).click()
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
   const campoTitulo = page.getByRole('textbox', { name: 'Título' })
   const salvar = page.getByRole('button', { name: 'Salvar' })
   await expect(campoTitulo).toHaveValue('violão')
@@ -1225,6 +1240,10 @@ test('nas Listas, um título recusado fica no campo, um título e um endereço l
   expect(await cabeNaLargura(page)).toBe(true)
   await desfazer.click()
   await longo.click()   // apagar fechou o cartão; o desejo volta fechado
+  // Só para ver, o endereço comprido aparece encurtado, com o endereço inteiro no href.
+  await expect(anotacoes.getByRole('link')).toHaveText(`exemplo.invalid/${'a'.repeat(23)}…`)
+  await expect(anotacoes.getByRole('link')).toHaveAttribute('href', ENDERECO)
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
 
   // Apagar uma anotação vale também depois de recarregar.
   await page.getByRole('button', { name: `Apagar a anotação ${ENDERECO}` }).click()
@@ -1291,6 +1310,7 @@ test('sem rede, apagar falha e a releitura também: a Lista e os Desejos voltam 
   await novo.press('Enter')
   const rede = abertosDe(page).getByRole('button', { name: 'rede de descanso', exact: true })
   await rede.click()
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
   await semRede('**/api/desejos**')
   falhou = releituraFalhou('/api/desejos')
   await page.getByRole('button', { name: 'Apagar desejo' }).click()
@@ -1301,6 +1321,7 @@ test('sem rede, apagar falha e a releitura também: a Lista e os Desejos voltam 
   await expect(rede).toBeVisible()
   await page.unrouteAll()
   await rede.click()
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
   await page.getByRole('button', { name: 'Apagar desejo' }).click()
   await expect(rede).toHaveCount(0)
   const apagou = page.waitForResponse(r => r.request().method() === 'DELETE' && new URL(r.url()).pathname.startsWith('/api/desejos/'))

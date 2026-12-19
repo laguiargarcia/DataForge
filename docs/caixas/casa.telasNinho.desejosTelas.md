@@ -42,9 +42,12 @@ status: pronto
 - A note is a link only when the server says so, and its text goes in `href` as text, never as built
   HTML (`src/desejos/Desejos.tsx::TextoDaAnotacao`).
 - A closed wish shows its title and its marks (priority, gift), never its notes (df-haihx, asked by Lucas on
-  2026-12-19: the list was too crowded). Open, the notes come in two parts, each with its own field
-  (`src/desejos/Desejos.tsx::Parte`): "Descrição" (the notes that are not links) and "Link" (the ones the server says
-  are links). The link field adds "https://" to an address typed without it and sends nothing with a space inside
+  2026-12-19: the list was too crowded). Open, it only shows (df-zfrqh, asked by Lucas on 2026-12-19): the notes in
+  two parts (`src/desejos/Desejos.tsx::Parte`), "Descrição" (the notes that are not links) and "Link" (the ones the
+  server says are links), each link showing at most 40 characters of its address without "https://" (the full
+  address stays in `href`; `src/desejos/api.ts::linkCurto`), plus "Realizado" and the gift buttons. Its "Editar"
+  brings the rest: a field per part, deleting a note, the title, "Mover para", the priority and deleting the wish;
+  the phone's back or closing the wish puts them away. The link field adds "https://" to an address typed without it and sends nothing with a space inside
   (`src/desejos/api.ts::comoLink`); the server still stores one kind of note and decides which part each one is in.
 - The gift mark only shows what the server sends (`presente` is null for the owner) and is never
   optimistic; "Vou dar este", then "Dei", show only on a 'desejos' list of another person (`src/desejos/Desejos.tsx::MarcaDoPresente`, `src/desejos/api.ts::passoDoPresente`); the secret is the
