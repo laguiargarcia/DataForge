@@ -745,19 +745,19 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   const titulo = abertosDe(page).getByRole('button', { name: 'bicicleta', exact: true })
   await expect(titulo).toBeVisible()
 
-  // Tocar abre o desejo: duas anotações, um texto e um endereço.
+  // Tocar abre o desejo: a descrição e o link, cada um na sua parte (df-haihx); o link ganha "https://".
   await titulo.click()
   await expect(titulo).toHaveAttribute('aria-expanded', 'true')
-  const nota = page.getByRole('textbox', { name: 'Nova anotação' })
+  const nota = page.getByRole('textbox', { name: 'Nova descrição' })
   await nota.fill('a azul, aro 29')
   await nota.press('Enter')
-  const anotacoes = page.getByRole('list', { name: 'Anotações de bicicleta' })
-  await expect(anotacoes.getByRole('listitem')).toHaveCount(1)
-  await nota.fill(LINK)
-  await page.getByRole('button', { name: 'Anotar' }).click()
-  await expect(anotacoes.getByRole('listitem')).toHaveCount(2)
-  await expect(anotacoes.getByRole('listitem').first()).toHaveText('a azul, aro 29')
+  const descricao = page.getByRole('list', { name: 'Descrição de bicicleta' })
+  await expect(descricao.getByRole('listitem')).toHaveText(['a azul, aro 29'])
+  await page.getByRole('textbox', { name: 'Novo link' }).fill(LINK.replace('https://', ''))
+  await page.getByRole('button', { name: 'Incluir' }).click()
+  const anotacoes = page.getByRole('list', { name: 'Links de bicicleta' })
   await expect(anotacoes.getByRole('link')).toHaveCount(1)
+  await expect(descricao.getByRole('listitem')).toHaveCount(1)
 
   // O endereço é um link que abre em outra aba; não é seguido (o domínio .invalid não existe).
   const link = anotacoes.getByRole('link', { name: LINK })
@@ -767,7 +767,7 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
 
   // Alvos de toque de pelo menos 44 px, e a tela cabe na largura do iPhone.
   for (const alvo of [voltar(page), titulo, link, page.getByRole('button', { name: `Apagar a anotação ${LINK}` }),
-    page.getByRole('button', { name: 'Anotar' }), page.getByRole('combobox', { name: /^Mover para/ }),
+    page.getByRole('button', { name: 'Anotar' }), page.getByRole('button', { name: 'Incluir' }), page.getByRole('combobox', { name: /^Mover para/ }),
     page.getByRole('combobox', { name: /^Prioridade/ }), page.getByRole('button', { name: 'Realizado' }),
     page.getByRole('button', { name: 'Apagar desejo' })]) {
     const caixa = (await alvo.boundingBox())!
@@ -779,15 +779,21 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Desejos', exact: true })).toBeVisible()
   await abrirLista(page, 'Dos dois')
+  // Fechado, o desejo mostra só o título: nem a descrição nem o link.
+  await expect(titulo).toBeVisible()
+  await expect(page.getByRole('link', { name: LINK })).toHaveCount(0)
+  await expect(page.getByText('a azul, aro 29')).toHaveCount(0)
+  await titulo.click()
   await expect(anotacoes.getByRole('link', { name: LINK })).toHaveAttribute('target', '_blank')
+  await expect(descricao.getByRole('listitem')).toHaveText(['a azul, aro 29'])
 
   // Mover para a lista da ana (cada destino com o seu dono, as três se chamam "Desejos"): some daqui e aparece lá.
-  await titulo.click()
   await page.getByRole('combobox', { name: /^Mover para/ }).selectOption({ label: 'Desejos · ana' })
   await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
   await abrirLista(page, 'De ana')
-  await expect(titulo).toBeVisible()
-  await expect(anotacoes.getByRole('listitem')).toHaveCount(2)
+  await titulo.click()
+  await expect(anotacoes.getByRole('listitem')).toHaveCount(1)
+  await expect(descricao.getByRole('listitem')).toHaveCount(1)
   // O servidor guardou a mudança: recarregada, a página ainda o mostra na lista da ana.
   await page.reload()
   await abrirLista(page, 'De ana')
@@ -1204,10 +1210,10 @@ test('nas Listas, um título recusado fica no campo, um título e um endereço l
   await salvar.click()
   const longo = abertos.getByRole('button', { name: LONGO, exact: true })
   await expect(longo).toBeVisible()
-  const nota = page.getByRole('textbox', { name: 'Nova anotação' })
+  const nota = page.getByRole('textbox', { name: 'Novo link' })
   await nota.fill(ENDERECO)
   await nota.press('Enter')
-  const anotacoes = page.getByRole('list', { name: `Anotações de ${LONGO}` })
+  const anotacoes = page.getByRole('list', { name: `Links de ${LONGO}` })
   await expect(anotacoes.getByRole('link')).toHaveCount(1)
   expect(await cabeNaLargura(page)).toBe(true)
 

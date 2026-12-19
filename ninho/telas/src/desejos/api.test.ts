@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  adicionar, anotar, apagar, apagarLista, contagem, criarLista, darPresente, desanotar, desfazerDado, desmarcarPresente,
+  adicionar, anotar, apagar, apagarLista, comoLink, contagem, criarLista, darPresente, desanotar, desfazerDado, desmarcarPresente,
   destinos, donoDaLista, editar, editarLista, escondivelDe, indice, lerDesejos, lerListas, marcarPresente, meusPresentes,
   passoDoPresente, resumoDosPresentes, type Desejo, type Lista,
 } from './api'
@@ -70,6 +70,14 @@ describe('api dos desejos', () => {
     expect(await anotar('d1', 'capa dura')).toEqual(desejo('livro'))
     expect(f.mock.calls[0][0]).toBe('api/desejos/d1/anotacoes')
     expect(f.mock.calls[0][1]).toMatchObject({ method: 'POST', body: JSON.stringify({ texto: 'capa dura' }) })
+  })
+
+  it('o campo do link põe "https://" no endereço que veio sem, e recusa o que tem espaço', () => {
+    expect(comoLink('  exemplo.invalid/a ')).toBe('https://exemplo.invalid/a')
+    expect(comoLink('http://exemplo.invalid')).toBe('http://exemplo.invalid')
+    expect(comoLink('HTTPS://exemplo.invalid')).toBe('HTTPS://exemplo.invalid')
+    expect(comoLink('uma frase')).toBe('')
+    expect(comoLink('   ')).toBe('')
   })
 
   it('apaga uma anotação com os dois ids em segmentos', async () => {

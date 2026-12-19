@@ -85,6 +85,14 @@ export const lerDesejos = (lista?: string) =>
 export const adicionar = (titulo: string, lista_id: string) => pedir<Desejo>('POST', '', { titulo, lista_id })
 export const editar = (id: string, mudancas: Edicao) => pedir<Desejo>('PATCH', `/${segmento(id)}`, mudancas)
 export const apagar = (id: string) => pedir<void>('DELETE', `/${segmento(id)}`)
+/** O que o campo do link manda: o endereço sem espaços nas pontas, com "https://" quando veio sem http(s); vazio
+ * quando tem espaço no meio (o servidor não o teria por link). */
+export function comoLink(texto: string): string {
+  const limpo = texto.trim()
+  if (!limpo || /\s/.test(limpo)) return ''
+  return /^https?:\/\//i.test(limpo) ? limpo : `https://${limpo}`
+}
+
 export const anotar = (id: string, texto: string) => pedir<Desejo>('POST', `/${segmento(id)}/anotacoes`, { texto })
 export const desanotar = (id: string, anotacao: string) =>
   pedir<void>('DELETE', `/${segmento(id)}/anotacoes/${segmento(anotacao)}`)
