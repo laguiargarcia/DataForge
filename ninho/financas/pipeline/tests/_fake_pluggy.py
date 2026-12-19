@@ -330,13 +330,18 @@ def run_landing(ws, now=DEFAULT_NOW):
 
 
 def run_script(ws, name, argv, now=DEFAULT_NOW):
-    """Run ws's scripts/landing/<name> with `argv` in this process, as run_landing does."""
+    """Run ws's scripts/landing/<name> with `argv` in this process, as run_landing does. The code is compiled under
+    the checkout's file name, which holds the same bytes, so coverage counts the lines the tests run in the repo's
+    script (SonarQube Cloud read novidade.py and rede.py as untested, df-7p0bm.2; _delta_util's fix, df-mpih). Its
+    __file__ sits in ws's scripts/landing, so its exec of functions.py and _workspace_root find ws, under ANOTHER
+    name: coverage takes __file__ over the code's file name when the two share a name, and would count the copy."""
     script = ws / "scripts" / "landing" / name
-    ns = {"__file__": str(script), "__name__": "__main__"}
+    checkout = _delta_util.SCRIPTS / "landing" / name
+    ns = {"__file__": str(script.with_name(f"em_ws_{name}")), "__name__": "__main__"}
     old_argv, sys.argv = sys.argv, [str(script), *argv]
     try:
         with frozen_now(now):
-            exec(compile(script.read_text(encoding="utf-8"), str(script), "exec"), ns)
+            exec(compile(script.read_text(encoding="utf-8"), str(checkout), "exec"), ns)
     finally:
         sys.argv = old_argv
     return ns
