@@ -307,8 +307,9 @@ Stored data is only as fresh as the item's last sync. An item re-syncs two ways:
   accounts and transactions come back **empty, with no error**. Its `lastUpdatedAt` stops, so the stale
   warning would come a week later; `transform_accounts` warns the same day from the status
   (`functions.py::expired_item_rule`, df-nwxln), and 30 days or fewer before `consentExpiresAt`, which the fetch
-  lands in `raw/items` too (`::consent_expiring_rule`, `CONSENT_WARN_DAYS`, df-favtx). Both name the item's number
-  and stay quiet for an item marked `parado`.
+  lands in `raw/items` too (`::consent_expiring_rule`, `CONSENT_WARN_DAYS`, df-favtx). Both are one rule per item, whose
+  name says the item's number (a notice on the screen carries the rule, never the keys), and stay quiet for an
+  item marked `parado`.
 - **Manual** `PATCH /items/{id}`: triggers a fresh sync (optionally updating credentials).
   Rate-limited (20/min). Pluggy explicitly says **don't** build a batch `PATCH` loop for
   daily refresh — use auto-sync instead.

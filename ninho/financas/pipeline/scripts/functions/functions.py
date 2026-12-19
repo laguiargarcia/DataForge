@@ -603,19 +603,33 @@ LOGIN_ERROR = "LOGIN_ERROR"
 CONSENT_WARN_DAYS = 30
 
 
-def expired_item_rule(accepted=()):
-    # The rule "the item's authorization ran out" on raw.items, keyed by the item's number (never its id): the
-    # same day, where stale_item_rule needs a week. An item marked stopped (accepted) stays quiet.
-    return ("item do Pluggy com a autorização vencida (LOGIN_ERROR): reconectar no MeuPluggy", SUSPICIOUS,
-            (pl.col("status") == LOGIN_ERROR) & ~pl.col("id").is_in(list(accepted)))
+# These two rules are one per item, named with the item's number (raw.items.item, never its id): a data notice
+# carries the rule's name and never its sample keys (data_notices), and this one must say which bank to renew.
 
 
-def consent_expiring_rule(accepted=(), days=CONSENT_WARN_DAYS):
-    # The rule "the item's authorization runs out within <days> days of the fetch" on raw.items (its
-    # consentExpiresAt; an item without one says nothing), keyed by its number. One already past is in it too.
+def expired_item_rule(item, accepted=()):
+    # The rule "item <item>'s authorization ran out" on raw.items: the same day, where stale_item_rule needs a
+    # week. An item marked stopped (accepted) stays quiet.
+    return (f"item {item} do Pluggy com a autorização vencida ({LOGIN_ERROR}): reconectar no MeuPluggy", SUSPICIOUS,
+            (pl.col("item") == item) & (pl.col("status") == LOGIN_ERROR) & ~pl.col("id").is_in(list(accepted)))
+
+
+def consent_expiring_rule(item, accepted=(), days=CONSENT_WARN_DAYS):
+    # The rule "item <item>'s authorization runs out within <days> days of the fetch" on raw.items (its
+    # consentExpiresAt; an item without one says nothing). One already past counts too, unless the item already
+    # answers LOGIN_ERROR, which expired_item_rule says.
     left = (_day("consentExpiresAt") - _day("ingestion_date")).dt.total_days()
-    return (f"autorização de item do Pluggy vence em {days} dias ou menos: renovar no MeuPluggy", SUSPICIOUS,
-            (left <= days) & ~pl.col("id").is_in(list(accepted)))
+    return (f"item {item} do Pluggy com a autorização vencendo em {days} dias ou menos: renovar no MeuPluggy",
+            SUSPICIOUS, (pl.col("item") == item) & (left <= days) & (pl.col("status") != LOGIN_ERROR)
+            & ~pl.col("id").is_in(list(accepted)))
+
+
+def item_rules(latest, accepted=()):
+    # Every check of raw.items' latest fetch (`latest`): the stale one, and the expired and expiring ones of
+    # each item number it holds.
+    numbers = sorted({n for n in latest["item"].to_list() if n is not None}, key=lambda n: (len(n), n))
+    return [stale_item_rule(accepted), *(rule(n, accepted) for n in numbers
+                                         for rule in (expired_item_rule, consent_expiring_rule))]
 
 
 def run_day():

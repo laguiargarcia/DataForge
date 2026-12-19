@@ -416,7 +416,8 @@ def test_an_expired_authorization_warns_the_same_day_naming_the_number_and_a_sto
     ])
     (finding,) = _item_findings(tmp_path)
     assert finding["severity"] == "suspicious"
-    assert "autorização vencida" in finding["rule"]
+    # The notice on the screen carries the rule, never the keys (data_notices): the rule names the item's number.
+    assert finding["rule"] == "item 2 do Pluggy com a autorização vencida (LOGIN_ERROR): reconectar no MeuPluggy"
     assert finding["keys"] == ["2"]
     assert "item-vencido" not in json.dumps(finding)
     with closing(sqlite3.connect(tmp_path / "banco_app")) as conn:
@@ -427,16 +428,19 @@ def test_an_expired_authorization_warns_the_same_day_naming_the_number_and_a_sto
 
 
 def test_an_authorization_running_out_within_thirty_days_of_the_fetch_warns(tmp_path):
-    """df-favtx: 30 days or fewer before consentExpiresAt (one already past too); 31 days, or no date, is quiet."""
+    """df-favtx: 30 days or fewer before consentExpiresAt (one already past too); 31 days, or no date, is quiet. One
+    past whose item already answers LOGIN_ERROR has the expired notice only."""
     _write_item_rows(tmp_path / "raw", "2026-06-20", [
         {"id": "item-longe", "item": "1", "consentExpiresAt": "2026-07-21T00:00:00.000Z"},   # 31 days
         {"id": "item-perto", "item": "2", "consentExpiresAt": "2026-07-20T23:59:59.000Z"},   # 30 days
         {"id": "item-passou", "item": "3", "consentExpiresAt": "2026-06-01T00:00:00.000Z"},
         {"id": "item-sem-data", "item": "4"},
+        {"id": "item-vencido", "item": "10", "status": "LOGIN_ERROR", "consentExpiresAt": "2026-06-01T00:00:00.000Z"},
     ])
-    hits = _rules_hit(tmp_path)
-    assert list(hits) == ["autorização de item do Pluggy vence em 30 dias ou menos: renovar no MeuPluggy"]
-    assert next(iter(hits.values())) == ["2", "3"]
+    vencendo = "do Pluggy com a autorização vencendo em 30 dias ou menos: renovar no MeuPluggy"
+    assert _rules_hit(tmp_path) == {
+        f"item 2 {vencendo}": ["2"], f"item 3 {vencendo}": ["3"],
+        "item 10 do Pluggy com a autorização vencida (LOGIN_ERROR): reconectar no MeuPluggy": ["10"]}
 
 
 def test_only_the_latest_fetch_of_the_items_counts(tmp_path):
