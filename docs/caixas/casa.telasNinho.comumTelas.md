@@ -70,7 +70,8 @@ status: pronto
   Desfazer notice (below) read.
 - **Desfazer instead of confirming** (`src/desfazer.tsx::useDesfazer`, df-ah1t0): `oferecer(mensagem,
   desfazer, fazer?)` shows a notice above the bottom bar and what is near the thumb with "Desfazer" for `::DURACAO` (8 s); a new one
-  replaces it. Without `fazer` the action is already done and undoing is the caller's: [Compras](casa.telasNinho.listaTelas.md)
+  replaces it. The time stops while the pointer or the focus is on the notice, and a notice that appears from nothing
+  never starts stopped (df-haihx). Without `fazer` the action is already done and undoing is the caller's: [Compras](casa.telasNinho.listaTelas.md)
   (clearing the bought items). With `fazer` the action waits (df-d0b9v): the screen only hides what it removes, and
   `fazer` runs once when the notice ends without Desfazer (time out, replaced, or the screen leaves), so Desfazer
   loses nothing, not even what another person wrote on the item; a page killed inside the 8 s keeps the item, and a

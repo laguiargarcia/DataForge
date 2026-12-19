@@ -52,6 +52,19 @@ describe('useDesfazer', () => {
     expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull()
   })
 
+  it('o ponteiro que entra no aviso quando ele some não deixa o próximo pausado', () => {
+    const fazer = vi.fn()
+    render(<Tela desfazer={vi.fn()} fazer={fazer} />)
+    fireEvent.click(screen.getByRole('button', { name: 'A' }))
+    const aviso = screen.getByText('A saiu').parentElement!
+    act(() => { vi.advanceTimersByTime(DURACAO); fireEvent.pointerEnter(aviso) })
+    expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'A' }))
+    act(() => { vi.advanceTimersByTime(DURACAO) })
+    expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull()
+    expect(fazer).toHaveBeenCalledTimes(2)
+  })
+
   it('fazer roda uma vez quando o prazo acaba, e nunca depois de Desfazer', () => {
     const fazer = vi.fn()
     render(<Tela desfazer={vi.fn()} fazer={fazer} />)
