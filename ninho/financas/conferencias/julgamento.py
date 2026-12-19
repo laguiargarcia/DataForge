@@ -76,8 +76,9 @@ def gemeos(versoes: pl.DataFrame) -> pl.DataFrame:
     sua geração: ele já foi substituído ou largado, e a substituição o liga ao sucessor (df-iymta). O lançado que
     parou segue podendo ser gêmeo: o Pluggy larga lançado que o banco ainda tem (R1), a recriação o traz de novo,
     e a substituição não liga lançado. Numa geração, os ids de uma chave contam do que veio
-    por último ao que parou antes e, empatando, o lançado antes do pendente: o pendente que parou não leva a vez
-    do lançado que a conta nova trouxe de novo. Os gêmeos de uma chave, nessa ordem, tomam cada um o seu par em
+    por último ao que parou antes e, empatando, o lançado antes do pendente e o que apareceu depois antes do que
+    já vinha: o pendente que parou não leva a vez do lançado que a conta nova trouxe de novo, nem o pendente
+    substituído a do recriado que veio no mesmo dia (df-3hne2). Os gêmeos de uma chave, nessa ordem, tomam cada um o seu par em
     cada geração mais nova, o que apareceu primeiro entre os que ainda não têm cópia e, empatando, o do mesmo
     status que a cópia (Lucas, 2026-12-14: o pendente da conta velha é o pendente que a recriação trouxe, não o
     lançado que veio junto); vale como o par da geração mais próxima da sua que lhe deu um, não o da
@@ -108,7 +109,8 @@ def gemeos(versoes: pl.DataFrame) -> pl.DataFrame:
     livres: dict[tuple, list[dict]] = {}   # os pares ainda sem cópia, por geração da cópia, chave e geração do par
     achados = []
     for copia in (ids.filter((pl.col("ultima_do_id") == pl.col("ultima")) | pl.col("lancado"))
-                  .sort(["ultima_do_id", "lancado", "id"], descending=[True, True, False]).iter_rows(named=True)):
+                  .sort(["ultima_do_id", "lancado", "primeira_do_id", "id"], descending=[True, True, True, False])
+                  .iter_rows(named=True)):
         k = tuple(copia[c] for c in chave)
         for geracao_viva in range(copia["geracao"]):
             fila = livres.setdefault((copia["geracao"], *k, geracao_viva), list(por_chave.get((*k, geracao_viva), [])))
