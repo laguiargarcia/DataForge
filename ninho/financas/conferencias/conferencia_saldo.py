@@ -13,11 +13,13 @@ sem hora entra como a meia-noite UTC do dia.
 
 Cada intervalo tem um `estado`:
 - fecha: |diferenca| <= TOLERANCIA;
-- fecha_com_vizinho: não fecha sozinho, mas a soma da sua diferença com a de UM vizinho imediato (que
-  também não fecha sozinho) fica dentro da TOLERANCIA. O banco às vezes move o saldo uma coleta antes da
-  data do lançamento; cada intervalo entra em no máximo um par;
-- em_aberto: o intervalo mais novo da conta, quando não fecha sozinho nem com o anterior: o vizinho
-  seguinte ainda não existe;
+- fecha_com_vizinho: não fecha sozinho, mas forma par com o PRÓXIMO intervalo da conta que também não fecha
+  sozinho: a soma das diferenças de um ao outro (as dos que fecham entre os dois incluídas) fica dentro da
+  TOLERANCIA, isto é, a diferença acumulada volta ao que era. O banco às vezes move o saldo uma coleta antes
+  da data do lançamento, e às vezes há uma coleta sem diferença no meio (df-ssrnq: o dia do saldo
+  contraditório de 14/12/2026); cada intervalo entra em no máximo um par;
+- em_aberto: o intervalo mais novo da conta, quando não fecha sozinho nem com o anterior que não fecha: o
+  par dele ainda pode chegar;
 - explicado: um intervalo nao_fecha ou em_aberto que o dono marcou como divergência explicada (df-y26v, a
   tabela explicacoes das edições, via aplicar_explicacoes), enquanto a diferença for a da marcação;
 - nao_fecha: o resto.
@@ -123,16 +125,18 @@ def instantes(transactions: pl.DataFrame) -> pl.DataFrame:
 
 def _estados(diferencas: list[float]) -> list[str]:
     # Os estados de uma conta, na ordem dos intervalos. Da esquerda para a direita, um intervalo que não
-    # fecha sozinho forma par com o seguinte quando o seguinte também não fecha e a soma fica na tolerância.
-    sozinho = [abs(d) <= TOLERANCIA for d in diferencas]
-    estados = [FECHA if s else NAO_FECHA for s in sozinho]
-    i = 0
-    while i < len(diferencas) - 1:
-        if not sozinho[i] and not sozinho[i + 1] and abs(diferencas[i] + diferencas[i + 1]) <= TOLERANCIA:
-            estados[i] = estados[i + 1] = FECHA_COM_VIZINHO
-            i += 2
+    # fecha sozinho forma par com o próximo que também não fecha sozinho quando a soma das diferenças de um
+    # ao outro (as dos que fecham no meio incluídas) fica na tolerância.
+    estados = [FECHA if abs(d) <= TOLERANCIA else NAO_FECHA for d in diferencas]
+    soltos = [i for i, e in enumerate(estados) if e == NAO_FECHA]
+    k = 0
+    while k < len(soltos) - 1:
+        i, j = soltos[k], soltos[k + 1]
+        if abs(sum(diferencas[i:j + 1])) <= TOLERANCIA:
+            estados[i] = estados[j] = FECHA_COM_VIZINHO
+            k += 2
         else:
-            i += 1
+            k += 1
     if estados and estados[-1] == NAO_FECHA:
         estados[-1] = EM_ABERTO
     return estados
