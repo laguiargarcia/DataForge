@@ -32,7 +32,7 @@ model {
       description 'O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista, os desejos e a agenda usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, o canto do cabeçalho com a engrenagem que abre os Ajustes e o voltar para eles, e a leitura das pessoas da casa (/api/pessoas), que os desejos, a agenda e as finanças usam, o índice de listas que Compras e Desejos dividem (a página, a linha, a lista nova e a edição) e o dia e a hora de um instante, que a agenda, as finanças e o painel do admin mostram'
       technology 'React, TypeScript'
       metadata {
-        codigo ['ninho/telas/src/pedido.ts', 'ninho/telas/src/dados.ts', 'ninho/telas/src/desfazer.tsx', 'ninho/telas/src/Esqueleto.tsx', 'ninho/telas/src/Logo.tsx', 'ninho/telas/src/pessoas.ts', 'ninho/telas/src/listas.tsx', 'ninho/telas/src/partes.tsx', 'ninho/telas/src/quando.ts', 'ninho/telas/src/voltar.ts', 'ninho/telas/src/Canto.tsx', 'ninho/telas/src/segurar.ts']
+        codigo ['ninho/telas/src/pedido.ts', 'ninho/telas/src/dados.ts', 'ninho/telas/src/desfazer.tsx', 'ninho/telas/src/DoisToques.tsx', 'ninho/telas/src/Esqueleto.tsx', 'ninho/telas/src/Logo.tsx', 'ninho/telas/src/pessoas.ts', 'ninho/telas/src/listas.tsx', 'ninho/telas/src/partes.tsx', 'ninho/telas/src/quando.ts', 'ninho/telas/src/voltar.ts', 'ninho/telas/src/Canto.tsx', 'ninho/telas/src/segurar.ts']
       }
     }
     listaTelasHoje = componente 'Tela da lista de compras' {
@@ -127,14 +127,14 @@ model {
       codigo ['ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx']
     }
   }
-  casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Usa o tipo de quem entrou: só o admin escolhe de quem são os dados' {
+  casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Usa o tipo de quem entrou: só o admin escolhe de quem são os dados, e só quem conectou um banco mexe nele' {
     metadata {
-      codigo ['ninho/telas/src/financas/deQuem.ts']
+      codigo ['ninho/telas/src/financas/deQuem.ts', 'ninho/telas/src/financas/Bancos.tsx', 'ninho/telas/src/financas/Financas.tsx']
     }
   }
   casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular, sabe do dedo segurado' {
     metadata {
-      codigo ['ninho/telas/src/financas/Linha.tsx', 'ninho/telas/src/financas/api.ts', 'ninho/telas/src/financas/aplicar.ts', 'ninho/telas/src/financas/extratosLogica.ts', 'ninho/telas/src/financas/Financas.tsx', 'ninho/telas/src/financas/deQuem.ts', 'ninho/telas/src/financas/avisosLogica.ts', 'ninho/telas/src/financas/Categorias.tsx', 'ninho/telas/src/financas/Conferencia.tsx', 'ninho/telas/src/financas/Extratos.tsx', 'ninho/telas/src/financas/Investimentos.tsx', 'ninho/telas/src/financas/Resumo.tsx', 'ninho/telas/src/financas/Transacoes.tsx', 'ninho/telas/src/financas/Historico.tsx', 'ninho/telas/src/financas/Mes.tsx']
+      codigo ['ninho/telas/src/financas/Linha.tsx', 'ninho/telas/src/financas/Bancos.tsx', 'ninho/telas/src/financas/api.ts', 'ninho/telas/src/financas/aplicar.ts', 'ninho/telas/src/financas/extratosLogica.ts', 'ninho/telas/src/financas/Financas.tsx', 'ninho/telas/src/financas/deQuem.ts', 'ninho/telas/src/financas/avisosLogica.ts', 'ninho/telas/src/financas/Categorias.tsx', 'ninho/telas/src/financas/Conferencia.tsx', 'ninho/telas/src/financas/Extratos.tsx', 'ninho/telas/src/financas/Investimentos.tsx', 'ninho/telas/src/financas/Resumo.tsx', 'ninho/telas/src/financas/Transacoes.tsx', 'ninho/telas/src/financas/Historico.tsx', 'ninho/telas/src/financas/Mes.tsx']
     }
   }
 
@@ -187,7 +187,7 @@ model {
       codigo ['ninho/telas/src/agenda/Agenda.tsx', 'ninho/telas/src/pessoas.ts']
     }
   }
-  casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos e o que mudou; pede o aplicar e o acompanha (/api/financas)' {
+  casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos, as conexões de banco e o que mudou; pede o aplicar e o acompanha (/api/financas)' {
     metadata {
       chamada 'http'
       codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/pedido.ts']

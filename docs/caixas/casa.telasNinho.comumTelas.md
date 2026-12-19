@@ -4,6 +4,7 @@ read_when: "When changing how a ninho screen calls the server, reacts to a 401 o
 code:
   - ninho/telas/src/Esqueleto.tsx
   - ninho/telas/src/Canto.tsx
+  - ninho/telas/src/DoisToques.tsx
   - ninho/telas/src/Logo.tsx
   - ninho/telas/src/dados.ts
   - ninho/telas/src/desfazer.tsx
@@ -68,6 +69,9 @@ status: pronto
   `::classeFolgaDoPolegar` at its end so the last row is not under it. Its height changes (Compras' suggestions
   come and go), so it publishes it as `--altura-do-polegar` on the screen, which that padding and the
   Desfazer notice (below) read.
+- **Two taps** (`src/DoisToques.tsx::DoisToques`, df-szrn9, df-qrc49.9), for what has no Desfazer (Trocar de pessoa,
+  disconnecting a bank): the first tap turns the button into its question ("Trocar?") in the alert tone and tells a
+  screen reader what the second does; with no second tap within `::PRAZO_DO_SEGUNDO_TOQUE` (4 s) it goes back.
 - **Desfazer instead of confirming** (`src/desfazer.tsx::useDesfazer`, df-ah1t0): `oferecer(mensagem,
   desfazer, fazer?)` shows a notice above the bottom bar and what is near the thumb with "Desfazer" for `::DURACAO` (8 s); a new one
   replaces it. The time stops while the pointer or the focus is on the notice, and a notice that appears from nothing

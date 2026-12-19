@@ -1,0 +1,96 @@
+import { useEffect, useState } from 'react'
+import { DoisToques } from '../DoisToques'
+import type { Eu } from '../eu'
+import type { Pessoa } from '../pessoas'
+import { diaEHora } from '../quando'
+import { desconectarBanco, lerBancos, marcarParado, type Banco } from './api'
+import { mensagem } from './aplicar'
+import { ofereceParado, pedeAtencao, rotuloDoEstado } from './bancosLogica'
+import { useLeitura } from './leitura'
+
+// A parte Bancos do módulo finanças (df-qrc49.9): as conexões de banco de quem entrou, cada uma com as contas, a
+// última atualização e o estado em palavras. Quem conectou diz que sabe que o banco parou (o aviso some) e
+// desconecta, com dois toques: o servidor apaga a conexão no Pluggy e ela sai da coleta. O admin vê as de todos,
+// com o nome de quem conectou, só para ler. Nada aqui passa pelo Aplicar.
+
+type Props = Readonly<{
+  eu: Eu
+  /** As pessoas da casa, que só o admin tem: o nome de quem conectou. */
+  pessoas: readonly Pessoa[] | null | undefined
+  /** A cada leitura: se uma conexão de quem entrou pede atenção (a bolinha dos Ajustes). */
+  aoLer?: (atencao: boolean) => void
+}>
+
+function Selo({ b }: Readonly<{ b: Banco }>) {
+  let cor = 'bg-faixa text-secundario'
+  if (pedeAtencao(b)) cor = 'bg-alerta-fundo text-alerta'
+  else if (b.estado === 'atualizado') cor = 'bg-ativa text-acento'
+  return <span className={`inline-flex px-2.5 py-0.5 rounded-[999px] text-[13px] font-semibold ${cor}`}>{rotuloDoEstado(b, new Date())}</span>
+}
+
+export function Bancos({ eu, pessoas, aoLer }: Props) {
+  const { carga, carregar } = useLeitura(lerBancos, 0)
+  const [ocupado, setOcupado] = useState<number | null>(null)   // a conexão com um pedido no caminho
+  const [falha, setFalha] = useState<{ numero: number; mensagem: string } | null>(null)
+  const atencao = carga.fase === 'ok' ? carga.valor.atencao : null
+  useEffect(() => { if (atencao !== null) aoLer?.(atencao) }, [atencao, aoLer])
+
+  if (carga.fase === 'carregando') return <p className="m-0 px-4 py-6 text-secundario">Carregando…</p>
+  if (carga.fase === 'erro') {
+    return (
+      <div role="alert" className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
+        <p className="m-0">Não foi possível carregar os bancos: {carga.mensagem}</p>
+        <button type="button" className="h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold"
+          onClick={() => carregar(false)}>Tentar de novo</button>
+      </div>
+    )
+  }
+
+  // Cada mudança relê a lista, também a que o servidor recusa (o banco pode ter sido desconectado em outro aparelho):
+  // o estado e a bolinha são do servidor.
+  const mudar = (numero: number, pedido: Promise<void>) => {
+    setOcupado(numero)
+    setFalha(null)
+    void pedido.catch((e: unknown) => setFalha({ numero, mensagem: mensagem(e) }))
+      .then(() => carregar(true)).finally(() => setOcupado(null))
+  }
+  const { bancos } = carga.valor
+  if (bancos.length === 0) return <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhum banco conectado.</p>
+  return (
+    <ul aria-label="Bancos conectados" className="m-0 p-0 list-none flex flex-col gap-3">
+      {bancos.map(b => {
+        const meu = b.pessoa_id === eu.id
+        const nome = b.banco ?? 'Banco novo'
+        return (
+          <li key={b.numero} className="rounded-[20px] bg-cartao px-4 py-4 flex flex-col gap-3 min-w-0">
+            <div className="flex flex-col gap-1 items-start">
+              <h2 className="m-0 text-[18px] font-semibold break-words">{nome}</h2>
+              <Selo b={b} />
+              {!meu && <span className="text-[14px] text-secundario break-words">De {pessoas?.find(p => p.id === b.pessoa_id)?.nome ?? 'outra pessoa'}</span>}
+              {b.atualizado_em && <span className="text-[14px] text-secundario">Atualizado em {diaEHora(new Date(b.atualizado_em))}</span>}
+            </div>
+            {b.contas.length > 0 && (
+              <ul aria-label={`Contas de ${nome}`} className="m-0 p-0 list-none flex flex-col">
+                {b.contas.map(c => <li key={c.account_uuid} className="py-2 border-t border-linha break-words">{c.nome}</li>)}
+              </ul>
+            )}
+            {meu && ofereceParado(b) && (
+              <label className="min-h-11 flex items-center justify-between gap-3">
+                <span>Sei que está parado</span>
+                <input type="checkbox" role="switch" checked={b.parado_aceito} disabled={ocupado !== null} className="size-5 accent-acento"
+                  onChange={e => mudar(b.numero, marcarParado(b.numero, e.target.checked))} />
+              </label>
+            )}
+            {meu && (
+              <div className="flex justify-end">
+                <DoisToques rotulo="Desconectar" confirmar="Desconectar?" aviso="Toque em Desconectar de novo para confirmar."
+                  disabled={ocupado !== null} aoConfirmar={() => mudar(b.numero, desconectarBanco(b.numero))} />
+              </div>
+            )}
+            {falha?.numero === b.numero && <p role="alert" className="m-0 text-[14px] text-alerta break-words">{falha.mensagem}</p>}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}

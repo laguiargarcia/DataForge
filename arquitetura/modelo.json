@@ -370,6 +370,7 @@
           "ninho/telas/src/pedido.ts",
           "ninho/telas/src/dados.ts",
           "ninho/telas/src/desfazer.tsx",
+          "ninho/telas/src/DoisToques.tsx",
           "ninho/telas/src/Esqueleto.tsx",
           "ninho/telas/src/Logo.tsx",
           "ninho/telas/src/pessoas.ts",
@@ -2062,6 +2063,7 @@
           "ninho/telas/src/pedido.ts",
           "ninho/telas/src/dados.ts",
           "ninho/telas/src/desfazer.tsx",
+          "ninho/telas/src/DoisToques.tsx",
           "ninho/telas/src/Esqueleto.tsx",
           "ninho/telas/src/Logo.tsx",
           "ninho/telas/src/pessoas.ts",
@@ -2606,6 +2608,7 @@
       "metadata": {
         "codigo": [
           "ninho/telas/src/financas/Linha.tsx",
+          "ninho/telas/src/financas/Bancos.tsx",
           "ninho/telas/src/financas/api.ts",
           "ninho/telas/src/financas/aplicar.ts",
           "ninho/telas/src/financas/extratosLogica.ts",
@@ -2630,7 +2633,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo: Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos e o que mudou; pede o aplicar e o acompanha (/api/financas)",
+      "id": "casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo: Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos, as conexões de banco e o que mudou; pede o aplicar e o acompanha (/api/financas)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -2643,7 +2646,7 @@
       "tags": [],
       "target": "casaAlvo.servidorAlvo.financasNinhoAlvo",
       "technology": null,
-      "title": "Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos e o que mudou; pede o aplicar e o acompanha (/api/financas)"
+      "title": "Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos, as conexões de banco e o que mudou; pede o aplicar e o acompanha (/api/financas)"
     },
     {
       "description": null,
@@ -6407,7 +6410,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.financasNinhoHoje: Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos e o que mudou; pede o aplicar e o acompanha (/api/financas)",
+      "id": "casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.financasNinhoHoje: Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos, as conexões de banco e o que mudou; pede o aplicar e o acompanha (/api/financas)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -6421,21 +6424,25 @@
       "tags": [],
       "target": "casaHoje.ninhoHoje.financasNinhoHoje",
       "technology": null,
-      "title": "Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos e o que mudou; pede o aplicar e o acompanha (/api/financas)"
+      "title": "Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos, as conexões de banco e o que mudou; pede o aplicar e o acompanha (/api/financas)"
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.telasNinhoHoje.cascaHoje: Usa o tipo de quem entrou: só o admin escolhe de quem são os dados",
+      "id": "casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.telasNinhoHoje.cascaHoje: Usa o tipo de quem entrou: só o admin escolhe de quem são os dados, e só quem conectou um banco mexe nele",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/telas/src/financas/deQuem.ts"
+        "codigo": [
+          "ninho/telas/src/financas/deQuem.ts",
+          "ninho/telas/src/financas/Bancos.tsx",
+          "ninho/telas/src/financas/Financas.tsx"
+        ]
       },
       "source": "casaHoje.telasNinhoHoje.financasTelasHoje",
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.cascaHoje",
       "technology": null,
-      "title": "Usa o tipo de quem entrou: só o admin escolhe de quem são os dados"
+      "title": "Usa o tipo de quem entrou: só o admin escolhe de quem são os dados, e só quem conectou um banco mexe nele"
     },
     {
       "description": null,
@@ -6445,6 +6452,7 @@
       "metadata": {
         "codigo": [
           "ninho/telas/src/financas/Linha.tsx",
+          "ninho/telas/src/financas/Bancos.tsx",
           "ninho/telas/src/financas/api.ts",
           "ninho/telas/src/financas/aplicar.ts",
           "ninho/telas/src/financas/extratosLogica.ts",
