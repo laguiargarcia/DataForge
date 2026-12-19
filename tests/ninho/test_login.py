@@ -142,7 +142,7 @@ def servidor(banco, tmp_path, monkeypatch):
     monkeypatch.setattr(aplicar, "andamento", lambda *_: {"run_id": RUN, "finished_at": None})
     monkeypatch.setattr(pluggy, "aberto", contextmanager(lambda *_: (yield SimpleNamespace(connect_token=lambda *_: "token"))))
     monkeypatch.setattr(bancos, "aberto", contextmanager(lambda *_: (yield None)))
-    monkeypatch.setattr(bancos, "registrar", lambda *_: {"numero": 1, "trocou": False})
+    monkeypatch.setattr(bancos, "registrar", lambda *_: {"numero": 1, "trocou": False, "novo": False})   # not new: no fetch asked
     monkeypatch.setattr(bancos, "listar", lambda *_: {"bancos": [], "atencao": False})
     monkeypatch.setattr(bancos, "parar", lambda *_: None)
     monkeypatch.setattr(bancos, "da_pessoa", lambda *_: None)   # the item, which the stubbed desconectar ignores

@@ -1,5 +1,6 @@
 """ "Apply": ask the engine for the job that redoes the categories and the numbers after an edit,
-and follow that run (docs/architecture-v2/engine-interface.md).
+and follow that run (docs/architecture-v2/engine-interface.md). Also the fetch a bank just connected
+asks for (``coletar``).
 
 ninho talks to DataForge only through its command line: `run --detach` answers a run id, and
 `run-state --wait` follows the run with one process. Starting the command costs about a second on
@@ -26,6 +27,7 @@ from pathlib import Path
 import yaml
 
 JOB = "refazer"   # the daily job without the fetch (df-5exw.13): the apply and the statement upload ask for it
+JOB_COLETA = "finance_daily"   # the fetch and all that follows it: what a bank just connected asks for (df-qrc49.8)
 _SAIDA_PEDIDO_INVALIDO = 2      # the engine's exit code for an invalid request or an unknown run id
 _SAIDA_AINDA_RODANDO = 4        # `run-state --wait --timeout`: the time ran out before the run ended
 _SEGUNDOS_DO_COMANDO = 120      # the command itself answering, beyond any wait asked of it
@@ -98,6 +100,15 @@ def pedir(workspace: Path, mudou_em: datetime | None) -> dict:
         resposta = _aceite(saida, resposta)
         _PEDIDA[workspace] = resposta["run_id"]
         return resposta
+
+
+def coletar(workspace: Path, job: str = JOB_COLETA) -> dict | None:
+    """Ask for a fetch job, never queued: the engine's answer, with the run id to follow (``andamento``), or None
+    when another run holds the workspace. What was to be fetched then enters the next fetch (Lucas, 2026-12-19,
+    df-qrc49). ``pedir`` is not this with another job: it queues and follows a run that gives the same."""
+    with _TRAVA:
+        saida, resposta = _chamar(workspace, ["run", "--detach", "--if-busy", "refuse", "--", _motor(workspace)[1], job])
+        return None if resposta.get("state") == "refused" else _aceite(saida, resposta)
 
 
 def _estado(workspace: Path, run_id: str) -> dict:
