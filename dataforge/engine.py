@@ -12,7 +12,7 @@ from .dag import topological_levels
 from .db import ExecucaoORM, JobRunORM, init_db, utcnow
 from .models import Job, Task
 from .runlock import workspace_run_lock
-from .tasks import get_handler
+from .tasks import SKIP_EXIT_CODE, get_handler
 
 
 TaskResult = int | str | None
@@ -39,8 +39,8 @@ def run_task_with_retry(
     rc = 1
     for attempt in range(task.retry.attempts):
         rc = run_task(task, job, workspace_dir, db_url, run_id=run_id)
-        if rc == 0:
-            return 0
+        if rc in (0, SKIP_EXIT_CODE):   # a skip is the task's decision: another attempt decides the same
+            return rc
         if attempt < task.retry.attempts - 1:
             time.sleep(task.retry.delay_seconds)
     return rc
@@ -144,8 +144,12 @@ def _run_parallel(run: _JobRun, runnable: list[Task]) -> None:
         for future in as_completed(futures):
             t = futures[future]
             rc = future.result()
-            run.results[t.name] = rc
-            run.parent_status[t.name] = "success" if rc == 0 else "failed"
+            if rc == SKIP_EXIT_CODE:   # the task chose to skip: its dependents see it as an edge-skipped one
+                run.results[t.name] = "skipped"
+                run.parent_status[t.name] = "skipped"
+            else:
+                run.results[t.name] = rc
+                run.parent_status[t.name] = "success" if rc == 0 else "failed"
 
 
 def run_job(  # noqa: PLR0913 -- on_running and on_wait are the two optional caller hooks

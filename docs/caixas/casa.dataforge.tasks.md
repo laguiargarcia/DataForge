@@ -23,6 +23,9 @@ status: pronto
     It also tells the script, in `DATAFORGE_FAILED_TASKS`, which other tasks of the run failed so far
     (`python_handler.py::_failed_tasks`; [engine-interface.md](../architecture-v2/engine-interface.md), "What a task gets"),
     and has it print in UTF-8, which it reads back in UTF-8 (`python_handler.py::OUTPUT_ENCODING`).
+    The row ends `success` on 0, `skipped` on the reserved skip code 77 (the script decided there is
+    nothing to do; `dataforge/tasks/__init__.py::SKIP_EXIT_CODE`, `python_handler.py::_status`) and
+    `failed` on any other code ([engine.md](../subsystems/engine.md), "A task that skips itself").
   - `job`: runs another job of the workspace and answers 0 only on success
     (`dataforge/tasks/job_handler.py::JobHandler.run`).
   - `error`: writes a `failed` task row, returns 1 and always forces the run to fail

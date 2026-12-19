@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from ..compat import WORKSPACE_STATE_ENV, workspace_state
 from ..db import ExecucaoORM, init_db, utcnow
 from ..models import Job, Task
-from . import get_handler
+from . import SKIP_EXIT_CODE, get_handler
 
 # What the script is told about its run: the names of the run's tasks that failed before it started.
 FAILED_TASKS_ENV = "DATAFORGE_FAILED_TASKS"
@@ -56,6 +56,13 @@ def _failed_tasks(session: Session, job: Job, task: Task, run_id: str) -> str:
         last.pop(name, None)   # so the dict keeps the order of each task's last row
         last[name] = status
     return ",".join(name for name, status in last.items() if status == "failed" and name not in left_out)
+
+
+def _status(returncode: int) -> str:
+    """The row's status for the script's exit code: the skip code is a decision, not a failure."""
+    if returncode == 0:
+        return "success"
+    return "skipped" if returncode == SKIP_EXIT_CODE else "failed"
 
 
 class PythonHandler:
@@ -112,7 +119,7 @@ class PythonHandler:
                     "ExecucaoORM row %s not found during update", execucao_id
                 )
                 return proc.returncode
-            execucao.status = "success" if proc.returncode == 0 else "failed"
+            execucao.status = _status(proc.returncode)
             execucao.fim = fim
             execucao.duracao_segundos = (fim - execucao.inicio).total_seconds()
             execucao.output = env_note + stdout_output

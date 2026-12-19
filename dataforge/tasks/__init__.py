@@ -13,6 +13,11 @@ class Handler(Protocol):
         ...
 
 
+# The code a task returns to say it decided not to do its work this time (df-7p0bm.1): the engine records it
+# `skipped`, not `failed`, never tries it again, and its dependents see a skipped parent, as when an edge
+# condition skips a task. 77 is the "skip" of the automake test harness; no script used it before.
+SKIP_EXIT_CODE = 77
+
 _REGISTRY: dict[str, Handler] = {}
 
 # The built-ins load on their first lookup: the message handler alone pulls in twilio and requests,

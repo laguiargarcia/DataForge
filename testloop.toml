@@ -7,7 +7,7 @@ env = { QT_QPA_PLATFORM = "offscreen" }
 [targets."dataforge/engine.py"]
 tests = ["tests/test_engine*.py"]
 copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
-min_score = 0.9893
+min_score = 1.0
 # 204 mutants, 244 s of mutate in one CI job: two jobs (df-n8ac.41).
 shards = 2
 # Mutants that drop run_id deadlock a nested job on the run lock and hang until mutmut's timeout,
@@ -145,7 +145,8 @@ copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
 # order_by(None) on the failed-task rows (SQLite returns them in insert order, which is id order).
 # Declined: the wording of the missing-row log line (2; the test checks it names the row).
 # df-finae removed the no-run-id branch of _failed_tasks, whose mutants were killed: 144 of 150.
-min_score = 0.96
+# df-7p0bm.1 added _status (the skip code), whose mutants are killed: 155 of 161.
+min_score = 0.9627
 
 [targets."dataforge/tasks/job_handler.py"]
 tests = ["tests/test_job_handler*.py"]

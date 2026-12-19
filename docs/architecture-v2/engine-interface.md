@@ -71,6 +71,9 @@ also over the caller's and the `env_file`'s, and reads the script's output in UT
 not UTF-8 reads as `�`): in the locale's code page, cp1252 on Windows, a print of a character outside
 it would kill the task (df-bo6p; `tests/test_python_handler.py`). And it sets `DATAFORGE_WORKSPACE_STATE`, over the same,
 to the workspace's state folder, where the `env_file` is read from too (df-8x0m.23.14.13.3).
+And a script may end with the reserved code 77 to say it decided there is nothing to do this time
+(df-7p0bm.1; `dataforge/tasks/__init__.py::SKIP_EXIT_CODE`): the engine records the task `skipped`,
+does not try it again, and skips its dependents as after an unmet edge; the run is not failed for it.
 
 ## Owners
 

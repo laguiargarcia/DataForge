@@ -51,7 +51,7 @@ tasks:
       target: raw
     depends_on: []
     active: true        # optional, default true; false = left out of the run, its edges stripped
-    retry:              # optional; without it the task gets 3 attempts, 30 s apart
+    retry:              # optional; without it the task gets 3 attempts, 30 s apart; exit 77 (skip) is never retried
       attempts: 2       # (dataforge/models.py::RetryConfig, dataforge/engine.py::run_task_with_retry)
       delay_seconds: 5
 

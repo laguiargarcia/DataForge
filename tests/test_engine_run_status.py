@@ -10,6 +10,7 @@ from dataforge import engine
 from dataforge.db import ExecucaoORM, JobRunORM, init_db
 from dataforge.engine import run_job, run_task_with_retry
 from dataforge.models import Job, RetryConfig, Task
+from dataforge.tasks import SKIP_EXIT_CODE
 
 NO_RETRY = RetryConfig(attempts=1, delay_seconds=0)
 
@@ -105,6 +106,26 @@ def test_a_skipped_task_leaves_a_zero_length_skipped_row_in_its_run(tmp_path, db
     assert row.fim == row.inicio
 
 
+def test_a_task_returning_the_skip_code_is_a_skipped_parent_and_the_run_succeeds(
+        tmp_path, db_url, run_row, outcomes):
+    """The skip code is the task's decision (df-7p0bm.1): it reads `skipped` in the results, its chain is
+    skipped as after an unmet edge, and nothing failed."""
+    outcomes["t1"] = SKIP_EXIT_CODE
+    results = run_job(job(task("t1"), task("t2", ["t1"])), tmp_path, db_url, run_id=run_row())
+    assert results == {"t1": "skipped", "t2": "skipped"}
+    assert run_row.read().status == "success"
+
+
+def test_the_skip_code_is_not_tried_again(tmp_path, db_url, monkeypatch):
+    """Another attempt would decide the same: one call, the skip code returned, no wait."""
+    calls = []
+    monkeypatch.setattr(engine, "run_task", lambda *_a, **_k: calls.append(1) or SKIP_EXIT_CODE)
+    monkeypatch.setattr(engine.time, "sleep", lambda _s: pytest.fail("no wait after a skip"))
+    t = Task(name="t1", script="t1.py", retry=RetryConfig(attempts=3, delay_seconds=5))
+    assert run_task_with_retry(t, job(t), tmp_path, db_url, "run-1") == SKIP_EXIT_CODE
+    assert calls == [1]
+
+
 def test_a_skipped_parent_satisfies_a_when_skipped_edge(tmp_path, db_url, outcomes):
     t2 = task("t2", depends_on=[{"task": "t1", "when": "failed"}])
     t3 = task("t3", depends_on=[{"task": "t2", "when": "skipped"}])
@@ -118,13 +139,15 @@ def test_an_edge_to_an_inactive_task_is_dropped(tmp_path, db_url, outcomes):
     assert run_job(job(t1, t2), tmp_path, db_url, "run-1") == {"t1": None, "t2": 0}
 
 
-def test_retry_waits_between_attempts_but_not_after_the_last(tmp_path, db_url, monkeypatch):
+@pytest.mark.parametrize("code", [1, 7])
+def test_retry_waits_between_attempts_but_not_after_the_last(tmp_path, db_url, monkeypatch, code):
+    """Any failure code is tried again, the plain 1 too: only 0 and the skip code stop at once."""
     sleeps: list[float] = []
     calls: list[int] = []
     monkeypatch.setattr(engine.time, "sleep", sleeps.append)
-    monkeypatch.setattr(engine, "run_task", lambda *_a, **_k: calls.append(1) or 7)
+    monkeypatch.setattr(engine, "run_task", lambda *_a, **_k: calls.append(1) or code)
     t = Task(name="t", script="t.py", retry=RetryConfig(attempts=3, delay_seconds=5))
-    assert run_task_with_retry(t, job(t), tmp_path, db_url, "run-1") == 7
+    assert run_task_with_retry(t, job(t), tmp_path, db_url, "run-1") == code
     assert len(calls) == 3
     assert sleeps == [5, 5]
 

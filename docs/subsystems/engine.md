@@ -73,6 +73,13 @@ engine writes an `ExecucaoORM` row with `status="skipped"` (not
 `None`). Inactive tasks (`active: false`) remain skipped silently
 and still produce **no** `ExecucaoORM` row, as before.
 
+**A task that skips itself** (df-7p0bm.1). A task that returns the reserved code 77
+(`dataforge/tasks/__init__.py::SKIP_EXIT_CODE`) decided there is nothing to do this time: its row
+reads `skipped` with its output (`dataforge/tasks/python_handler.py::_status`), it is not tried again
+(`dataforge/engine.py::run_task_with_retry`), and its dependents see a skipped parent, exactly as
+after an unmet edge (`dataforge/engine.py::_run_parallel`): a default edge skips them, a `when:
+skipped` edge runs them. Like every skip, it is neutral for the run's outcome.
+
 ### Outcome rule for `JobRunORM.status` (df-h864, replaces the leaf-only rule)
 
 `engine.run_status(job, results)` decides the run; `run_job` records it and the CLI
