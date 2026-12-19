@@ -978,7 +978,8 @@
         "codigo": [
           "ninho/financas/regras/__init__.py",
           "ninho/financas/regras/classificacao.py",
-          "ninho/financas/regras/edicao.py"
+          "ninho/financas/regras/edicao.py",
+          "ninho/financas/regras/itens.py"
         ]
       },
       "tags": [
@@ -1887,7 +1888,8 @@
         "codigo": [
           "ninho/financas/regras/__init__.py",
           "ninho/financas/regras/classificacao.py",
-          "ninho/financas/regras/edicao.py"
+          "ninho/financas/regras/edicao.py",
+          "ninho/financas/regras/itens.py"
         ]
       },
       "tags": [
@@ -3708,6 +3710,7 @@
       "metadata": {
         "codigo": [
           "ninho/banco.py",
+          "ninho/financas/bancos.py",
           "ninho/financas/donos.py",
           "ninho/financas/edicoes.py",
           "ninho/financas/investimentos.py",
@@ -5194,6 +5197,7 @@
       "metadata": {
         "codigo": [
           "ninho/banco.py",
+          "ninho/financas/bancos.py",
           "ninho/financas/donos.py",
           "ninho/financas/edicoes.py",
           "ninho/financas/investimentos.py",

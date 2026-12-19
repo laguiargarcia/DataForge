@@ -243,7 +243,7 @@ the demo, the apply's job `refazer`, so every row is hers (`tests/ninho/conftest
 | Here → DataForge CLI: `run --detach --if-busy refuse`, `run-state --wait` | `docs/architecture-v2/engine-interface.md` |
 | Here → lake: reads `fact_transaction_classified`, the `report_*` of the summary, `report_investimentos_holdings`, `edicao_aplicada`, `dim_account` | `docs/architecture-v2/published-tables.md` |
 | Here → the edits tables of the app database: reads and writes corrections and the owner of each account | `docs/architecture-v2/edits.md` |
-| Here → its own tables of the app database: `financas_extratos_enviados`, `financas_divisoes` | `docs/architecture-v2/server-modules.md` |
+| Here → its own tables of the app database: `financas_extratos_enviados`, `financas_divisoes`, `financas_itens` (the Pluggy items, `ninho/financas/bancos.py`; `edits.md`, "The Pluggy items of the house") | `docs/architecture-v2/server-modules.md` |
 | Here → the rules and checks the pipeline also imports (`ninho/financas/regras`, `ninho/financas/conferencias`) | `docs/architecture-v2/edits.md`; [regras](casa.pipeline.regras.md) |
 | Here → workspace files: `connections.yaml` | none written; `ninho/banco.py::caminho`, `ninho/financas/avisos.py::caminho` |
 | Here → the pending notices file: reads it | [operations.md](../architecture-v2/operations.md), "Notice of a failure"; [validation](casa.pipeline.validation.md) |

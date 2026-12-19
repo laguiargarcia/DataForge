@@ -41,6 +41,9 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
   `NINHO_FINANCAS_ESTADO` set, also when its `banco_app` is not the file of `NINHO_BANCO`
   ([finanças](casa.ninho.financasNinho.md)).
 - No `/docs`, `/redoc` or `/openapi.json`: they would map every route without a session (`ninho/servidor/app.py::app`).
+- At every start the server moves the Pluggy items still listed in the finance `.env` into the app database, as the
+  one admin's (`ninho/servidor/app.py::importar_itens_do_env`, `::_subida`; df-qrc49.2). A configuration it cannot use
+  moves nothing and the server starts anyway; a failure is logged by its kind only.
 
 The session: `docs/architecture-v2/people-and-visibility.md`, "The session" (the 401 without one and
 its missing `WWW-Authenticate`, the person read again on every request, the token kept as its
