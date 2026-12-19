@@ -113,10 +113,48 @@ describe('ConectarBanco', () => {
     await waitFor(() => expect(aberto.avisos).toBeTruthy())
     aberto.avisos!.falhar('o Connect não abriu')
     expect((await screen.findByRole('alert')).textContent).toBe('o Connect não abriu')
+    aberto.avisos!.fechar()   // o Connect sai da frente: o aviso fica
+    expect(screen.getByRole('alert').textContent).toBe('o Connect não abriu')
+    expect((screen.getByRole('button') as HTMLButtonElement).disabled).toBe(false)
     cleanup()
     vi.stubGlobal('fetch', vi.fn(async () => json(503, { detail: 'faltam as chaves do Pluggy' })))
     await tocar(widget)
     expect((await screen.findByRole('alert')).textContent).toBe('faltam as chaves do Pluggy')
+  })
+})
+
+describe('o que não chega ao fim', () => {
+  it('o banco que o servidor ainda não aceita (425 até o fim) pode ser mandado de novo, sem abrir o Connect outra vez', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let resposta = () => json(425, { detail: 'o banco ainda está carregando as contas' })
+    const pedidos = servidor({ registro: () => resposta() })
+    const { aberto, widget } = connect()
+    await tocar(widget)
+    await waitFor(() => expect(aberto.avisos).toBeTruthy())
+    aberto.avisos!.conectar(ITEM)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect((await screen.findByRole('alert')).textContent).toBe('o banco ainda está carregando as contas')
+    expect(screen.queryByRole('button', { name: 'Conectar um banco' })).toBeNull()
+    resposta = () => json(200, { numero: 1, trocou: false, coleta: 'depois' })
+    const antes = pedidos.length
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Banco conectado.'))
+    expect(pedidos.slice(antes)).toEqual([`POST api/financas/bancos {"item_id":"${ITEM}"}`])
+    expect(screen.getByRole('button', { name: 'Conectar um banco' })).toBeTruthy()
+  })
+
+  it('quem sai da parte enquanto o banco é guardado não relê nada nem segue a rodada', async () => {
+    let responder = (_: Response) => undefined as void
+    const pedidos = servidor({ registro: () => new Promise<Response>(r => { responder = r }) as unknown as Response })
+    const { aberto, widget } = connect()
+    const { aoMudar } = await tocar(widget)
+    await waitFor(() => expect(aberto.avisos).toBeTruthy())
+    aberto.avisos!.conectar(ITEM)
+    await waitFor(() => expect(pedidos).toHaveLength(2))
+    cleanup()
+    responder(json(200, { numero: 1, trocou: false, coleta: { run_id: 'r1' } }))
+    await new Promise(r => setTimeout(r, 20))
+    expect([pedidos.length, aoMudar.mock.calls.length]).toEqual([2, 0])
   })
 })
 

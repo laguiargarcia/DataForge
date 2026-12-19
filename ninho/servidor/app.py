@@ -25,6 +25,7 @@ The same server hands out the built screen (``ninho/telas/dist``) at ``/`` to an
 data, and the "who are you?" screen is part of it.
 """
 import logging
+import re
 import sqlite3
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -61,8 +62,27 @@ def importar_itens_do_env() -> int:
     return bancos.importar_do_env(workspace, admins[0]) if len(admins) == 1 else 0
 
 
+_ITEM_NO_ENDERECO = re.compile(r"([?&]itemId=)[^&\s\"]*")
+
+
+class SemItemNoLog(logging.Filter):
+    """Takes the Pluggy item id out of the access log. On a phone the bank's login comes back to the screen as
+    ``GET /?itemId=<id>`` (df-qrc49.10), and the access log keeps every address with its query: the id is a real
+    value, which no log holds. The line stays, with the id cut."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(_ITEM_NO_ENDERECO.sub(r"\1...", a) if isinstance(a, str) else a for a in record.args)
+        return True
+
+
+_SEM_ITEM_NO_LOG = SemItemNoLog()
+
+
 @asynccontextmanager
 async def _subida(_: FastAPI) -> AsyncIterator[None]:
+    # At the start, not at import: uvicorn sets its loggers up before it starts the app. Adding it twice adds it once.
+    logging.getLogger("uvicorn.access").addFilter(_SEM_ITEM_NO_LOG)
     try:
         importar_itens_do_env()
     except Exception as erro:  # noqa: BLE001 -- the other modules must still start whatever is wrong with the finance files

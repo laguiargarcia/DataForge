@@ -1,6 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PAUSA } from './aplicar'
-import { registrar, TENTATIVAS } from './conectar'
+import { abrirConnect, enderecoDeRetorno, registrar, TENTATIVAS } from './conectar'
+
+type Opcoes = {
+  connectToken: string; connectorIds: number[]
+  onSuccess: (d: { item: { id: string; outro: string } }) => void
+  onError: (e: { message: string; code?: string }) => void
+  onClose: () => void
+}
+const sdk = vi.hoisted(() => ({ abertos: [] as { opcoes: unknown; iniciou: boolean }[] }))
+vi.mock('pluggy-connect-sdk', () => ({
+  PluggyConnect: class {
+    private readonly aberto: { opcoes: unknown; iniciou: boolean }
+    constructor(opcoes: unknown) { this.aberto = { opcoes, iniciou: false }; sdk.abertos.push(this.aberto) }
+    async init() { this.aberto.iniciou = true }
+  },
+}))
 
 // Mandar o id ao servidor: o 425 (o banco ainda não listou as contas no Pluggy) espera e manda de novo.
 
@@ -32,5 +47,29 @@ describe('registrar', () => {
     vi.stubGlobal('fetch', f)
     await expect(registrar(ITEM, async () => undefined)).rejects.toThrow('o Pluggy não tem um item seu')
     expect(f).toHaveBeenCalledOnce()
+  })
+})
+
+describe('abrirConnect', () => {
+  it('abre o Connect com o token e só com o MeuPluggy, e repassa a conexão criada, o fechar e só o erro de abrir', async () => {
+    const avisos = { conectar: vi.fn(), fechar: vi.fn(), falhar: vi.fn() }
+    await abrirConnect('token-falso', avisos)
+    const { opcoes, iniciou } = sdk.abertos.at(-1) as { opcoes: Opcoes; iniciou: boolean }
+    expect([iniciou, opcoes.connectToken, opcoes.connectorIds]).toEqual([true, 'token-falso', [200]])
+    opcoes.onSuccess({ item: { id: ITEM, outro: 'não é o id' } })
+    expect(avisos.conectar.mock.calls).toEqual([[ITEM]])
+    opcoes.onError({ message: 'a senha do banco foi recusada' })   // o Connect mostra, e a pessoa tenta de novo ali
+    expect(avisos.falhar).not.toHaveBeenCalled()
+    opcoes.onError({ message: 'o Connect não abriu', code: 'CONNECT_CONFIG_UNAVAILABLE' })
+    expect(avisos.falhar.mock.calls).toEqual([['o Connect não abriu']])
+    opcoes.onClose()
+    expect(avisos.fechar).toHaveBeenCalledOnce()
+  })
+})
+
+describe('enderecoDeRetorno', () => {
+  it('é esta tela sem o que o endereço leva, e só em HTTPS', () => {
+    expect(enderecoDeRetorno({ protocol: 'https:', origin: 'https://ninho.exemplo', pathname: '/' })).toBe('https://ninho.exemplo/')
+    expect(enderecoDeRetorno({ protocol: 'http:', origin: 'http://localhost:8100', pathname: '/' })).toBeNull()
   })
 })

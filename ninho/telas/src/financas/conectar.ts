@@ -5,7 +5,8 @@
 // O id chega de dois jeitos (conferido ao vivo, df-qrc49.1). No PC, pelo aviso de sucesso do Connect. No celular, o
 // login do banco sai da página e volta a ela RECARREGADA, com ?itemId= no endereço, e o Connect não avisa nada: a
 // casca vê a volta ao abrir (`voltouDoBanco`), abre os Bancos e tira o id do endereço. O id só passa pela memória da
-// tela até o pedido: nunca é mostrado nem guardado no aparelho.
+// tela até o pedido: nunca é mostrado nem guardado pela tela. Esse endereço é pedido ao servidor, que corta o id do
+// seu log de acesso (ninho/servidor/app.py::SemItemNoLog).
 import { ErroPedido } from '../pedido'
 import { registrarBanco, type BancoRegistrado } from './api'
 import { PAUSA } from './aplicar'
@@ -32,7 +33,8 @@ export function tomarItemDaVolta(): string | null {
 }
 
 /** Para onde o login do banco volta no celular: esta tela, sem o que o endereço leva. Só em HTTPS (o servidor recusa outro). */
-export const enderecoDeRetorno = () => (location.protocol === 'https:' ? location.origin + location.pathname : null)
+export const enderecoDeRetorno = (onde: Pick<Location, 'protocol' | 'origin' | 'pathname'> = location) =>
+  (onde.protocol === 'https:' ? onde.origin + onde.pathname : null)
 
 export type AvisosDoWidget = {
   /** O Connect criou a conexão. */

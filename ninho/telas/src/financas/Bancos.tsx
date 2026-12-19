@@ -7,7 +7,6 @@ import { desconectarBanco, lerBancos, marcarParado, type Banco } from './api'
 import { mensagem } from './aplicar'
 import { ofereceParado, pedeAtencao, rotuloDoEstado } from './bancosLogica'
 import { ConectarBanco } from './ConectarBanco'
-import type { Widget } from './conectar'
 import { useLeitura } from './leitura'
 
 // A parte Bancos do módulo finanças (df-qrc49.9): as conexões de banco de quem entrou, cada uma com as contas, a
@@ -24,8 +23,6 @@ type Props = Readonly<{
   aoLer?: (atencao: boolean) => void
   /** A coleta de um banco recém-conectado acabou: as outras partes têm dados novos. */
   aoColetar?: () => void
-  /** O que abre o Pluggy Connect (os testes dão um de mentira). */
-  widget?: Widget
 }>
 
 function Selo({ b }: Readonly<{ b: Banco }>) {
@@ -35,7 +32,7 @@ function Selo({ b }: Readonly<{ b: Banco }>) {
   return <span className={`inline-flex px-2.5 py-0.5 rounded-[999px] text-[13px] font-semibold ${cor}`}>{rotuloDoEstado(b, new Date())}</span>
 }
 
-export function Bancos({ eu, pessoas, aoLer, aoColetar, widget }: Props) {
+export function Bancos({ eu, pessoas, aoLer, aoColetar }: Props) {
   const { carga, carregar } = useLeitura(lerBancos, 0)
   const [ocupado, setOcupado] = useState<number | null>(null)   // a conexão com um pedido no caminho
   const [falha, setFalha] = useState<{ numero: number; mensagem: string } | null>(null)
@@ -103,7 +100,7 @@ export function Bancos({ eu, pessoas, aoLer, aoColetar, widget }: Props) {
       })}
     </ul>
     )}
-    <ConectarBanco aoMudar={relerCalado} aoColetar={aoColetar} widget={widget} />
+    <ConectarBanco aoMudar={relerCalado} aoColetar={aoColetar} />
     </div>
   )
 }
