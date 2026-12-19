@@ -30,6 +30,27 @@ def test_ler_num_banco_sem_a_tabela_responde_vazio_e_nao_a_cria(conn):
     assert conn.execute("SELECT name FROM sqlite_master").fetchall() == []
 
 
+def test_o_dono_de_cada_conta_e_a_marca_e_sem_ela_a_pessoa_do_item(tmp_path):
+    """df-qrc49.5: a marca do admin vence; sem marca vale quem conectou o item, removido também; tirar a marca
+    devolve a conta à pessoa do item; a conta de um item que a tabela não tem, ou sem item, não tem dono."""
+    item_da_conta = {"conta-a": "item-a", "conta-b": "item-a", "conta-c": "item-velho", "conta-d": "item-de-fora",
+                     "conta-e": None}
+    with closing(edicao.abrir(tmp_path / "ninho.db")) as conn:
+        itens.guardar(conn, "item-a", "ana")
+        itens.remover(conn, itens.guardar(conn, "item-velho", "beto"))
+        edicao.marcar_dono(conn, "conta-b", "beto")
+        edicao.marcar_dono(conn, "conta-f", "ana")   # a mark for an account the lake no longer has stays
+        assert itens.donos_das_contas(conn, item_da_conta) == {
+            "conta-a": "ana", "conta-b": "beto", "conta-c": "beto", "conta-f": "ana"}
+        edicao.marcar_dono(conn, "conta-b", None)
+        assert itens.donos_das_contas(conn, item_da_conta)["conta-b"] == "ana"
+    vazio = tmp_path / "vazio.db"
+    sqlite3.connect(vazio).close()
+    with closing(edicao.abrir_leitura(vazio)) as conn:   # neither table yet: nobody owns anything, nothing is created
+        assert itens.donos_das_contas(conn, item_da_conta) == {}
+        assert conn.execute("SELECT name FROM sqlite_master").fetchall() == []
+
+
 def test_o_etl_le_os_itens_pela_abertura_de_leitura(tmp_path):
     arquivo = tmp_path / "app.db"
     with closing(sqlite3.connect(arquivo)) as escrita:

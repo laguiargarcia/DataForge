@@ -152,6 +152,11 @@ children of df-8x0m.23.6.8.
   the other edits. The pipeline reads it with the edits, stamps `pessoa` on `dim_account` and from
   there on every published table. Setting or changing an owner is an edit: the version goes up and
   an "apply" publishes it.
+- **An account nobody marked is of the person who connected its bank** (df-qrc49.5, decided by Lucas on
+  2026-12-19 with the Bancos screen, df-qrc49). The item that brought the account says who
+  (`financas_itens`, a removed item too, so the account of a replaced or disconnected item keeps its owner;
+  `ninho/financas/regras/itens.py::donos_das_contas`). The admin's mark wins over it, and clearing the mark gives the
+  account back to the item's person. An account of an item the table does not have is nobody's.
 - **The admin sees everything and sets the marks, in the app.** Lucas's user is the admin: his
   finance screens can show any person's data and the accounts nobody owns yet, and a control panel
   in the app is where he says which account is whose ("minha conta admin vai poder ver no app tudo
@@ -213,7 +218,7 @@ children of df-8x0m.23.6.8.
   transactions, bills and the item's investments.
 - `curated.dim_account` (`cleansed2curated/cleansed2curated_accounts.py`) has one row per account:
   `account_uuid` (built from the bank, the kind and the account's last 4 digits, e.g.
-  `banco-x-checking-0000`), `pluggy_account_id`, name, institution, type, currency. `account_uuid`
+  `banco-x-checking-0000`), `pluggy_account_id`, `pluggy_item_id` (the item that brought it), name, institution, type, currency. `account_uuid`
   survives a reconnect; the Pluggy item and account ids may change on one
   (`config/institutions.yaml`, header). Every fact joins on `account_uuid`.
 - `account_uuid` carries real last digits: it may live in a prod database, never in a versioned

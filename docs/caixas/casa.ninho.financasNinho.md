@@ -162,8 +162,9 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   503 while the table is not published.
 - Lists every published account (`dim_account`) with its owner and sets, changes or clears the owner, for the admin
   only (`GET /api/admin/contas`, `PUT /api/admin/contas` with `{"account_uuid": ..., "pessoa_id": <id> | null}`, the account in the body so it never reaches the access log;
-  `ninho/financas/donos.py::listar`, `::marcar`, `leitura.py::contas_publicadas`; the list says `pendente` while a mark
-  differs from the owner published in `dim_account`, `leitura.py::donos_publicados`). A mark is an edit of the person who
+  `ninho/financas/donos.py::listar`, `::marcar`, `leitura.py::contas_publicadas`; the owner listed is the mark, else the
+  person who connected the item that brought the account, `leitura.py::itens_das_contas`, df-qrc49.5; the list says
+  `pendente` while that owner differs from the one published in `dim_account`, `leitura.py::donos_publicados`). A mark is an edit of the person who
   gets the account and of the one who loses it: their versions go up and an apply publishes it. The one-time
   `python -m ninho financas contas-sem-dono <nome>` gives her every account nobody owns (`donos.py::marcar_sem_dono`).
   After the apply the account's rows are in the new owner's answers, not the old one's (df-8x0m.23.6.8.8).

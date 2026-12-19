@@ -7,6 +7,7 @@ import yaml
 
 from tests import _delta_util
 
+from ninho.financas.regras import itens
 from ninho.financas.regras.edicao import abrir, ler_versoes, marcar_dono, salvar_apelido
 
 # Cleansed accounts now carry number/subtype/transfer_number (D3); the derivation reads them.
@@ -199,7 +200,8 @@ def test_dim_account_column_set(tmp_path):
     cfg = _write_institutions(tmp_path, {"901": "Banco Fictício"})
     _run(tmp_path, cfg)
     cols = _delta_util.read(tmp_path, "curated", "dim_account").columns
-    assert cols == ["account_uuid", "pluggy_account_id", "name", "institution", "type", "currency", "pessoa"]
+    assert cols == ["account_uuid", "pluggy_account_id", "pluggy_item_id", "name", "institution", "type", "currency",
+                    "pessoa"]
 
 
 _TWO_ACCOUNTS = [
@@ -221,6 +223,35 @@ def test_the_owner_marked_in_the_edits_database_is_stamped_and_an_account_withou
     assert owners == {"banco-ficticio-checking-1236": "pessoa-ana", "banco-modelo-checking-2466": None}
     # df-8x0m.23.6.8.20: the account nobody marked is a data warning, named by its id (never account_uuid)
     assert _owner_findings(tmp_path) == [("account has no owner", ["p-2"])]
+
+
+def test_an_account_without_a_mark_is_of_the_person_who_connected_its_item(tmp_path):
+    # df-qrc49.5: the item that brought the account says whose it is, a removed item too (the account of a
+    # replaced item keeps its owner); an account of an item the table does not have stays nobody's.
+    _seed_cleansed_accounts(tmp_path, [*_TWO_ACCOUNTS, {
+        "id": "p-3", "itemId": "item-de-fora", "type": "BANK", "subtype": "SAVINGS_ACCOUNT",
+        "number": "13579135-7", "transfer_number": "901/0001/13579135-7", "name": "C"}])
+    with closing(abrir(tmp_path / "banco_app")) as conn:
+        itens.guardar(conn, "item-ficticio", "pessoa-ana")
+        itens.remover(conn, itens.guardar(conn, "item-modelo", "pessoa-bia"))
+    _run(tmp_path, _write_institutions(tmp_path, {"901": "Banco Fictício", "902": "Banco Modelo"}))
+    dim = {r["pluggy_account_id"]: (r["pluggy_item_id"], r["pessoa"]) for r in _read_dim(tmp_path)}
+    assert dim == {"p-1": ("item-ficticio", "pessoa-ana"), "p-2": ("item-modelo", "pessoa-bia"),
+                   "p-3": ("item-de-fora", None)}
+    assert _owner_findings(tmp_path) == [("account has no owner", ["p-3"])]
+
+
+def test_the_mark_made_by_hand_wins_over_the_person_of_the_item(tmp_path):
+    # df-qrc49.5: the admin's mark for another person stands; the item's other account stays its person's.
+    _seed_cleansed_accounts(tmp_path, [*_TWO_ACCOUNTS, {
+        "id": "p-3", "itemId": "item-ficticio", "type": "BANK", "subtype": "SAVINGS_ACCOUNT",
+        "number": "13579135-7", "transfer_number": "901/0001/13579135-7", "name": "C"}])
+    with closing(abrir(tmp_path / "banco_app")) as conn:
+        itens.guardar(conn, "item-ficticio", "pessoa-ana")
+        marcar_dono(conn, "banco-ficticio-checking-1236", "pessoa-bia")
+    _run(tmp_path, _write_institutions(tmp_path, {"901": "Banco Fictício", "902": "Banco Modelo"}))
+    owners = {r["pluggy_account_id"]: r["pessoa"] for r in _read_dim(tmp_path)}
+    assert owners == {"p-1": "pessoa-bia", "p-2": None, "p-3": "pessoa-ana"}
 
 
 def test_every_account_with_an_owner_gives_no_owner_warning(tmp_path):

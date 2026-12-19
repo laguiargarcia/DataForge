@@ -49,12 +49,13 @@ where to look up the script that writes a table; what each curated table holds:
 - `conferencia_saldo` reads the explained differences from the edits (the app database) read-only
   (`cleansed2curated_conferencia_saldo.py::explicacoes`, df-y26v), governed by
   [edits.md](../architecture-v2/edits.md).
-- `dim_accounts` reads from it, read-only too, the owner of each account (`contas_donos`, through
-  `ninho/financas/regras/edicao.py::ler_donos`; df-8x0m.23.6.8.4) and stamps it as `dim_account.pessoa`, null for an
-  account nobody marked: no account is dropped for it, but each run warns (`DIM_ACCOUNT_RULES`, a data
-  notice on top of the finance screens): "account has no owner" names the unmarked account when others
-  have one (df-8x0m.23.6.8.20), and "no account has an owner" says the edits database was not found where
-  `banco_app` points or nobody marked any account (df-8x0m.23.6.8.15). A `dim_account` without the column
+- `dim_accounts` reads from it, read-only too, the owner of each account (`ninho/financas/regras/itens.py::donos_das_contas`:
+  the admin's mark in `contas_donos`, df-8x0m.23.6.8.4, else the person who connected the item that brought the
+  account, `financas_itens`, df-qrc49.5) and stamps it as `dim_account.pessoa`, null for an account with neither.
+  It writes the item of each account as `dim_account.pluggy_item_id`. No account is dropped for having no owner, but each run warns (`DIM_ACCOUNT_RULES`, a data
+  notice on top of the finance screens): "account has no owner" names the account without one when others
+  have one (df-8x0m.23.6.8.20), and "no account has an owner" says the app database was not found where
+  `banco_app` points or it has neither a mark nor an item (df-8x0m.23.6.8.15). A `dim_account` without the column
   stops the scripts that read it (`account_owners`) instead of reading as "nobody owns anything". `fact_transaction`, `conferencia_saldo`,
   `lancamentos_suspeitos` and the three `extrato*` tables take `pessoa` from `dim_account` by `account_uuid`
   (`scripts/functions/functions.py::account_owners`, `::with_owner`); the contract is

@@ -133,8 +133,10 @@ The decision is in [people-and-visibility.md](people-and-visibility.md), "Financ
 
 The decision is in [people-and-visibility.md](people-and-visibility.md), "Finances per person".
 
-- The table `contas_donos` (`account_uuid` the key, `pessoa`) holds one row per account that has an
-  owner; an account without a row is nobody's. It is created by the write open with the other
+- The table `contas_donos` (`account_uuid` the key, `pessoa`) holds one row per account the admin
+  marked. An account without a row is of the person who connected the item that brought it
+  (`financas_itens`, a removed item too; `ninho/financas/regras/itens.py::donos_das_contas`, df-qrc49.5), and
+  nobody's when the table does not have that item: clearing a mark gives the account back to the item's person. It is created by the write open with the other
   tables, but is not part of the migration or the adoption (it was born with people), and owning an
   account does not make a person an owner of edits for `dono_unico`.
 - Setting, changing or clearing an owner is an edit (`ninho/financas/regras/edicao.py::marcar_dono`): in one

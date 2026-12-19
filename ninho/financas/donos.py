@@ -1,7 +1,8 @@
 """Whose each account is (docs/architecture-v2/people-and-visibility.md, "Finances per person").
 
-The mark lives in the table ``contas_donos`` of the edits database, one row per account that has an
-owner; the accounts themselves are the published ``dim_account``. Only the admin's routes and the
+The mark lives in the table ``contas_donos`` of the edits database, one row per account the admin
+marked; an account without one is of the person who connected the item that brought it (df-qrc49.5).
+The accounts themselves are the published ``dim_account``. Only the admin's routes and the
 one-time command write it. Setting, changing or clearing an owner is an edit: it adds 1 to the
 version of the person who gets the account and of the one who loses it, so "apply" publishes it.
 
@@ -10,17 +11,18 @@ An ``account_uuid`` carries real digits: no message or log of this module holds 
 from pathlib import Path
 
 from ninho.financas import edicoes, leitura
-from ninho.financas.regras import edicao
+from ninho.financas.regras import edicao, itens
 
 
 def listar(workspace: Path, financistas: list[str]) -> dict:
-    """``contas``: every published account with ``pessoa_id``, the id of its owner, or None when nobody
-    was marked; ``pendente``: some account's mark differs from the owner the pipeline last stamped on
-    it, so it waits for a run (the daily one, or an "apply")."""
+    """``contas``: every published account with ``pessoa_id``, the id of its owner (the mark, else the
+    person of the item that brought it), or None when it has neither; ``pendente``: some account's owner
+    differs from the one the pipeline last stamped on it, so it waits for a run (the daily one, or an
+    "apply")."""
     contas = leitura.contas_publicadas(workspace)
     publicados = leitura.donos_publicados(workspace)
     with edicoes.aberto(workspace, financistas) as conn:
-        donos = edicao.ler_donos(conn)
+        donos = itens.donos_das_contas(conn, leitura.itens_das_contas(workspace))
     listadas = [{**conta, "pessoa_id": donos.get(conta["account_uuid"])} for conta in contas]
     return {"contas": listadas,
             "pendente": any(c["pessoa_id"] != publicados.get(c["account_uuid"]) for c in listadas)}

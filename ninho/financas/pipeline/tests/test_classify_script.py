@@ -16,6 +16,7 @@ import pytest
 from tests._delta_util import read, run_script, seed
 from tests.test_classificacao import _FACT_SCHEMA, ENTRADA, SAIDA, _row
 
+from ninho.financas.regras import itens
 from ninho.financas.regras.classificacao import classificar
 from ninho.financas.regras.edicao import (DONO_PROVISORIO, abrir, carga_inicial, ler_correcoes, ler_dicionario, ler_mapeamento,
                                           marcar_dono, salvar_correcao)
@@ -63,6 +64,23 @@ def test_classify_carimba_o_dono_que_le_no_banco_de_edicoes_e_conta_sem_dono_fic
 
     classificada = read(tmp_path, "curated", "fact_transaction_classified")
     assert dict(classificada.select("id", "pessoa").iter_rows()) == {"1": "pessoa-ana", "2": None}
+
+
+def test_classify_da_a_conta_sem_marca_a_pessoa_do_item_que_a_trouxe_e_a_marca_vence(tmp_path):
+    """df-qrc49.5: a mesma regra do dim_account (regras/itens.py::donos_das_contas), com o item de cada conta
+    lido do dim_account da rodada."""
+    _fact(tmp_path)
+    seed(tmp_path, "curated", "dim_account", pl.DataFrame(
+        {"account_uuid": [CONTA_MARCADA, CONTA_SEM_DONO], "pluggy_item_id": ["item-a", "item-a"]}))
+    run_script("report", "carga_inicial_edicao", _CARGA, tmp_path)
+    with closing(abrir(tmp_path / "banco_app")) as conn:
+        itens.guardar(conn, "item-a", "pessoa-bia")
+        marcar_dono(conn, CONTA_MARCADA, "pessoa-ana")
+
+    run_script("report", "classify", _ARGV, tmp_path)
+
+    classificada = read(tmp_path, "curated", "fact_transaction_classified")
+    assert dict(classificada.select("id", "pessoa").iter_rows()) == {"1": "pessoa-ana", "2": "pessoa-bia"}
 
 
 def test_classify_sem_a_carga_inicial_falha_dizendo_o_que_rodar(tmp_path):

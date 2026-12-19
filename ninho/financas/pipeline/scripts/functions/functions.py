@@ -1093,9 +1093,10 @@ TOTALS_CONSERVED_RULES = ROWS_CARRIED_RULES + [
 ]
 
 # The owner of each account (df-8x0m.23.6.8.4; docs/architecture-v2/people-and-visibility.md, "Finances per
-# person"): the id of a ninho person, or null for an account nobody marked yet. dim_account takes it from the
-# edits database (contas_donos), and so does classify; every other table per transaction or per account
-# takes it from dim_account. A row without an owner is written like any other: nothing is dropped.
+# person"): the id of a ninho person, or null for an account without one. dim_account takes it from the app
+# database, and so does classify (regras/itens.py::donos_das_contas: the admin's mark in contas_donos, else
+# the person who connected the item that brought the account, df-qrc49.5); every other table per transaction
+# or per account takes it from dim_account. A row without an owner is written like any other: nothing is dropped.
 OWNER = "pessoa"
 
 # cleansed -> curated, before each write.
@@ -1111,11 +1112,12 @@ DIM_ACCOUNT_RULES = [
     # cleansed2curated_accounts.py falls back to an 'unknown' institution with a printed warning only.
     ("institution is a placeholder", SUSPICIOUS, pl.col("institution").str.starts_with("unknown")),
     mojibake_rule("institution"),
-    # An account nobody marked is nobody's: no dictionary classifies it, its card payments pair with no
-    # one's, and no screen but the admin's shows it (df-8x0m.23.6.8.20). The admin marks it in the panel.
+    # An account with no mark, of an item nobody connected through the house, is nobody's: no dictionary
+    # classifies it, its card payments pair with no one's, and no screen but the admin's shows it
+    # (df-8x0m.23.6.8.20). The admin marks it in the panel.
     ("account has no owner", SUSPICIOUS, pl.col(OWNER).is_null() & pl.col(OWNER).is_not_null().any()),
-    # No owner at all: the edits database was not found where the banco_app connection points, or it has
-    # no contas_donos yet. Every table then has a null owner and every screen but the admin's is empty
+    # No owner at all: the app database was not found where the banco_app connection points, or it has
+    # neither a mark (contas_donos) nor an item (financas_itens) yet. Every table then has a null owner and every screen but the admin's is empty
     # (df-8x0m.23.6.8.15).
     ("no account has an owner: edits database missing or nobody marked", SUSPICIOUS,
      pl.col(OWNER).is_null().all()),
