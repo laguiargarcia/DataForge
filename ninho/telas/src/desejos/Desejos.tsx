@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
-  adicionar, anotar, apagar, apagarLista, darPresente, desanotar, desfazerDado, desmarcarPresente, destinos, donoDaLista, editar,
+  adicionar, anotar, apagar, apagarLista, comoLink, darPresente, desanotar, desfazerDado, desmarcarPresente, destinos, donoDaLista, editar,
   editarLista, ICONES, lerDesejos, lerListas, LIMITE_ANOTACAO, LIMITE_ANOTACOES, LIMITE_TITULO, marcarPresente, passoDoPresente,
   PRIORIDADES, type Anotacao, type Desejo, type Lista, type Prioridade,
 } from './api'
@@ -15,9 +15,9 @@ import { useVoltar } from '../voltar'
 
 // A tela de uma lista do módulo desejos (df-8x0m.23.22.3, df-q0f5n.4), para a tela de um iPhone, no
 // molde da Lista: o voltar para o índice e o nome da lista no alto (o ícone com lápis edita a lista,
-// df-shar0), os itens da lista com as suas
-// anotações (a que o servidor diz ser um endereço vira link, aberto em outra aba), e os realizados
-// recolhidos no fim. Tocar num item abre-o para anotar, apagar uma anotação, mudar o título, mover
+// df-shar0), os itens da lista, só com o título enquanto fechados (df-haihx), e os realizados
+// recolhidos no fim. Tocar num item abre-o: a descrição e os links, cada um na sua parte (a anotação que o
+// servidor diz ser um endereço é um link, aberto em outra aba), anotar, apagar uma anotação, mudar o título, mover
 // para outra lista, marcar realizado e apagar (sem perguntar: o aviso oferece Desfazer, e o apagar só
 // vai ao servidor quando ele termina, df-d0b9v); numa lista de desejos, dar a prioridade (df-j8t5v), e
 // numa de outra pessoa, "Vou dar este" e depois "Dei" (o presente-surpresa em dois passos,
@@ -78,6 +78,56 @@ function MarcaDoPresente({ desejo }: Readonly<{ desejo: Desejo }>) {
   )
 }
 
+type ParteProps = Readonly<{
+  rotulo: string; lista: string; campo: string; botao: string; itens: Anotacao[]; desejo: Desejo; cheio: boolean
+  ocupado: boolean; alterar: Alterar; link?: boolean
+}>
+
+// Uma parte do item aberto (df-haihx): a descrição ou os links, cada uma com as suas anotações e o seu campo.
+// No campo do link o endereço vai sem espaço e ganha "https://" quando vem sem (api.ts::comoLink); quem diz
+// em que parte a anotação fica é o servidor.
+function Parte({ rotulo, lista, campo, botao, itens, desejo, cheio, ocupado, alterar, link = false }: ParteProps) {
+  const [nota, setNota] = useState('')
+  const entrada = useRef<HTMLInputElement>(null)
+  const texto = link ? comoLink(nota) : nota.trim()
+  const enviar = (evento: FormEvent) => {
+    evento.preventDefault()
+    if (!texto) return
+    entrada.current?.focus()
+    setNota('')
+    alterar(() => anotar(desejo.id, texto).catch((e: unknown) => {
+      setNota(atual => atual || texto)
+      throw e
+    }))
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-[14px] text-secundario">{rotulo}</span>
+      {itens.length > 0 && (
+        <ul aria-label={`${lista} de ${desejo.titulo}`} className="m-0 p-0 list-none flex flex-col">
+          {itens.map(a => (
+            <li key={a.id} className="flex items-center gap-1 min-w-0">
+              <div className="flex-1 min-w-0"><TextoDaAnotacao anotacao={a} /></div>
+              <button type="button" aria-label={`Apagar a anotação ${a.texto}`} disabled={ocupado}
+                onClick={() => alterar(() => desanotar(desejo.id, a.id), ds => ds.map(semAnotacao(desejo, a.id)))}
+                className="w-11 h-11 shrink-0 rounded-[999px] flex items-center justify-center text-secundario disabled:opacity-40">
+                <Xis />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="flex gap-2" onSubmit={enviar}>
+        <input ref={entrada} type="text" inputMode={link ? 'url' : undefined} autoCapitalize={link ? 'none' : undefined}
+          aria-label={campo} value={nota} maxLength={LIMITE_ANOTACAO}
+          placeholder={cheio ? `No máximo ${LIMITE_ANOTACOES} anotações` : rotulo} disabled={cheio}
+          enterKeyHint="done" autoComplete="off" onChange={e => setNota(e.target.value)} className={`${classeCampo} bg-fundo`} />
+        <button type="submit" className={classeBotao} disabled={cheio || !texto}>{botao}</button>
+      </form>
+    </div>
+  )
+}
+
 type CartaoProps = Readonly<{
   desejo: Desejo; lista: Lista; eu: string; aberto: boolean; alternar: () => void; fechar: () => void
   opcoes: readonly { id: string; rotulo: string }[]; nome: string; ocupado: boolean; alterar: Alterar; apagar: () => void
@@ -92,9 +142,7 @@ const BOTOES_DO_PRESENTE = {
 } as const
 
 function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocupado, alterar, apagar }: CartaoProps) {
-  const [nota, setNota] = useState('')
   const [titulo, setTitulo] = useState(desejo.titulo)
-  const campoNota = useRef<HTMLInputElement>(null)
   // O campo do título segue o título do servidor enquanto a pessoa não mexeu nele (a outra pode
   // tê-lo mudado); o que ela digitou e ainda não salvou fica, também quando salvar falha.
   const tituloVisto = useRef(desejo.titulo)
@@ -104,17 +152,6 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocu
   }, [desejo.titulo])
   useEffect(() => { if (aberto) setTitulo(tituloVisto.current) }, [aberto])
 
-  const enviarNota = (evento: FormEvent) => {
-    evento.preventDefault()
-    const texto = nota.trim()
-    if (!texto) return
-    campoNota.current?.focus()
-    setNota('')
-    alterar(() => anotar(desejo.id, texto).catch((e: unknown) => {
-      setNota(atual => atual || texto)
-      throw e
-    }))
-  }
   const novoTitulo = titulo.trim()
   const salvarTitulo = (evento: FormEvent) => {
     evento.preventDefault()
@@ -150,30 +187,12 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocu
       </button>
       <MarcaDaPrioridade desejo={desejo} />
       <MarcaDoPresente desejo={desejo} />
-      {desejo.anotacoes.length > 0 && (
-        <ul aria-label={`Anotações de ${desejo.titulo}`} className="m-0 px-4 pb-2 list-none flex flex-col">
-          {desejo.anotacoes.map(a => (
-            <li key={a.id} className="flex items-center gap-1 min-w-0">
-              <div className="flex-1 min-w-0"><TextoDaAnotacao anotacao={a} /></div>
-              {aberto && (
-                <button type="button" aria-label={`Apagar a anotação ${a.texto}`} disabled={ocupado}
-                  onClick={() => alterar(() => desanotar(desejo.id, a.id), ds => ds.map(semAnotacao(desejo, a.id)))}
-                  className="w-11 h-11 shrink-0 rounded-[999px] flex items-center justify-center text-secundario disabled:opacity-40">
-                  <Xis />
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
       {aberto && (
         <div className="px-4 pb-4 pt-1 flex flex-col gap-3">
-          <form className="flex gap-2" onSubmit={enviarNota}>
-            <input ref={campoNota} type="text" aria-label="Nova anotação" value={nota} maxLength={LIMITE_ANOTACAO}
-              placeholder={cheio ? `No máximo ${LIMITE_ANOTACOES} anotações` : 'Anotação'} disabled={cheio}
-              enterKeyHint="done" autoComplete="off" onChange={e => setNota(e.target.value)} className={`${classeCampo} bg-fundo`} />
-            <button type="submit" className={classeBotao} disabled={cheio || !nota.trim()}>Anotar</button>
-          </form>
+          <Parte rotulo="Descrição" lista="Descrição" campo="Nova descrição" botao="Anotar" itens={desejo.anotacoes.filter(a => !a.link)}
+            desejo={desejo} cheio={cheio} ocupado={ocupado} alterar={alterar} />
+          <Parte rotulo="Link" lista="Links" campo="Novo link" botao="Incluir" itens={desejo.anotacoes.filter(a => a.link)}
+            desejo={desejo} cheio={cheio} ocupado={ocupado} alterar={alterar} link />
           <form className="flex gap-2" onSubmit={salvarTitulo}>
             <input type="text" aria-label="Título" value={titulo} maxLength={LIMITE_TITULO} enterKeyHint="done"
               autoComplete="off" onChange={e => setTitulo(e.target.value)} className={`${classeCampo} bg-fundo`} />

@@ -26,6 +26,9 @@ export function useDesfazer() {
     const anterior = atual.current
     atual.current = proxima
     setOferta(proxima)
+    // Um aviso que nasce do nada não começa pausado: o que sumiu com o ponteiro em cima não recebeu a saída
+    // do ponteiro, e a pausa dele ficava para este, que nunca terminava (df-haihx).
+    if (!anterior) setPausado(false)
     if (anterior && !desfeita) anterior.fazer?.()
   }, [])
   useEffect(() => () => trocar(null), [trocar])
