@@ -43,7 +43,7 @@ status: pronto
   The rules are the shell's: [Casca](casa.telasNinho.casca.md), "The phone's back".
 - **The people of the house** (`src/pessoas.ts::lerPessoas`, `GET /api/pessoas`, `{id, nome}` each): read by
   [Desejos](casa.telasNinho.desejosTelas.md) (whose a wish is) and [Finanças](casa.telasNinho.financasTelas.md)
-  (the admin's "De quem", read by the shell). The admin's panel still imports it through `src/desejos/api.ts`, which re-exports it.
+  (the admin's "De quem", read by the shell). The Bancos part of Finanças reads it too, to name whose each bank and account is (df-qrc49.11).
 - **The parts of a screen** (`src/partes.tsx`, df-75a62): the row of pills (`::LinhaDePartes`: it scrolls sideways when
   it does not fit, the open part kept in view) and `::useTrocaDePartes`, used by [Finanças](casa.telasNinho.financasTelas.md)
   and by Listas ([Casca](casa.telasNinho.casca.md)). Sliding the finger sideways on the content (at least 60 px, more
