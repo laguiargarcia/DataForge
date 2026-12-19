@@ -26,7 +26,7 @@ DO_BETO, SEM_DONO_SUFIXO = "-do-beto", "-sem-dono-falso"
 TRANSACOES, RESUMO = "/api/financas/transacoes", "/api/financas/resumo"   # the summary takes ?mes=
 # The routes of /api/financas that read rows of the lake.
 LEITURAS = ("/api/financas/meses", TRANSACOES, RESUMO, "/api/financas/conferencia", "/api/financas/investimentos",
-            "/api/financas/edicoes", "/api/financas/revisoes", "/api/financas/revisoes/transacoes")
+            "/api/financas/edicoes")
 IDS_DE_LINHA = ("id", "transaction_id", "account_uuid", "holding_uuid")
 
 

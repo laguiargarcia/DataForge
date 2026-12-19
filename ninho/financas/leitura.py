@@ -82,14 +82,9 @@ def _de(dono: str | None) -> pl.Expr:
 
 def transacoes(workspace: Path, dono: str | None) -> list[dict]:
     """The transactions of ``dono`` over all months, newest first, each with ``banco``: the institution of its
-    account in the published ``dim_account`` (None for an account the table does not have)."""
-    return _com_banco(workspace, _de(dono))
-
-
-def _com_banco(workspace: Path, quais: pl.Expr) -> list[dict]:
-    """The transactions under ``quais`` (COLUNAS and ``banco``), newest first: two reads."""
+    account in the published ``dim_account`` (None for an account the table does not have). Two reads."""
     bancos = _ler(workspace, CONTAS, lambda t: t.select("account_uuid", pl.col("institution").alias("banco")).unique("account_uuid"))
-    linhas = _ler(workspace, TABELA, lambda t: t.filter(quais).select(*COLUNAS, "account_uuid"))
+    linhas = _ler(workspace, TABELA, lambda t: t.filter(_de(dono)).select(*COLUNAS, "account_uuid"))
     return (linhas.join(bancos, on="account_uuid", how="left").drop("account_uuid")
             .sort(["date", "id"], descending=True).to_dicts())
 
@@ -198,16 +193,6 @@ def existentes(workspace: Path, transacao_ids: list[str], dono: str) -> set[str]
     """Which of ``transacao_ids`` the pipeline published for ``dono``: ``existe`` for many ids, one read."""
     achadas = _ler(workspace, TABELA, lambda t: t.filter(pl.col("id").is_in(transacao_ids) & _de(dono)).select("id"))
     return set(achadas["id"].to_list())
-
-
-def ids_publicados(workspace: Path, dono: str) -> set[str]:
-    """The ids of every transaction the pipeline published for ``dono``, over all months: one read."""
-    return set(_ler(workspace, TABELA, lambda t: t.filter(_de(dono)).select("id"))["id"].to_list())
-
-
-def transacoes_fora_de(workspace: Path, dono: str, ids: set[str]) -> list[dict]:
-    """The transactions of ``dono`` over all months whose id is not in ``ids``, as ``transacoes`` gives them."""
-    return _com_banco(workspace, _de(dono) & ~pl.col("id").is_in(list(ids)))
 
 
 def para_triagem(workspace: Path, dono: str) -> list[dict]:

@@ -59,14 +59,19 @@ describe('o que a tela oferece', () => {
   it('tipos de conta sem repetir', () => {
     expect(contasDe(txs)).toEqual(['BANK', 'CREDIT'])
   })
-  it('escolhidosEm conta a busca, o período (uma vez, com uma ponta ou duas), a categoria, o banco e a conta', () => {
+  it('"só não revisadas" tira as que a pessoa já revisou', () => {
+    const marcadas = txs.map(t => ({ ...t, revisado: t.id === 'b' }))
+    expect(ids(filtrar(marcadas, { ...SEM_FILTRO, naoRevisadas: true }))).toEqual(['a', 'c', 'd'])
+    expect(ids(filtrar(marcadas, { ...SEM_FILTRO, naoRevisadas: true, conta: 'CREDIT' }))).toEqual(['c'])
+  })
+  it('escolhidosEm conta a busca, o período (uma vez, com uma ponta ou duas), a categoria, o banco, a conta e o "só não revisadas"', () => {
     expect(escolhidosEm(SEM_FILTRO)).toBe(0)
     expect(escolhidosEm({ ...SEM_FILTRO, busca: '  ' })).toBe(0)
     expect(escolhidosEm({ ...SEM_FILTRO, busca: 'mercado' })).toBe(1)
     expect(escolhidosEm({ ...SEM_FILTRO, de: '2026-05-01' })).toBe(1)
     expect(escolhidosEm({ ...SEM_FILTRO, ate: '2026-05-31' })).toBe(1)
     expect(escolhidosEm({ ...SEM_FILTRO, de: '2026-05-01', ate: '2026-05-31' })).toBe(1)
-    expect(escolhidosEm({ busca: 'x', de: '2026-05-01', ate: '', categoria: 'Groceries', banco: 'Banco Azul', conta: 'BANK' })).toBe(5)
+    expect(escolhidosEm({ busca: 'x', de: '2026-05-01', ate: '', categoria: 'Groceries', banco: 'Banco Azul', conta: 'BANK', naoRevisadas: true })).toBe(6)
   })
 
   it('haFiltro vê busca só de espaços como nenhuma, e qualquer outro filtro como filtro', () => {

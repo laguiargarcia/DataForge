@@ -6,8 +6,9 @@ import { Transacoes } from './Transacoes'
 
 // A parte Transações renderizada contra um servidor falso: os três avisos do aplicar (andamento, falha,
 // edições pendentes), que nunca aparecem juntos, a execução que falha e a retomada do id guardado; a lista em
-// grupos por dia, com a seleção que o dedo segurado liga, a mudança de categoria de várias e o desfazer (df-66255);
-// e a lista de todos os meses, desenhada aos poucos, com a busca e os filtros no painel (df-65be2).
+// grupos por dia, com a seleção que só o dedo segurado liga, a mudança de categoria de várias e o desfazer (df-66255);
+// a lista de todos os meses, desenhada aos poucos, com a busca e os filtros no painel (df-65be2); e o "Revisado" com o
+// filtro "Só não revisadas" (df-uyqru).
 
 const transacao: Transacao = {
   id: 'a', date: '2026-06-30', anomes_key: 202606, description_normalized: 'Mercado Central',
@@ -44,7 +45,7 @@ const exec = (state: string, extra: Partial<Execucao> = {}): Execucao => ({ run_
 
 function mostrar(pessoa: string | null = null) {
   const aoAplicar = vi.fn()
-  render(<Transacoes pessoa={pessoa} visivel aoAplicar={aoAplicar} gravacoes={0} fila={false} aoSairDaFila={() => {}} aoRevisar={() => {}} />)
+  render(<Transacoes pessoa={pessoa} visivel aoAplicar={aoAplicar} gravacoes={0} />)
   return aoAplicar
 }
 
@@ -52,6 +53,15 @@ function mostrar(pessoa: string | null = null) {
 function buscar(texto: string) {
   if (!screen.queryByRole('searchbox', { name: 'Buscar' })) fireEvent.click(screen.getByRole('button', { name: /^Filtros/ }))
   fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar' }), { target: { value: texto } })
+}
+
+// A seleção só liga com o dedo segurado (df-uyqru): aqui, o toque longo do Android, que não espera o meio segundo. O
+// clique de quando o dedo sai não desmarca a linha.
+function segurar(linha: HTMLElement) {
+  fireEvent.pointerDown(linha, { pointerType: 'touch' })
+  fireEvent.contextMenu(linha)
+  fireEvent.pointerUp(linha)
+  fireEvent.click(linha)
 }
 
 const pendencia = () => screen.queryByText('Há edições não aplicadas')
@@ -158,8 +168,8 @@ describe('Transacoes: os dias e o lote', () => {
   ]
   const linha = (nome: string) => screen.getByRole('button', { name: new RegExp(nome) })
   const selecao = () => screen.findByRole('region', { name: 'Seleção' })
-  // Não há "Todas" (Lucas, 2026-12-15; df-ifc8e): cada linha se marca com o toque.
-  const marcarAs3 = () => { for (const nome of ['Mercado Central', 'Farmácia', 'Padaria']) fireEvent.click(linha(nome)) }
+  // Não há "Todas" (Lucas, 2026-12-15; df-ifc8e): a primeira se marca ao segurar, as outras com o toque.
+  const marcarAs3 = () => { segurar(linha('Mercado Central')); for (const nome of ['Farmácia', 'Padaria']) fireEvent.click(linha(nome)) }
 
   /** O servidor que guarda as correções: cada PUT e DELETE muda o que a leitura das edições devolve. */
   let recusar: string | undefined   // a transação cuja gravação o servidor recusa
@@ -242,16 +252,15 @@ describe('Transacoes: os dias e o lote', () => {
     expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Transações' }))
   })
 
-  it('"Selecionar" liga a seleção sem o dedo, não há "Todas", e "Cancelar" a desliga', async () => {
+  it('não há "Selecionar" nem "Todas": só segurar liga a seleção, e "Cancelar" a desliga', async () => {
     comCorrecoes([])
     mostrar()
     await screen.findByText('Mercado Central')
     buscar('a')   // Mercado Central, Farmácia e Padaria
-    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
-    const barra = await selecao()
-    expect(barra.textContent).toContain('0 selecionadas')
-    expect(screen.queryByRole('button', { name: 'Todas' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Selecionar' })).toBeNull()
     marcarAs3()
+    const barra = await selecao()
+    expect(screen.queryByRole('button', { name: 'Todas' })).toBeNull()
     expect(barra.textContent).toContain('3 selecionadas')
     // A marcada que um filtro esconde não conta, nem muda.
     buscar('farm')
@@ -265,7 +274,6 @@ describe('Transacoes: os dias e o lote', () => {
     const gravados = comCorrecoes([], 'b')
     mostrar()
     await screen.findByText('Mercado Central')
-    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
     marcarAs3()
     fireEvent.change(screen.getByRole('combobox', { name: 'Nova categoria' }), { target: { value: 'Saúde' } })
     fireEvent.click(screen.getByRole('button', { name: 'Mudar' }))
@@ -281,7 +289,6 @@ describe('Transacoes: os dias e o lote', () => {
     const gravados = comCorrecoes([])
     mostrar()
     await screen.findByText('Mercado Central')
-    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
     marcarAs3()
     fireEvent.change(screen.getByRole('combobox', { name: 'Nova categoria' }), { target: { value: 'Saúde' } })
     fireEvent.click(screen.getByRole('button', { name: 'Mudar' }))
@@ -297,7 +304,6 @@ describe('Transacoes: os dias e o lote', () => {
     expect(gravados.slice(3)).toEqual(['DELETE a', 'DELETE b', 'DELETE c'])
 
     // Mudar de novo para a categoria que as regras já dão não grava nada nem deixa aviso.
-    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
     marcarAs3()
     fireEvent.change(screen.getByRole('combobox', { name: 'Nova categoria' }), { target: { value: 'Mercado' } })
     fireEvent.click(screen.getByRole('button', { name: 'Mudar' }))
@@ -424,22 +430,24 @@ describe('Transacoes: todos os meses', () => {
   })
 })
 
-describe('Transacoes: revisar (df-8ghce.6)', () => {
+describe('Transacoes: revisar (df-8ghce.6, df-uyqru)', () => {
   const a: Transacao = { ...transacao, revisado: false }
   const b: Transacao = { ...transacao, id: 'b', description_normalized: 'Farmácia', revisado: true }
   const c: Transacao = { ...transacao, id: 'c', description_normalized: 'Padaria', revisado: false }
-  const antigo: Transacao = { ...transacao, id: 'd', date: '2026-03-02', anomes_key: 202603, description_normalized: 'Livraria', revisado: false }
   const REVISOES = 'api/financas/revisoes'
-  const FILA = 'GET api/financas/revisoes/transacoes'
   const linha = (nome: string) => screen.getByRole('button', { name: new RegExp(nome) })
-  const pontos = () => screen.queryAllByText('Não revisada.')
+  const contagem = () => screen.getByText(/^\d+ transaç(ão|ões)$/).textContent
+  const soNaoRevisadas = () => {
+    if (!screen.queryByRole('checkbox', { name: 'Só não revisadas' })) fireEvent.click(screen.getByRole('button', { name: /^Filtros/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Só não revisadas' }))
+  }
+  const selecionarAs3 = () => { segurar(linha('Mercado Central')); for (const nome of ['Farmácia', 'Padaria']) fireEvent.click(linha(nome)) }
 
   /** O servidor que guarda as marcas: devolve os pedidos de marcar e desmarcar; `recusa` faz o servidor responder 500 a esse método. */
   function comRevisoes(recusa?: 'PUT' | 'DELETE') {
     const pedidos: string[] = []
     const rotas: Record<string, (opcoes?: RequestInit) => Response> = {
       [LER]: () => Response.json({ transacoes: [a, b, c] }),
-      [FILA]: () => Response.json({ transacoes: [a, c, antigo] }),
       [EDICOES]: () => Response.json(edicoes(false)),
     }
     for (const metodo of ['PUT', 'DELETE']) {
@@ -452,19 +460,13 @@ describe('Transacoes: revisar (df-8ghce.6)', () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string, opcoes?: RequestInit) => rotas[`${opcoes?.method} ${url}`](opcoes)))
     return pedidos
   }
-  const mostrarRevisar = (extra: { fila?: boolean; pessoa?: string | null } = {}) => {
-    const aoRevisar = vi.fn()
-    const aoSair = vi.fn()
-    render(<Transacoes pessoa={extra.pessoa ?? null} visivel aoAplicar={() => {}} gravacoes={0}
-      fila={extra.fila ?? false} aoSairDaFila={aoSair} aoRevisar={aoRevisar} />)
-    return { aoRevisar, aoSair }
-  }
 
-  it('a lista marca só os não revisados com o ponto, e a linha revisada não oferece "Revisado"', async () => {
+  it('nenhuma linha leva marca de não revisada, e só a não revisada oferece "Revisado" ao abrir', async () => {
     comRevisoes()
-    mostrarRevisar()
+    mostrar()
     await screen.findByText('Padaria')
-    expect(pontos()).toHaveLength(2)
+    expect(screen.queryByText(/não revisada/i)).toBeNull()
+    expect(screen.queryByText(/para revisar/i)).toBeNull()
     fireEvent.click(linha('Padaria'))
     expect(screen.getByRole('button', { name: 'Revisado' })).toBeTruthy()
     fireEvent.click(linha('Padaria'))
@@ -472,72 +474,53 @@ describe('Transacoes: revisar (df-8ghce.6)', () => {
     expect(screen.queryByRole('button', { name: 'Revisado' })).toBeNull()
   })
 
-  it('a fila lista só os não revisados, e quem sai dela volta a todas', async () => {
+  it('o filtro "Só não revisadas" lista só elas, com o ano em cada dia, e conta como um filtro', async () => {
     comRevisoes()
-    const { aoSair } = mostrarRevisar({ fila: true })
-    await screen.findByText('Livraria')
-    expect(screen.getByText('Padaria')).toBeTruthy()
-    expect(screen.queryByText('Farmácia')).toBeNull()   // a já revisada não está na fila
-    expect(screen.getAllByRole('heading').map(h => h.textContent).join(' ')).toContain('02/03/2026')   // o dia de outro mês, com o ano
-    expect(screen.getByRole('region', { name: 'Fila para revisar' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Voltar a todas' }))
-    expect(aoSair).toHaveBeenCalledOnce()
+    mostrar()
+    await screen.findByText('Padaria')
+    expect(contagem()).toBe('3 transações')
+    soNaoRevisadas()
+    expect(contagem()).toBe('2 transações')
+    expect(screen.queryByText('Farmácia')).toBeNull()   // a já revisada
+    expect(screen.getByRole('button', { name: /^Filtros/ }).textContent).toBe('Filtros (1)')
+    expect(screen.getAllByRole('heading').map(h => h.textContent).join(' ')).toContain('30/06/2026')
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }))
+    expect(contagem()).toBe('3 transações')
+    expect((screen.getByRole('checkbox', { name: 'Só não revisadas' }) as HTMLInputElement).checked).toBe(false)
   })
 
-  it('"Voltar a todas" deixa o foco na lista, não no começo da página', async () => {
-    comRevisoes()
-    const aoSair = vi.fn()
-    const tela = (fila: boolean) => <Transacoes pessoa={null} visivel aoAplicar={() => {}} gravacoes={0} fila={fila} aoSairDaFila={aoSair} aoRevisar={() => {}} />
-    const { rerender } = render(tela(true))
-    await screen.findByText('Livraria')
-    rerender(tela(false))
-    await screen.findByRole('region', { name: 'Transações' })
-    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Transações' })))
-  })
-
-  it('na fila, "Revisado" tira o lançamento da fila e da contagem, e o aviso o devolve', async () => {
+  it('com o filtro, "Revisado" tira o lançamento da lista e o aviso o devolve', async () => {
     const pedidos = comRevisoes()
-    const { aoRevisar } = mostrarRevisar({ fila: true })
-    await screen.findByText('Livraria')
-    fireEvent.click(linha('Livraria'))
+    mostrar()
+    await screen.findByText('Padaria')
+    soNaoRevisadas()
+    fireEvent.click(linha('Padaria'))
     fireEvent.click(screen.getByRole('button', { name: 'Revisado' }))
     const aviso = await screen.findByRole('region', { name: 'Lote' })
     expect(aviso.textContent).toContain('1 transação revisada.')
-    expect(pedidos).toEqual(['PUT d'])
-    expect(aoRevisar).toHaveBeenCalledTimes(1)
-    expect(screen.queryByText('Livraria')).toBeNull()
+    expect(pedidos).toEqual(['PUT c'])
+    expect(screen.queryByText('Padaria')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
     await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Lote' })).toBeNull())
-    expect(pedidos).toEqual(['PUT d', 'DELETE d'])
-    expect(aoRevisar).toHaveBeenCalledTimes(2)
-    expect(screen.getByText('Livraria')).toBeTruthy()
-  })
-
-  it('a fila toda revisada diz que não há nada para revisar', async () => {
-    comRevisoes()
-    mostrarRevisar({ fila: true })
-    await screen.findByText('Livraria')
-    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
-    for (const nome of ['Mercado Central', 'Padaria', 'Livraria']) fireEvent.click(linha(nome))
-    fireEvent.click(screen.getByRole('button', { name: 'Revisado' }))
-    expect(await screen.findByText(/Nada para revisar/)).toBeTruthy()
+    expect(pedidos).toEqual(['PUT c', 'DELETE c'])
+    expect(screen.getByText('Padaria')).toBeTruthy()
   })
 
   it('a barra de seleção marca vários de uma vez, só os que faltam, e o aviso desfaz', async () => {
     const pedidos = comRevisoes()
-    mostrarRevisar()
+    mostrar()
     await screen.findByText('Padaria')
-    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
-    for (const nome of ['Mercado Central', 'Farmácia', 'Padaria']) fireEvent.click(linha(nome))
+    selecionarAs3()
     fireEvent.click(screen.getByRole('button', { name: 'Revisado' }))
     const aviso = await screen.findByRole('region', { name: 'Lote' })
     expect(aviso.textContent).toContain('2 transações revisadas.')
     expect(pedidos).toEqual(['PUT a,c'])
-    expect(pontos()).toHaveLength(0)
+    soNaoRevisadas()
+    expect(screen.getByText('Nenhuma transação com esses filtros.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
     await vi.waitFor(() => expect(pedidos).toEqual(['PUT a,c', 'DELETE a,c']))
-    await vi.waitFor(() => expect(pontos()).toHaveLength(2))
+    await vi.waitFor(() => expect(contagem()).toBe('2 transações'))
   })
 
   it('o botão da categoria não diz "Mudando…" enquanto é o "Revisado" que grava', async () => {
@@ -545,10 +528,9 @@ describe('Transacoes: revisar (df-8ghce.6)', () => {
     comRevisoes()
     const base = vi.mocked(fetch).getMockImplementation()!
     vi.stubGlobal('fetch', vi.fn(async (url: string, opcoes?: RequestInit) => (opcoes?.method === 'PUT' ? lento.promessa : base(url, opcoes))))
-    mostrarRevisar()
+    mostrar()
     await screen.findByText('Padaria')
-    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
-    for (const nome of ['Mercado Central', 'Farmácia', 'Padaria']) fireEvent.click(linha(nome))
+    selecionarAs3()
     fireEvent.click(screen.getByRole('button', { name: 'Revisado' }))
     expect((screen.getByRole('button', { name: 'Mudar' }) as HTMLButtonElement).disabled).toBe(true)
     expect(screen.queryByText('Mudando…')).toBeNull()
@@ -558,7 +540,7 @@ describe('Transacoes: revisar (df-8ghce.6)', () => {
 
   it('um segundo "Revisado" seguido leva o foco ao aviso de novo', async () => {
     comRevisoes()
-    mostrarRevisar()
+    mostrar()
     await screen.findByText('Padaria')
     fireEvent.click(linha('Mercado Central'))
     fireEvent.click(screen.getByRole('button', { name: 'Revisado' }))
@@ -571,30 +553,29 @@ describe('Transacoes: revisar (df-8ghce.6)', () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Lote' })))
   })
 
-  it('a marca que o servidor recusa fica na linha, sem aviso e sem baixar a contagem', async () => {
+  it('a marca que o servidor recusa fica na linha, sem aviso, e o lançamento segue não revisado', async () => {
     comRevisoes('PUT')
-    const { aoRevisar } = mostrarRevisar()
+    mostrar()
     await screen.findByText('Padaria')
     fireEvent.click(linha('Padaria'))
     fireEvent.click(screen.getByRole('button', { name: 'Revisado' }))
     expect((await screen.findByRole('alert')).textContent).toContain('banco fora do ar')
     expect(screen.queryByRole('region', { name: 'Lote' })).toBeNull()
-    expect(aoRevisar).not.toHaveBeenCalled()
-    expect(pontos()).toHaveLength(2)
+    soNaoRevisadas()
+    expect(contagem()).toBe('2 transações')
   })
 
   it('a marca em lote que o servidor recusa diz isso no aviso, sem desfazer', async () => {
     comRevisoes('PUT')
-    const { aoRevisar } = mostrarRevisar()
+    mostrar()
     await screen.findByText('Padaria')
-    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
-    for (const nome of ['Mercado Central', 'Farmácia', 'Padaria']) fireEvent.click(linha(nome))
+    selecionarAs3()
     fireEvent.click(screen.getByRole('button', { name: 'Revisado' }))
     const aviso = await screen.findByRole('region', { name: 'Lote' })
     expect(aviso.textContent).toContain('Não foi possível marcar como revisadas: banco fora do ar')
     expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull()
-    expect(aoRevisar).not.toHaveBeenCalled()
-    expect(pontos()).toHaveLength(2)
+    soNaoRevisadas()
+    expect(contagem()).toBe('2 transações')
   })
 
   it('o desfazer que o servidor recusa mantém a marca e oferece tentar de novo', async () => {
@@ -603,58 +584,41 @@ describe('Transacoes: revisar (df-8ghce.6)', () => {
     const base = vi.mocked(fetch).getMockImplementation()!
     vi.stubGlobal('fetch', vi.fn(async (url: string, opcoes?: RequestInit) => (opcoes?.method === 'DELETE' && respostas.recusar
       ? Response.json({ detail: 'banco fora do ar' }, { status: 500 }) : base(url, opcoes))))
-    mostrarRevisar()
+    mostrar()
     await screen.findByText('Padaria')
+    soNaoRevisadas()
     fireEvent.click(linha('Padaria'))
     fireEvent.click(screen.getByRole('button', { name: 'Revisado' }))
     await screen.findByRole('region', { name: 'Lote' })
     respostas.recusar = true
     fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
     await vi.waitFor(() => expect(screen.getByRole('region', { name: 'Lote' }).textContent).toContain('Não foi possível desfazer: banco fora do ar'))
-    expect(pontos()).toHaveLength(1)
+    expect(contagem()).toBe('1 transação')
     respostas.recusar = false
     fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
     await vi.waitFor(() => expect(pedidos).toEqual(['PUT c', 'DELETE c']))
   })
 
-  it('o lote que termina depois de abrir a fila não deixa aviso nela', async () => {
-    const lento = adiado()
-    comRevisoes()
-    const base = vi.mocked(fetch).getMockImplementation()!
-    vi.stubGlobal('fetch', vi.fn(async (url: string, opcoes?: RequestInit) => (opcoes?.method === 'PUT' ? lento.promessa : base(url, opcoes))))
-    const aoRevisar = vi.fn()
-    const tela = (fila: boolean) => <Transacoes pessoa={null} visivel aoAplicar={() => {}} gravacoes={0} fila={fila} aoSairDaFila={() => {}} aoRevisar={aoRevisar} />
-    const { rerender } = render(tela(false))
-    await screen.findByText('Padaria')
-    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
-    for (const nome of ['Mercado Central', 'Farmácia', 'Padaria']) fireEvent.click(linha(nome))
-    fireEvent.click(screen.getByRole('button', { name: 'Revisado' }))
-    rerender(tela(true))
-    await screen.findByText('Livraria')
-    lento.responder(new Response(null, { status: 204 }))
-    await vi.waitFor(() => expect(aoRevisar).toHaveBeenCalled())
-    await new Promise(passou => setTimeout(passou, 50))
-    expect(screen.queryByRole('region', { name: 'Lote' })).toBeNull()
-  })
-
-  it('as contas sem dono não levam o ponto', async () => {
+  it('as contas sem dono não oferecem o filtro "Só não revisadas"', async () => {
     servidor({
       'GET api/financas/transacoes?pessoa=sem-dono': () => Response.json({ transacoes: [a] }),
     })
-    mostrarRevisar({ pessoa: 'sem-dono' })
+    mostrar('sem-dono')
     await screen.findByText('Mercado Central')
-    expect(pontos()).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: /^Filtros/ }))
+    expect(screen.getByRole('searchbox', { name: 'Buscar' })).toBeTruthy()
+    expect(screen.queryByRole('checkbox', { name: 'Só não revisadas' })).toBeNull()
   })
 
-  it('com os dados de outra pessoa a linha mostra o ponto e não há controle de revisar', async () => {
+  it('com os dados de outra pessoa o filtro vale e não há controle de revisar', async () => {
     servidor({
-      'GET api/financas/transacoes?pessoa=p2': () => Response.json({ transacoes: [a] }),
+      'GET api/financas/transacoes?pessoa=p2': () => Response.json({ transacoes: [a, b] }),
       'GET api/financas/edicoes?pessoa=p2': () => Response.json(edicoes(false)),
     })
-    mostrarRevisar({ pessoa: 'p2' })
+    mostrar('p2')
     await screen.findByText('Mercado Central')
-    expect(pontos()).toHaveLength(1)
+    soNaoRevisadas()
+    expect(contagem()).toBe('1 transação')
     expect(screen.queryByRole('button', { name: 'Revisado' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Selecionar' })).toBeNull()
   })
 })

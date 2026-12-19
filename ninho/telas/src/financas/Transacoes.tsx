@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { andamento, corrigir, desfazer, lerEdicoes, lerFila, lerTransacoes, pedirAplicar, type DeQuem, type Edicoes, type Execucao, type Transacao } from './api'
+import { andamento, corrigir, desfazer, lerEdicoes, lerTransacoes, pedirAplicar, type DeQuem, type Edicoes, type Execucao, type Transacao } from './api'
 import { Aplicador, guardaLocal, mensagem, textoAndamento, textoFim, textoSemContato, type Fim } from './aplicar'
 import { SEM_DONO } from './deQuem'
 import { bancosDe, categoriasDe, contasDe, escolhidosEm, filtrar, haFiltro, SEM_FILTRO, type Filtro } from './filtro'
@@ -12,16 +12,13 @@ import { useVoltar } from '../voltar'
 
 // A parte Transações do módulo finanças (df-8x0m.23.13.5), feita para a tela de um iPhone: todas as transações da
 // pessoa, de todos os meses (df-65be2), lidas de uma vez e desenhadas aos poucos conforme ela desliza, em grupos por
-// dia com a soma do dia; a busca, o período, a categoria, o banco e o tipo de conta ficam atrás do botão Filtros e
-// valem no aparelho; corrigir a categoria de uma, ou de várias de uma vez (df-66255: segurar o dedo numa linha
-// liga a seleção, a barra embaixo muda a categoria das marcadas e o aviso que fica oferece desfazer), o aviso de edições não aplicadas e o aplicar com o andamento. Com os dados de
+// dia com a soma do dia; a busca, o período, a categoria, o banco, o tipo de conta e o "só não revisadas" (df-uyqru)
+// ficam atrás do botão Filtros e valem no aparelho; corrigir a categoria de uma, ou de várias de uma vez (df-66255:
+// segurar o dedo numa linha liga a seleção, e só isso a liga; a barra embaixo muda a categoria das marcadas ou as marca
+// como revisadas, e o aviso que fica oferece desfazer), o aviso de edições não aplicadas e o aplicar com o andamento. Com os dados de
 // outra pessoa (o admin escolheu em "De quem") só lê: nenhuma linha abre, o Aplicar não é oferecido e o aplicar
 // dele não é seguido nem mostrado. As
-// linhas sem dono não têm edições: nem as lê. Com `fila` (o toque em "N para revisar", df-8ghce.6) a lista é só a dos
-// não revisados, com o ano em cada dia.
-
-const FILA = 'fila'
-const TODAS = 'todas'
+// linhas sem dono não têm edições nem marca de revisado: nem as lê, nem oferece o filtro. Com "só não revisadas" cada dia leva o ano.
 
 const classeBotao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold shrink-0 disabled:opacity-40'
 const classeLigacao = 'h-11 px-3 text-acento font-medium shrink-0 disabled:opacity-40'
@@ -39,12 +36,6 @@ type Props = Readonly<{
   aoAplicar: () => void
   /** Quantas gravações de outra parte (as Categorias) mudaram a versão das edições: relê, para a faixa de pendência aparecer. */
   gravacoes: number
-  /** O modo fila (df-8ghce.6): a lista é só a dos não revisados. */
-  fila: boolean
-  /** O controle de voltar da fila à lista de todas. */
-  aoSairDaFila: () => void
-  /** Uma marca de revisado foi gravada ou desfeita: a contagem do topo relê. */
-  aoRevisar: () => void
 }>
 
 // Quantas linhas a lista desenha a mais a cada vez que a pessoa chega perto do fim: o iPhone não desenha bem as
@@ -64,11 +55,8 @@ function BotaoFiltros({ escolhidos, aberto, aoTocar }: Readonly<{ escolhidos: nu
   )
 }
 
-export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, fila, aoSairDaFila, aoRevisar }: Props) {
+export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes }: Props) {
   const soLeitura = pessoa !== null
-  // O que a lista mostra: todas, ou FILA. Uma resposta (ou um lote que gravava) do outro não vale.
-  const chave = fila ? FILA : TODAS
-  const contexto = useRef(chave)
   const [transacoes, setTransacoes] = useState<Carga<Transacao[]>>({ fase: 'carregando' })
   // null: as linhas sem dono, que não têm edições.
   const [edicoes, setEdicoes] = useState<Carga<Edicoes | null>>({ fase: 'carregando' })
@@ -98,25 +86,13 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, fila, aoSair
     aoPerderContato: e => setSemContato(textoSemContato(e)),
   }))
 
-  const carregarTransacoes = useCallback((c: string) =>
-    (c === FILA ? lerFila(pessoa) : lerTransacoes(pessoa)).then(
-      valor => { if (contexto.current === c) setTransacoes({ fase: 'ok', valor }) },
-      e => { if (contexto.current === c) setTransacoes({ fase: 'erro', mensagem: mensagem(e) }) },
-    ), [pessoa])
+  const carregarTransacoes = useCallback(() =>
+    lerTransacoes(pessoa).then(valor => setTransacoes({ fase: 'ok', valor }), e => setTransacoes({ fase: 'erro', mensagem: mensagem(e) })), [pessoa])
   const carregarEdicoes = useCallback(() =>
     (pessoa === SEM_DONO ? Promise.resolve(null) : lerEdicoes(pessoa))
       .then(valor => setEdicoes({ fase: 'ok', valor }), e => setEdicoes({ fase: 'erro', mensagem: mensagem(e) })), [pessoa])
 
-  useEffect(() => {
-    contexto.current = chave
-    setTransacoes({ fase: 'carregando' })
-    setAberta(null)
-    setMarcadas(null)
-    setLote(null)
-    setFiltro(SEM_FILTRO)
-    setLimite(PASSO)
-    carregarTransacoes(chave)
-  }, [chave, carregarTransacoes])
+  useEffect(() => { carregarTransacoes() }, [carregarTransacoes])
   useEffect(() => { carregarEdicoes() }, [carregarEdicoes, gravacoes])
 
   const acompanhar = useCallback((execucaoInteira: Promise<Fim> | null) => {
@@ -134,7 +110,7 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, fila, aoSair
       // A faixa de andamento fica até as duas leituras voltarem, para o aviso não piscar. Parada (a
       // tela saiu ou a sessão acabou), não há o que reler.
       .then<Fim>(fim => (fim.tipo === 'parada' ? fim
-        : Promise.all([carregarTransacoes(contexto.current), carregarEdicoes()]).then(() => { aoAplicar(); return fim })))
+        : Promise.all([carregarTransacoes(), carregarEdicoes()]).then(() => { aoAplicar(); return fim })))
       .then(fim => encerrar(textoFim(fim)),
         (e: unknown) => encerrar(`Erro na tela ao acompanhar o aplicar: ${mensagem(e)}`))
   }, [carregarTransacoes, carregarEdicoes, aoAplicar])
@@ -149,9 +125,8 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, fila, aoSair
   }, [aplicador, acompanhar, soLeitura])
 
   const valorEdicoes = edicoes.fase === 'ok' ? edicoes.valor : null
-  const carregada = transacoes.fase === 'ok' ? transacoes.valor : []
-  // Na fila, o que acaba de ser revisado sai dela na hora, e o desfazer o traz de volta ao lugar.
-  const lista = fila ? carregada.filter(t => !t.revisado) : carregada
+  const lista = transacoes.fase === 'ok' ? transacoes.valor : []
+  // Com "só não revisadas", o que acaba de ser revisado sai da lista na hora, e o desfazer o traz de volta ao lugar.
   const visiveis = filtrar(lista, filtro)
   const dias = porDia(visiveis)
   const desenhados = primeirosDias(dias, limite)
@@ -162,12 +137,6 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, fila, aoSair
   // ou o aviso somem com o botão que o tinha, ele volta para a lista em vez de cair no começo da página.
   const regiaoLista = useRef<HTMLElement>(null)
   const regiaoLote = useRef<HTMLElement>(null)
-  // Sair da fila tira o botão em que estava o foco: ele vai para a lista, não para o começo da página.
-  const estavaNaFila = useRef(fila)
-  useEffect(() => {
-    if (estavaNaFila.current && !fila && document.activeElement === document.body) regiaoLista.current?.focus({ preventScroll: true })
-    estavaNaFila.current = fila
-  }, [fila])
   const flutuante = marcadas ? 'selecao' : lote?.texto ?? null
   const flutuanteAntes = useRef(flutuante)
   useEffect(() => {
@@ -176,7 +145,7 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, fila, aoSair
     if (sumiu && document.activeElement === document.body) regiaoLista.current?.focus({ preventScroll: true })
     else if (flutuante !== null && flutuante !== 'selecao') regiaoLote.current?.focus()
   }, [flutuante, lote])
-  const { revisando, revisarUma, revisarVarias } = useRevisao({ contexto, setTransacoes, setLote, setAberta, setMarcadas, aoRevisar })
+  const { revisando, revisarUma, revisarVarias } = useRevisao({ setTransacoes, setLote, setAberta, setMarcadas })
   const ocupado = gravandoLote || revisando
   const escolhidas = marcadas ? visiveis.filter(t => marcadas.has(t.id)) : []
 
@@ -246,12 +215,6 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, fila, aoSair
           </div>
         )}
         <div className={visivel ? 'contents' : 'hidden'}>
-        {fila && (
-          <div className="flex items-center justify-between gap-3 px-1">
-            <p className="m-0 text-[14px] text-secundario">Só as não revisadas</p>
-            <button type="button" className={classeLigacao} onClick={aoSairDaFila}>Voltar a todas</button>
-          </div>
-        )}
         {edicoes.fase === 'erro' && (
           <p role="alert" className="m-0 text-[14px] text-alerta">Não foi possível ler as edições: {edicoes.mensagem}</p>
         )}
@@ -263,9 +226,6 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, fila, aoSair
               <span className="flex-1 min-w-0 text-[14px] text-secundario">
                 {visiveis.length === 1 ? '1 transação' : `${visiveis.length} transações`}
               </span>
-              {!soLeitura && !marcadas && visiveis.length > 0 && (
-                <button type="button" className={classeLigacao} disabled={ocupado} onClick={() => ligarSelecao([])}>Selecionar</button>
-              )}
             </div>
             {filtrosAbertos && (
               <div id="filtros-das-transacoes" className="rounded-[20px] bg-cartao px-4 py-3 flex flex-col gap-3">
@@ -299,6 +259,13 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, fila, aoSair
                   <option value="">Todas as contas</option>
                   {contasDe(lista).map(c => <option key={c} value={c}>{tipoConta(c)}</option>)}
                 </select>
+                {pessoa !== SEM_DONO && (
+                  <label className="min-h-11 flex items-center gap-3">
+                    <input type="checkbox" checked={filtro.naoRevisadas} className="size-5 accent-acento"
+                      onChange={e => filtrarPor({ ...filtro, naoRevisadas: e.target.checked })} />
+                    Só não revisadas
+                  </label>
+                )}
                 {haFiltro(filtro) && (
                   <button type="button" className={`${classeLigacao} self-start -ml-3`} onClick={() => filtrarPor(SEM_FILTRO)}>Limpar filtros</button>
                 )}
@@ -308,16 +275,16 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, fila, aoSair
         )}
 
         {/* Cada dia no molde da Agenda: o título em cima, as linhas num cartão. */}
-        <section ref={regiaoLista} tabIndex={-1} className="flex flex-col gap-2 outline-none" aria-label={fila ? 'Fila para revisar' : 'Transações'}>
+        <section ref={regiaoLista} tabIndex={-1} className="flex flex-col gap-2 outline-none" aria-label="Transações">
           {transacoes.fase === 'carregando' && <Esqueleto linhas={6} />}
           {transacoes.fase === 'erro' && (
             <div className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
               <p className="m-0">Não foi possível carregar as transações: {transacoes.mensagem}</p>
-              <button type="button" className={classeBotao} onClick={() => carregarTransacoes(contexto.current)}>Tentar de novo</button>
+              <button type="button" className={classeBotao} onClick={carregarTransacoes}>Tentar de novo</button>
             </div>
           )}
           {transacoes.fase === 'ok' && lista.length === 0 && (
-            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">{fila ? 'Nada para revisar.' : 'Nenhuma transação ainda.'}</p>
+            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhuma transação ainda.</p>
           )}
           {transacoes.fase === 'ok' && lista.length > 0 && visiveis.length === 0 && (
             <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhuma transação com esses filtros.</p>
@@ -325,7 +292,7 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, fila, aoSair
           {transacoes.fase === 'ok' && desenhados.map(({ dia, soma, transacoes: doDia }) => (
             <div key={dia} className="flex flex-col gap-2">
               <h2 id={`dia-${dia}`} className="m-0 pt-2 px-1 flex justify-between gap-3 text-[16px] font-semibold text-acento">
-                <span>{rotuloDia(dia, fila)}</span>
+                <span>{rotuloDia(dia, filtro.naoRevisadas)}</span>
                 <span className="tabular-nums text-secundario">{brl(soma)}</span>
               </h2>
               <ul className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden" aria-labelledby={`dia-${dia}`}>
@@ -334,7 +301,7 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, fila, aoSair
                     aberta={aberta === t.id} marcada={marcadas?.has(t.id)}
                     alternar={() => tocar(t.id)}
                     segurar={soLeitura || marcadas || ocupado ? undefined : () => ligarSelecao([t.id])}
-                    revisar={revisarUma} comMarca={pessoa !== SEM_DONO}
+                    revisar={revisarUma}
                     gravado={() => { setAberta(null); setLote(null); carregarEdicoes() }} />
                 ))}
               </ul>

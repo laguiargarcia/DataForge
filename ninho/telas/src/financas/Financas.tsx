@@ -1,8 +1,6 @@
 import { type CSSProperties, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { lerConferencia, lerMeses, type LinhaConferencia } from './api'
 import { Avisos } from './Avisos'
-import { useFila } from './fila'
-import { useParaRevisar } from './paraRevisar'
 import { Categorias } from './Categorias'
 import { Conferencia } from './Conferencia'
 import { temDiferenca } from './conferenciaLogica'
@@ -84,7 +82,6 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
   const [gravacoes, setGravacoes] = useState(0)   // quantas gravações das Categorias mudaram a versão das edições
   const aoGravar = useCallback(() => setGravacoes(n => n + 1), [])
   const [meses, setMeses] = useState<string[] | null>(null)   // null: ainda não veio, ou não veio (a troca anda um mês por vez)
-  const { fila, setFila } = useFila(deQuem)
   // Uma parte pedida pelos Ajustes abre aqui; o voltar dela (o do cabeçalho ou o do celular) volta aos Ajustes.
   const ajustes = useContext(AjustesDaCasca)
   const pedidaPelosAjustes = ajustes?.parte
@@ -98,8 +95,6 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
     ajustes?.voltarAosAjustes()
   }
   useVoltar(dosAjustes, voltarAosAjustes)
-  const naFila = fila && parte === 'transacoes'
-  useVoltar(naFila, () => setFila(false))   // o Voltar da fila, como o do celular
   // A bolinha da Conferência nos Ajustes (df-fjyxz): a conferência de quem entrou (não a do De quem), lida ao montar,
   // ao sair da Conferência e quando um aplicar termina. Com a Conferência aberta, é ela que diz, a cada leitura dela:
   // a mesma rota não é lida duas vezes. Uma leitura que falha não acende nada: a bolinha é um extra.
@@ -112,7 +107,7 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
     return () => { atual = false }
   }, [alertar, aplicados, naConferencia])
   const aoLerConferencia = useCallback((linhas: LinhaConferencia[] | null) => alertar?.('conferencia', temDiferenca(linhas)), [alertar])
-  const titulo = naFila ? 'Para revisar' : PARTES.find(p => p.id === parte)?.rotulo ?? ''
+  const titulo = PARTES.find(p => p.id === parte)?.rotulo ?? ''
 
   useEffect(() => {
     // O mês e a parte não ficam no endereço (df-ys7ut): sai o ?mes= e o ?parte= que versões antigas guardavam. O
@@ -124,9 +119,6 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
   }, [])
   // Uma escolha do endereço espera a lista de pessoas, que diz se ela existe; sem a lista, o servidor decide.
   const esperando = deQuem !== null && pessoas === undefined
-  const [revisoes, setRevisoes] = useState(0)   // quantas marcas de revisado foram gravadas ou desfeitas: a contagem relê
-  const aoRevisar = useCallback(() => setRevisoes(n => n + 1), [])
-  const paraRevisar = useParaRevisar(deQuem, aplicados + revisoes, esperando)
   useEffect(() => {
     if (esperando) return
     let atual = true   // a resposta de uma escolha que já mudou (o admin trocou de pessoa antes dela chegar) não vale
@@ -171,7 +163,7 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
             </div>
           )}
           {!dosAjustes && <LinhaDePartes rotulo="Partes de Finanças" partes={NA_LINHA} atual={parte} escolher={escolherParte} />}
-          {DO_MES.has(parte) && !naFila && <SeletorDeMes key={`${parte}-${voltas}`} periodo={periodo}
+          {DO_MES.has(parte) && <SeletorDeMes key={`${parte}-${voltas}`} periodo={periodo}
             meses={meses} varios aoEscolher={setPeriodo} />}
         </div>
       </header>
@@ -188,10 +180,8 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
       )}
       {esperando ? <div className={`${LARGURA_PADRAO} mx-auto px-4`}><Esqueleto /></div> : (
         <main key={deQuem ?? ''} ref={conteudo} {...gesto} className={`${largura} mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3`}>
-          <Avisos aplicados={aplicados} paraRevisar={paraRevisar}
-            aoTocarParaRevisar={soLeitura ? undefined : () => { setParte('transacoes'); setFila(true) }} />
-          <Transacoes pessoa={deQuem} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes}
-            fila={fila} aoSairDaFila={() => setFila(false)} aoRevisar={aoRevisar} />
+          <Avisos aplicados={aplicados} />
+          <Transacoes pessoa={deQuem} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes} />
           {parte === 'resumo' && <Resumo periodo={periodo} pessoa={deQuem} aplicados={aplicados} />}
           {parte === 'investimentos' && <Investimentos pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}
           {parte === 'categorias' && <Categorias pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}

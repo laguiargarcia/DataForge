@@ -46,8 +46,6 @@ FINANCAS = [("GET", "/api/financas/transacoes", None, 200),
             ("GET", "/api/financas/decisoes", None, 200),
             ("PUT", "/api/financas/decisoes", {"transacao_id": "t1", "decisao": "e_real", "motivo": "uma_coleta_so"}, 200),
             ("DELETE", "/api/financas/decisoes", {"transacao_id": "t1", "motivo": "uma_coleta_so"}, 204),
-            ("GET", "/api/financas/revisoes", None, 200),
-            ("GET", "/api/financas/revisoes/transacoes", None, 200),
             ("GET", "/api/financas/divisoes", None, 200),
             ("PUT", "/api/financas/divisoes", {"transacao_id": "t1", "modo": "metade", "outra_pessoa": "p2"}, 200),
             ("DELETE", "/api/financas/divisoes", {"transacao_id": "t1"}, 204),
@@ -124,8 +122,6 @@ def servidor(banco, tmp_path, monkeypatch):
     monkeypatch.setattr(edicoes, "decisoes", lambda *_: [])
     monkeypatch.setattr(edicoes, "decidir", lambda *_: {})
     monkeypatch.setattr(edicoes, "desfazer_decisao", lambda *_: None)
-    monkeypatch.setattr(leitura, "ids_publicados", lambda *_: set())
-    monkeypatch.setattr(leitura, "transacoes_fora_de", lambda *_: [])
     monkeypatch.setattr(revisoes, "lidos", lambda *_: set())
     monkeypatch.setattr("ninho.financas.rotas._revisar", lambda *_: None)
     monkeypatch.setattr(divisoes, "ver", lambda *_: {"saldos": [], "transacoes": []})

@@ -35,7 +35,7 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   (df-65be2: about 300 bytes each, so the screen gets them all in one answer), only the columns in `COLUNAS`, plus
   `"banco"`, the `institution` of the account in `dim_account` (null for an account the table does not have), and
   `"revisado": bool` on each item: whether the person whose rows these are has the mark "revisado" on it
-  (`ninho/financas/leitura.py::transacoes`, `::_com_banco`, `revisoes.py::lidos`; always false for `?pessoa=sem-dono`).
+  (`ninho/financas/leitura.py::transacoes`, `revisoes.py::lidos`; always false for `?pessoa=sem-dono`).
 - Builds the summary of a month, or with `?ate=AAAA-MM` of the months from `mes` to `ate` (df-ynlyt: what came in, went out and was left and each category add up over the months; cash, invested and next card bill are balances, so they are the ones of `ate`; an `ate` before `mes` is 422) (`GET /api/financas/resumo`), from `report_saude`, `report_saude_categoria`, `report_liquidity`, `report_investimentos`, `report_cartao` and the cash lines of `fact_transaction_classified`, doing the sums the screen would otherwise do (a bar's `largura` never goes below 0; categories of equal value come in reading order, accents and case aside; `na_conta_corrigido` says the cash counts a calculated balance, false on a `report_liquidity` from before that column, df-27rx1; `na_conta_nao_fecha` the same for a balance that does not close and was not corrected, df-19vnu) (`ninho/financas/leitura.py::resumo`, `::_alfabetica`).
 - Reads the logged person's corrections, categories and edits version, and compares it with the version of
   hers the pipeline last applied (her row of `edicao_aplicada`, df-8x0m.23.6.8.5) to say whether an edit is pending
@@ -50,17 +50,10 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   published is 404 and none of the list is changed; an empty list, a missing field or a non-text id is the fixed 422 that
   does not say the body back; `?pessoa=` of anyone else, the admin included, is 403
   (`ninho/financas/revisoes.py::marcar`, `::desmarcar`, `::revisados`; `rotas.py::revisar`, `::desrevisar`).
-- Counts the "para revisar" (`GET /api/financas/revisoes` answers `{"para_revisar": N}`): the ids of the person's
-  published transactions, over all months (one read of the lake, `leitura.py::ids_publicados`), minus her marks. A mark
-  whose id is no longer published does not count and is not deleted. The read opens the app database read-only
-  and, with no file or no table, nobody reviewed anything: it never creates either. The admin reads another person's
-  count and flags with `?pessoa=<id>`; `?pessoa=sem-dono` is 0; anyone else asking for another person is 403; the
-  published table missing is 503 (`revisoes.py::lidos`; `rotas.py::para_revisar`, `::transacoes`).
-- Gives the queue itself (`GET /api/financas/revisoes/transacoes` answers `{"transacoes": [...]}`, df-8ghce.7): the
-  transactions that count counts, over all months, newest first, each item as `/transacoes` gives it with `revisado`
-  false (the same two reads, `leitura.py::transacoes_fora_de`). It is what the screen opens when the person taps the
-  count, whatever month is open. Same rules as the count for `?pessoa=`, `sem-dono` (empty list) and the missing table
-  (`rotas.py::fila_para_revisar`; `tests/ninho/test_revisoes.py`).
+- Has no route that counts or lists the not-reviewed (df-uyqru, Lucas on 2026-12-19: the screen only filters
+  `revisado` over the rows of `/transacoes`). A mark whose id is no longer published shows nowhere and is not deleted.
+  The read of the marks opens the app database read-only and, with no file or no table, nobody reviewed anything: it
+  never creates either (`revisoes.py::lidos`; `rotas.py::transacoes`; `tests/ninho/test_revisoes.py`).
 - Triages a load by command, not by route: `python -m ninho financas triagem <nome> --relatorio <arquivo>` marks as
   reviewed, with `origem` "triagem", every published transaction of that person (one read, `leitura.py::para_triagem`,
   and her suspects, `::lancamentos_suspeitos`) that falls in none of the criteria below, and leaves the rest with no

@@ -217,14 +217,6 @@ export const pedirJobExtrato = () => pedir<Execucao>('POST', 'extratos/job')
 export const andamentoExtrato = (runId: string, esperar: number) =>
   pedir<Execucao>('GET', `extratos/${segmento(runId)}?esperar=${esperar}`)
 
-/** Quantos lançamentos da pessoa esperam revisão (df-8ghce.5). */
-export const lerParaRevisar = (pessoa: DeQuem) =>
-  pedir<{ para_revisar: number }>('GET', comPessoa('revisoes', pessoa)).then(c => c.para_revisar)
-
 /** Marca (PUT) ou tira a marca (DELETE) 'revisado' de vários lançamentos de quem entrou (df-8ghce.1); os ids vão no corpo. */
 export const marcarRevisados = (ids: string[]) => pedir<void>('PUT', 'revisoes', { transacao_ids: ids })
 export const desmarcarRevisados = (ids: string[]) => pedir<void>('DELETE', 'revisoes', { transacao_ids: ids })
-
-/** A fila inteira da pessoa: os lançamentos não revisados de todos os meses, do mais novo ao mais antigo (df-8ghce.7). */
-export const lerFila = (pessoa: DeQuem) =>
-  pedir<{ transacoes: Transacao[] }>('GET', comPessoa('revisoes/transacoes', pessoa)).then(c => c.transacoes)
