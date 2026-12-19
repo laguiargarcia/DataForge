@@ -40,7 +40,7 @@ status: pronto
   parts of Finanças for one page: a gear (`aria-label` "Ajustes") in the corner of every module's header,
   beside the logo, opens it (`src/Canto.tsx::Canto`, given `abrir` by the shell through
   `::AjustesDaCasca`). It covers the screen and the bar and has three sections
-  (`src/Ajustes.tsx::Ajustes`): **Finanças** (Categorias, Conferência, Extratos, O que mudou, for whoever has the
+  (`src/Ajustes.tsx::Ajustes`): **Finanças** (Categorias, Conferência, Extratos, Bancos, O que mudou, for whoever has the
   module; `::PARTES_DOS_AJUSTES`; and, for the admin only, "Ver as finanças de", the selector of whose finances
   the Finanças screen shows, df-hncv6: [Finanças](casa.telasNinho.financasTelas.md), "De quem"), **Casa** (the Painel, admin only) and **Conta** (the name of who is in, in a field they change themselves, `src/Ajustes.tsx::Nome`: Salvar lights up with a different name, the server's refusal stays under the field, and the new name is the shell's at once, `src/eu.ts::trocarNome`; and Trocar de pessoa).
   An entry opens its page with "‹ Ajustes" above its title instead of the parts' row, and with the logo but
@@ -51,8 +51,9 @@ status: pronto
   A screen can flag an entry that needs attention (df-fjyxz): `alertar(parte, sim)` of `src/Canto.tsx::AjustesDaCasca` keeps the
   set `alertas` in the shell (emptied at each login and Sair); while it is not empty the gear has a small red dot
   (`src/Canto.tsx::Bolinha`) and the description "Há o que conferir nos Ajustes.", and the flagged entry has the same
-  dot beside its name and its own description (`src/Ajustes.tsx::PARTES_DOS_AJUSTES`, `alerta`). Today only the
-  Conferência flags, from Finanças ([Finanças](casa.telasNinho.financasTelas.md), the accumulated difference).
+  dot beside its name and its own description (`src/Ajustes.tsx::PARTES_DOS_AJUSTES`, `alerta`). Two entries flag, both
+  from Finanças ([Finanças](casa.telasNinho.financasTelas.md)): the Conferência (the accumulated difference) and the
+  Bancos (a bank connection of the person that stopped updating, df-qrc49.9).
 - **Admin's control panel** (df-8x0m.23.6.8.9). The `Painel` (`?tela=admin`) is `soAdmin` in
   `MODULOS`: it mounts for whoever `/api/eu` says has the admin mark, with or without modules, never
   for anyone else (`src/eu.ts::permitidos`). It is not on the bar: it opens from the Casa section of the
@@ -76,7 +77,7 @@ status: pronto
   (8) days old (weekly on Sunday, plus a day); a deploy that failed and is not tried again, or prod behind
   main for more than `HORAS_SEM_DEPLOY` (2) hours, the limit of `scripts/prod/deploy_status.py`. Without
   `deploy.json` (a dev clone) nothing is asked of the deploy. Nothing is sent outside the house.
-- **Trocar de pessoa**, in the Conta section of the Ajustes: it ends this device's session and leads to "Quem é você?". Two taps (the second within 4 s, `src/Ajustes.tsx::PRAZO_SAIR`),
+- **Trocar de pessoa**, in the Conta section of the Ajustes: it ends this device's session and leads to "Quem é você?". Two taps (the second within 4 s, `src/DoisToques.tsx::DoisToques`, [Comum às telas](casa.telasNinho.comumTelas.md)),
   then the page leaves at once, with or without the server's answer, and drops the screen, the month and
   the open Ajustes of who left (`src/App.tsx::App`, `encerrar`).
 - It does not read any module's data; each screen does.
