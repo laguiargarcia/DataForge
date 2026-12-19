@@ -60,7 +60,10 @@ FINANCAS = [("GET", "/api/financas/transacoes", None, 200),
             ("POST", "/api/financas/extratos/job", None, 202),
             ("GET", f"/api/financas/extratos/{RUN}", None, 200),
             ("POST", "/api/financas/bancos/token", {}, 200),
-            ("POST", "/api/financas/bancos", {"item_id": RUN}, 200)]
+            ("POST", "/api/financas/bancos", {"item_id": RUN}, 200),
+            ("GET", "/api/financas/bancos", None, 200),
+            ("PUT", "/api/financas/bancos/1/parado", {"parado": True}, 204),
+            ("DELETE", "/api/financas/bancos/1", None, 204)]
 LISTA = [("GET", "/api/lista/itens", None, 200),
          ("POST", "/api/lista/itens", {"texto": "pão"}, 201),
          ("PATCH", "/api/lista/itens/{id}", {"comprado": True}, 200),
@@ -140,6 +143,10 @@ def servidor(banco, tmp_path, monkeypatch):
     monkeypatch.setattr(pluggy, "aberto", contextmanager(lambda *_: (yield SimpleNamespace(connect_token=lambda *_: "token"))))
     monkeypatch.setattr(bancos, "aberto", contextmanager(lambda *_: (yield None)))
     monkeypatch.setattr(bancos, "registrar", lambda *_: {"numero": 1, "trocou": False})
+    monkeypatch.setattr(bancos, "listar", lambda *_: {"bancos": [], "atencao": False})
+    monkeypatch.setattr(bancos, "parar", lambda *_: None)
+    monkeypatch.setattr(bancos, "da_pessoa", lambda *_: None)   # the item, which the stubbed desconectar ignores
+    monkeypatch.setattr(bancos, "desconectar", lambda *_: None)
     return Cliente()
 
 

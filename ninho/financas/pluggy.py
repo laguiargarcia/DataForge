@@ -83,8 +83,15 @@ class Pluggy:
         return {linha["id"] for linha in linhas if isinstance(linha, dict) and isinstance(linha.get("id"), str)}
 
     def apagar(self, item_id: str) -> None:
-        """Delete the item at Pluggy; one it no longer has is already deleted."""
-        self._pedir("DELETE", f"/items/{item_id}", "DELETE /items/{id}", aceita_ausente=True)
+        """Delete the item at Pluggy; one it no longer has is already deleted. Any success counts, whatever
+        the body: nothing of the answer is used."""
+        rota = "DELETE /items/{id}"
+        try:
+            resposta = self._cliente.request("DELETE", f"/items/{item_id}", headers={"X-API-KEY": self._chave})
+        except httpx.HTTPError as erro:
+            raise ErroPluggy(rota, 0) from erro
+        if not resposta.is_success and resposta.status_code != _AUSENTE:
+            raise ErroPluggy(rota, resposta.status_code)
 
 
 def _objeto(resposta: httpx.Response, rota: str) -> dict:

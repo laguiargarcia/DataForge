@@ -27,15 +27,23 @@ OUTPUT_SCHEMA = {
     "number": pl.Utf8, "transfer_number": pl.Utf8, "name": pl.Utf8,
     "balance": pl.Float64, "currency": pl.Utf8, "creditData": pl.Utf8, "ingested_at": pl.Utf8,
 }
+# The items of the latest fetch, by their number in the items table and never by their id: what the
+# published dim_item says of each bank connection (df-qrc49.7).
+ITEMS_SCHEMA = {"item": pl.Utf8, "status": pl.Utf8, "lastUpdatedAt": pl.Utf8, "ingested_at": pl.Utf8, "stale": pl.Boolean}
 
 
 # Each item of the latest fetch against its lastUpdatedAt (df-hm2fm): a warning, never a stop. The
 # latest day's file holds every fetch of that day (df-5exw.1): only its last fetch counts.
 item_files = sorted(_glob.glob(str(src_root / "items" / "ingestion_date=*" / "data.parquet")))
+last_fetch = pl.DataFrame(schema=ITEMS_SCHEMA)
 if item_files:
     items = read_raw(item_files[-1:])
-    validate(items.filter(pl.col("ingested_at") == pl.col("ingested_at").max()), "raw.items",
-             [stale_item_rule(stopped_items())], key="item")
+    items = items.filter(pl.col("ingested_at") == pl.col("ingested_at").max())
+    validate(items, "raw.items", [stale_item_rule(stopped_items())], key="item")
+    # A partition from before the fetch wrote the status has no such column.
+    items = items.with_columns(pl.lit(None, dtype=pl.Utf8).alias(col) for col in ("status", "lastUpdatedAt") if col not in items.columns)
+    last_fetch = items.select("item", "status", "lastUpdatedAt", "ingested_at", stale=stale_item())
+write_delta_overwrite("cleansed", "items", last_fetch)
 
 files = sorted(_glob.glob(acc_glob))
 

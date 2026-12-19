@@ -302,7 +302,8 @@ Stored data is only as fresh as the item's last sync. An item re-syncs two ways:
   (`suspicious`, so a data notice on the finance screen) for an item that brought nothing for more than
   `STALE_ITEM_DAYS` (7) days before the fetch, naming its number in the items table, never its id. An item
   known to be stopped is marked `parado` there and stays quiet
-  (`scripts/functions/functions.py::stale_item_rule`, `::stopped_items`, df-hm2fm).
+  (`scripts/functions/functions.py::stale_item_rule`, `::stopped_items`, df-hm2fm). The same test
+  (`::stale_item`) is published per item as `dim_item.stale`, which the Bancos screen of the ninho reads (df-qrc49.7).
 - **Manual** `PATCH /items/{id}`: triggers a fresh sync (optionally updating credentials).
   Rate-limited (20/min). Pluggy explicitly says **don't** build a batch `PATCH` loop for
   daily refresh — use auto-sync instead.

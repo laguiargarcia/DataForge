@@ -88,7 +88,14 @@ the lists are of each person's own last card month. With one owner every table i
   missing, a column more or less, a type changed); column order does not count. The list:
   `fact_transaction`, `fact_transaction_classified`, `dim_account`, `edicao_aplicada`, `report_saude`,
   `report_saude_categoria`, `report_cartao`, `report_investimentos`, `report_investimentos_holdings`,
-  `report_liquidity`, `conferencia_saldo`, `lancamentos_suspeitos`.
+  `report_liquidity`, `conferencia_saldo`, `lancamentos_suspeitos`, `dim_item`.
+- **`dim_item`** (df-qrc49.7): each bank connection (Pluggy item) as the latest fetch saw it, for the Bancos
+  screen. Its key is `item`, the item's number in the app's items table, never its Pluggy id; `status` is what Pluggy
+  said, `last_updated_at` when it last brought data, `fetched_at` the fetch's instant, and `stale` the pipeline's
+  own rule for "brought nothing for more than 7 days" (`scripts/functions/functions.py::stale_item`, the one the
+  data notice uses). It has no `pessoa`: whose a connection is lives in the app database. `transform_accounts` keeps
+  the latest fetch of `raw/items` as `cleansed.items` and `dim_accounts` publishes it; a connection made after
+  the latest fetch is not in it.
 - **Domain routes.** The server reads the published tables, read-only, and answers the screens
   through routes that say what they mean ("transactions of this month"), not by handing over a
   whole table by name.
@@ -108,6 +115,9 @@ the lists are of each person's own last card month. With one owner every table i
   another person's transaction is 404 (`leitura.py::existe`), explaining an interval of another
   person's account 422 "intervalo não encontrado" (`::intervalo`), naming another person's holding
   404 (`::holdings_ativos`), splitting another person's expense 404 (`::valor`), and a rule's effect counts only her `fact_transaction` (`::fatos`).
+  The bank connections (`GET /api/financas/bancos`) are hers by the app database's items table, not by `pessoa`: the
+  route reads `dim_item` and the accounts of `dim_account` whole (`leitura.py::itens_coletados`, `::contas_por_item`) and keeps those of
+  her items, every item for the admin; stopping or disconnecting another person's is 404, the admin's too (df-qrc49.7).
   A write (and `GET /api/financas/extratos`, her list of uploads) carrying `?pessoa=` of anyone else is 403,
   the admin's too (`rotas.py::_propria`): it never lands on the person logged in in silence.
   The statement upload (`POST /api/financas/extratos`) is per person too: the PDF's account must be one of hers

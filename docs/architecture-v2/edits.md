@@ -373,6 +373,10 @@ ninho, in her own name, and the list lives in the app database.
   also when the two requests come at once (the second to write reads what the first kept). An old item
   Pluggy failed to delete stays `removido` here and alive there, logged by its number; nothing tries again
   (df-qrc49.15).
+- The person who connected an item marks it as stopped or disconnects it (df-qrc49.7, `bancos.py::parar`,
+  `::desconectar`), nobody else, the admin included. Disconnecting deletes the item at Pluggy first and marks the
+  row `removido` after: a failure of Pluggy leaves the row as it was. How each connection is comes from the published
+  `dim_item`, by `numero` (`published-tables.md`, "What crosses"), never from the item's id.
 - Until the lines leave the `.env` (df-qrc49.12), every start of the server moves them: while the table has
   no row, each item of `ITEM_IDS` in the `.env` of the state folder becomes a row of the one admin, in the
   `.env`'s order, one of `ITEM_IDS_PARADOS` as `parado` (`ninho/servidor/app.py::importar_itens_do_env`,

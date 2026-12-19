@@ -1,16 +1,23 @@
-"""Connecting a bank (df-qrc49.6): the connect token of the person logged in and the registration of the
-item Pluggy Connect created, over the server's routes, with a fake Pluggy behind an httpx.MockTransport.
+"""Connecting a bank (df-qrc49.6) and the connections a person has (df-qrc49.7): the connect token of the
+person logged in, the registration of the item Pluggy Connect created, the list with how each connection
+is, marking one as stopped and disconnecting, over the server's routes, with a fake Pluggy behind an httpx.MockTransport.
 Every id and key is invented."""
 import json
+import shutil
 import sqlite3
 from contextlib import closing
+from datetime import UTC, datetime
 
 import httpx
+import polars as pl
 import pytest
 
 from ninho import banco as banco_de_edicoes
 from ninho.financas import pastas, pluggy
+from ninho.financas.publicadas import PUBLICADAS
 from ninho.financas.regras import itens
+from ninho.servidor import banco as banco_do_app
+from ninho.servidor import pessoas
 from tests.ninho.conftest import ANA, BETO, IDS
 
 TOKEN = "/api/financas/bancos/token"
@@ -55,7 +62,7 @@ class PluggyFalso:
         if metodo == "DELETE":
             del self.itens[item_id]
             self.apagados.append(item_id)
-            return httpx.Response(200, json={"count": 1})
+            return httpx.Response(204)   # no body: nothing of the answer is used
         return httpx.Response(200, json={k: v for k, v in self.itens[item_id].items() if k != "contas"})
 
 
@@ -297,3 +304,176 @@ def test_duas_reconexoes_do_mesmo_item_ao_mesmo_tempo_respondem_o_mesmo_numero(c
     r = cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA)
     assert (r.status_code, r.json()["numero"]) == (200, 2)
     assert [linha[3] for linha in _guardados(workspace)] == [itens.REMOVIDO, itens.ATIVO]
+
+
+# --- the connections: listing, stopping, disconnecting (df-qrc49.7) --------------------------------
+
+ATUALIZADO_EM, COLETADO_EM = datetime(2026, 6, 19, 5, tzinfo=UTC), datetime(2026, 6, 20, 9, tzinfo=UTC)
+DO_DEMO = "item-show-0001"   # the item of the synthetic run: number 1 in its fetch, the one its accounts came with
+PARADO = BANCOS + "/{}/parado"
+
+
+@pytest.fixture
+def beto_com_financas(banco):
+    with banco_do_app.aberto(banco) as conn:
+        pessoas.definir_modulos(conn, BETO, ["financas", "lista", "desejos"])
+
+
+@pytest.fixture
+def ana_admin(banco):
+    with banco_do_app.aberto(banco) as conn:
+        pessoas.definir_admin(conn, ANA, True)
+
+
+def _coletado(workspace, *linhas: tuple) -> None:
+    """dim_item as a fetch that saw these (item, status, stale) would publish it."""
+    pl.DataFrame([(item, status, None if status == "UPDATING" else ATUALIZADO_EM, COLETADO_EM, stale) for item, status, stale in linhas], schema=PUBLICADAS["dim_item"], orient="row"
+                 ).write_delta(str(pastas.estado(workspace) / "data" / "curated" / "dim_item"), mode="overwrite")
+
+
+def _bancos(cliente, quem=ANA) -> dict:
+    r = cliente.get(BANCOS, auth=quem)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_a_lista_e_so_das_conexoes_da_pessoa_com_banco_contas_e_estado_e_sem_id_do_pluggy(cliente, workspace, beto_com_financas):
+    _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+    _ja_na_coleta(workspace, NOVO, IDS[BETO])
+    r = cliente.get(BANCOS, auth=ANA)
+    (banco,) = r.json()["bancos"]
+    assert (banco["numero"], banco["pessoa_id"], banco["estado"], banco["parado_aceito"]) == (1, IDS[ANA], "atualizado", False)
+    assert banco["banco"]
+    assert banco["atualizado_em"]
+    assert [set(conta) for conta in banco["contas"]] == [{"account_uuid", "nome", "pessoa_id"}] * 2
+    assert all(conta["pessoa_id"] for conta in banco["contas"])   # the owner each account has now, a mark included
+    assert r.json()["atencao"] is False
+    assert not [valor for valor in (DO_DEMO, NOVO, "pluggy") if valor in r.text.lower()]
+    # Beto's was connected after the latest fetch: no fetch saw it, and it has no account yet.
+    assert _bancos(cliente, BETO) == {"atencao": False, "bancos": [
+        {"numero": 2, "pessoa_id": IDS[BETO], "banco": None, "estado": "esperando", "parado_aceito": False, "atualizado_em": None, "contas": []}]}
+
+
+def test_o_admin_ve_as_conexoes_de_todos_com_a_pessoa_de_cada_uma_e_a_atencao_e_so_das_dele(cliente, workspace, beto_com_financas, ana_admin):
+    _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+    _ja_na_coleta(workspace, NOVO, IDS[BETO])
+    _coletado(workspace, (1, "UPDATED", False), (2, "UPDATED", True))
+    da_ana = _bancos(cliente)
+    assert [(b["numero"], b["pessoa_id"], b["estado"]) for b in da_ana["bancos"]] == [(1, IDS[ANA], "atualizado"), (2, IDS[BETO], "sem_atualizar")]
+    assert {datetime.fromisoformat(b["atualizado_em"]) for b in da_ana["bancos"]} == {ATUALIZADO_EM}   # never the fetch's instant
+    assert da_ana["atencao"] is False
+    assert _bancos(cliente, BETO)["atencao"] is True
+
+
+def test_sem_atualizar_pede_atencao_e_marcar_como_parado_cala_e_desmarcar_reativa(cliente, workspace):
+    _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+    _coletado(workspace, (1, "UPDATED", True))
+    assert (_bancos(cliente)["bancos"][0]["estado"], _bancos(cliente)["atencao"]) == ("sem_atualizar", True)
+    assert cliente.put(PARADO.format(1), json={"parado": True}, auth=ANA).status_code == 204
+    agora = _bancos(cliente)
+    assert (agora["bancos"][0]["estado"], agora["bancos"][0]["parado_aceito"], agora["atencao"]) == ("parado", True, False)
+    assert _guardados(workspace) == [(1, DO_DEMO, IDS[ANA], itens.PARADO)]   # still in the fetch
+    assert cliente.put(PARADO.format(1), json={"parado": False}, auth=ANA).status_code == 204
+    assert (_bancos(cliente)["bancos"][0]["estado"], _bancos(cliente)["atencao"]) == ("sem_atualizar", True)
+
+
+def test_uma_conexao_marcada_como_parada_que_voltou_a_atualizar_sai_como_atualizada(cliente, workspace):
+    numero = _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+    _na_tabela(workspace, itens.marcar_parado, numero, True)
+    _coletado(workspace, (1, "UPDATED", False))
+    banco = _bancos(cliente)["bancos"][0]
+    assert (banco["estado"], banco["parado_aceito"]) == ("atualizado", True)
+
+
+def test_o_login_que_falhou_no_pluggy_pede_para_reconectar_mesmo_marcado_como_parado(cliente, workspace):
+    numero = _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+    _na_tabela(workspace, itens.marcar_parado, numero, True)
+    _coletado(workspace, (1, "LOGIN_ERROR", True))
+    assert (_bancos(cliente)["bancos"][0]["estado"], _bancos(cliente)["atencao"]) == ("reconectar", True)
+
+
+def test_num_lago_que_ainda_nao_publicou_os_itens_toda_conexao_espera_a_primeira_coleta(cliente, workspace):
+    _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+    shutil.rmtree(pastas.estado(workspace) / "data" / "curated" / "dim_item")
+    banco = _bancos(cliente)["bancos"][0]
+    assert (banco["estado"], banco["atualizado_em"]) == ("esperando", None)
+    assert banco["contas"]   # the accounts come from dim_account, which is there
+
+
+def test_sem_o_banco_do_app_a_lista_vem_vazia_e_marcar_responde_503(cliente, workspace):
+    banco_de_edicoes.caminho(workspace).unlink()
+    assert _bancos(cliente) == {"bancos": [], "atencao": False}
+    assert cliente.put(PARADO.format(1), json={"parado": True}, auth=ANA).status_code == 503
+    assert not banco_de_edicoes.caminho(workspace).exists()
+
+
+def test_desconectar_apaga_o_item_no_pluggy_e_ele_some_da_lista_e_da_coleta(cliente, falso, workspace):
+    _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+    falso.por(DO_DEMO, IDS[ANA], ["conta-1"])
+    assert cliente.delete(f"{BANCOS}/1", auth=ANA).status_code == 204
+    assert falso.apagados == [DO_DEMO]
+    assert _bancos(cliente)["bancos"] == []
+    assert _guardados(workspace) == [(1, DO_DEMO, IDS[ANA], itens.REMOVIDO)]
+    assert cliente.delete(f"{BANCOS}/1", auth=ANA).status_code == 404   # already out
+    assert cliente.put(PARADO.format(1), json={"parado": True}, auth=ANA).status_code == 404
+
+
+def test_desconectar_um_item_que_o_pluggy_ja_nao_tem_o_tira_da_coleta_do_mesmo_jeito(cliente, falso, workspace):
+    _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+    assert cliente.delete(f"{BANCOS}/1", auth=ANA).status_code == 204
+    assert _guardados(workspace) == [(1, DO_DEMO, IDS[ANA], itens.REMOVIDO)]
+
+
+def test_se_o_pluggy_falha_ao_apagar_a_conexao_fica_como_estava_e_a_resposta_nao_leva_o_id(cliente, falso, workspace):
+    _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+    falso.por(DO_DEMO, IDS[ANA], ["conta-1"])
+    falso.falha = ("DELETE", "/items/")
+    r = cliente.delete(f"{BANCOS}/1", auth=ANA)
+    assert r.status_code == 502
+    assert not [valor for valor in (DO_DEMO, "segredo-do-corpo") if valor in r.text]
+    assert _guardados(workspace) == [(1, DO_DEMO, IDS[ANA], itens.ATIVO)]
+
+
+def test_mexer_na_conexao_de_outra_pessoa_responde_404_sem_mudar_nada_nem_pedir_ao_pluggy(cliente, falso, workspace, beto_com_financas):
+    _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+    falso.por(DO_DEMO, IDS[ANA], ["conta-1"])
+    assert cliente.put(PARADO.format(1), json={"parado": True}, auth=BETO).status_code == 404
+    assert cliente.delete(f"{BANCOS}/1", auth=BETO).status_code == 404
+    assert cliente.delete(f"{BANCOS}/99", auth=BETO).status_code == 404   # the same answer as one nobody has
+    assert _guardados(workspace) == [(1, DO_DEMO, IDS[ANA], itens.ATIVO)]
+    assert falso.pedidos == []
+
+
+def test_o_admin_ve_mas_nao_marca_nem_desconecta_a_conexao_de_outra_pessoa(cliente, falso, workspace, beto_com_financas, ana_admin):
+    _ja_na_coleta(workspace, NOVO, IDS[BETO])
+    falso.por(NOVO, IDS[BETO], ["conta-1"])
+    assert cliente.put(PARADO.format(1), json={"parado": True}, auth=ANA).status_code == 404
+    assert cliente.delete(f"{BANCOS}/1", auth=ANA).status_code == 404
+    assert (falso.pedidos, _guardados(workspace)) == ([], [(1, NOVO, IDS[BETO], itens.ATIVO)])
+
+
+def test_um_banco_recem_conectado_que_a_coleta_viu_ainda_sem_dado_espera_e_nao_pede_atencao(cliente, workspace):
+    _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+    _coletado(workspace, (1, "UPDATING", True))   # no lastUpdatedAt yet: the pipeline's rule calls it stale
+    agora = _bancos(cliente)
+    assert (agora["bancos"][0]["estado"], agora["bancos"][0]["atualizado_em"], agora["atencao"]) == ("esperando", None, False)
+
+
+def test_uma_conexao_desconectada_no_meio_do_pedido_responde_404_ao_marcar_e_204_ao_desconectar(cliente, falso, workspace, monkeypatch):
+    _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+
+    def ja_saiu(*_):
+        raise itens.Recusa("ausente", "esse banco não está conectado")
+    monkeypatch.setattr(itens, "marcar_parado", ja_saiu)
+    monkeypatch.setattr(itens, "remover", ja_saiu)
+    assert cliente.put(PARADO.format(1), json={"parado": True}, auth=ANA).status_code == 404
+    assert cliente.delete(f"{BANCOS}/1", auth=ANA).status_code == 204
+
+
+@pytest.mark.parametrize("pedido", [
+    ("GET", BANCOS, None), ("PUT", PARADO.format(1), {"parado": True}), ("DELETE", BANCOS + "/1", None)])
+def test_as_conexoes_sao_so_de_quem_tem_o_modulo_financas(cliente, falso, workspace, pedido):
+    metodo, rota, corpo = pedido
+    _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+    assert cliente.request(metodo, rota, json=corpo, auth=BETO).status_code == 403
+    assert (falso.pedidos, _guardados(workspace)) == ([], [(1, DO_DEMO, IDS[ANA], itens.ATIVO)])
