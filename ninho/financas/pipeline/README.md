@@ -50,6 +50,11 @@ finance module of ninho, the house app (`ninho/financas` for the server, `ninho/
 `ninho/financas/regras/edicao.py`, the one module that writes there); the numbers change only after
 **Aplicar**, which asks the engine for a `refazer` run (the daily job without the fetch).
 
+The job `coleta` (df-7p0bm.2, no schedule) is the daily job only when the Pluggy has something new: its task
+`novidade` compares each item's `lastUpdatedAt` with `data/raw/items` and, with nothing new, ends the run in a
+second or two, a success that wrote nothing; with something new it runs `finance_daily` whole. The ninho is to ask for
+it when the Finanças screen opens (df-7p0bm.3).
+
 ## Where it lives
 
 - **Development** happens in the DataForge repo, where this workspace is `ninho/financas/pipeline`
@@ -83,7 +88,7 @@ The state folder must sit at the same depth as the workspace, so `../../ninho-da
 | `data/cleansed/` | Yes | Rebuilt from all of `data/raw/` on every run (`finance_daily`) |
 | `data/cleansed/holding_identities/` (the identity of each investment holding; DataForge df-jppv.1) | **No.** Never delete it with the rest of cleansed | Same backup (DataForge df-jppv.9) |
 | `data/curated/` | Yes | Dropped and recreated on every run (`finance_daily` or `refazer`) |
-| `data/validation/`, `data/avisos/` (the checks' findings, the pending notices and when the last good run ended) | Yes | Rewritten on every `finance_daily` and `refazer` run (each Aplicar and statement upload); `avisos/ultima_rodada_boa.json` only on a `finance_daily` where nothing failed |
+| `data/validation/`, `data/avisos/` (the checks' findings, the pending notices and when the last good run ended) | Yes | Rewritten on every `finance_daily` and `refazer` run (each Aplicar and statement upload), and by a `coleta` that found something new (a `coleta` with nothing new writes nothing); `avisos/ultima_rodada_boa.json` only on a `finance_daily` where nothing failed |
 
 Rules that follow from this table:
 

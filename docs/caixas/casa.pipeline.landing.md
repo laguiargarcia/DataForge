@@ -32,7 +32,7 @@ below are under `ninho/financas/pipeline/`.
 ## The coleta condicional (df-7p0bm.2)
 
 The job `coleta` (`jobs/coleta/job.yaml`, no schedule) is the daily job only when the Pluggy has something new; the
-ninho asks for it when the Finanças screen opens and from the Atualizar agora of a bank. Its first task, `novidade`
+ninho is to ask for it when the Finanças screen opens and from the Atualizar agora of a bank (df-7p0bm.3). Its first task, `novidade`
 (`scripts/landing/novidade.py`), asks `GET /items/{id}` of each item of `ITEM_IDS` and compares its `lastUpdatedAt`
 with the newest one `raw/items` holds for the same id, over every fetch:
 

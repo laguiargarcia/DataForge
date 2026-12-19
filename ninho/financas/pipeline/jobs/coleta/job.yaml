@@ -1,7 +1,7 @@
 name: coleta
 # A coleta condicional (df-7p0bm.2): the daily job, only when the Pluggy has something the last fetch did not see.
-# The ninho asks for it when the Finanças screen opens (at most once in 10 minutes) and from the Atualizar agora
-# of a bank on the Bancos screen (df-qrc49.13). No schedule: the 06:00 finance_daily stays, and always fetches.
+# For the ninho to ask for when the Finanças screen opens (at most once in 10 minutes, df-7p0bm.3) and from the
+# Atualizar agora of a bank on the Bancos screen (df-qrc49.13). No schedule: the 06:00 finance_daily stays, and always fetches.
 #
 # novidade asks the Pluggy each item's lastUpdatedAt and compares it with raw.items (scripts/landing/novidade.py).
 # Nothing new: it exits with the engine's skip code, diario is skipped and the run is a success that wrote
@@ -15,9 +15,6 @@ name: coleta
 # 06:00) passes at once here, and its fetch gives up in about a minute. A failure in it fails diario and the run; the
 # run's failed task is found by its run id (the sub-job's rows carry it).
 env_file: .env
-retry:
-  attempts: 2
-  delay_seconds: 5
 
 tasks:
   # One GET /items/{id} per item. At most 3 attempts 30 s apart (the engine default) would wait for a network

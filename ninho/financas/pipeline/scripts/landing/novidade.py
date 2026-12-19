@@ -7,7 +7,7 @@ from pathlib import Path
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
 
 # Whether the Pluggy has anything the last fetch did not see (df-7p0bm.2): the first task of the job coleta,
-# which the ninho asks for when the Finanças screen opens and from the Atualizar agora of a bank. Each item
+# for the ninho to ask for when the Finanças screen opens and from the Atualizar agora of a bank (df-7p0bm.3). Each item
 # of the MeuPluggy connector syncs once a day, or when its owner refreshes it by hand (df-ikltj), and its
 # lastUpdatedAt says when: so one GET /items/{id} per item answers, in a second or two, whether a fetch would
 # land anything new. Nothing new: the task exits with the engine's skip code and the run ends there, writing
@@ -23,7 +23,8 @@ args = parser.parse_args()
 
 # An item whose MeuPluggy authorization ran out (it lasts a year; df-favtx) answers LOGIN_ERROR, and its
 # accounts and transactions come back EMPTY with no error: a fetch then would land an empty day for it.
-# So the task fails instead, and the run's notice asks for the item to be reconnected.
+# So the task fails instead, naming the item's position in its output. coleta has no alert_failure, so no notice
+# is written for it (df-nwxln); the 06:00 finance_daily still fetches and its checks see the empty item.
 LOGIN_ERROR = "LOGIN_ERROR"
 
 

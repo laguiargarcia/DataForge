@@ -87,6 +87,13 @@ def test_a_newer_last_update_of_one_item_goes_on_to_the_fetch(pluggy, ws, raw, c
     assert "item-b" not in out
 
 
+def test_a_stored_fraction_of_a_second_later_than_pluggy_is_not_new(pluggy, ws, raw, capsys):
+    """Where text and instant disagree: as text "...00Z" sorts after "...00.500Z"; as an instant it is before."""
+    seen(raw, item_a=NOON, item_b="2030-01-15T12:00:00.500Z")
+    pluggy.items = {"item-a": fp.item("item-a", NOON), "item-b": fp.item("item-b", "2030-01-15T12:00:00Z")}
+    assert exit_code(ws, capsys)[0] == SKIP_EXIT_CODE
+
+
 def test_an_older_last_update_is_not_new(pluggy, ws, raw, capsys):
     seen(raw, item_a=NOON, item_b=NOON)
     pluggy.items = {"item-a": fp.item("item-a", EARLIER), "item-b": fp.item("item-b", NOON)}
