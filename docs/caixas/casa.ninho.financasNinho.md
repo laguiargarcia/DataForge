@@ -13,7 +13,7 @@ The finance module of ninho: reads the tables the GetFinance pipeline publishes,
 corrections of one transaction's category, and asks the engine to apply them. Its routes are the
 router `ninho/financas/rotas.py` (`/api/financas`, and `/api/admin/contas` for the admin), which the
 [núcleo](casa.ninho.servidor.md) mounts behind the login and the module check; it reads `NINHO_WORKSPACE` and answers
-503 when that folder has no `workspace.yaml` (`rotas.py::_workspace`). The lake, the notices and the
+503 when that folder has no `workspace.yaml` (`rotas.py::workspace_do_ambiente`). The lake, the notices and the
 edits are found in the workspace's state folder, `NINHO_FINANCAS_ESTADO` or, unset, the workspace
 itself: `connections.yaml` is read from the workspace and its paths joined to the state folder
 (`ninho/financas/pastas.py`, df-8x0m.23.14.13.5). With the variable set, the finance routes answer 503
@@ -243,7 +243,7 @@ the demo, the apply's job `refazer`, so every row is hers (`tests/ninho/conftest
 | Here → DataForge CLI: `run --detach --if-busy refuse`, `run-state --wait` | `docs/architecture-v2/engine-interface.md` |
 | Here → lake: reads `fact_transaction_classified`, the `report_*` of the summary, `report_investimentos_holdings`, `edicao_aplicada`, `dim_account` | `docs/architecture-v2/published-tables.md` |
 | Here → the edits tables of the app database: reads and writes corrections and the owner of each account | `docs/architecture-v2/edits.md` |
-| Here → its own tables of the app database: `financas_extratos_enviados`, `financas_divisoes` | `docs/architecture-v2/server-modules.md` |
+| Here → its own tables of the app database: `financas_extratos_enviados`, `financas_divisoes`, `financas_itens` (the Pluggy items, `ninho/financas/bancos.py`; `edits.md`, "The Pluggy items of the house") | `docs/architecture-v2/server-modules.md` |
 | Here → the rules and checks the pipeline also imports (`ninho/financas/regras`, `ninho/financas/conferencias`) | `docs/architecture-v2/edits.md`; [regras](casa.pipeline.regras.md) |
 | Here → workspace files: `connections.yaml` | none written; `ninho/banco.py::caminho`, `ninho/financas/avisos.py::caminho` |
 | Here → the pending notices file: reads it | [operations.md](../architecture-v2/operations.md), "Notice of a failure"; [validation](casa.pipeline.validation.md) |

@@ -1,0 +1,130 @@
+"""itens.py — os itens do Pluggy que a casa conectou (df-qrc49.2): a tabela `financas_itens` do banco do app
+(conexão `banco_app`), uma linha por item, com a pessoa que o conectou.
+
+É a lista que a coleta percorre, no lugar do `ITEM_IDS` do .env. Quem escreve é o servidor do ninho; o
+pipeline só lê (`ler`, por uma conexão de `edicao.abrir_leitura`). A tabela nasce na primeira gravação,
+nunca numa leitura. Não é uma edição: não sobe a versão de ninguém nem pede o "aplicar".
+
+O `numero` é como o resto do sistema conhece o item (a tela, o `raw.items`): nunca é reusado, nem depois de
+uma remoção. O `item_id` e a `conexao` são valores reais do Pluggy: nunca vão para mensagem de erro nem
+para log. Um item removido fica na tabela, para a conta que ele trouxe não perder de quem era.
+"""
+import sqlite3
+from datetime import UTC, datetime
+from typing import NamedTuple
+
+from ninho.financas.regras.edicao import Recusa
+
+T_ITENS = "financas_itens"
+# ativo: coletado; parado: coletado, e a pessoa sabe que ele não atualiza (o aviso de item sem atualizar
+# se cala); removido: fora da coleta.
+ATIVO, PARADO, REMOVIDO = "ativo", "parado", "removido"
+_ESCRITA = "BEGIN IMMEDIATE"  # a trava de escrita vem antes de ler, para ninguém gravar no meio
+
+# AUTOINCREMENT, e não só a chave inteira: sem ele o SQLite reusa o número da última linha apagada.
+# conexao: o id da conexão do item no Pluggy (outro id, não o item_id), que a df-qrc49.13 preenche.
+_TABELA = f"""CREATE TABLE IF NOT EXISTS {T_ITENS} (
+    numero    INTEGER PRIMARY KEY AUTOINCREMENT,
+    item_id   TEXT NOT NULL UNIQUE,
+    pessoa    TEXT NOT NULL,
+    estado    TEXT NOT NULL CHECK (estado IN ('{ATIVO}', '{PARADO}', '{REMOVIDO}')),
+    criado_em TEXT NOT NULL,
+    conexao   TEXT
+)"""
+
+
+class Item(NamedTuple):
+    numero: int
+    item_id: str
+    pessoa: str
+    estado: str
+    conexao: str | None
+
+
+def _existe(conn: sqlite3.Connection) -> bool:
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (T_ITENS,)).fetchone() is not None
+
+
+def _inserir(conn: sqlite3.Connection, item_id: str, pessoa: str, estado: str) -> int:
+    item_id = (item_id or "").strip()
+    if not item_id:
+        raise Recusa("invalido", "o item não pode ficar em branco")
+    if conn.execute(f"SELECT 1 FROM {T_ITENS} WHERE item_id = ?", (item_id,)).fetchone():  # noqa: S608 -- tabela é constante do módulo
+        raise Recusa("conflito", "esse item já foi conectado")
+    agora = datetime.now(UTC).isoformat(timespec="seconds")
+    return conn.execute(f"INSERT INTO {T_ITENS} (item_id, pessoa, estado, criado_em) VALUES (?, ?, ?, ?)",  # noqa: S608 -- tabela é constante do módulo
+                        (item_id, pessoa, estado, agora)).lastrowid
+
+
+def _vivo(conn: sqlite3.Connection, numero: int) -> tuple[str, str]:
+    """A pessoa e o estado do item `numero`, que precisa existir e não estar removido."""
+    linha = conn.execute(f"SELECT pessoa, estado FROM {T_ITENS} WHERE numero = ?", (numero,)).fetchone()  # noqa: S608 -- tabela é constante do módulo
+    if linha is None or linha[1] == REMOVIDO:
+        raise Recusa("ausente", "esse banco não está conectado")
+    return linha
+
+
+def _mudar_estado(conn: sqlite3.Connection, numero: int, estado: str) -> None:
+    conn.execute(f"UPDATE {T_ITENS} SET estado = ? WHERE numero = ?", (estado, numero))  # noqa: S608 -- tabela é constante do módulo
+
+
+def ler(conn: sqlite3.Connection) -> list[Item]:
+    """Todo item, em ordem de `numero`, os removidos também. Vazio num banco que ainda não tem a tabela:
+    uma leitura não a cria."""
+    if not _existe(conn):
+        return []
+    return [Item(*linha) for linha in
+            conn.execute(f"SELECT numero, item_id, pessoa, estado, conexao FROM {T_ITENS} ORDER BY numero")]  # noqa: S608 -- tabela é constante do módulo
+
+
+def guardar(conn: sqlite3.Connection, item_id: str, pessoa: str) -> int:
+    """Um item novo, ativo, da pessoa que o conectou. Devolve o `numero` dele."""
+    with conn:
+        conn.execute(_ESCRITA)
+        conn.execute(_TABELA)
+        return _inserir(conn, item_id, pessoa, ATIVO)
+
+
+def trocar(conn: sqlite3.Connection, numero_velho: int, item_id_novo: str) -> int:
+    """A reconexão: o item novo nasce ativo, da mesma pessoa, e o velho sai da coleta, numa transação só.
+    Os dois numa mesma coleta seriam lidos como contas diferentes para sempre (df-plnmm). Devolve o
+    `numero` do novo."""
+    with conn:
+        conn.execute(_ESCRITA)
+        conn.execute(_TABELA)
+        pessoa, _ = _vivo(conn, numero_velho)
+        novo = _inserir(conn, item_id_novo, pessoa, ATIVO)
+        _mudar_estado(conn, numero_velho, REMOVIDO)
+        return novo
+
+
+def marcar_parado(conn: sqlite3.Connection, numero: int, parado: bool) -> None:
+    """A pessoa diz que sabe que o item parou de atualizar (ou que voltou): ele segue na coleta."""
+    with conn:
+        conn.execute(_ESCRITA)
+        conn.execute(_TABELA)
+        _vivo(conn, numero)
+        _mudar_estado(conn, numero, PARADO if parado else ATIVO)
+
+
+def remover(conn: sqlite3.Connection, numero: int) -> None:
+    """Tira o item da coleta. A linha fica, como removida."""
+    with conn:
+        conn.execute(_ESCRITA)
+        conn.execute(_TABELA)
+        _vivo(conn, numero)
+        _mudar_estado(conn, numero, REMOVIDO)
+
+
+def importar(conn: sqlite3.Connection, item_ids: list[str], parados: list[str], pessoa: str) -> int:
+    """A passagem do .env para a tabela (df-qrc49.2): só com a tabela sem nenhuma linha, cada item de
+    `item_ids` vira uma linha da pessoa, na ordem dada, parado quando está em `parados`. Devolve quantos
+    entraram: zero quando a tabela já tinha linha."""
+    with conn:
+        conn.execute(_ESCRITA)
+        conn.execute(_TABELA)
+        if conn.execute(f"SELECT 1 FROM {T_ITENS} LIMIT 1").fetchone():  # noqa: S608 -- tabela é constante do módulo
+            return 0
+        for item_id in dict.fromkeys(item_ids):
+            _inserir(conn, item_id, pessoa, PARADO if item_id in parados else ATIVO)
+        return len(dict.fromkeys(item_ids))

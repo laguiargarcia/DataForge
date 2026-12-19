@@ -24,8 +24,10 @@ answer only to a person with the admin mark, 403 to anyone else.
 The same server hands out the built screen (``ninho/telas/dist``) at ``/`` to anyone: it holds no
 data, and the "who are you?" screen is part of it.
 """
+import logging
 import sqlite3
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
 
@@ -37,16 +39,40 @@ from pydantic import BaseModel, Field
 
 from ninho.agenda.rotas import rotas as rotas_agenda
 from ninho.desejos.rotas import rotas as rotas_desejos
-from ninho.financas.rotas import APELIDO, CONTAS_E_DONOS, CORRECOES, DECISOES, DIVISOES, EXPLICACOES, REVISOES, rotas as rotas_financas, rotas_admin as rotas_contas
+from ninho.financas import bancos
+from ninho.financas.rotas import APELIDO, CONTAS_E_DONOS, CORRECOES, DECISOES, DIVISOES, EXPLICACOES, REVISOES, rotas as rotas_financas, rotas_admin as rotas_contas, workspace_do_ambiente
 from ninho.lista.rotas import rotas as rotas_lista
-from ninho.servidor import dependencias, pessoas, sessoes
+from ninho.servidor import banco, dependencias, pessoas, sessoes
 from ninho.servidor.saude import rotas as rotas_saude
 from ninho.servidor.dependencias import Casa, Pessoa, conexao, exigir, exigir_admin
 
 TELAS = Path(__file__).resolve().parents[1] / "telas" / "dist"
 
+def importar_itens_do_env() -> int:
+    """The Pluggy items still listed in the finance ``.env`` become rows of the one admin
+    (``bancos.importar_do_env``, df-qrc49.2). Nothing happens while the finance routes would answer 503
+    (the workspace or the state folder is not usable) or the house has no admin, or more than one."""
+    try:
+        workspace = workspace_do_ambiente()
+    except HTTPException:
+        return 0
+    with banco.aberto(banco.caminho()) as conn:
+        admins = [p["id"] for p in pessoas.listar(conn) if p["admin"]]
+    return bancos.importar_do_env(workspace, admins[0]) if len(admins) == 1 else 0
+
+
+@asynccontextmanager
+async def _subida(_: FastAPI) -> AsyncIterator[None]:
+    try:
+        importar_itens_do_env()
+    except Exception as erro:  # noqa: BLE001 -- the other modules must still start whatever is wrong with the finance files
+        # Only the kind of error is said, never a value of the .env.
+        logging.getLogger(__name__).warning("itens do .env não importados: %s", type(erro).__name__)
+    yield
+
+
 # No /docs, /redoc or /openapi.json: they answer without a session and would map every route.
-app = FastAPI(title="ninho", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="ninho", docs_url=None, redoc_url=None, openapi_url=None, lifespan=_subida)
 
 
 @app.middleware("http")

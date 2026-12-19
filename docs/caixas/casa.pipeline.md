@@ -50,7 +50,7 @@ Paths starting with `scripts/` or `apps/` are relative to `ninho/financas/pipeli
   yesterday's data stays; a `suspicious` one is recorded and the write goes on
   (`scripts/functions/functions.py::IMPOSSIBLE`, `::SUSPICIOUS`; decided in ADR 0004, df-ahua.3).
 - The rules the server also uses are packages beside the workspace, imported by name by the tasks and
-  by ninho: `ninho/financas/regras` (`classificacao`, `edicao`) and `ninho/financas/conferencias`
+  by ninho: `ninho/financas/regras` (`classificacao`, `edicao`, `itens`) and `ninho/financas/conferencias`
   (`conferencia_saldo`, `extrato`). The ones only the tasks use are packages there too: the other checks
   of `ninho/financas/conferencias`, the report library `ninho/financas/relatorio` and the published list
   `ninho/financas/publicadas` (df-8x0m.23.14.4). No script puts a folder on `sys.path`. A task runs with

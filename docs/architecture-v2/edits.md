@@ -336,6 +336,31 @@ the app database beside the edits tables but is not one: the server alone writes
 the pipeline never reads it. `origem` is "pessoa" (her own mark) or "triagem" (the manual command that checks a first
 load). It is made by the first mark, like `financas_extratos_enviados`. Tests: `tests/ninho/test_revisoes.py`.
 
+## The Pluggy items of the house (df-qrc49.2, 2026-12-19)
+
+The table `financas_itens` (`numero`, `item_id`, `pessoa`, `estado`, `criado_em`, `conexao`) is the list of
+bank connections the fetch goes through, in the place of `ITEM_IDS` of the `.env`
+(`ninho/financas/regras/itens.py`). Lucas, 2026-12-19 (df-qrc49): a person connects a bank on a screen of
+ninho, in her own name, and the list lives in the app database.
+
+- One row per Pluggy item, with the person who connected it. `numero` is how the rest of the system knows
+  the item (the screen, `raw.items`): never reused (`AUTOINCREMENT`). `item_id` and `conexao` (the id of the
+  item's connection at Pluggy, filled by df-qrc49.13) are real values: no message, log or route answer holds one.
+- `estado`: `ativo` (fetched), `parado` (fetched, and the person knows it stopped updating: the place of
+  `ITEM_IDS_PARADOS`) or `removido` (out of the fetch; the row stays, so the accounts it brought keep whose
+  they were).
+- `itens.py::guardar`, `::trocar` (a reconnection: the new item in and the old one out in one transaction,
+  since both in one fetch would be read as two accounts for good, df-plnmm), `::marcar_parado`, `::remover`,
+  `::ler`. The server alone writes; the pipeline reads through `edicao.py::abrir_leitura`. The table is made
+  by the first write, never by a read.
+- Not an edit: a write raises nobody's version and asks no "apply".
+- Until the lines leave the `.env` (df-qrc49.12), every start of the server moves them: while the table has
+  no row, each item of `ITEM_IDS` in the `.env` of the state folder becomes a row of the one admin, in the
+  `.env`'s order, one of `ITEM_IDS_PARADOS` as `parado` (`ninho/servidor/app.py::importar_itens_do_env`,
+  `ninho/financas/bancos.py::importar_do_env`). With no admin, or more than one, or
+  while the file of the `banco_app` connection does not exist, nothing is moved.
+- Tests: `tests/ninho/test_itens.py`.
+
 ## Decision
 
 Lucas, 2026-11-23 and 24: only the server writes what people type; an edit keeps going through the

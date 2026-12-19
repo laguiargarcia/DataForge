@@ -53,6 +53,8 @@ and by the ninho server (df-8x0m.23.14.4):
   `::excluir_decisao`, `::ler_decisoes`; df-5exw.9): the answers to the cases of the queue, "não é real", "é real"
   (one per reason answered) or "são o mesmo" (these two one per entry), with the status and amount seen. An edit of hers like a correction (`::_EDITAVEIS`); the contract
   is [edits.md](../architecture-v2/edits.md), "The decisions on the queue".
+- The Pluggy items the fetch goes through are the table `financas_itens` (`ninho/financas/regras/itens.py::ler`, `::guardar`,
+  `::trocar`; df-qrc49.2): not an edit, no version. [edits.md](../architecture-v2/edits.md), "The Pluggy items of the house".
 - The history is the table `historico` (`ninho/financas/regras/edicao.py::_registrar`, `::ler_historico`; df-1jt6e): each change
   of a category, correction or account owner adds a row (author, time, before, after) in the write's own transaction,
   and triggers refuse to change or delete one. Not an edit: no version, no owner of edits, not adopted

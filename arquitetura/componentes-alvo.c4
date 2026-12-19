@@ -298,7 +298,7 @@ model {
       description 'edicao (abre as edições no banco do app e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra): o pacote ninho.financas.regras, que as tasks do pipeline e o servidor importam'
       technology 'Python, SQLite'
       metadata {
-        codigo ['ninho/financas/regras/__init__.py', 'ninho/financas/regras/classificacao.py', 'ninho/financas/regras/edicao.py']
+        codigo ['ninho/financas/regras/__init__.py', 'ninho/financas/regras/classificacao.py', 'ninho/financas/regras/edicao.py', 'ninho/financas/regras/itens.py']
       }
     }
     conferenciasAlvo = componente 'Regras de conferência e extrato' {
@@ -498,7 +498,7 @@ model {
   }
   casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.pipelineAlvo.regrasAlvo 'Importa o pacote de regras de edição e classificação' {
     metadata {
-      codigo ['ninho/banco.py', 'ninho/financas/donos.py', 'ninho/financas/edicoes.py', 'ninho/financas/investimentos.py', 'ninho/financas/revisoes.py']
+      codigo ['ninho/banco.py', 'ninho/financas/bancos.py', 'ninho/financas/donos.py', 'ninho/financas/edicoes.py', 'ninho/financas/investimentos.py', 'ninho/financas/revisoes.py']
     }
   }
   casaAlvo.servidorAlvo.listaAlvo -> casaAlvo.bancoAppAlvo 'Lê e escreve os itens da lista' {

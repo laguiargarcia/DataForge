@@ -154,7 +154,7 @@ model {
   }
   casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.pipelineHoje.regrasHoje 'Importa o pacote de regras de edição e classificação' {
     metadata {
-      codigo ['ninho/banco.py', 'ninho/financas/donos.py', 'ninho/financas/edicoes.py', 'ninho/financas/investimentos.py', 'ninho/financas/revisoes.py']
+      codigo ['ninho/banco.py', 'ninho/financas/bancos.py', 'ninho/financas/donos.py', 'ninho/financas/edicoes.py', 'ninho/financas/investimentos.py', 'ninho/financas/revisoes.py']
     }
   }
   casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.pipelineHoje.conferenciasHoje 'Importa a conferência de saldo e o leitor do extrato' {

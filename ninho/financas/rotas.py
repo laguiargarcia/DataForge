@@ -49,7 +49,7 @@ _log = logging.getLogger("ninho")
 Conexao = Annotated[sqlite3.Connection, Depends(conexao)]
 
 
-def _workspace() -> Path:
+def workspace_do_ambiente() -> Path:
     pasta = os.environ.get("NINHO_WORKSPACE")  # noqa: TID251 -- ninho reads its own environment; dataforge.compat is the engine's
     if not pasta:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "NINHO_WORKSPACE não definida")
@@ -71,7 +71,7 @@ def _confere_estado(workspace: Path) -> None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, motivo)
 
 
-Workspace = Annotated[Path, Depends(_workspace)]
+Workspace = Annotated[Path, Depends(workspace_do_ambiente)]
 
 SEM_DONO = "sem-dono"   # ``?pessoa=`` of the rows of the accounts nobody owns; never a person's id (32 hex digits)
 
