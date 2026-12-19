@@ -2375,12 +2375,12 @@ test('o filtro "Só não revisadas" lista as de todos os meses; "Revisado" tira 
     const aviso = page.getByRole('region', { name: 'Lote' })
     await expect(aviso).toContainText('1 transação revisada.')
     await listaHa(page, n - 1)   // sem recarregar
-    expect((await naoRevisadas(page)).length).toBe(n - 1)
+    expect(await naoRevisadas(page)).toHaveLength(n - 1)
 
     await aviso.getByRole('button', { name: 'Desfazer' }).click()
     await expect(aviso).toHaveCount(0)
     await listaHa(page, n)
-    expect((await naoRevisadas(page)).length).toBe(n)
+    expect(await naoRevisadas(page)).toHaveLength(n)
   } finally {
     await devolver(page, inicial.map(t => t.id))
   }
