@@ -594,6 +594,30 @@ def stale_item_rule(accepted=(), days=STALE_ITEM_DAYS):
             stale & ~pl.col("id").is_in(list(accepted)))
 
 
+# An item whose MeuPluggy authorization ran out (it lasts a year) answers this status, and its accounts and
+# transactions come back EMPTY with no error (df-favtx, df-nwxln): the fetch lands an empty day for it, which
+# removes nothing, and only this status says why. Its lastUpdatedAt stops, so stale_item_rule says it too, but a
+# week later.
+LOGIN_ERROR = "LOGIN_ERROR"
+# How long before its authorization runs out an item warns (df-favtx): time to renew it in the MeuPluggy app.
+CONSENT_WARN_DAYS = 30
+
+
+def expired_item_rule(accepted=()):
+    # The rule "the item's authorization ran out" on raw.items, keyed by the item's number (never its id): the
+    # same day, where stale_item_rule needs a week. An item marked stopped (accepted) stays quiet.
+    return ("item do Pluggy com a autorização vencida (LOGIN_ERROR): reconectar no MeuPluggy", SUSPICIOUS,
+            (pl.col("status") == LOGIN_ERROR) & ~pl.col("id").is_in(list(accepted)))
+
+
+def consent_expiring_rule(accepted=(), days=CONSENT_WARN_DAYS):
+    # The rule "the item's authorization runs out within <days> days of the fetch" on raw.items (its
+    # consentExpiresAt; an item without one says nothing), keyed by its number. One already past is in it too.
+    left = (_day("consentExpiresAt") - _day("ingestion_date")).dt.total_days()
+    return (f"autorização de item do Pluggy vence em {days} dias ou menos: renovar no MeuPluggy", SUSPICIOUS,
+            (left <= days) & ~pl.col("id").is_in(list(accepted)))
+
+
 def run_day():
     # Today in UTC: the clock landing2raw names its partitions with (ingestion_date).
     return datetime.now(timezone.utc).date()

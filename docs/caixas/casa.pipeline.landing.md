@@ -19,8 +19,8 @@ below are under `ninho/financas/pipeline/`.
 ## What it does, and what not
 
 - For each Pluggy item of the items table of the app database that is not removed (`scripts/functions/functions.py::pluggy_items`, df-qrc49.3), in the order of its number, it lists accounts, their transactions, the bills of CREDIT
-  accounts and the item's investments, then the item itself (`GET /items/{id}`: its `status` and
-  `lastUpdatedAt`, with `item`, its number in that table; df-hm2fm), stamps every record with `ingested_at`, the fetch's UTC instant
+  accounts and the item's investments, then the item itself (`GET /items/{id}`: its `status`,
+  `lastUpdatedAt` and `consentExpiresAt`, with `item`, its number in that table; df-hm2fm, df-favtx), stamps every record with `ingested_at`, the fetch's UTC instant
   (`YYYY-MM-DDTHH:MM:SS.ffffffZ`, df-5exw.1), and writes one parquet partition per entity and UTC day, `raw/<entity>/ingestion_date=<day>/data.parquet`
   (`scripts/landing/landing2raw.py`).
 - Every value is written as text (`scripts/functions/functions.py::write_parquet_partition`); typing is raw2cleansed's job
@@ -41,8 +41,10 @@ with the newest one `raw/items` holds for the same id, over every fetch:
   writes nothing;
 - a newer `lastUpdatedAt`, or an id `raw/items` never had (a reconnect gives a new id): exit 0, and the task
   `diario` runs `finance_daily` whole as a sub-job, with the same run id;
-- an item with status `LOGIN_ERROR` (its MeuPluggy authorization ran out, df-favtx; its lists would come back
-  empty with no error): the task fails and nothing is fetched.
+- an item with status `LOGIN_ERROR` (its MeuPluggy authorization ran out) whose latest fetch in `raw/items` did not
+  have it: exit 0 too, so the fetch lands the status and the daily's check puts the notice on the Finanças screen in
+  the same run (df-nwxln; its lists come back empty, which removes nothing, as in every 06:00 run until it is
+  reconnected). Once `raw/items` has the status it is no longer news.
 
 The key is the item's id (`raw.items.id`), never `raw.items.item` (its position, later the row of the app's item
 table, df-qrc49.3); the output names items by position only. Tests: `tests/test_novidade.py`, and how the job

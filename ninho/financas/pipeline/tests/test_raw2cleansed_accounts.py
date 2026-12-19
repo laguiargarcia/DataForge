@@ -394,6 +394,51 @@ def test_only_the_days_last_fetch_of_the_items_counts(tmp_path):
     assert _item_findings(tmp_path) == []
 
 
+def _write_item_rows(raw_root: Path, day: str, rows: list[dict]) -> None:
+    """One raw.items partition from whole rows (status and consentExpiresAt included), one fetch at 06:00."""
+    part_dir = raw_root / "items" / f"ingestion_date={day}"
+    part_dir.mkdir(parents=True, exist_ok=True)
+    cols = [*ITEM_COLS, "consentExpiresAt"]
+    full = [{"lastUpdatedAt": day, "status": "UPDATED", "ingested_at": f"{day}T06:00:00.000000Z", **r} for r in rows]
+    pl.DataFrame({c: [r.get(c) for r in full] for c in cols},
+                 schema={c: pl.Utf8 for c in cols}).write_parquet(str(part_dir / "data.parquet"))
+
+
+def _rules_hit(tmp_path: Path) -> dict[str, list[str]]:
+    return {f["rule"]: f["keys"] for f in _item_findings(tmp_path)}
+
+
+def test_an_expired_authorization_warns_the_same_day_naming_the_number_and_a_stopped_item_is_quiet(tmp_path):
+    """df-nwxln: LOGIN_ERROR, with lastUpdatedAt still fresh (stale_item_rule would need a week)."""
+    _write_item_rows(tmp_path / "raw", "2026-06-20", [
+        {"id": "item-ok", "item": "1"},
+        {"id": "item-vencido", "item": "2", "status": "LOGIN_ERROR"},
+    ])
+    (finding,) = _item_findings(tmp_path)
+    assert finding["severity"] == "suspicious"
+    assert "autorização vencida" in finding["rule"]
+    assert finding["keys"] == ["2"]
+    assert "item-vencido" not in json.dumps(finding)
+    with closing(sqlite3.connect(tmp_path / "banco_app")) as conn:
+        for item_id in ("item-ok", "item-vencido"):
+            itens.guardar(conn, item_id, "pessoa-de-teste")
+        itens.marcar_parado(conn, 2, True)
+    assert _item_findings(tmp_path) == []
+
+
+def test_an_authorization_running_out_within_thirty_days_of_the_fetch_warns(tmp_path):
+    """df-favtx: 30 days or fewer before consentExpiresAt (one already past too); 31 days, or no date, is quiet."""
+    _write_item_rows(tmp_path / "raw", "2026-06-20", [
+        {"id": "item-longe", "item": "1", "consentExpiresAt": "2026-07-21T00:00:00.000Z"},   # 31 days
+        {"id": "item-perto", "item": "2", "consentExpiresAt": "2026-07-20T23:59:59.000Z"},   # 30 days
+        {"id": "item-passou", "item": "3", "consentExpiresAt": "2026-06-01T00:00:00.000Z"},
+        {"id": "item-sem-data", "item": "4"},
+    ])
+    hits = _rules_hit(tmp_path)
+    assert list(hits) == ["autorização de item do Pluggy vence em 30 dias ou menos: renovar no MeuPluggy"]
+    assert next(iter(hits.values())) == ["2", "3"]
+
+
 def test_only_the_latest_fetch_of_the_items_counts(tmp_path):
     _write_items(tmp_path / "raw", "2026-06-01", [("item-a", "1", "2025-01-01")])
     _write_items(tmp_path / "raw", "2026-06-20", [("item-a", "1", "2026-06-19")])

@@ -49,7 +49,7 @@ rows of the items table of the app database, which the fetch reads (`scripts/fun
 | Endpoint | Wrapper | Notes |
 |----------|---------|-------|
 | `POST /auth` | `functions.py::get_api_token` | 2 h cache |
-| `GET /items/{id}` | `raw/items` (`status`, `lastUpdatedAt`, the item's number in the items table) | item status + `connector` block; the stale-item warning reads it (df-hm2fm) |
+| `GET /items/{id}` | `raw/items` (`status`, `lastUpdatedAt`, `consentExpiresAt`, the item's number in the items table) | item status + `connector` block; the stale, expired and expiring item warnings read it (df-hm2fm, df-nwxln, df-favtx) |
 | `GET /accounts?itemId={id}` | `functions.py::list_accounts` | all accounts for one connection |
 | `GET /v2/transactions?accountId={id}` | `functions.py::list_transactions` | cursor: follows `next` until `null` |
 | `GET /bills?accountId={id}&pageSize=500&page=N` | `functions.py::list_bills` | CREDIT accounts only; page-based |
@@ -303,6 +303,12 @@ Stored data is only as fresh as the item's last sync. An item re-syncs two ways:
   `STALE_ITEM_DAYS` (7) days before the fetch, naming its number in the items table, never its id. An item
   known to be stopped is marked `parado` there and stays quiet
   (`scripts/functions/functions.py::stale_item_rule`, `::stopped_items`, df-hm2fm).
+- **An authorization runs out** (MeuPluggy's lasts about a year): the item answers `LOGIN_ERROR` and its
+  accounts and transactions come back **empty, with no error**. Its `lastUpdatedAt` stops, so the stale
+  warning would come a week later; `transform_accounts` warns the same day from the status
+  (`functions.py::expired_item_rule`, df-nwxln), and 30 days or fewer before `consentExpiresAt`, which the fetch
+  lands in `raw/items` too (`::consent_expiring_rule`, `CONSENT_WARN_DAYS`, df-favtx). Both name the item's number
+  and stay quiet for an item marked `parado`.
 - **Manual** `PATCH /items/{id}`: triggers a fresh sync (optionally updating credentials).
   Rate-limited (20/min). Pluggy explicitly says **don't** build a batch `PATCH` loop for
   daily refresh — use auto-sync instead.

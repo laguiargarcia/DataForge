@@ -38,10 +38,10 @@ def pluggy(monkeypatch, ws, raw):
     return fake
 
 
-def seen(raw, day="2030-01-14", **updated):
-    """raw.items as a fetch of `day` left it: one row per item id given, with that lastUpdatedAt."""
+def seen(raw, day="2030-01-14", status="UPDATED", **updated):
+    """raw.items as a fetch of `day` left it: one row per item id given, with that lastUpdatedAt and `status`."""
     fp.write_partition(raw, "items", day, [
-        {"id": item_id.replace("_", "-"), "item": str(n), "status": "UPDATED", "lastUpdatedAt": at,
+        {"id": item_id.replace("_", "-"), "item": str(n), "status": status, "lastUpdatedAt": at,
          "ingested_at": f"{day}T09:00:00.000000Z"}
         for n, (item_id, at) in enumerate(updated.items(), start=1)])
 
@@ -146,18 +146,36 @@ def test_an_item_with_no_last_update_at_pluggy_is_not_new(pluggy, ws, raw, capsy
     assert exit_code(ws, capsys)[0] == SKIP_EXIT_CODE
 
 
-def test_an_expired_authorization_fails_without_fetching_and_names_the_position(pluggy, ws, raw, capsys):
-    """LOGIN_ERROR (df-favtx): the lists would come back empty with no error, so the fetch must not run."""
+def test_an_authorization_that_just_ran_out_is_news_so_the_fetch_lands_it_for_the_notice(pluggy, ws, raw, capsys):
+    """LOGIN_ERROR the first time (df-nwxln): the fetch lands the status and the daily's check warns, the same run.
+    Its lastUpdatedAt does not move, so only the status says it."""
     seen(raw, item_a=NOON, item_b=NOON)
-    pluggy.items = {"item-a": fp.item("item-a", LATER), "item-b": fp.item("item-b", LATER, status="LOGIN_ERROR")}
+    pluggy.items = {"item-a": fp.item("item-a", NOON), "item-b": fp.item("item-b", NOON, status="LOGIN_ERROR")}
     before = fp.hashes(raw)
 
     code, out = exit_code(ws, capsys)
 
-    assert code == 1
-    assert "nos itens 2:" in out
+    assert code == 0
+    assert "item 2: autorização vencida" in out
     assert "item-b" not in out
     assert fp.hashes(raw) == before
+
+
+def test_an_authorization_already_recorded_as_run_out_is_not_news_again(pluggy, ws, raw, capsys):
+    """The screen asks every 10 minutes: an item still in LOGIN_ERROR, as raw.items has it, must not run the daily
+    each time, even with a lastUpdatedAt that moved."""
+    seen(raw, "2030-01-13", item_a=NOON)
+    seen(raw, "2030-01-14", status="LOGIN_ERROR", item_b=NOON)
+    pluggy.items = {"item-a": fp.item("item-a", NOON), "item-b": fp.item("item-b", LATER, status="LOGIN_ERROR")}
+    assert exit_code(ws, capsys)[0] == SKIP_EXIT_CODE
+
+
+def test_the_status_of_the_latest_fetch_is_the_one_compared(pluggy, ws, raw, capsys):
+    """Expired once, reconnected under the same id, expired again: news again, since the latest fetch said UPDATED."""
+    seen(raw, "2030-01-13", status="LOGIN_ERROR", item_a=NOON, item_b=NOON)
+    seen(raw, "2030-01-14", item_a=NOON, item_b=NOON)
+    pluggy.items = {"item-a": fp.item("item-a", NOON), "item-b": fp.item("item-b", NOON, status="LOGIN_ERROR")}
+    assert exit_code(ws, capsys)[0] == 0
 
 
 def test_a_pluggy_error_fails_the_task(pluggy, ws, raw):

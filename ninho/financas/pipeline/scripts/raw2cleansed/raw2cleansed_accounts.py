@@ -29,13 +29,17 @@ OUTPUT_SCHEMA = {
 }
 
 
-# Each item of the latest fetch against its lastUpdatedAt (df-hm2fm): a warning, never a stop. The
-# latest day's file holds every fetch of that day (df-5exw.1): only its last fetch counts.
+# Each item of the latest fetch against its lastUpdatedAt (df-hm2fm), its status (df-nwxln) and when its
+# authorization runs out (df-favtx): warnings, never a stop. The latest day's file holds every fetch of that day
+# (df-5exw.1): only its last fetch counts. A fetch before df-favtx has no consentExpiresAt: null, no warning.
 item_files = sorted(_glob.glob(str(src_root / "items" / "ingestion_date=*" / "data.parquet")))
 if item_files:
     items = read_raw(item_files[-1:])
+    if "consentExpiresAt" not in items.columns:
+        items = items.with_columns(consentExpiresAt=pl.lit(None, pl.Utf8))
+    stopped = stopped_items()
     validate(items.filter(pl.col("ingested_at") == pl.col("ingested_at").max()), "raw.items",
-             [stale_item_rule(stopped_items())], key="item")
+             [stale_item_rule(stopped), expired_item_rule(stopped), consent_expiring_rule(stopped)], key="item")
 
 files = sorted(_glob.glob(acc_glob))
 

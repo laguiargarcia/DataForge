@@ -107,10 +107,14 @@ def investment(inv_id, **extra):
     return row
 
 
-def item(item_id, last_updated=None, status="UPDATED"):
-    """An item as GET /items/{id} answers it; updated at DEFAULT_NOW unless told otherwise."""
-    return {"id": item_id, "status": status,
-            "lastUpdatedAt": last_updated or DEFAULT_NOW.isoformat().replace("+00:00", "Z")}
+def item(item_id, last_updated=None, status="UPDATED", consent_expires=None):
+    """An item as GET /items/{id} answers it; updated at DEFAULT_NOW unless told otherwise. consentExpiresAt: when
+    its authorization runs out (df-favtx), absent unless given."""
+    answer = {"id": item_id, "status": status,
+              "lastUpdatedAt": last_updated or DEFAULT_NOW.isoformat().replace("+00:00", "Z")}
+    if consent_expires:
+        answer["consentExpiresAt"] = consent_expires
+    return answer
 
 
 def offset_pages(rows, page_size, **override):
