@@ -121,12 +121,12 @@ describe('Aplicador.iniciar', () => {
     expect(vistos).toEqual(['running', 'success'])
   })
 
-  it('o workspace ocupado por outro job (409) diz o que o servidor disse e deixa tentar de novo', async () => {
-    const ocupado = new ErroPedido('o job finance_daily está rodando; tente de novo quando acabar', 409)
-    const motor = { pedirAplicar: vi.fn().mockRejectedValueOnce(ocupado).mockResolvedValue(exec('success', FIM)), andamento: vi.fn() }
+  it('o pedido que o servidor não fez (502) diz o que o servidor disse e deixa tentar de novo', async () => {
+    const semMotor = new ErroPedido('o DataForge não respondeu; o motivo está no log do servidor', 502)
+    const motor = { pedirAplicar: vi.fn().mockRejectedValueOnce(semMotor).mockResolvedValue(exec('success', FIM)), andamento: vi.fn() }
     const { aplicador, guarda } = montar(motor)
     const fim = await aplicador.iniciar()
-    expect(textoFim(fim!)).toBe('O aplicar não começou: o job finance_daily está rodando; tente de novo quando acabar')
+    expect(textoFim(fim!)).toBe('O aplicar não começou: o DataForge não respondeu; o motivo está no log do servidor')
     expect(guarda.id).toBeNull()
     expect((await aplicador.iniciar())?.tipo).toBe('acabou')
   })

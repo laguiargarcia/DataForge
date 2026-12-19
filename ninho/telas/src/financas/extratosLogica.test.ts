@@ -7,7 +7,7 @@ const PDF = new Blob(['%PDF-falso'], { type: 'application/pdf' })
 const periodo = { de: '2026-05-31', ate: '2026-06-05' }
 const exec = (state: string, extra: Partial<Execucao> = {}): Execucao => ({ run_id: 'r1', state, finished_at: null, ...extra })
 const aceite = (extra: Partial<Aceite> = {}): Aceite =>
-  ({ arquivo: 'extrato-1.pdf', tamanho: 2048, enviado_em: '2026-06-05T13:00:00+00:00', periodo, execucao: exec('pending'), aviso: null, ...extra })
+  ({ arquivo: 'extrato-1.pdf', tamanho: 2048, enviado_em: '2026-06-05T13:00:00+00:00', periodo, execucao: exec('pending'), ...extra })
 
 describe('rotuloPeriodo', () => {
   it('mostra os dois dias com o ano', () => {
@@ -37,14 +37,9 @@ describe('enviarExtrato', () => {
   it('aceito: o período em palavras e a execução que o servidor pediu', async () => {
     const enviar = vi.fn(async () => aceite())
     expect(await enviarExtrato(PDF, 'extrato-1.pdf', enviar)).toEqual({
-      fase: 'aceito', arquivo: 'extrato-1.pdf', periodo: '31/05/2026 a 05/06/2026', aviso: null, execucao: exec('pending'),
+      fase: 'aceito', arquivo: 'extrato-1.pdf', periodo: '31/05/2026 a 05/06/2026', execucao: exec('pending'),
     })
     expect(enviar).toHaveBeenCalledWith(PDF, 'extrato-1.pdf')
-  })
-
-  it('aceito sem execução: outro job segura o workspace, e o aviso do servidor vem junto', async () => {
-    const r = await enviarExtrato(PDF, 'a.pdf', async () => aceite({ execucao: null, aviso: 'o job x está rodando' }))
-    expect(r).toMatchObject({ fase: 'aceito', execucao: null, aviso: 'o job x está rodando' })
   })
 
   it.each([409, 413, 415, 422])('um %i é recusa, com o texto do servidor', async status => {
@@ -66,7 +61,7 @@ describe('enviarExtrato', () => {
 describe('textoEnvio', () => {
   it('cada fase tem o seu texto', () => {
     expect(textoEnvio({ fase: 'enviando' })).toBe('Enviando o extrato…')
-    expect(textoEnvio({ fase: 'aceito', arquivo: 'a.pdf', periodo: '31/05/2026 a 05/06/2026', aviso: null, execucao: null }))
+    expect(textoEnvio({ fase: 'aceito', arquivo: 'a.pdf', periodo: '31/05/2026 a 05/06/2026', execucao: exec('waiting') }))
       .toBe('Extrato aceito: 31/05/2026 a 05/06/2026.')
     expect(textoEnvio({ fase: 'recusado', motivo: 'este arquivo já está guardado' })).toBe('Extrato recusado: este arquivo já está guardado')
     expect(textoEnvio({ fase: 'guardado', motivo: 'o PDF foi guardado' })).toBe('O PDF foi guardado')

@@ -4,6 +4,7 @@ out in the published table the transactions route reads. No DataForge server is 
 import sqlite3
 import time
 from contextlib import closing
+from datetime import UTC, datetime
 from pathlib import Path
 import uuid
 
@@ -141,29 +142,53 @@ def _espera_rodar(workspace, run_id: str) -> None:
 
 
 def _execucoes(workspace) -> list[tuple[str, str]]:
-    """(job, status) of every row of the engine's run history, in the order they were recorded."""
+    """(job, status) of every run of the engine's history, in the order they were asked; a refusal is not a run."""
     with closing(sqlite3.connect(workspace.parents[1] / "dataforge.db")) as banco:
-        return banco.execute("select job, status from job_runs order by rowid").fetchall()
+        return banco.execute("select job, status from job_runs where status != 'refused' order by rowid").fetchall()
 
 
-def test_um_segundo_aplicar_com_o_primeiro_rodando_devolve_a_mesma_execucao_e_nao_inicia_outra(cliente, workspace):
-    """The answer to the first POST was lost, or two tabs asked: against the real engine."""
+def test_um_aplicar_com_o_refazer_rodando_pedido_depois_da_ultima_edicao_segue_esse(cliente, workspace):
+    """df-8x0m.23.57, against the real engine: the run going reads every edit there is, so a second apply would
+    give the same; it follows that run and nothing is queued."""
     script, sinal = _espera_o_sinal(workspace)
     _trocar_job(workspace, script)
     antes = _execucoes(workspace)
-    primeiro = cliente.post(ROTA, auth=AUTH)
+    primeiro = cliente.post(ROTA, auth=AUTH).json()
+    _espera_rodar(workspace, primeiro["run_id"])
     segundo = cliente.post(ROTA, auth=AUTH)
     sinal.touch()
-    assert (primeiro.status_code, segundo.status_code) == (202, 202), segundo.text
-    assert segundo.json() == {"run_id": primeiro.json()["run_id"], "job": "refazer", "state": "running"}
+    assert segundo.status_code == 202, segundo.text
+    assert segundo.json()["run_id"] == primeiro["run_id"]
+    assert segundo.json()["state"] == "running"
+    cliente.get(f"{ROTA}/{primeiro['run_id']}", params={"esperar": 60}, auth=AUTH)
+    assert _execucoes(workspace)[len(antes):] == [("refazer", "success")]
+
+
+def test_uma_edicao_feita_com_o_refazer_rodando_poe_um_na_fila_e_os_seguintes_seguem_esse(cliente, workspace):
+    """df-6p3iu, against the real engine: the run going may have read the edits before the new one, so the apply
+    is a run queued behind it; a third (a lost answer, another tab) while that one has not started is the same."""
+    script, sinal = _espera_o_sinal(workspace)
+    _trocar_job(workspace, script)
+    antes = _execucoes(workspace)
+    primeiro = cliente.post(ROTA, auth=AUTH).json()
+    _espera_rodar(workspace, primeiro["run_id"])
+    time.sleep(1.1)   # the edit keeps whole seconds: one second after the run was asked, it is surely after
+    _corrigir_uma(cliente, workspace)
+    segundo, terceiro = cliente.post(ROTA, auth=AUTH), cliente.post(ROTA, auth=AUTH)
+    sinal.touch()
+    assert (segundo.status_code, terceiro.status_code) == (202, 202), terceiro.text
+    assert segundo.json()["run_id"] != primeiro["run_id"]
+    assert segundo.json()["state"] in ("pending", "waiting")
+    assert terceiro.json()["run_id"] == segundo.json()["run_id"]
     fim = cliente.get(f"{ROTA}/{segundo.json()['run_id']}", params={"esperar": 60}, auth=AUTH)
     assert fim.json()["state"] == "success"
-    # One run ran; the second request is in the history as refused, never as a run.
-    assert _execucoes(workspace)[len(antes):] == [("refazer", "success"), ("refazer", "refused")]
+    assert _execucoes(workspace)[len(antes):] == [("refazer", "success"), ("refazer", "success")]
 
 
-def test_aplicar_com_outro_job_rodando_e_409_diz_qual_e_nao_entra_na_fila(cliente, workspace):
+def test_aplicar_com_outro_job_rodando_entra_na_fila_e_roda_quando_ele_acaba(cliente, workspace):
+    """Another job (the daily, which stops at a failed fetch) may apply nothing: the apply waits behind it."""
     script, sinal = _espera_o_sinal(workspace)
+    _trocar_job(workspace, "print('aplicado')\n")
     antes = _execucoes(workspace)
     (workspace / "scripts" / "t_outro.py").write_text(script, encoding="utf-8")
     (workspace / "jobs" / "outro").mkdir()
@@ -174,28 +199,82 @@ def test_aplicar_com_outro_job_rodando_e_409_diz_qual_e_nao_entra_na_fila(client
     _espera_rodar(workspace, outro["run_id"])
 
     pedido = cliente.post(ROTA, auth=AUTH)
-    assert pedido.status_code == 409, pedido.text
-    assert pedido.json()["detail"] == "o job outro está rodando; tente de novo quando acabar"
+    assert pedido.status_code == 202, pedido.text
+    assert pedido.json()["state"] in ("pending", "waiting")
     sinal.touch()
-    assert aplicar.andamento(workspace, outro["run_id"], 60)["state"] == "success"
-    assert _execucoes(workspace)[len(antes):] == [("outro", "success"), ("refazer", "refused")]
-    assert cliente.post(ROTA, auth=AUTH).status_code == 202   # free again: the apply starts
+    fim = cliente.get(f"{ROTA}/{pedido.json()['run_id']}", params={"esperar": 60}, auth=AUTH)
+    assert fim.json()["state"] == "success"
+    assert _execucoes(workspace)[len(antes):] == [("outro", "success"), ("refazer", "success")]
 
 
-def test_recusado_sem_o_motor_dizer_por_quem_e_409(cliente, monkeypatch):
-    recusado = {"run_id": str(uuid.uuid4()), "state": "refused", "held_by": None}
-    monkeypatch.setattr("ninho.financas.aplicar._chamar", lambda *a, **k: (3, recusado))
-    pedido = cliente.post(ROTA, auth=AUTH)
-    assert pedido.status_code == 409
-    assert pedido.json()["detail"] == "outra execução está rodando; tente de novo quando acabar"
+MUDOU = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)
 
 
-def test_o_pedido_leva_a_opcao_de_recusa(cliente, monkeypatch):
+def _motor_ocupado(monkeypatch, dono: dict) -> list[list[str]]:
+    """An engine whose workspace is held by ``dono`` (the run-state of the holder): a refusable request is
+    refused naming it, a queued one is accepted. The arguments of each call, in order."""
     vistos = []
-    monkeypatch.setattr("ninho.financas.aplicar._chamar",
-                        lambda _ws, argumentos, *a: vistos.append(argumentos) or (0, {"run_id": "r", "state": "running"}))
-    assert cliente.post(ROTA, auth=AUTH).status_code == 202
-    assert vistos[0][:4] == ["run", "--detach", "--if-busy", "refuse"]
+
+    def motor(_ws, argumentos, *a):
+        vistos.append(argumentos)
+        if argumentos[0] == "run-state":
+            return 0, dono
+        if "refuse" in argumentos:
+            return 3, {"run_id": "recusada", "state": "refused", "held_by": {"run_id": dono["run_id"], "job": dono["job"]}}
+        return 0, {"run_id": "na-fila", "state": "waiting"}
+    monkeypatch.setattr("ninho.financas.aplicar._chamar", motor)
+    return vistos
+
+
+@pytest.mark.parametrize(("dono", "segue"), [(
+    {"run_id": "em-curso", "job": job, "state": "success" if fim else "running", "started_at": pedida, "finished_at": fim},
+    segue) for job, pedida, fim, segue in [
+    ("refazer", "2026-01-01T12:00:01", None, True),               # asked a second after the change: it reads it
+    ("refazer", "2026-01-01T12:00:00.900000", None, False),       # within the second the edit keeps
+    ("refazer", "2026-01-01T11:59:00", None, False),              # asked before the change
+    ("refazer", "2026-01-01T12:00:05", "2026-01-01T12:00:09", False),   # ended while asked
+    ("finance_daily", "2026-01-01T12:00:05", None, False),        # may stop at the fetch
+]])
+def test_o_pedido_segue_a_rodada_em_curso_so_quando_ela_da_o_mesmo(monkeypatch, workspace, dono, segue):
+    aplicar._PEDIDA.clear()
+    vistos = _motor_ocupado(monkeypatch, dono)
+    resposta = aplicar.pedir(workspace, MUDOU)
+    assert resposta["run_id"] == ("em-curso" if segue else "na-fila")
+    pedidos = [a for a in vistos if a[0] == "run"]
+    assert ["refuse" in a for a in pedidos] == ([True] if segue else [True, False])
+
+
+def test_antes_da_primeira_mudanca_a_rodada_do_refazer_em_curso_basta(monkeypatch, workspace):
+    aplicar._PEDIDA.clear()
+    _motor_ocupado(monkeypatch, {"run_id": "em-curso", "job": "refazer", "state": "running",
+                                 "started_at": "2026-01-01T11:00:00", "finished_at": None})
+    assert aplicar.pedir(workspace, None)["run_id"] == "em-curso"
+
+
+def test_a_rodada_na_fila_e_reaproveitada_e_a_que_ja_comecou_nao(monkeypatch, workspace):
+    aplicar._PEDIDA.clear()
+    estados, vistos = iter(["waiting", "running"]), []
+
+    def motor(_ws, argumentos, *a):
+        vistos.append(argumentos[0])
+        if argumentos[0] == "run-state":
+            return 0, {"run_id": argumentos[-1], "state": next(estados)}
+        return 0, {"run_id": f"r{len(vistos)}", "state": "pending"}
+    monkeypatch.setattr("ninho.financas.aplicar._chamar", motor)
+    assert aplicar.pedir(workspace, MUDOU)["run_id"] == "r1"
+    assert aplicar.pedir(workspace, MUDOU)["run_id"] == "r1"   # still waiting: the same
+    assert aplicar.pedir(workspace, MUDOU)["run_id"] == "r4"   # r1 started: a new run
+    assert vistos == ["run", "run-state", "run-state", "run"]
+
+
+def test_o_pedido_anterior_que_o_motor_esqueceu_da_lugar_a_um_novo(cliente, monkeypatch):
+    def motor(_ws, argumentos, *a):
+        if argumentos[0] == "run-state":
+            return 2, {"error": "desconhecida"}
+        return 0, {"run_id": str(uuid.uuid4()), "state": "pending"}
+    monkeypatch.setattr("ninho.financas.aplicar._chamar", motor)
+    primeiro = cliente.post(ROTA, auth=AUTH).json()["run_id"]
+    assert cliente.post(ROTA, auth=AUTH).json()["run_id"] != primeiro
 
 
 def test_execucao_cujo_processo_nao_subiu_e_502_e_nao_um_aceite(cliente, monkeypatch):

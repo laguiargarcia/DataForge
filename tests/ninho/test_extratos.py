@@ -146,7 +146,6 @@ def test_envio_aceito_guarda_o_pdf_ao_lado_do_banco_e_pede_o_job_que_chega_a_suc
     assert [p.name for p in pasta.iterdir()] == ["extrato-2026-01.pdf"]   # no temporary is left
     assert r.json()["periodo"] == {"de": "2026-05-31", "ate": "2026-06-05"}
     assert r.json()["execucao"]["job"] == "refazer"
-    assert r.json()["aviso"] is None
     fim = cliente.get(f"{ROTA}/{r.json()['execucao']['run_id']}", params={"esperar": 60}, auth=AUTH)
     assert (fim.status_code, fim.json()["state"]) == (200, "success")
 
@@ -414,14 +413,31 @@ def test_sem_o_motor_o_pdf_fica_e_a_resposta_e_502_dizendo_isso(cliente, pasta, 
     assert (pasta / "extrato-2026-01.pdf").is_file()
 
 
-def test_com_outro_job_rodando_o_pdf_fica_e_a_resposta_diz_que_nao_pediu_o_job(cliente, workspace, pasta, monkeypatch):
-    monkeypatch.setattr(aplicar, "_chamar", lambda *a, **k: (3, {"state": "refused", "held_by": {"job": "finance_daily"}}))
-    r = _enviar(cliente)
-    assert r.status_code == 201, r.text
-    assert r.json()["execucao"] is None
-    assert "finance_daily" in r.json()["aviso"]
-    assert (pasta / "extrato-2026-01.pdf").is_file()
-    assert cliente.post(f"{ROTA}/job", auth=AUTH).status_code == 409
+def test_extrato_enviado_com_o_refazer_rodando_e_lido_pela_rodada_na_fila_atras_dele(cliente, workspace, pasta):
+    """df-5exw.20, against the real engine: the running refazer has read the folder already, so each upload
+    while it runs answers one run queued behind it, the same for both, and that run reads both files (df-6p3iu)."""
+    lidos, sinal = workspace / "lidos.txt", workspace / "pode-acabar"
+    _trocar_job(workspace, f"import pathlib, time\npasta, sinal = pathlib.Path({str(pasta)!r}), pathlib.Path({str(sinal)!r})\n"
+                           f"with pathlib.Path({str(lidos)!r}).open('a') as f:\n"
+                           "    f.write(','.join(sorted(p.name for p in pasta.glob('*.pdf'))) + '\\n')\n"
+                           "fim = time.monotonic() + 60\n"
+                           "while not sinal.exists() and time.monotonic() < fim:\n    time.sleep(0.05)\n")
+    primeiro = _enviar(cliente, "a.pdf").json()["execucao"]
+    fim = time.monotonic() + 60
+    while not lidos.exists():   # the first run has read the folder
+        assert time.monotonic() < fim, aplicar.andamento(workspace, primeiro["run_id"])
+        time.sleep(0.05)
+    segundo = _enviar(cliente, "b.pdf", _pdf(conta="99999-9"))
+    terceiro = _enviar(cliente, "c.pdf", _pdf(B_LINHAS))
+    sinal.touch()
+    assert (segundo.status_code, terceiro.status_code) == (201, 201), terceiro.text
+    na_fila = segundo.json()["execucao"]
+    assert na_fila["run_id"] != primeiro["run_id"]
+    assert na_fila["state"] in ("pending", "waiting")
+    assert terceiro.json()["execucao"]["run_id"] == na_fila["run_id"]
+    fim = cliente.get(f"{ROTA}/{na_fila['run_id']}", params={"esperar": 60}, auth=AUTH)
+    assert fim.json()["state"] == "success"
+    assert lidos.read_text(encoding="utf-8").splitlines() == ["a.pdf", "a.pdf,b.pdf,c.pdf"]
 
 
 def test_pedir_o_job_de_novo_devolve_a_execucao(cliente, workspace):
