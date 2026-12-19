@@ -339,7 +339,7 @@ load). It is made by the first mark, like `financas_extratos_enviados`. Tests: `
 ## The Pluggy items of the house (df-qrc49.2, 2026-12-19)
 
 The table `financas_itens` (`numero`, `item_id`, `pessoa`, `estado`, `criado_em`, `conexao`) is the list of
-bank connections the fetch goes through, in the place of `ITEM_IDS` of the `.env`
+bank connections the fetch goes through, in the place of the list the `.env` held
 (`ninho/financas/regras/itens.py`). Lucas, 2026-12-19 (df-qrc49): a person connects a bank on a screen of
 ninho, in her own name, and the list lives in the app database.
 
@@ -359,7 +359,11 @@ ninho, in her own name, and the list lives in the app database.
   `.env`'s order, one of `ITEM_IDS_PARADOS` as `parado` (`ninho/servidor/app.py::importar_itens_do_env`,
   `ninho/financas/bancos.py::importar_do_env`). With no admin, or more than one, or
   while the file of the `banco_app` connection does not exist, nothing is moved.
-- Tests: `tests/ninho/test_itens.py`.
+- The fetch walks the rows that are not `removido`, in the order of `numero`, and `raw.items` names each by
+  its `numero` (`scripts/functions/functions.py::pluggy_items`, `scripts/landing/landing2raw.py`, df-qrc49.3); partitions
+  written before that carry the position in the old list. With no row and `ITEM_IDS` still in the `.env`,
+  the fetch fails saying the server must start once.
+- Tests: `tests/ninho/test_itens.py`; the fetch, `ninho/financas/pipeline/tests/test_landing2raw_fake_pluggy.py`.
 
 ## Decision
 

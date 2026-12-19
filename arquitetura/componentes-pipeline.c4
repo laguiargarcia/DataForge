@@ -314,6 +314,11 @@ model {
       ]
     }
   }
+  casaHoje.pipelineHoje.functionsHoje -> casaHoje.pipelineHoje.regrasHoje 'Importa itens e edicao (lê os itens do Pluggy que a coleta percorre)' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/functions/functions.py']
+    }
+  }
   casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.pipelineHoje.regrasHoje 'Importa edicao (lê as decisões da pessoa)' {
     metadata {
       codigo ['ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py']

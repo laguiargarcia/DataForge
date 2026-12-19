@@ -1,4 +1,5 @@
 import argparse
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -19,6 +20,14 @@ if (raw_root / SYNTHETIC_MARKER).exists():
           f"({SYNTHETIC_MARKER} file). Delete data/ before running finance_daily on this checkout.")
     sys.exit(1)
 
+# The items come from the items table of the app database (df-qrc49.3). A table with no row at all (a
+# removed item is a row) while the .env still lists items means the ninho server has not moved them yet (it does at its start): fetching
+# nothing then would read as "no bank", so the run fails and says what to do. Leaves with df-qrc49.12.
+items = pluggy_items()
+if not items and os.getenv("ITEM_IDS", "").strip() and not pluggy_items(removed=True):
+    raise RuntimeError("the Pluggy items are still in ITEM_IDS of the .env and the items table of the app "
+                       "database has none: start the ninho server once, it moves them, then run again")
+
 now = datetime.now(timezone.utc)
 ingestion_date = now.date()
 # ingested_at is the fetch: the UTC instant of this run, fixed width ("YYYY-MM-DDTHH:MM:SS.ffffffZ"),
@@ -35,7 +44,8 @@ all_items: list = []
 
 # Every fetch comes before every write, and a failed Pluggy call raises (df-ahua.10.1): a run that
 # fails anywhere in this loop writes nothing, so the task's retry starts from the same disk.
-for position, item_id in enumerate(ITEMS_ID, start=1):
+for entry in items:
+    item_id = entry.item_id
     accounts = list_accounts(item_id).get("results", [])
     all_accounts.extend(accounts)
     for account in accounts:
@@ -60,9 +70,10 @@ for position, item_id in enumerate(ITEMS_ID, start=1):
         inv["itemId"] = item_id
         all_investments.append(inv)
 
-    # When the item last brought data, keyed by its position in ITEM_IDS for the warning (df-hm2fm).
+    # When the item last brought data, keyed by its number in the items table for the warning (df-hm2fm):
+    # a number is never used again, and the id never leaves the raw.
     item = get_item(item_id)
-    all_items.append({"id": item_id, "item": str(position), "status": item.get("status"),
+    all_items.append({"id": item_id, "item": str(entry.numero), "status": item.get("status"),
                       "lastUpdatedAt": item.get("lastUpdatedAt")})
 
 for rec in all_accounts + all_transactions + all_bills + all_investments + all_items:

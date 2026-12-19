@@ -1,4 +1,5 @@
 import ast
+import contextlib
 import json
 import os
 import re
@@ -14,11 +15,12 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from dotenv import load_dotenv
 
+from ninho.financas.regras import edicao as _edicao, itens as _itens
+
 load_dotenv()
 
 CLIENT_ID = os.getenv("CLIENT_ID")
 CLIENT_SECRET = os.getenv("CLIENT_SECRET")
-ITEMS_ID = [item.strip() for item in os.getenv("ITEM_IDS", "").split(",") if item.strip()]
 
 # Pluggy paginated endpoints: max page size (used by list_transactions / list_investments).
 PLUGGY_PAGE_SIZE = 500
@@ -223,6 +225,19 @@ def _state_root() -> Path:
 
 def _connection_root(name: str) -> Path:
     return _state_root() / _connection_config(name)["path"]
+
+
+def pluggy_items(removed=False):
+    # The house's Pluggy items the fetch walks, in the order of their number: the rows of the items table
+    # of the app database that are not removed (ninho/financas/regras/itens.py, df-qrc49.3). The ninho
+    # server alone writes that table; here it is read only. removed=True: every row.
+    with contextlib.closing(_edicao.abrir_leitura(_connection_root("banco_app"))) as conn:
+        return [item for item in _itens.ler(conn) if removed or item.estado != _itens.REMOVIDO]
+
+
+def stopped_items():
+    # The ids of the items their owner marked as stopped, for stale_item_rule.
+    return [item.item_id for item in pluggy_items() if item.estado == _itens.PARADO]
 
 
 # The temp file write_parquet_partition writes before moving it onto data.parquet (df-ahua.10.5).
@@ -562,14 +577,13 @@ def _day(col):
 
 # An item of the MeuPluggy connector mirrors a connection of the owner's app and has no sync of its own:
 # it stays UPDATED while the original stops, and only its lastUpdatedAt shows it (df-hm2fm). An item
-# the owner knows is stopped goes in ITEM_IDS_PARADOS (the .env, next to ITEM_IDS) and stays quiet.
+# the owner knows is stopped is marked `parado` in the items table (stopped_items) and stays quiet.
 STALE_ITEM_DAYS = 7
-STOPPED_ITEMS_OK = [item.strip() for item in os.getenv("ITEM_IDS_PARADOS", "").split(",") if item.strip()]
 
 
 def stale_item_rule(accepted=(), days=STALE_ITEM_DAYS):
     # The rule "the item brought nothing for more than <days> days before the fetch" on raw.items,
-    # whose key is the item's position in ITEM_IDS (never its id). An item never updated is stale too.
+    # whose key is the item's number in the items table (never its id). An item never updated is stale too.
     last = _day("lastUpdatedAt")
     stale = last.is_null() | ((_day("ingestion_date") - last).dt.total_days() > days)
     return (f"item do Pluggy sem atualizar há mais de {days} dias", SUSPICIOUS,

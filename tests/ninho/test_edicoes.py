@@ -166,7 +166,8 @@ def test_todo_script_do_pipeline_que_abre_as_edicoes_as_acha_pela_conexao_banco_
     """df-mqlg5.1: one name for the file, the one the server reads too (ninho/banco.py::caminho)."""
     nomeiam = {s.relative_to(WORKSPACE / "scripts").as_posix()
                for s in (WORKSPACE / "scripts").rglob("*.py") if '_connection_root("banco_app")' in s.read_text(encoding="utf-8")}
-    assert nomeiam == {*SCRIPTS_QUE_ABREM_AS_EDICOES, "backup/backup_dados.py"}
+    # functions.py reads the Pluggy items there, read only (pluggy_items, df-qrc49.3).
+    assert nomeiam == {*SCRIPTS_QUE_ABREM_AS_EDICOES, "backup/backup_dados.py", "functions/functions.py"}
     assert "edicao" not in yaml.safe_load((WORKSPACE / "connections" / "connections.yaml").read_text(encoding="utf-8"))["connections"]
 
 

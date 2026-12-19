@@ -20,7 +20,6 @@ FUNCTIONS_PATH = SCRIPTS / "functions" / "functions.py"
 def fn(monkeypatch):
     monkeypatch.setenv("CLIENT_ID", "test-client")
     monkeypatch.setenv("CLIENT_SECRET", "test-secret")
-    monkeypatch.setenv("ITEM_IDS", "item-111")
     spec = importlib.util.spec_from_file_location("functions_pluggy", FUNCTIONS_PATH)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

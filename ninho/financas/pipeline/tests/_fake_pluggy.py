@@ -22,6 +22,7 @@ import os
 import pathlib
 import shutil
 import socket
+import sqlite3
 import sys
 from urllib.parse import parse_qs, urlsplit
 
@@ -29,6 +30,7 @@ import dotenv
 import polars as pl
 import requests
 
+from ninho.financas.regras import itens
 from tests import _delta_util
 
 HOST = "api.pluggy.ai"
@@ -285,18 +287,45 @@ def frozen_now(instant):
 def make_workspace(ws):
     """A temp workspace holding byte-for-byte copies of this checkout's landing2raw.py, functions.py
     and connections/: the script runs unmodified (its own exec of functions.py included), and the raw
-    connection resolves through the real _workspace_root / connections.yaml to ws/data/raw."""
+    connection resolves through the real _workspace_root / connections.yaml to ws/data/raw. One line of the
+    copied connections.yaml changes: the app database (banco_app), which the real file keeps outside the
+    workspace, is APP_DB inside ws, so each test has its own and a copy of ws carries it."""
     for rel in ("functions/functions.py", "landing/landing2raw.py"):
         (ws / "scripts" / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(_delta_util.SCRIPTS / rel, ws / "scripts" / rel)
     shutil.copytree(_delta_util.ROOT / "connections", ws / "connections")
+    conexoes = ws / "connections" / "connections.yaml"
+    real = conexoes.read_text(encoding="utf-8")
+    assert real.count(REAL_APP_DB) == 1, "the banco_app line of connections.yaml changed"
+    conexoes.write_text(real.replace(REAL_APP_DB, APP_DB), encoding="utf-8")
     return ws / "data" / "raw"
+
+
+REAL_APP_DB = "path: ../../ninho-dados/ninho.db"
+APP_DB = "path: ninho-dados/ninho.db"
+
+
+def app_db(ws):
+    return ws / "ninho-dados" / "ninho.db"
+
+
+def set_items(ws, *item_ids):
+    """The house's Pluggy items, as the ninho server keeps them: ws's app database gets the items table
+    with these ids, numbered from 1 in this order, in place of whatever it had. No id: no database."""
+    arquivo = app_db(ws)
+    arquivo.unlink(missing_ok=True)
+    if not item_ids:
+        return
+    os.makedirs(arquivo.parent, exist_ok=True)
+    with contextlib.closing(sqlite3.connect(arquivo)) as conn:
+        for item_id in item_ids:
+            itens.guardar(conn, item_id, "pessoa-de-teste")
 
 
 def run_landing(ws, now=DEFAULT_NOW):
     """Run ws's landing2raw.py --target raw in this process, as `python landing2raw.py` would, with
     datetime.now() frozen at `now`. Exceptions and SystemExit propagate. The caller has set the env
-    (FAKE_ENV, ITEM_IDS) and called install()."""
+    (FAKE_ENV), the items (set_items) and called install()."""
     script = ws / "scripts" / "landing" / "landing2raw.py"
     ns = {"__file__": str(script), "__name__": "__main__"}
     old_argv, sys.argv = sys.argv, [str(script), "--target", "raw"]
