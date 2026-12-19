@@ -19,7 +19,11 @@ OUTPUT_ENCODING = "utf-8"
 
 
 def _load_env_file(path: Path) -> dict[str, str]:
+    """The KEY=VALUE pairs of the job's env file; none when the file does not exist (a checkout or a demo
+    without the secrets runs the job's tasks that need none, df-5exw.13)."""
     env = {}
+    if not path.is_file():
+        return env
     for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
@@ -80,8 +84,12 @@ class PythonHandler:
             execucao_id = execucao.id
 
         env = os.environ.copy()
+        env_note = ""
         if job.env_file:
-            env.update(_load_env_file(workspace_state(workspace_dir) / job.env_file))
+            env_path = workspace_state(workspace_dir) / job.env_file
+            env.update(_load_env_file(env_path))
+            if not env_path.is_file():
+                env_note = f"dataforge: env_file {job.env_file} não existe em {env_path.parent}: nada carregado\n"
         env[FAILED_TASKS_ENV] = failed_tasks   # after the env file: the engine's word, not the workspace's
         env[WORKSPACE_STATE_ENV] = str(workspace_state(workspace_dir))   # so is where the workspace's own files live
         env["PYTHONIOENCODING"] = OUTPUT_ENCODING   # so is the encoding the engine reads the output in
@@ -107,7 +115,7 @@ class PythonHandler:
             execucao.status = "success" if proc.returncode == 0 else "failed"
             execucao.fim = fim
             execucao.duracao_segundos = (fim - execucao.inicio).total_seconds()
-            execucao.output = stdout_output
+            execucao.output = env_note + stdout_output
             session.commit()
 
         return proc.returncode

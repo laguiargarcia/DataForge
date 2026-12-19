@@ -31,9 +31,8 @@ positions = read_delta_table(args.source, "fact_investment_position")
 holdings = read_delta_table(args.source, "dim_investment")
 conferencia = read_delta_table(args.source, "conferencia_saldo")
 
-# O dono de cada conta (dim_account, que o reclassificar refaz antes desta task) vai aos saldos, às faturas e
-# aos lançamentos: os três somam com o mesmo dono mesmo quando o fact_transaction ainda traz o de antes de um
-# Aplicar (df-8x0m.23.6.8.17). A classificada traz o dono com que foi classificada; a posição, o do investimento.
+# O dono de cada conta (dim_account, refeito antes desta task) vai aos saldos, às faturas e aos lançamentos:
+# os três somam com o mesmo dono (df-8x0m.23.6.8.17). A classificada traz o dono com que foi classificada; a posição, o do investimento.
 donos = account_owners(read_delta_table(args.source, "dim_account"))
 fact, snap, fatura = (with_owner(df, donos) for df in (fact, snap, fatura))
 

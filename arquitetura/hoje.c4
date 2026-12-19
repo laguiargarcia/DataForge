@@ -35,7 +35,7 @@ model {
     }
     pipelineHoje = conteiner 'Pipeline GetFinance' {
       link ../docs/caixas/casa.pipeline.md 'doc'
-      description 'As tasks dos jobs (finance_daily, extrato, reclassificar, backup), o que as tasks importam de ninho.financas (os pacotes regras e conferencias, que o servidor do ninho também importa, o pacote relatorio e a lista publicadas), e os arquivos que dizem o que o workspace roda: workspace.yaml, jobs, connections e config'
+      description 'As tasks dos jobs (finance_daily, refazer, backup), o que as tasks importam de ninho.financas (os pacotes regras e conferencias, que o servidor do ninho também importa, o pacote relatorio e a lista publicadas), e os arquivos que dizem o que o workspace roda: workspace.yaml, jobs, connections e config'
       technology 'Python, polars, deltalake; um processo por task, lançado pelo DataForge'
       metadata {
         codigo ['ninho/financas/pipeline', 'ninho/financas/regras', 'ninho/financas/conferencias', 'ninho/financas/relatorio', 'ninho/financas/publicadas']
@@ -110,7 +110,7 @@ model {
 
   casaHoje.pipelineHoje -> casaHoje.lagoHoje 'Grava raw, cleansed e curated; o job backup copia o raw'
   casaHoje.pipelineHoje -> casaHoje.bancoNinhoHoje 'Lê categorias, regras, correções, explicações e decisões; o job backup copia; só no finance_demo, a semente grava categorias e regras'
-  casaHoje.pipelineHoje -> casaHoje.extratosHoje 'A task fetch_extratos guarda o extrato que chegou por e-mail; o job extrato relê; o job backup copia'
+  casaHoje.pipelineHoje -> casaHoje.extratosHoje 'A task fetch_extratos guarda o extrato que chegou por e-mail; o job refazer relê; o job backup copia'
 
   casaHoje.ninhoHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve: pessoas, sessões, lista, desejos, agenda e as edições de finanças'
   casaHoje.ninhoHoje -> casaHoje.pipelineHoje 'Importa os pacotes de regras e de conferência; lê o connections.yaml e confere o workspace.yaml' {

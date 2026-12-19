@@ -31,14 +31,10 @@ second, df-8x0m.23.45.2.
   count; a table outside the list is not looked at.
 - `ninho/financas/pipeline/scripts/validation/conferir_publicadas.py`, the task `conferir_publicadas`:
   prints each line of `conferir` over the `curated` connection and exits 1 when there is any, so the
-  run ends `failed` through `job_failed` and `alert_failure` leaves the failed run's notice. Its
-  param `tabelas` (comma-separated, each one in the list, or the task refuses) limits it to the tables
-  the job rebuilds; without it, every published table.
+  run ends `failed` through `job_failed` and `alert_failure` leaves the failed run's notice. It always
+  checks every published table.
 - Where it runs: `finance_daily` and `finance_demo` (every published table, after
-  `lancamentos_suspeitos`, the last writer of one) and `reclassificar` (all but `fact_transaction`,
-  which only the daily job writes, so a difference there waits for the job that fixes it). The job
-  `extrato` writes no published table (`extrato*`, `veredito_suspeitos`, `extrato_sem_lancamento`,
-  `acerto_por_motivo` are internal) and has no check. The task is skipped when a writer before it did
+  `lancamentos_suspeitos`, the last writer of one) and `refazer` (the same tasks, without the fetch). The task is skipped when a writer before it did
   not succeed: that failure already fails the run.
 - `conferir` reads the schema of each table in the lake, inside `ninho/` and outside `leitura._ler`: the
   pipeline's task calls it, never the server, so its line suppresses DF006 and TID251 with that reason
@@ -58,7 +54,7 @@ the same change).
 ## How to run and test
 
 `pytest ninho/financas/pipeline/tests/test_publicadas.py` (each kind of difference, for every published
-table); `test_conferir_publicadas.py` (the task: its exit, its lines, `tabelas`, and a run with a
+table); `test_conferir_publicadas.py` (the task: its exit, its lines, an unreadable table, and a run with a
 column less ending `failed` with the notice); `test_job_wiring.py::test_each_job_that_writes_a_published_table_checks_exactly_those_after_the_last_writer`
 (which jobs run the task, after which writers, on which tables);
 `test_finance_demo.py::test_the_demo_job_runs_to_the_end_on_a_fresh_copy`, where the task passes on
@@ -67,10 +63,6 @@ the synthetic run. The tables are written by
 
 ## Known traps
 
-- A column added to the declaration together with its writer fails the first run of a job that
-  checks the table but does not rebuild it. That is why `reclassificar` lists its tables: a new
-  published table it does not write needs no change there, and one it does write is added to
-  `tabelas` (the wiring test above says which).
 - `ninho/financas/leitura.py::contas` reads `cleansed/accounts`, which is not a curated table and is
   not in the list (df-br03u); the gate's DF006 finding on that line is suppressed with a reason naming the bead.
 

@@ -7,7 +7,7 @@ from contextlib import closing
 from pathlib import Path
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
-from ninho.financas.regras.edicao import abrir_leitura, ler_donos
+from ninho.financas.regras.edicao import abrir_leitura, ler_donos, ler_versoes, retrato
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)   # cleansed
@@ -105,8 +105,12 @@ for a in accounts:
 
 # Whose each account is: the admin's mark in the edits database (contas_donos, read-only;
 # df-8x0m.23.6.8.4). No database or no table yet: nobody owns any account, and DIM_ACCOUNT_RULES warns.
-with closing(abrir_leitura(_connection_root("banco_app"))) as conn:
+# In the same snapshot, each person's version of the edits: this is the first task of the run that reads
+# them, so every reader after it saw at least this version, and classify records as applied no more than
+# it (df-5exw.13): an edit saved while the run goes would otherwise show as applied without being.
+with closing(abrir_leitura(_connection_root("banco_app"))) as conn, retrato(conn):
     owners = ler_donos(conn)
+    versions = ler_versoes(conn)
 
 # dim_account: account_uuid, pluggy_account_id, name=alias, institution, type, currency, and the
 # owner (pessoa, null for an account nobody marked). NO filter — every account flows (D3), an
@@ -130,5 +134,7 @@ validate(layer_totals(cleansed_accounts.select(pl.col("id").alias("pluggy_accoun
                       ["pluggy_account_id"]),
          "curated.dim_account vs cleansed", ROWS_CARRIED_RULES, "pluggy_account_id")
 write_delta_overwrite(args.target, "dim_account", dim)
+write_delta_overwrite(args.target, "edicao_lida", pl.DataFrame(
+    {"pessoa": list(versions), "versao": list(versions.values())}, schema={"pessoa": pl.String, "versao": pl.Int64}))
 
 print(f"dim_account: {len(dim)} rows -> curated")

@@ -1,5 +1,5 @@
 """The statement PDFs through the server (df-8x0m.23.19.8): the upload and its refusals, the list per
-person, and the ``extrato`` job asked of the engine by its command line. Only made-up statements: the
+person, and the apply's job (``refazer``) asked of the engine by its command line. Only made-up statements: the
 text is the layout the pipeline's reader knows, with invented names and values, in a PDF made here."""
 import asyncio
 import os
@@ -121,10 +121,10 @@ def contas(workspace):
 
 
 def _trocar_job(workspace, script="print('lido')\n") -> None:
-    """Make the extrato job one task that runs `script`, so the test needs no statements."""
+    """Make the apply's job one task that runs `script`, so the test needs no statements."""
     (workspace / "scripts" / "t_extrato.py").write_text(script, encoding="utf-8")
-    (workspace / "jobs" / "extrato" / "job.yaml").write_text(
-        "name: extrato\ntasks:\n  - name: t\n    retry: {attempts: 1, delay_seconds: 0}\n    script: t_extrato.py\n",
+    (workspace / "jobs" / "refazer" / "job.yaml").write_text(
+        "name: refazer\ntasks:\n  - name: t\n    retry: {attempts: 1, delay_seconds: 0}\n    script: t_extrato.py\n",
         encoding="utf-8")
 
 
@@ -145,7 +145,7 @@ def test_envio_aceito_guarda_o_pdf_ao_lado_do_banco_e_pede_o_job_que_chega_a_suc
     assert (pasta / "extrato-2026-01.pdf").read_bytes() == _pdf()
     assert [p.name for p in pasta.iterdir()] == ["extrato-2026-01.pdf"]   # no temporary is left
     assert r.json()["periodo"] == {"de": "2026-05-31", "ate": "2026-06-05"}
-    assert r.json()["execucao"]["job"] == "extrato"
+    assert r.json()["execucao"]["job"] == "refazer"
     assert r.json()["aviso"] is None
     fim = cliente.get(f"{ROTA}/{r.json()['execucao']['run_id']}", params={"esperar": 60}, auth=AUTH)
     assert (fim.status_code, fim.json()["state"]) == (200, "success")
@@ -428,7 +428,7 @@ def test_pedir_o_job_de_novo_devolve_a_execucao(cliente, workspace):
     _trocar_job(workspace)
     r = cliente.post(f"{ROTA}/job", auth=AUTH)
     assert r.status_code == 202, r.text
-    assert r.json()["job"] == "extrato"
+    assert r.json()["job"] == "refazer"
     fim = cliente.get(f"{ROTA}/{r.json()['run_id']}", params={"esperar": 60}, auth=AUTH)
     assert fim.json()["state"] == "success"
 

@@ -36,7 +36,7 @@ an owner are written like the others: nothing is dropped. The decision is in
 | --- | --- |
 | `dim_account` | `contas_donos` of the edits database (`cleansed2curated_accounts.py`, through `ninho/financas/regras/edicao.py::ler_donos`) |
 | `fact_transaction_classified` | `contas_donos`, read with the edits version it records as applied (`classify.py`); each row is classified with its owner's edits (df-8x0m.23.6.8.5) |
-| `edicao_aplicada` | one row per person who owns an account or has an edits version (`classify.py::aplicada`; df-8x0m.23.6.8.5) |
+| `edicao_aplicada` | one row per person who owns an account or has an edits version, never past the version the run's first reader of the edits read (`curated.edicao_lida`, internal; `classify.py::aplicada`; df-8x0m.23.6.8.5, df-5exw.13) |
 | `conferencia_saldo`, `lancamentos_suspeitos`, `extrato`, `extrato_saldos`, `extrato_arquivos` | `dim_account`, by `account_uuid` |
 | `dim_investment`, `fact_investment_position`, `report_investimentos_holdings` | the holding's bank connection (item): the one owner of all the item's accounts in `dim_account`, null when an account of the item has no owner, the item has accounts of two people, or none at all (df-8x0m.23.6.8.13) |
 | `report_saude`, `report_saude_categoria`, `report_cartao`, `report_liquidity`, `report_investimentos` (and the internal `report_parcelas`, `report_fatura_itens`) | the person whose rows the row sums (df-8x0m.23.6.8.6): below, "The month's sums per person" |
@@ -52,13 +52,10 @@ the holding's owner of today on the snapshots of past days (`functions.py::updat
 rows whose owner changes, so a day without a change leaves the files of past days untouched; a table written
 before the column gains it there, its old rows rewritten once with every other value kept; a holding `dim_investment` no longer has keeps the owner its rows had, null on a
 table from before the column. An "apply"
-(`reclassificar`) rebuilds `dim_account` after `classify`, so an owner marked in the app reaches every table
-above. The tables it does not rebuild, `fact_transaction` and the three `extrato*`, take the owner of today from
-`dim_account` in its task `dono_das_contas` (`cleansed2curated/dono_das_contas.py`, df-8x0m.23.6.8.17), which
-writes only the rows whose owner changes: an apply that changes no owner writes nothing there. Two things still
-wait for the next daily run: `fact_investment_position`, which `reclassificar` does not run, and the pairing of
-the two legs of a card payment in `fact_transaction` (its `etl_tag`), which the daily job makes within one owner
-(`cleansed2curated.py`, df-8x0m.23.6.8.7). The server answers
+(`refazer`, the daily job without the fetch; df-5exw.13) rebuilds every table from the cleansed layer, so an owner
+marked in the app reaches every table above, `fact_investment_position` and the pairing of the two legs of a card
+payment in `fact_transaction` (its `etl_tag`, made within one owner: `cleansed2curated.py`, df-8x0m.23.6.8.7)
+included. The server answers
 each person her rows (below, "Routes of the house server"; df-8x0m.23.6.8.8).
 
 ### The month's sums per person
@@ -130,10 +127,9 @@ the lists are of each person's own last card month. With one owner every table i
   `GET /api/admin/contas` (the admin's list of every account).
   The owner a route checks is the `pessoa` of the published row, so it follows a new mark only after the apply:
   between the admin changing an account's owner and the apply, the old owner still reads and edits that account
-  (edits that then stay inert, since the pipeline applies each person's edits only to her rows). And the apply
-  does not run `fact_investment_position` (df-8x0m.23.6.8.22): `/investimentos` (from `dim_investment`) moves to
-  the new owner at the apply, while the summary's `investido` (`report_investimentos`) keeps the old one until the
-  next daily run, so the two "investido" differ in between. With one owner of everything, as in prod
+  (edits that then stay inert, since the pipeline applies each person's edits only to her rows). The apply
+  runs `fact_investment_position` too (df-5exw.13, was df-8x0m.23.6.8.22): `/investimentos` and the summary's
+  `investido` move to the new owner together (`tests/ninho/test_donos.py::test_depois_do_aplicar_a_posicao_dos_investimentos_e_do_dono_novo`). With one owner of everything, as in prod
   in 2026-12, each answer is the one from before the filter
   (`tests/ninho/test_por_pessoa.py::test_com_um_dono_so_cada_rota_responde_o_mesmo_que_a_leitura_sem_filtro`).
 - `GET /api/financas/conferencia` hands out `conferencia_saldo` and `lancamentos_suspeitos` whole (the
@@ -158,8 +154,7 @@ the lists are of each person's own last card month. With one owner every table i
   `fact_transaction`, which only the daily job writes. The task opens only the tables it checks, and
   a table whose log cannot be read (a write cut in the middle, or a file Windows holds locked for an
   instant) is one line like any other difference; it is tried three times, 10 s apart, so a passing
-  lock does not fail an apply (df-8x0m.23.45.5). The statement job `extrato` writes no
-  published table and has no such task.
+  lock does not fail an apply (df-8x0m.23.45.5).
 - A test of the server reads every published table of the synthetic run through its routes:
   `tests/ninho/test_publicadas.py::test_cada_tabela_publicada_e_lida_por_uma_rota` (fact_transaction
   through the effect of a new rule, `POST /api/financas/regras`; edicao_aplicada through `GET /api/financas/edicoes`).

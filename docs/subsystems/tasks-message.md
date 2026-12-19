@@ -52,7 +52,7 @@ are **not** accepted.
 | `sms`      | `TWILIO_SID`, `TWILIO_TOKEN`, `TWILIO_SMS_FROM`                             |
 
 Env vars resolve from `job.env_file` (workspace-relative path),
-exactly the same loader as the `python` task type. Vars not listed in the
+exactly the same loader as the `python` task type (a missing file loads nothing, and the task's output starts with a line saying so; decision df-5o179). Vars not listed in the
 env file are **not** silently pulled from the OS — keep secrets in
 `.env`, never inlined in `job.yaml`.
 

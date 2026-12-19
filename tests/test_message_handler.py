@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 
 from sqlalchemy.orm import Session
 
-from dataforge.compat import db_url as make_db_url, resolve_workspace
+from dataforge.compat import db_url as make_db_url, resolve_workspace, workspace_state
 from dataforge.db import ExecucaoORM, init_db
 from dataforge.models import Job, RetryConfig, Task
 from dataforge.tasks.message.handler import MessageHandler
@@ -97,6 +97,24 @@ def test_message_handler_missing_recipient_raises_clear_error(tmp_path, dataforg
     with Session(eng) as s:
         row = s.query(ExecucaoORM).filter_by(task="notify").one()
         assert "recipient" in (row.output or "").lower()
+
+
+def test_a_missing_env_file_sends_with_no_credentials_and_the_output_says_so(tmp_path, dataforge_home):
+    """df-5exw.13: a missing env_file loads nothing, as in python_handler, and the output starts with the line
+    that says so, so a channel failing for want of a variable shows why."""
+    url = make_db_url(tmp_path / "dataforge.db")
+    init_db(url)
+    init_db(make_db_url(dataforge_home / "dataforge.db"))
+    task, job = _notify_job(".env")
+    with patch("dataforge.tasks.message.handler.deliver_all", side_effect=RuntimeError("SMTP_HOST missing")) as deliver:
+        rc = MessageHandler().run(task, job, tmp_path, url, run_id="r1")
+    assert rc == 1
+    assert deliver.call_args.kwargs["env"] == {}
+    with Session(init_db(url)) as s:
+        row = s.query(ExecucaoORM).filter_by(task="notify").one()
+        assert row.output.splitlines() == [
+            f"dataforge: env_file .env não existe em {workspace_state(tmp_path)}: nada carregado",
+            "RuntimeError: SMTP_HOST missing"]
 
 
 def _delete_execucao_rows(url: str) -> list[int]:

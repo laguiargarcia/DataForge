@@ -400,7 +400,7 @@ they are deploy.sh's, with the ninho screens built into the ninho one (df-n8ac.5
 ## Running a prod job by hand (df-9m6m)
 
 Any session may run any prod job to test something, without asking (Lucas, 2026-11-18). Today:
-GetFinance `finance_daily`, `reclassificar`, `backup`. A job's writes (raw partition, cleansed,
+GetFinance `finance_daily`, `refazer`, `backup`. A job's writes (raw partition, cleansed,
 curated, `job_runs`, backup zips) are the pipeline's own, not an experiment's. Run it from the clone
 or a worktree, with nothing to build by hand (df-vqiis):
 
@@ -625,8 +625,8 @@ only), `NINHO_ESQUELETO_NOME_DESEJOS` (the wishlist only; df-8x0m.23.23.2) and
 `NINHO_ESQUELETO_NOME_AGENDA` (the agenda only; df-8x0m.23.21.6).
 Once the people exist, the demo becomes the one person with the finance module's: the skeleton opens
 the edits database with her (the adoption moves the placeholder owner's dictionary and accounts to her)
-and runs `reclassificar`, so the published tables say she owns them and nothing shows pending
-(df-8x0m.23.6.8.14). `fact_transaction` keeps the placeholder until a `finance_daily` (df-8x0m.23.6.8.17).
+and runs `refazer`, so every published table says she owns it and nothing shows pending
+(df-8x0m.23.6.8.14, df-5exw.13).
 
 ```bash
 NINHO_ESQUELETO_NOME=<a name> python scripts/dev/esqueleto.py   # http://127.0.0.1:8100/
@@ -660,9 +660,9 @@ curl -b ninho.cookies -X PUT -H 'Content-Type: application/json' -d '{"transacao
 curl -b ninho.cookies -X POST http://127.0.0.1:8100/api/financas/aplicar                # "apply": the server asks the engine (`dataforge run ... --detach --if-busy refuse`); answers the run id (of the apply already running, if any, with only `run_id`, `job`, `state`); 409 while another job runs
 curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/aplicar/<run id>?esperar=60'   # the run's state; esperar holds the answer until it ends (up to 60 s)
 curl -b ninho.cookies -H 'Content-Type: application/pdf' --data-binary @extrato.pdf \
-  'http://127.0.0.1:8100/api/financas/extratos?nome=extrato-2026-01.pdf'   # keeps the PDF in `extratos` beside NINHO_BANCO and asks the job `extrato`; 201 with `execucao`; 413 over 20 MB, 415, 422, 409 (same bytes or name)
+  'http://127.0.0.1:8100/api/financas/extratos?nome=extrato-2026-01.pdf'   # keeps the PDF in `extratos` beside NINHO_BANCO and asks the job `refazer`; 201 with `execucao`; 413 over 20 MB, 415, 422, 409 (same bytes or name)
 curl -b ninho.cookies http://127.0.0.1:8100/api/financas/extratos            # the PDFs the person logged in sent
-curl -b ninho.cookies -X POST http://127.0.0.1:8100/api/financas/extratos/job   # asks the `extrato` job again (409 while another job runs)
+curl -b ninho.cookies -X POST http://127.0.0.1:8100/api/financas/extratos/job   # asks the `refazer` job again (409 while another job runs)
 curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?esperar=60'   # the state of that run
 ```
 

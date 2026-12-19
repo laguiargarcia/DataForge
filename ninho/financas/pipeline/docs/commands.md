@@ -50,7 +50,7 @@ house app (the edits in the app database and the statement PDFs of `extratos/`, 
 ```bash
 dataforge run GetFinance finance_daily     # the daily job: Pluggy fetch, all layers, report tables
 dataforge run GetFinance finance_demo      # the same pipeline on synthetic data, no .env (see the README, Demo)
-dataforge run GetFinance reclassificar     # reapply the category rules and the explained divergences to the existing curated (no Pluggy)
+dataforge run GetFinance refazer           # the daily job without the Pluggy fetch: what Aplicar runs (edits, statements)
 dataforge run GetFinance backup            # zip data/raw, extratos/ and ninho.db (with the edits) (see the README, Backup)
 ```
 

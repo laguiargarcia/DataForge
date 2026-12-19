@@ -75,11 +75,12 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   detail goes to the report, which holds real values, so a `--relatorio` inside a git repository (some folder above it
   has a `.git`) is refused before anything is read or written
   (`revisoes.py::ler_do_lago`, `::triar`, `::relatorio`; `__main__.py::_triagem`). A table the pipeline has not published (`fact_transaction_classified` or `lancamentos_suspeitos`) refuses the command before any database is opened; the report file is opened for writing (an existing one is overwritten) before any mark is made.
-- Asks for the job `reclassificar` with `dataforge run --detach --if-busy refuse` and follows it with
-  `run-state --wait` (`ninho/financas/aplicar.py::pedir_job`, `::andamento`).
+- Asks for the job `refazer` (the daily job without the fetch; df-5exw.13) with `dataforge run --detach --if-busy refuse` and follows it with
+  `run-state --wait` (`ninho/financas/aplicar.py::pedir`, `::andamento`).
 - Keeps the PDF of a bank statement the logged person sends (`POST /api/financas/extratos?nome=<file name>.pdf` or `.ofx`,
   the raw body, `Content-Type: application/pdf`; no multipart, which is not a dependency) in `extratos` beside the app
-  database, then asks for the job `extrato` (`ninho/financas/extratos.py::guardar`, `::pedir`, `aplicar.py::pedir_job`).
+  database, then asks for the apply's job `refazer`, which reads the statements folder again (`ninho/financas/extratos.py::guardar`, `::pedir`, `aplicar.py::pedir`).
+  A PDF sent while an apply runs joins that run (the same job), which may have read the folder already (df-5exw.20).
   The answer has `execucao` (the run to follow at `GET /api/financas/extratos/<run id>`) or, when another job holds the
   workspace, `execucao: null` and `aviso`; `POST /api/financas/extratos/job` asks again. Refusals: 413 over 20 MB (the
   declared length first, then what arrives), 415 not `application/pdf` (a name ending in `.ofx` is an OFX statement,
@@ -187,7 +188,7 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   because an apply already holds the workspace, `POST /api/financas/aplicar` answers 202 with that
   run's id (`run_id`, `job`, `state: running`), so a lost answer or a second tab follows the same
   run; when another job holds it (the daily one), or the engine cannot say which run, it answers
-  409 with a text the screen shows (`ninho/financas/aplicar.py::pedir_job`, `::Ocupado`,
+  409 with a text the screen shows (`ninho/financas/aplicar.py::pedir`, `::Ocupado`,
   `ninho/financas/rotas.py::pedir_aplicar`).
 - An engine that does not answer as the contract says is 502; the reason goes to the server log,
   not the screen, since it may carry paths (`ninho/financas/aplicar.py::SemMotor`, `ninho/financas/rotas.py::_sem_motor`).
@@ -201,8 +202,8 @@ Run and route shapes: `docs/commands.md`, "ninho house server".
 pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_aplicar.py tests/ninho/test_donos.py tests/ninho/test_avisos.py tests/ninho/test_investimentos.py tests/ninho/test_por_pessoa.py tests/ninho/test_divisoes.py
 ```
 
-`test_leitura.py` runs `finance_demo` on a scratch copy of the workspace (synthetic data), twice: the second run
-after ana adopts the demo, so every row is hers (`tests/ninho/conftest.py::montar_demo`, fixed ids in `IDS`).
+`test_leitura.py` runs `finance_demo` on a scratch copy of the workspace (synthetic data), then, after ana adopts
+the demo, the apply's job `refazer`, so every row is hers (`tests/ninho/conftest.py::montar_demo`, fixed ids in `IDS`).
 `test_por_pessoa.py` adds copies of her rows for beto and for nobody.
 
 ## Known traps
@@ -214,7 +215,7 @@ after ana adopts the demo, so every row is hers (`tests/ninho/conftest.py::monta
 
 - A second apply follows the run already going, so an edit made after that run read the edits is
   not in it: the run ends "applied" and the pending notice comes back, to apply again
-  (`ninho/financas/aplicar.py::pedir_job`).
+  (`ninho/financas/aplicar.py::pedir`).
 - When the run that held the workspace ends before the engine can name it (`held_by` null), the
   apply answers 409 "outra execução está rodando" though nothing runs any more; trying again
   starts an apply (df-8x0m.23.57).

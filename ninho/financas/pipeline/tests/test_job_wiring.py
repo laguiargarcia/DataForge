@@ -1,4 +1,4 @@
-"""How finance_daily, reclassificar and extrato end when a task fails or the data checks warn (ADR 0004,
+"""How finance_daily and refazer end when a task fails or the data checks warn (ADR 0004,
 df-ahua.3). The engine decides a run's status from its leaves and its error tasks only, so these
 tests run the real job.yaml through the real engine with a fake task runner: each scenario states
 which tasks fail, and the run status and the trip-wire task are checked.
@@ -136,7 +136,7 @@ def test_finance_daily_card_check_is_skipped_without_the_statements(tmp_path, db
 
 # transform_extrato reads the statements once: what still fails it fails the same way on a retry, which reads
 # the same files (df-z4fh.5, df-5exw.8).
-@pytest.mark.parametrize("job_name", ["finance_daily", "extrato"])
+@pytest.mark.parametrize("job_name", ["finance_daily", "refazer"])
 def test_transform_extrato_runs_once(monkeypatch, tmp_path, job_name):
     job = load_job(WORKSPACE, job_name)
     task = next(t for t in job.tasks if t.name == "transform_extrato")
@@ -311,39 +311,21 @@ def test_no_task_sends_a_message_out_of_the_house():
         assert [t.name for t in load_job(WORKSPACE, job_name).tasks if t.type == "message"] == []
 
 
-@pytest.mark.parametrize("case", [(None, "success"), ("classify", "failed"), ("dim_accounts", "failed"),
-                                  ("dono_das_contas", "failed"),
-                                  ("dim_investments", "failed"),
-                                  ("report", "failed"),
-                                  ("conferencia_saldo", "failed"), ("lancamentos_suspeitos", "failed"),
-                                  ("conferir_publicadas", "failed")])
-def test_reclassificar_fails_when_a_task_fails(tmp_path, db_url, global_engine, outcomes, case):
+# The apply's job (df-5exw.13) is finance_daily without the fetches and the run notice: a task that fails
+# still fails the run through job_failed, and a data warning, delivered by alert_warnings, does not.
+@pytest.mark.parametrize("case", [(None, "success"), ("transform_accounts", "failed"), ("dim_accounts", "failed"),
+                                  ("transform", "failed"), ("classify", "failed"), ("report", "failed"),
+                                  ("transform_extrato", "failed"), ("extrato", "failed"),
+                                  ("conferencia_saldo", "failed"), ("conferir_publicadas", "failed"),
+                                  ("data_warnings", "success")])
+def test_refazer_fails_when_a_task_fails(tmp_path, db_url, global_engine, outcomes, case):
     failing, expected = case
     if failing:
         outcomes[failing] = 1
-    status, _ = _run("reclassificar", tmp_path, db_url, global_engine)
+    status, results = _run("refazer", tmp_path, db_url, global_engine)
     assert status == expected
-
-
-# The statement job (df-7xk9.1): the verdict still runs over what a failed statement task left, and the
-# run fails all the same.
-@pytest.mark.parametrize("case", [(None, "success", 0), ("transform_extrato", "failed", 0), ("extrato", "failed", 0),
-                                  ("veredito_suspeitos", "failed", 1)])
-def test_extrato_job_fails_when_a_task_fails(tmp_path, db_url, global_engine, outcomes, case):
-    failing, expected, veredito = case
-    if failing:
-        outcomes[failing] = 1
-    status, results = _run("extrato", tmp_path, db_url, global_engine)
-    assert status == expected
-    assert results["veredito_suspeitos"] == veredito
-
-
-def test_extrato_job_runs_on_demand_and_never_calls_the_bank():
-    job = load_job(WORKSPACE, "extrato")
-    assert [t.name for t in job.tasks] == ["transform_extrato", "extrato", "veredito_suspeitos", "job_failed"]
-    finance_daily = {t.name: t for t in load_job(WORKSPACE, "finance_daily").tasks}
-    for t in job.tasks[:3]:
-        assert (t.script, t.params) == (finance_daily[t.name].script, finance_daily[t.name].params)
+    assert results["job_failed"] == ("skipped" if expected == "success" else 1)
+    assert results["alert_warnings"] == (0 if results["data_warnings"] != "skipped" else "skipped")
 
 
 def test_report_scripts_tests_seed_every_table_the_report_tasks_read():

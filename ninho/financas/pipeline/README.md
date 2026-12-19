@@ -48,7 +48,7 @@ The screens over the report tables (Resumo, Conferência, Categorias, Transaçõ
 finance module of ninho, the house app (`ninho/financas` for the server, `ninho/telas` for the screen;
 `docs/commands.md`, "ninho"). The PC Finanças app was deleted (DataForge df-8x0m.23.61). Every save goes straight to the edits tables of the house app's database (`docs/architecture-v2/edits.md`, "Where the edits are"; the validations live in
 `ninho/financas/regras/edicao.py`, the one module that writes there); the numbers change only after
-**Aplicar**, which asks the engine for a `reclassificar` run.
+**Aplicar**, which asks the engine for a `refazer` run (the daily job without the fetch).
 
 ## Where it lives
 
@@ -82,8 +82,8 @@ The state folder must sit at the same depth as the workspace, so `../../ninho-da
 | `../../ninho-dados/ninho.db` (the house app's database: people, shopping list, wishes and the finance edits, that is, the categories, rules and corrections you edit; outside the workspace) | **No** | Same backup |
 | `data/cleansed/` | Yes | Rebuilt from all of `data/raw/` on every run (`finance_daily`) |
 | `data/cleansed/holding_identities/` (the identity of each investment holding; DataForge df-jppv.1) | **No.** Never delete it with the rest of cleansed | Same backup (DataForge df-jppv.9) |
-| `data/curated/` | Yes | Dropped and recreated on every run (`finance_daily` or `reclassificar`) |
-| `data/validation/`, `data/avisos/` (the checks' findings, the pending notices and when the last good run ended) | Yes | Rewritten on every `finance_daily` run; `avisos/ultima_rodada_boa.json` only on a run where nothing failed |
+| `data/curated/` | Yes | Dropped and recreated on every run (`finance_daily` or `refazer`) |
+| `data/validation/`, `data/avisos/` (the checks' findings, the pending notices and when the last good run ended) | Yes | Rewritten on every `finance_daily` and `refazer` run (each Aplicar and statement upload); `avisos/ultima_rodada_boa.json` only on a `finance_daily` where nothing failed |
 
 Rules that follow from this table:
 
@@ -115,7 +115,7 @@ the server again; sessions older than the copy are still valid, newer ones log i
 
 The bank only exports the checking-account statement as a PDF. Add it on the **Extratos** screen of the
 ninho finance module: "Escolher PDF" sends it to `POST /api/financas/extratos` of the house server, which checks the file,
-saves it in `../../ninho-dados/extratos/` under the name it was sent with and runs the job `extrato` at once; the
+saves it in `../../ninho-dados/extratos/` under the name it was sent with and runs the job `refazer` at once; the
 screen shows whether it was accepted (or why not) and its period, and follows the job until the Conferência has
 the new verdict. If the file was saved
 but the job could not be asked for (502), the verdict comes with the next daily run: sending the same
@@ -144,8 +144,8 @@ Then every suspect transaction gets the statement's verdict (`curated.veredito_s
 statement, not in it, or not covered), the statement lines with no transaction go to
 `curated.extrato_sem_lancamento`, and `curated.acerto_por_motivo` counts how often each suspect reason is
 right (df-z4fh.3).
-The job `extrato` runs only the statement tasks and the verdict, on demand and without calling the bank: it reads the
-folder again and redoes the verdict over the data the last `finance_daily` left (df-7xk9.1).
+The job `refazer` (the daily job without the fetch, df-5exw.13) reads the folder again on demand, without calling the
+bank, and redoes the verdict over the data the last `finance_daily` fetched.
 Statements hold real names and amounts: never put one in git, a canvas or a public repo.
 
 ## Report logic and the editable tables (since 2026-11-09, df-cns)
@@ -162,10 +162,9 @@ The report logic:
 - task scripts, in `scripts/report/`: `classify.py` → `curated.fact_transaction_classified` and `curated.edicao_aplicada`
   (the `versao` of the edits it used); `report_curated.py` →
   `curated.report_*`, summed per (month, `pessoa`), the rows of accounts nobody owns as `pessoa` null
-  (df-8x0m.23.6.8.6). Both run at the end of `finance_daily` and, alone, as the job `reclassificar`
-  (no Pluggy), which also rebuilds `curated.conferencia_saldo` and `curated.lancamentos_suspeitos` so an
-  interval marked as explained shows after Aplicar, and `curated.dim_account` so an account's owner marked in
-  the app does (the column `pessoa`, df-8x0m.23.6.8.4).
+  (df-8x0m.23.6.8.6). Both run at the end of `finance_daily` and of `refazer`, the same job without the Pluggy fetch
+  (df-5exw.13), which Aplicar asks for: it rebuilds every table, so an interval marked as explained, an alias
+  and an account's owner marked in the app (the column `pessoa`, df-8x0m.23.6.8.4) show after it.
 
 Categories (`categorias`), rules (`mapeamento`), per-transaction corrections (`correcoes`, Pluggy id
 → subcategory; a correction beats every other step, `etl_tag` included, and follows the transaction's

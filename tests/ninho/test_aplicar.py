@@ -1,4 +1,4 @@
-""" "Apply" through the server (df-8x0m.23.13.4): the route asks the engine for the reclassificar job
+""" "Apply" through the server (df-8x0m.23.13.4): the route asks the engine for the refazer job
 by its command line, the follow-up route answers the run's state, and the corrected category comes
 out in the published table the transactions route reads. No DataForge server is up."""
 import sqlite3
@@ -33,7 +33,7 @@ def test_aplicar_devolve_um_id_o_andamento_chega_a_sucesso_e_a_categoria_nova_ap
     pedido = cliente.post(ROTA, auth=AUTH)
     assert pedido.status_code == 202, pedido.text
     run_id = pedido.json()["run_id"]
-    assert pedido.json()["job"] == "reclassificar"
+    assert pedido.json()["job"] == "refazer"
 
     fim = cliente.get(f"{ROTA}/{run_id}", params={"esperar": 60}, auth=AUTH)
     assert fim.status_code == 200, fim.text
@@ -77,15 +77,15 @@ def test_sem_o_motor_a_resposta_e_502_e_diz_por_que(cliente, monkeypatch, tmp_pa
 
 
 def test_job_que_o_motor_nao_acha_e_502(cliente, workspace):
-    (workspace / "jobs" / "reclassificar" / "job.yaml").unlink()
+    (workspace / "jobs" / "refazer" / "job.yaml").unlink()
     assert cliente.post(ROTA, auth=AUTH).status_code == 502
 
 
 def _trocar_job(workspace, script: str) -> None:
     """Make the apply job one task that runs `script`."""
     (workspace / "scripts" / "t_aplicar.py").write_text(script, encoding="utf-8")
-    (workspace / "jobs" / "reclassificar" / "job.yaml").write_text(
-        "name: reclassificar\ntasks:\n  - name: t\n    retry: {attempts: 1, delay_seconds: 0}\n    script: t_aplicar.py\n",
+    (workspace / "jobs" / "refazer" / "job.yaml").write_text(
+        "name: refazer\ntasks:\n  - name: t\n    retry: {attempts: 1, delay_seconds: 0}\n    script: t_aplicar.py\n",
         encoding="utf-8")
 
 
@@ -148,11 +148,11 @@ def test_um_segundo_aplicar_com_o_primeiro_rodando_devolve_a_mesma_execucao_e_na
     segundo = cliente.post(ROTA, auth=AUTH)
     sinal.touch()
     assert (primeiro.status_code, segundo.status_code) == (202, 202), segundo.text
-    assert segundo.json() == {"run_id": primeiro.json()["run_id"], "job": "reclassificar", "state": "running"}
+    assert segundo.json() == {"run_id": primeiro.json()["run_id"], "job": "refazer", "state": "running"}
     fim = cliente.get(f"{ROTA}/{segundo.json()['run_id']}", params={"esperar": 60}, auth=AUTH)
     assert fim.json()["state"] == "success"
     # One run ran; the second request is in the history as refused, never as a run.
-    assert _execucoes(workspace)[len(antes):] == [("reclassificar", "success"), ("reclassificar", "refused")]
+    assert _execucoes(workspace)[len(antes):] == [("refazer", "success"), ("refazer", "refused")]
 
 
 def test_aplicar_com_outro_job_rodando_e_409_diz_qual_e_nao_entra_na_fila(cliente, workspace):
@@ -171,7 +171,7 @@ def test_aplicar_com_outro_job_rodando_e_409_diz_qual_e_nao_entra_na_fila(client
     assert pedido.json()["detail"] == "o job outro está rodando; tente de novo quando acabar"
     sinal.touch()
     assert aplicar.andamento(workspace, outro["run_id"], 60)["state"] == "success"
-    assert _execucoes(workspace)[len(antes):] == [("outro", "success"), ("reclassificar", "refused")]
+    assert _execucoes(workspace)[len(antes):] == [("outro", "success"), ("refazer", "refused")]
     assert cliente.post(ROTA, auth=AUTH).status_code == 202   # free again: the apply starts
 
 

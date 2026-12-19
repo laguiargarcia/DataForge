@@ -14,7 +14,10 @@ from .render import build_variables, render
 
 
 def _load_env_file(path: Path) -> dict[str, str]:
+    """The same loader as python_handler's: none when the file does not exist."""
     env: dict[str, str] = {}
+    if not path.is_file():
+        return env
     for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
@@ -86,6 +89,7 @@ class MessageHandler:
             s.commit()
             row_id = row.id
 
+        env_note = ""
         try:
             channels = task.params.get("channels") or []
             recipients = task.params.get("recipients") or {}
@@ -106,7 +110,10 @@ class MessageHandler:
 
             env: dict[str, str] = {}
             if job.env_file:
-                env.update(_load_env_file(workspace_state(workspace_dir) / job.env_file))
+                env_path = workspace_state(workspace_dir) / job.env_file
+                env.update(_load_env_file(env_path))
+                if not env_path.is_file():
+                    env_note = f"dataforge: env_file {job.env_file} não existe em {env_path.parent}: nada carregado\n"
 
             run_started, trigger = _run_summary(run_id, started_at)
             task_results = _collect_task_results(
@@ -131,8 +138,8 @@ class MessageHandler:
             deliver_all(targets, subject=subject, body=body, env=env)
 
             _record_result(db_engine, row_id, started_at, "success",
-                           f"sent via: {', '.join(channels)}")
+                           env_note + f"sent via: {', '.join(channels)}")
             return 0
         except Exception as e:
-            _record_result(db_engine, row_id, started_at, "failed", f"{type(e).__name__}: {e}")
+            _record_result(db_engine, row_id, started_at, "failed", env_note + f"{type(e).__name__}: {e}")
             return 1

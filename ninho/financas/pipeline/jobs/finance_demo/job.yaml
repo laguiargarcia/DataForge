@@ -204,7 +204,8 @@ tasks:
 
   # Resumo v3 no ETL (df-cns etapa 1). classify aplica o roteamento de categorias com o dicionário
   # e o mapeamento das edições (o banco do app, conexão banco_app); report grava os números e listas do Resumo.
-  # As duas também formam o job `reclassificar` (sem Pluggy), que reaplica as regras após uma edição.
+  # classify grava como aplicada, de cada pessoa, a menor entre a versão que leu e a que o dim_accounts leu
+  # (curated.edicao_lida): quem lê as edições antes do classify não pode deixar de fora uma salva no meio.
   # seed_edicao fills the editable tables (the app database, connection banco_app) from the synthetic config/edicao/*.csv,
   # only when they are empty, so a fresh clone classifies and later edits are kept; donos.csv gives
   # every synthetic account to a test person (df-8x0m.23.6.8.4). After fetch, so it does not run where

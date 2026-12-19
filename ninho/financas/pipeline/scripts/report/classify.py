@@ -29,6 +29,10 @@ fact = read_delta_table(args.source, "fact_transaction")
 # rodada diária com esta tabela segue sem grupos: cada correção vale só para o seu id, como antes.
 vivo_do_id = (read_delta_table(args.source, "vivo_do_id") if delta_table_exists(args.source, "vivo_do_id")
               else pl.DataFrame(schema={"id": pl.String, "vivo": pl.String, "primeira_coleta": pl.String}))
+# A versão de cada pessoa que o dim_accounts leu, o primeiro leitor das edições na rodada (df-5exw.13). Sem a
+# tabela (o classify rodado sozinho), vale a versão que este passo lê.
+lida = (dict(read_delta_table(args.source, "edicao_lida").iter_rows()) if delta_table_exists(args.source, "edicao_lida")
+        else None)
 # Fecha também quando a leitura falha. Tudo no mesmo retrato do banco, os donos das contas também: a
 # versão que este passo grava como aplicada cobre a marca de dono que ele carimbou (o Aplicar não refaz o
 # fact_transaction, que tem a da rodada diária).
@@ -47,8 +51,10 @@ validate(layer_totals(fact.filter(~pl.col("netting_applied").fill_null(False)), 
          "curated.fact_transaction_classified vs fact_transaction", ROWS_CARRIED_RULES)
 write_delta_overwrite(args.target, "fact_transaction_classified", classificada)
 # Depois da classificação: se ela falhar, a versão aplicada fica a de antes e a tela segue avisando. Uma
-# linha por pessoa que tem conta ou já editou; a tabela de antes das pessoas (uma linha só) é trocada.
-aplicada = {pessoa: 0 for pessoa in edicoes if pessoa is not None} | versoes
+# linha por pessoa que tem conta ou já editou; a tabela de antes das pessoas (uma linha só) é trocada. A de
+# cada pessoa é a menor entre a lida aqui e a do dim_accounts: uma edição salva no meio da rodada fica pendente.
+aplicada = {pessoa: 0 for pessoa in edicoes if pessoa is not None} | {
+    pessoa: versao if lida is None else min(versao, lida.get(pessoa, 0)) for pessoa, versao in versoes.items()}
 write_delta_overwrite(args.target, "edicao_aplicada", pl.DataFrame(
     {"pessoa": list(aplicada), "versao": list(aplicada.values()), "aplicada_em": [datetime.now(UTC)] * len(aplicada)},
     schema={"pessoa": pl.String, "versao": pl.Int64, "aplicada_em": pl.Datetime("us", "UTC")},

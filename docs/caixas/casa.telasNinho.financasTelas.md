@@ -196,7 +196,7 @@ status: pronto
   edited. The rows nobody owns get a sentence instead (they have no edits). Tests: `src/financas/Historico.test.tsx`,
   `historicoLogica.test.ts` and the end of `e2e/tela.spec.ts` "nas Categorias, cria, muda e apaga…" (the real server).
 - Extratos: the person sends the PDF of the current-account statement, sees the ones sent and the progress of
-  the `extrato` job (`src/financas/Extratos.tsx::Extratos`, texts and rules in
+  the `refazer` job, the apply's (`src/financas/Extratos.tsx::Extratos`, texts and rules in
   `src/financas/extratosLogica.ts::enviarExtrato`, `::jobDe`, `::textoJob`). The file picker is the system's
   (`input type=file`, `accept="application/pdf"`) opened by a 44 px button, "Escolher PDF". The PDF goes raw
   (`src/financas/api.ts::enviarPdf`: body the PDF, `Content-Type: application/pdf`, the file name in `?nome=`,
@@ -250,7 +250,7 @@ status: pronto
   ([Finanças no ninho](casa.ninho.financasNinho.md), df-8x0m.23.57).
 - The run id is kept in `localStorage` (`ninho.aplicar.run_id`) until the end, so a reloaded page
   resumes it (`src/financas/Transacoes.tsx::Transacoes`, `src/financas/aplicar.ts::guardaLocal`).
-- The `extrato` job is followed like the apply, by the same class: the upload hands the run it got to
+- The `refazer` job the upload asks for is followed like the apply, by the same class: the upload hands the run it got to
   `Aplicador.seguirPedida` (no second request), "Pedir o job" uses `iniciar`, and the id is kept in
   `localStorage` (`ninho.extrato.run_id`), so a reloaded page resumes it (`src/financas/Extratos.tsx::Extratos`).
   Leaving the part stops following (the run goes on on the server); coming back resumes.
@@ -269,7 +269,7 @@ its undo, the batch and the undo that stop halfway; all months drawn 40 at a tim
 panel with search, period, bank and the count), with
 `src/financas/lote.test.ts` for the rules; browser tests
 `e2e/tela.spec.ts` from "abre sempre no Resumo do mês de hoje…" to "o seletor de mês só oferece…" (all months and the scroll, Resumo and its detail, empty month, share, retry and stale answer, the filters' panel, month switcher) and "corrige a categoria de uma transação…" (correct, apply, see the new category), "nas Transações, cada dia tem a sua soma…" (the first day's sum against the route, a held mouse button turns the selection on, two rows change and the undo leaves the server's corrections as they were) and `e2e/entrar.spec.ts`
-"depois de sair com um aplicar em curso…" (after Sair nothing asks about the run); the notice ones are `e2e/tela.spec.ts` "…aviso do pipeline…", "os avisos do pipeline que não leem…" and "sem rodada boa há mais de um dia…" (the real route after `finance_demo`, which leaves nothing pending, and `page.route` for a pending one); the Extratos ones are `e2e/tela.spec.ts` "nos Extratos…": the first sends a made-up PDF (made in the test, with the agency and account of the demo's bank account) to the real server, sees its row and the job `extrato` of `finance_demo` finish, and sends it again to see the 409; the others serve the busy workspace and the 502 with `page.route`. What stays unproven until prod: the real statement layout, the size limit and the system file picker on the phone. The Conferência ones are `e2e/tela.spec.ts` "na Conferência…" and "as três partes de uso diário ficam…" (finance_demo publishes no intervals, so they serve the tables with `page.route`, except the empty-table one, which uses the real routes). "De quem" is `e2e/dequem.spec.ts`: the admin picks another person and the Transações and the Resumo become hers
+"depois de sair com um aplicar em curso…" (after Sair nothing asks about the run); the notice ones are `e2e/tela.spec.ts` "…aviso do pipeline…", "os avisos do pipeline que não leem…" and "sem rodada boa há mais de um dia…" (the real route after `finance_demo`, which leaves nothing pending, and `page.route` for a pending one); the Extratos ones are `e2e/tela.spec.ts` "nos Extratos…": the first sends a made-up PDF (made in the test, with the agency and account of the demo's bank account) to the real server, sees its row and the job `refazer` finish, and sends it again to see the 409; the others serve the busy workspace and the 502 with `page.route`. What stays unproven until prod: the real statement layout, the size limit and the system file picker on the phone. The Conferência ones are `e2e/tela.spec.ts` "na Conferência…" and "as três partes de uso diário ficam…" (finance_demo publishes no intervals, so they serve the tables with `page.route`, except the empty-table one, which uses the real routes). "De quem" is `e2e/dequem.spec.ts`: the admin picks another person and the Transações and the Resumo become hers
 (in the skeleton she has no account, so both are empty, and every read carries her id), reloading keeps the choice,
 "Sem dono", an id nobody has, the read-only parts (her reads served with `page.route` so there are rows to show, and
 no request other than a GET; each part shows data only her reads have, and the admin's failed apply kept in

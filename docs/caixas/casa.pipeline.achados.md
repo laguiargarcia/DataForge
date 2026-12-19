@@ -42,8 +42,7 @@ No task of its own: `clear_findings` empties it, every `validate()` writes it, t
 
 ## Known traps
 
-- A job that calls `validate()` without running `clear_findings` first (`reclassificar`, a script
-  run by hand) leaves its files for the next `finance_daily`, which clears them before its own checks.
+- A script run by hand that calls `validate()` without running `clear_findings` first leaves its files for the next `finance_daily`, which clears them before its own checks.
 - Not backed up and not needed: it is rebuilt by the next run (its comment in `ninho/financas/pipeline/connections/connections.yaml`).
 
 ## Who it talks to

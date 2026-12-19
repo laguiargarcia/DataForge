@@ -180,8 +180,8 @@ Lucas, 2026-12-02 (df-jppv): the owner names each holding in the app, not in a f
 - The pipeline reads it with `ninho/financas/regras/edicao.py::ler_apelidos` (`holding_uuid -> apelido` of one person), which
   answers empty on a database that does not have the table yet. The task `dim_investments` reads the
   aliases of the one person who has edits (`cleansed2curated_investments.py::apelidos`, df-jppv.3) and
-  writes them as `dim_investment.name`, before the bank's name; it runs in `finance_daily` and in `reclassificar` (after `classify`, which records the version as
-  applied: every reader of the edits reads after it), so an "apply" publishes an alias. With edits of
+  writes them as `dim_investment.name`, before the bank's name; it runs in `finance_daily` and in `refazer` (before `classify`, which records as applied no version past the one
+  `dim_accounts`, the first reader of the run, read: `curated.edicao_lida`; df-5exw.13), so an "apply" publishes an alias. With edits of
   two people it uses nobody's alias and goes on (until df-8x0m.23.6.8.13).
   The server's routes: `GET /api/financas/investimentos`, `PUT` and `DELETE /api/financas/investimentos/apelido`
   ([finanças](../caixas/casa.ninho.financasNinho.md); `tests/ninho/test_investimentos.py`).

@@ -171,6 +171,22 @@ def test_edicao_aplicada_tem_uma_linha_por_pessoa_com_a_versao_de_cada_uma(tmp_p
     assert aplicada.select("pessoa", "versao").rows() == [(ANA, 1), (BETO, 2), (CAIO, 2)]
 
 
+def test_a_versao_aplicada_nao_passa_da_que_o_primeiro_leitor_da_rodada_leu(tmp_path):
+    """df-5exw.13: dim_accounts, the first task of the run that reads the edits, records each person's version
+    (curated.edicao_lida). An edit saved after it (beto's, and all of caio's) may have missed a reader
+    before classify, so it stays pending: the version applied is the smaller one."""
+    _duas_pessoas(tmp_path)
+    with closing(abrir(tmp_path / "banco_app")) as conn:
+        salvar_correcao(conn, BETO, "4", "Carro")
+        marcar_dono(conn, CONTA_SEM_DONO, CAIO)
+        marcar_dono(conn, CONTA_SEM_DONO, None)
+    seed(tmp_path, "curated", "edicao_lida", pl.DataFrame({"pessoa": [ANA, BETO], "versao": [1, 1]}))
+
+    run_script("report", "classify", _ARGV, tmp_path)
+
+    assert read(tmp_path, "curated", "edicao_aplicada").select("pessoa", "versao").rows() == [(ANA, 1), (BETO, 1), (CAIO, 0)]
+
+
 def test_com_um_dono_so_a_classificacao_e_a_de_antes_das_pessoas(tmp_path):
     """Prod today: every account is one person's. The table is the one classificar gives the whole fact
     with her edits, row for row and in order, plus her id in pessoa."""

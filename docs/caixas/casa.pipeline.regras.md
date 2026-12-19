@@ -22,7 +22,7 @@ and by the ninho server (df-8x0m.23.14.4):
 
 - It holds the rules and the edits; it does not apply them to the lake. The ETL classifies on each
   run by importing it (`arquitetura/componentes-pipeline.c4::cleansed2curatedHoje->regrasHoje`), and after an edit the
-  `reclassificar` job runs that again (`jobs/reclassificar/`).
+  `refazer` job runs that again (`jobs/refazer/`).
 - It touches no Delta table: `ninho/financas/regras/classificacao.py` has no I/O, and `ninho/financas/regras/edicao.py` only its SQLite file.
 - It has no route or screen: the Finanças backend and ninho's finance module call it (below).
 
