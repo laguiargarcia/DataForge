@@ -37,13 +37,14 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
   still opens, `tests/ninho/test_telas.py::test_a_tela_abre_sem_o_banco_do_app`;
   `ninho/servidor/banco.py::caminho`, `ninho/servidor/dependencias.py::conexao`); the server never
   creates the folder ([ninho.db](casa.bancoNinho.md)). `NINHO_WORKSPACE` must hold a
-  `workspace.yaml`, or the finance routes answer 503 (`ninho/financas/rotas.py::_workspace`); with
+  `workspace.yaml`, or the finance routes answer 503 (`ninho/financas/rotas.py::workspace_do_ambiente`); with
   `NINHO_FINANCAS_ESTADO` set, also when its `banco_app` is not the file of `NINHO_BANCO`
   ([finanças](casa.ninho.financasNinho.md)).
 - No `/docs`, `/redoc` or `/openapi.json`: they would map every route without a session (`ninho/servidor/app.py::app`).
 - At every start the server moves the Pluggy items still listed in the finance `.env` into the app database, as the
-  one admin's (`ninho/servidor/app.py::importar_itens_do_env`, `::_subida`; df-qrc49.2). A configuration it cannot use
-  moves nothing and the server starts anyway; a failure is logged by its kind only.
+  one admin's (`ninho/servidor/app.py::importar_itens_do_env`, `::_subida`; df-qrc49.2). While the finance
+  routes would answer 503, or the app database of the finance connection does not exist yet, nothing is moved; any
+  failure is logged by its kind only and the server starts anyway.
 
 The session: `docs/architecture-v2/people-and-visibility.md`, "The session" (the 401 without one and
 its missing `WWW-Authenticate`, the person read again on every request, the token kept as its

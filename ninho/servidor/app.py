@@ -25,7 +25,6 @@ The same server hands out the built screen (``ninho/telas/dist``) at ``/`` to an
 data, and the "who are you?" screen is part of it.
 """
 import logging
-import os
 import sqlite3
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -40,8 +39,8 @@ from pydantic import BaseModel, Field
 
 from ninho.agenda.rotas import rotas as rotas_agenda
 from ninho.desejos.rotas import rotas as rotas_desejos
-from ninho.financas import bancos, pastas
-from ninho.financas.rotas import APELIDO, CONTAS_E_DONOS, CORRECOES, DECISOES, DIVISOES, EXPLICACOES, REVISOES, rotas as rotas_financas, rotas_admin as rotas_contas
+from ninho.financas import bancos
+from ninho.financas.rotas import APELIDO, CONTAS_E_DONOS, CORRECOES, DECISOES, DIVISOES, EXPLICACOES, REVISOES, rotas as rotas_financas, rotas_admin as rotas_contas, workspace_do_ambiente
 from ninho.lista.rotas import rotas as rotas_lista
 from ninho.servidor import banco, dependencias, pessoas, sessoes
 from ninho.servidor.saude import rotas as rotas_saude
@@ -51,19 +50,13 @@ TELAS = Path(__file__).resolve().parents[1] / "telas" / "dist"
 
 def importar_itens_do_env() -> int:
     """The Pluggy items still listed in the finance ``.env`` become rows of the one admin
-    (``bancos.importar_do_env``, df-qrc49.2). Nothing happens while the configuration is not usable or
-    the house has no admin, or more than one: the fetch then says the items are still in the ``.env``."""
-    pasta = os.environ.get("NINHO_WORKSPACE")  # noqa: TID251 -- ninho reads its own environment; dataforge.compat is the engine's
-    if not pasta or not (Path(pasta) / "workspace.yaml").is_file():
-        return 0
-    workspace = Path(pasta).resolve()
+    (``bancos.importar_do_env``, df-qrc49.2). Nothing happens while the finance routes would answer 503
+    (the workspace or the state folder is not usable) or the house has no admin, or more than one."""
     try:
-        arquivo = banco.caminho()
-    except banco.SemBanco:
+        workspace = workspace_do_ambiente()
+    except HTTPException:
         return 0
-    if pastas.recusa(workspace, arquivo):
-        return 0
-    with banco.aberto(arquivo) as conn:
+    with banco.aberto(banco.caminho()) as conn:
         admins = [p["id"] for p in pessoas.listar(conn) if p["admin"]]
     return bancos.importar_do_env(workspace, admins[0]) if len(admins) == 1 else 0
 
@@ -72,8 +65,8 @@ def importar_itens_do_env() -> int:
 async def _subida(_: FastAPI) -> AsyncIterator[None]:
     try:
         importar_itens_do_env()
-    except (OSError, sqlite3.Error, ValueError, KeyError) as erro:
-        # The server starts anyway; only the kind of error is said, never a value of the .env.
+    except Exception as erro:  # noqa: BLE001 -- the other modules must still start whatever is wrong with the finance files
+        # Only the kind of error is said, never a value of the .env.
         logging.getLogger(__name__).warning("itens do .env não importados: %s", type(erro).__name__)
     yield
 

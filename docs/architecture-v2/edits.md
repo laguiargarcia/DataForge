@@ -357,7 +357,8 @@ ninho, in her own name, and the list lives in the app database.
 - Until the lines leave the `.env` (df-qrc49.12), every start of the server moves them: while the table has
   no row, each item of `ITEM_IDS` in the `.env` of the state folder becomes a row of the one admin, in the
   `.env`'s order, one of `ITEM_IDS_PARADOS` as `parado` (`ninho/servidor/app.py::importar_itens_do_env`,
-  `ninho/financas/bancos.py::importar_do_env`). With no admin, or more than one, nothing is moved.
+  `ninho/financas/bancos.py::importar_do_env`). With no admin, or more than one, or
+  while the file of the `banco_app` connection does not exist, nothing is moved.
 - Tests: `tests/ninho/test_itens.py`.
 
 ## Decision

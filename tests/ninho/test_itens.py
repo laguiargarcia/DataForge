@@ -12,7 +12,7 @@ from ninho.financas.regras import edicao, itens
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import pessoas
 from ninho.servidor.app import app
-from tests.ninho.conftest import ANA, BETO, IDS
+from tests.ninho.conftest import ANA, BETO, IDS, com_ana_e_beto
 
 
 @pytest.fixture
@@ -166,10 +166,52 @@ def test_sem_um_admin_so_a_subida_nao_importa(casa, banco, admins):
     assert _itens(casa) == []
 
 
-def test_com_a_configuracao_errada_o_servidor_sobe_e_nada_e_importado(casa, monkeypatch, tmp_path):
+def test_com_o_banco_do_app_errado_o_servidor_sobe_e_nada_e_importado(casa, monkeypatch, tmp_path):
     _env(casa, "ITEM_IDS=item-a\n")
     monkeypatch.setenv("NINHO_BANCO", str(tmp_path / "pasta-que-nao-existe" / "ninho.db"))
     _subir()
+    assert _itens(casa) == []
+
+
+def test_com_uma_pasta_que_nao_e_workspace_o_servidor_sobe_e_nada_e_importado(casa, monkeypatch, tmp_path):
+    (tmp_path / ".env").write_text("ITEM_IDS=item-a\n", encoding="utf-8")
     monkeypatch.setenv("NINHO_WORKSPACE", str(tmp_path))
+    _subir()
+    assert _itens(casa) == []
+    assert not (tmp_path / "data").exists()
+
+
+def test_com_as_conexoes_ilegiveis_o_servidor_sobe_assim_mesmo(casa):
+    _env(casa, "ITEM_IDS=item-a\n")
+    (casa / "connections" / "connections.yaml").write_text("connections: [", encoding="utf-8")
+    _subir()
+
+
+def test_sem_o_arquivo_do_banco_do_app_a_subida_nao_o_cria(casa):
+    """A file made by the import would hold the items alone, and the pipeline would read it for the edits."""
+    _env(casa, "ITEM_IDS=item-a\n")
+    arquivo = banco_de_edicoes.caminho(casa)
+    arquivo.unlink()
+    _subir()
+    assert not arquivo.exists()
+
+
+def test_com_a_pasta_de_estado_da_prod_os_itens_entram_no_arquivo_do_ninho_banco(workspace, monkeypatch):
+    """As on prod: the state folder is set and its banco_app is the file of NINHO_BANCO, people and items together."""
+    arquivo = com_ana_e_beto(banco_de_edicoes.caminho(workspace))
+    with banco_do_app.aberto(arquivo) as aberta:
+        pessoas.definir_admin(aberta, ANA, True)
+    monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
+    monkeypatch.setenv("NINHO_BANCO", str(arquivo))
+    monkeypatch.setenv("NINHO_FINANCAS_ESTADO", str(pastas.estado(workspace)))
+    _env(workspace, "ITEM_IDS=item-a\n")
+    _subir()
+    assert _itens(workspace) == [(1, "item-a", IDS[ANA], itens.ATIVO)]
+
+
+def test_com_a_pasta_de_estado_apontando_para_outro_banco_nada_e_importado(casa, monkeypatch):
+    """The banco_app of the state folder is not the file of NINHO_BANCO: the finance routes answer 503, and the start moves nothing."""
+    monkeypatch.setenv("NINHO_FINANCAS_ESTADO", str(pastas.estado(casa)))
+    _env(casa, "ITEM_IDS=item-a\n")
     _subir()
     assert _itens(casa) == []

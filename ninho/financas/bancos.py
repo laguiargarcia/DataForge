@@ -21,11 +21,15 @@ def _lista(valor: str | None) -> list[str]:
 def importar_do_env(workspace: Path, pessoa: str) -> int:
     """The move from the ``.env`` to the table, asked at every start of the server: while the table has
     no row, each item of ``ITEM_IDS`` in the ``.env`` of the state folder becomes a row of ``pessoa``, one
-    of ``ITEM_IDS_PARADOS`` as stopped. How many came in. Leaves when the lines leave the ``.env``
-    (df-qrc49.12)."""
+    of ``ITEM_IDS_PARADOS`` as stopped. How many came in. Only into an app database that already exists:
+    a file made here would hold this table alone, and the pipeline, finding a file, would read it for the
+    edits tables it lacks. Leaves when the lines leave the ``.env`` (df-qrc49.12)."""
+    arquivo = banco.caminho(workspace)
+    if not arquivo.is_file():
+        return 0
     valores = dotenv_values(pastas.estado(workspace) / ".env")
     ids = _lista(valores.get("ITEM_IDS"))
     if not ids:
         return 0
-    with closing(sqlite3.connect(banco.caminho(workspace))) as conn:
+    with closing(sqlite3.connect(arquivo)) as conn:
         return itens.importar(conn, ids, _lista(valores.get("ITEM_IDS_PARADOS")), pessoa)
