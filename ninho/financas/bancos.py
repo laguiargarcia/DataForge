@@ -13,6 +13,7 @@ An item id is a real value: no message, log or answer of this module holds one.
 """
 import logging
 import sqlite3
+import time
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -27,6 +28,9 @@ from ninho.financas.regras import edicao
 
 _log = logging.getLogger("ninho")
 _NAO_E_SEU = "o Pluggy não tem um item seu com esse id"
+_ATUALIZANDO, _ATUALIZADO = "UPDATING", "UPDATED"   # the status of an item at Pluggy while it loads and once it has its data
+_ESPERA_DO_ITEM = 20.0     # seconds ``pronto`` waits for an item still updating
+_PASSO_DA_ESPERA = 2.0     # seconds between two questions to Pluggy meanwhile
 
 
 def _lista(valor: str | None) -> list[str]:
@@ -134,6 +138,18 @@ def registrar(conn: sqlite3.Connection, api: Pluggy, item_id: str, pessoa: str) 
     for velho in velhos:
         _apagar_no_pluggy(api, velho.item_id, f"o item {velho.numero}, trocado por outro")
     return {"numero": numero, "trocou": True}
+
+
+def pronto(api: Pluggy, item_id: str) -> bool:
+    """Whether the item just kept has its data at Pluggy, to be fetched now. Right after the bank's login it is
+    still updating for some seconds (df-qrc49.1): the answer waits for it, up to ``_ESPERA_DO_ITEM``, since a fetch
+    before that would bring the bank by halves. Any other state than updated (a failed login, an item gone) is no."""
+    limite = time.monotonic() + _ESPERA_DO_ITEM
+    while True:
+        status = (api.item(item_id) or {}).get("status")
+        if status != _ATUALIZANDO or time.monotonic() >= limite:
+            return status == _ATUALIZADO
+        time.sleep(_PASSO_DA_ESPERA)
 
 
 def _conferir(api: Pluggy, item_id: str, pessoa: str) -> None:

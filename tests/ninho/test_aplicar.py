@@ -251,6 +251,33 @@ def test_antes_da_primeira_mudanca_a_rodada_do_refazer_em_curso_basta(monkeypatc
     assert aplicar.pedir(workspace, None)["run_id"] == "em-curso"
 
 
+def test_o_aplicar_pede_o_refazer_e_a_coleta_de_um_banco_o_finance_daily_sem_fila(monkeypatch, workspace):
+    aplicar._PEDIDA.clear()
+    aplicar._COLETA.clear()
+    vistos = _motor_ocupado(monkeypatch, {"run_id": "em-curso", "job": "outro", "state": "running", "started_at": "2026-01-01T11:00:00", "finished_at": None})
+    assert aplicar.pedir(workspace, MUDOU)["run_id"] == "na-fila"      # the apply waits in the queue
+    assert aplicar.coletar(workspace, 1) is None                        # the fetch does not: the bank enters the next one
+    assert [(a[-1], "refuse" in a) for a in vistos if a[0] == "run"] == [("refazer", True), ("refazer", False), ("finance_daily", True)]
+
+
+def test_a_coleta_pedida_para_um_banco_e_seguida_ate_acabar_e_so_por_ele(monkeypatch, workspace):
+    aplicar._COLETA.clear()
+    estados, pedidas = iter([None, "2026-01-01T12:10:00"]), []
+
+    def motor(_ws, argumentos, *a):
+        if argumentos[0] == "run-state":
+            fim = next(estados)
+            return 0, {"run_id": argumentos[-1], "state": "success" if fim else "running", "finished_at": fim}
+        pedidas.append(argumentos[-1])
+        return 0, {"run_id": f"r{len(pedidas)}", "state": "pending"}
+    monkeypatch.setattr("ninho.financas.aplicar._chamar", motor)
+    assert aplicar.coletar(workspace, 1)["run_id"] == "r1"
+    assert aplicar.coletar(workspace, 2)["run_id"] == "r2"   # another bank: the run of the first may be past the fetch
+    assert aplicar.coletar(workspace, 2)["run_id"] == "r2"   # the same bank again, its run still going: the same
+    assert aplicar.coletar(workspace, 2)["run_id"] == "r3"   # that run ended: a new one
+    assert pedidas == ["finance_daily"] * 3
+
+
 def test_a_rodada_na_fila_e_reaproveitada_e_a_que_ja_comecou_nao(monkeypatch, workspace):
     aplicar._PEDIDA.clear()
     estados, vistos = iter(["waiting", "running"]), []

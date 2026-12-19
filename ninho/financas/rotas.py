@@ -642,17 +642,37 @@ def token_para_conectar(corpo: Retorno, request: Request, pessoa: Propria, works
 
 @rotas.post("/bancos")
 def registrar_banco(corpo: ItemConectado, pessoa: Propria, workspace: Workspace) -> dict:
-    """Keep the item Pluggy Connect created as a bank of the person logged in (``bancos.registrar``):
-    ``{numero, trocou}``, ``trocou`` true when it took the place of an item with the same accounts. 404 for
-    an item Pluggy does not have as hers, 422 for one that is not of Meu Pluggy, 409 for an account another
-    person of the house already connected, 425 while the item lists no account yet (ask again)."""
+    """Keep the item Pluggy Connect created as a bank of the person logged in (``bancos.registrar``) and ask for
+    the fetch at once (``_coleta``): ``{numero, trocou, coleta}``, ``trocou`` true when it took the place of an
+    item with the same accounts, ``coleta`` the run to follow (``{run_id}``, by ``GET /aplicar/{run_id}``) or
+    ``"depois"`` when the bank enters the next fetch. 404 for an item Pluggy does not have as hers, 422 for one
+    that is not of Meu Pluggy, 409 for an account another person of the house already connected, 425 while the
+    item lists no account yet (ask again). A refusal asks for no fetch."""
+    item_id = str(corpo.item_id)
     try:
-        with bancos.aberto(workspace) as conn, pluggy.aberto(workspace) as api:
-            return bancos.registrar(conn, api, str(corpo.item_id), pessoa["id"])
+        with pluggy.aberto(workspace) as api:
+            with bancos.aberto(workspace) as conn:
+                guardado = bancos.registrar(conn, api, item_id, pessoa["id"])
+            return {**guardado, "coleta": _coleta(workspace, api, item_id, guardado["numero"])}
     except bancos.Recusa as recusa:
         raise HTTPException(_STATUS_BANCO[recusa.motivo], str(recusa)) from recusa
     except (bancos.SemBanco, pluggy.SemChaves, pluggy.ErroPluggy) as erro:
         raise _pluggy_falhou(erro) from erro
+
+
+def _coleta(workspace: Path, api: pluggy.Pluggy, item_id: str, numero: int) -> dict | str:
+    """The fetch a bank just kept asks for: ``{run_id}`` of the run, or ``"depois"`` when it enters the next one,
+    because the item did not get its data at Pluggy in time (``bancos.pronto``), another run holds the workspace
+    (``aplicar.coletar``) or Pluggy or the engine failed: the bank is kept either way, so none of that fails the request."""
+    try:
+        rodada = aplicar.coletar(workspace, numero) if bancos.pronto(api, item_id) else None
+    except pluggy.ErroPluggy as erro:
+        _log.error("o banco %s fica para a próxima coleta: %s", numero, erro)
+        return "depois"
+    except aplicar.SemMotor as erro:
+        _log.error("o banco %s fica para a próxima coleta, o DataForge não respondeu: %s", numero, erro)
+        return "depois"
+    return {"run_id": rodada["run_id"]} if rodada else "depois"
 
 
 @rotas.get("/bancos")

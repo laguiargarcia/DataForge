@@ -13,7 +13,7 @@ import polars as pl
 import pytest
 
 from ninho import banco as banco_de_edicoes
-from ninho.financas import pastas, pluggy
+from ninho.financas import aplicar, bancos, pastas, pluggy
 from ninho.financas.publicadas import PUBLICADAS
 from ninho.financas.regras import itens
 from ninho.servidor import banco as banco_do_app
@@ -24,6 +24,7 @@ TOKEN = "/api/financas/bancos/token"
 BANCOS = "/api/financas/bancos"
 ORIGEM = "https://testserver"
 NOVO, VELHO, OUTRO, DO_BETO = (f"aaaaaaaa-0000-4000-8000-00000000000{n}" for n in range(1, 5))   # invented item ids
+COLETA = {"run_id": "rodada-falsa"}   # the run the fake engine starts
 
 
 class PluggyFalso:
@@ -35,6 +36,18 @@ class PluggyFalso:
         self.apagados: list[str] = []
         self.falha: tuple[str, str] | None = None   # (method, start of the path) that answers 500
         self.ao_pedir_contas = None                 # called once, at the first GET /accounts: "meanwhile, another request..."
+        self.ao_motor: list[list[str]] = []         # the arguments of each call to the engine
+        self.ocupado = False                        # the engine's workspace is held by another run
+        self.atualiza_em: dict[str, int] = {}       # item -> how many more GET /items answer UPDATING before UPDATED
+
+    def motor(self, _workspace, argumentos, *_):
+        """The engine: a run asked with refuse is accepted, or refused while ``ocupado``; a run-state says it still runs."""
+        self.ao_motor.append(argumentos)
+        if argumentos[0] == "run-state":
+            return 0, {"run_id": argumentos[-1], "state": "running", "finished_at": None}
+        if self.ocupado:
+            return 3, {"run_id": "recusada", "state": "refused", "held_by": {"run_id": "outra", "job": "refazer"}}
+        return 0, {**COLETA, "state": "pending"}
 
     def por(self, item_id: str, pessoa: str | None, contas: list[str], conector: int = pluggy.MEU_PLUGGY, status: str = "UPDATED"):
         self.itens[item_id] = {"id": item_id, "connector": {"id": conector}, "clientUserId": pessoa, "status": status, "contas": contas}
@@ -63,6 +76,9 @@ class PluggyFalso:
             del self.itens[item_id]
             self.apagados.append(item_id)
             return httpx.Response(204)   # no body: nothing of the answer is used
+        if self.atualiza_em.get(item_id):
+            self.atualiza_em[item_id] -= 1
+            return httpx.Response(200, json={k: v for k, v in self.itens[item_id].items() if k != "contas"} | {"status": "UPDATING"})
         return httpx.Response(200, json={k: v for k, v in self.itens[item_id].items() if k != "contas"})
 
 
@@ -72,6 +88,9 @@ def falso(cliente, workspace, monkeypatch):
     (pastas.estado(workspace) / ".env").write_text("CLIENT_ID=id-falso\nCLIENT_SECRET=segredo-falso\n", encoding="utf-8")
     pluggy_falso = PluggyFalso()
     monkeypatch.setattr(pluggy, "_cliente", lambda: httpx.Client(base_url="https://pluggy.falso", transport=httpx.MockTransport(pluggy_falso.tratar)))
+    monkeypatch.setattr(aplicar, "_chamar", pluggy_falso.motor)   # no test here starts a real job
+    monkeypatch.setattr(bancos, "_PASSO_DA_ESPERA", 0)
+    aplicar._COLETA.clear()
     return pluggy_falso
 
 
@@ -141,7 +160,7 @@ def test_quem_nao_tem_o_modulo_financas_recebe_403(cliente, falso, metodo_e_rota
 def test_registrar_grava_o_item_com_a_pessoa_da_sessao(cliente, falso, workspace):
     falso.por(NOVO, IDS[ANA], ["conta-1", "conta-2"])
     r = cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA)
-    assert (r.status_code, r.json()) == (200, {"numero": 1, "trocou": False})
+    assert (r.status_code, r.json()) == (200, {"numero": 1, "trocou": False, "coleta": COLETA})
     assert _guardados(workspace) == [(1, NOVO, IDS[ANA], itens.ATIVO)]
     assert falso.apagados == []
 
@@ -152,13 +171,13 @@ def test_um_item_ainda_atualizando_e_registrado(cliente, falso, workspace):
     assert len(_guardados(workspace)) == 1
 
 
-def test_o_mesmo_item_da_mesma_pessoa_de_novo_responde_o_mesmo_numero_sem_perguntar_ao_pluggy(cliente, falso, workspace):
+def test_o_mesmo_item_da_mesma_pessoa_de_novo_responde_o_mesmo_numero_sem_conferir_as_contas_de_novo(cliente, falso, workspace):
     falso.por(NOVO, IDS[ANA], ["conta-1"])
     primeira = cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA).json()
     falso.pedidos.clear()
     r = cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA)
     assert (r.status_code, r.json()["numero"]) == (200, primeira["numero"])
-    assert [p[:2] for p in falso.pedidos] == [("POST", "/auth")]
+    assert [p[:2] for p in falso.pedidos] == [("POST", "/auth"), ("GET", f"/items/{NOVO}")]   # only whether it is ready to fetch
     assert len(_guardados(workspace)) == 1
 
 
@@ -185,7 +204,7 @@ def test_item_com_as_contas_de_um_item_ativo_da_mesma_pessoa_troca_o_velho_e_o_a
     _ja_na_coleta(workspace, OUTRO, IDS[ANA])
     falso.por(NOVO, IDS[ANA], ["conta-2", "conta-1"])
     r = cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA)
-    assert (r.status_code, r.json()) == (200, {"numero": 3, "trocou": True})
+    assert (r.status_code, r.json()) == (200, {"numero": 3, "trocou": True, "coleta": COLETA})
     assert _guardados(workspace) == [(1, VELHO, IDS[ANA], itens.REMOVIDO), (2, OUTRO, IDS[ANA], itens.ATIVO),
                                      (3, NOVO, IDS[ANA], itens.ATIVO)]
     assert falso.apagados == [VELHO]
@@ -205,7 +224,7 @@ def test_um_item_removido_nao_conta_como_as_mesmas_contas(cliente, falso, worksp
     falso.por(VELHO, None, ["conta-1"])
     _na_tabela(workspace, itens.remover, _ja_na_coleta(workspace, VELHO, IDS[ANA]))
     falso.por(NOVO, IDS[ANA], ["conta-1"])
-    assert cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA).json() == {"numero": 2, "trocou": False}
+    assert cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA).json() == {"numero": 2, "trocou": False, "coleta": COLETA}
     assert falso.apagados == []
 
 
@@ -282,7 +301,7 @@ def test_um_velho_parado_e_todo_velho_com_as_mesmas_contas_saem_na_troca(cliente
     _na_tabela(workspace, itens.marcar_parado, _ja_na_coleta(workspace, VELHO, IDS[ANA]), True)
     _ja_na_coleta(workspace, OUTRO, IDS[ANA])
     falso.por(NOVO, IDS[ANA], ["conta-1", "conta-2"])
-    assert cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA).json() == {"numero": 3, "trocou": True}
+    assert cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA).json() == {"numero": 3, "trocou": True, "coleta": COLETA}
     assert [linha[3] for linha in _guardados(workspace)] == [itens.REMOVIDO, itens.REMOVIDO, itens.ATIVO]
     assert sorted(falso.apagados) == sorted([VELHO, OUTRO])
 
@@ -292,7 +311,7 @@ def test_dois_registros_do_mesmo_item_ao_mesmo_tempo_respondem_o_mesmo_numero(cl
     falso.por(NOVO, IDS[ANA], ["conta-1"])
     falso.ao_pedir_contas = lambda: _ja_na_coleta(workspace, NOVO, IDS[ANA])
     r = cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA)
-    assert (r.status_code, r.json()) == (200, {"numero": 1, "trocou": False})
+    assert (r.status_code, r.json()) == (200, {"numero": 1, "trocou": False, "coleta": COLETA})
     assert len(_guardados(workspace)) == 1
 
 
@@ -304,6 +323,81 @@ def test_duas_reconexoes_do_mesmo_item_ao_mesmo_tempo_respondem_o_mesmo_numero(c
     r = cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA)
     assert (r.status_code, r.json()["numero"]) == (200, 2)
     assert [linha[3] for linha in _guardados(workspace)] == [itens.REMOVIDO, itens.ATIVO]
+
+
+# --- the fetch right after the registration (df-qrc49.8) -------------------------------------------
+
+def _pedidos_de_rodada(falso) -> list[list[str]]:
+    return [a for a in falso.ao_motor if a[0] == "run"]
+
+
+def test_um_registro_aceito_pede_a_coleta_na_hora_sem_fila(cliente, falso, workspace):
+    falso.por(NOVO, IDS[ANA], ["conta-1"])
+    r = cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA)
+    assert (r.status_code, r.json()["coleta"]) == (200, COLETA)
+    assert falso.ao_motor == [["run", "--detach", "--if-busy", "refuse", "--", workspace.name, "finance_daily"]]
+
+
+def test_com_o_workspace_ocupado_o_banco_fica_gravado_e_entra_na_proxima_coleta(cliente, falso, workspace):
+    falso.por(NOVO, IDS[ANA], ["conta-1"])
+    falso.ocupado = True
+    r = cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA)
+    assert (r.status_code, r.json()) == (200, {"numero": 1, "trocou": False, "coleta": "depois"})
+    assert _guardados(workspace) == [(1, NOVO, IDS[ANA], itens.ATIVO)]
+    assert len(_pedidos_de_rodada(falso)) == 1   # refused, and nothing queued after it
+
+
+def test_um_registro_recusado_nao_pede_coleta(cliente, falso):
+    falso.por(NOVO, IDS[BETO], ["conta-1"])        # another person's: 404
+    falso.por(OUTRO, IDS[ANA], [])                 # no account yet: 425
+    assert [cliente.post(BANCOS, json={"item_id": i}, auth=ANA).status_code for i in (NOVO, OUTRO)] == [404, 425]
+    assert falso.ao_motor == []
+
+
+def test_a_coleta_espera_o_item_terminar_de_carregar_no_pluggy(cliente, falso):
+    falso.por(NOVO, IDS[ANA], ["conta-1"])
+    falso.atualiza_em[NOVO] = 3   # the check of the registration and two of the wait see it still loading
+    assert cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA).json()["coleta"] == COLETA
+    assert falso.atualiza_em[NOVO] == 0
+    assert len(_pedidos_de_rodada(falso)) == 1
+
+
+def test_um_item_que_nao_termina_de_carregar_a_tempo_fica_para_a_proxima_coleta(cliente, falso, workspace, monkeypatch):
+    monkeypatch.setattr(bancos, "_ESPERA_DO_ITEM", 0)
+    falso.por(NOVO, IDS[ANA], ["conta-1"])
+    falso.atualiza_em[NOVO] = 99
+    r = cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA)
+    assert (r.status_code, r.json()["coleta"]) == (200, "depois")
+    assert (falso.ao_motor, _guardados(workspace)) == ([], [(1, NOVO, IDS[ANA], itens.ATIVO)])
+
+
+def test_um_item_com_o_login_recusado_nao_pede_coleta(cliente, falso):
+    falso.por(NOVO, IDS[ANA], ["conta-1"], status="LOGIN_ERROR")
+    assert cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA).json()["coleta"] == "depois"
+    assert falso.ao_motor == []
+
+
+def test_o_mesmo_item_entregue_duas_vezes_segue_a_mesma_rodada_e_outro_banco_nao(cliente, falso, beto_com_financas):
+    falso.por(NOVO, IDS[ANA], ["conta-1"])
+    falso.por(DO_BETO, IDS[BETO], ["conta-9"])
+    respostas = [cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA).json()["coleta"] for _ in range(2)]
+    assert respostas == [COLETA, COLETA]
+    assert len(_pedidos_de_rodada(falso)) == 1   # the second followed the first one's run
+    falso.ocupado = True                          # that run holds the workspace: it may be past the fetch already
+    assert cliente.post(BANCOS, json={"item_id": DO_BETO}, auth=BETO).json()["coleta"] == "depois"
+
+
+@pytest.mark.parametrize("falha", ["motor", "pluggy"])
+def test_a_falha_do_motor_ou_do_pluggy_na_coleta_nao_desfaz_o_registro(cliente, falso, workspace, monkeypatch, falha):
+    falso.por(NOVO, IDS[ANA], ["conta-1"])
+    if falha == "motor":
+        monkeypatch.setattr(aplicar, "_chamar", lambda *_: (2, {"error": "caminho-desta-máquina"}))
+    else:
+        falso.ao_pedir_contas = lambda: setattr(falso, "falha", ("GET", "/items/"))   # Pluggy breaks after the registration's checks
+    r = cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA)
+    assert (r.status_code, r.json()) == (200, {"numero": 1, "trocou": False, "coleta": "depois"})
+    assert "caminho" not in r.text
+    assert _guardados(workspace) == [(1, NOVO, IDS[ANA], itens.ATIVO)]
 
 
 # --- the connections: listing, stopping, disconnecting (df-qrc49.7) --------------------------------
