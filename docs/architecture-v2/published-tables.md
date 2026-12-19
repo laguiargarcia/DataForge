@@ -88,7 +88,14 @@ the lists are of each person's own last card month. With one owner every table i
   missing, a column more or less, a type changed); column order does not count. The list:
   `fact_transaction`, `fact_transaction_classified`, `dim_account`, `edicao_aplicada`, `report_saude`,
   `report_saude_categoria`, `report_cartao`, `report_investimentos`, `report_investimentos_holdings`,
-  `report_liquidity`, `conferencia_saldo`, `lancamentos_suspeitos`.
+  `report_liquidity`, `conferencia_saldo`, `lancamentos_suspeitos`, `dim_item`.
+- **`dim_item`** (df-qrc49.7): each bank connection (Pluggy item) as the latest fetch saw it, for the Bancos
+  screen. Its key is `item`, the item's number in the app's items table, never its Pluggy id; `status` is what Pluggy
+  said, `last_updated_at` when it last brought data, `fetched_at` the fetch's instant, and `stale` the pipeline's
+  own rule for "brought nothing for more than 7 days" (`scripts/functions/functions.py::stale_item`, the one the
+  data notice uses). It has no `pessoa`: whose a connection is lives in the app database. `transform_accounts` keeps
+  the latest fetch of `raw/items` as `cleansed.items` and `dim_accounts` publishes it; a connection made after
+  the latest fetch is not in it.
 - **Domain routes.** The server reads the published tables, read-only, and answers the screens
   through routes that say what they mean ("transactions of this month"), not by handing over a
   whole table by name.

@@ -403,3 +403,32 @@ def test_only_the_latest_fetch_of_the_items_counts(tmp_path):
 def test_without_a_raw_items_partition_there_is_no_items_check(tmp_path):
     _run(tmp_path)
     assert not (tmp_path / "validation" / "raw.items.json").exists()
+
+
+# --- the items the Bancos screen reads (df-qrc49.7) --------------------------------------------
+
+
+def test_cleansed_items_is_the_latest_fetch_by_number_with_the_stale_flag_and_no_id(tmp_path):
+    _write_items(tmp_path / "raw", "2026-06-01", [("item-velho", "9", "2026-05-31T05:00:00.000Z")])
+    _write_items(tmp_path / "raw", "2026-06-20", [
+        ("item-fresco", "1", "2026-06-19T05:00:00.000Z"), ("item-parado", "2", "2025-12-01T05:00:00.000Z"),
+        ("item-novo", "3", None)])
+    _run(tmp_path)
+    items = _delta_util.read(tmp_path, "cleansed", "items").sort("item")
+    assert items.columns == ["item", "status", "lastUpdatedAt", "ingested_at", "stale"]
+    assert items.select("item", "status", "stale").rows() == [
+        ("1", "UPDATED", False), ("2", "UPDATED", True), ("3", "UPDATED", True)]
+
+
+def test_cleansed_items_is_empty_without_a_raw_items_partition(tmp_path):
+    _run(tmp_path)
+    assert _delta_util.read(tmp_path, "cleansed", "items").height == 0
+
+
+def test_a_raw_items_partition_from_before_the_status_gives_a_null_status(tmp_path):
+    part_dir = tmp_path / "raw" / "items" / "ingestion_date=2026-06-20"
+    part_dir.mkdir(parents=True)
+    pl.DataFrame({"id": ["item-a"], "item": ["1"], "lastUpdatedAt": ["2026-06-19T05:00:00.000Z"], "ingested_at": ["2026-06-20"]}
+                 ).write_parquet(str(part_dir / "data.parquet"))
+    _run(tmp_path)
+    assert _delta_util.read(tmp_path, "cleansed", "items").select("item", "status", "stale").rows() == [("1", None, False)]

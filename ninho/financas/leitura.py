@@ -51,6 +51,7 @@ COLUNAS_SUSPEITOS = (
 
 # The accounts the admin's control panel lists: the published column and the name the route gives it.
 CONTAS = "dim_account"
+ITENS = "dim_item"   # each bank connection as the latest fetch saw it, by its number (df-qrc49.7)
 COLUNAS_CONTAS = {"account_uuid": "account_uuid", "name": "nome", "institution": "instituicao", "type": "tipo"}
 
 # The holdings the Investimentos screen lists: the published column and the name the route gives it.
@@ -290,6 +291,31 @@ def itens_das_contas(workspace: Path) -> dict[str, str | None]:
         return dict(_ler(workspace, CONTAS, lambda t: t.select("account_uuid", "pluggy_item_id")).iter_rows())
     except pl.exceptions.ColumnNotFoundError:
         return {}
+
+
+def contas_por_item(workspace: Path) -> dict[str, list[dict]]:
+    """The accounts each item brought, by the item's id (``pluggy_item_id`` of the published ``dim_account``):
+    each one's ``account_uuid``, ``name`` and ``institution``. Empty while the table is not published or has
+    no such column yet."""
+    try:
+        contas = _ler(workspace, CONTAS, lambda t: t.select("pluggy_item_id", "account_uuid", "name", "institution").sort("account_uuid"))
+    except (TabelaAusente, pl.exceptions.ColumnNotFoundError):
+        return {}
+    por_item: dict[str, list[dict]] = {}
+    for conta in contas.to_dicts():
+        por_item.setdefault(conta.pop("pluggy_item_id"), []).append(conta)
+    return por_item
+
+
+def itens_coletados(workspace: Path) -> dict[int, dict]:
+    """What the latest fetch saw of each bank connection, by its number in the app's items table (the
+    published ``dim_item``): ``status``, ``last_updated_at`` and ``stale``. Empty before the first run that
+    publishes it; an item connected after the latest fetch is not in it."""
+    try:
+        itens = _ler(workspace, ITENS, lambda t: t.select("item", "status", "last_updated_at", "stale"))
+    except TabelaAusente:
+        return {}
+    return {item.pop("item"): item for item in itens.to_dicts()}
 
 
 def donos_pelo_id_pluggy(workspace: Path) -> dict[str, str | None] | None:

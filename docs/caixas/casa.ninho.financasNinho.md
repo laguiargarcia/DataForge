@@ -164,6 +164,19 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   lists no account yet (the screen asks again). 502 when Pluggy fails (the answer says
   the call and the status, never a key, an id or a body), 503 without `CLIENT_ID` and `CLIENT_SECRET` in the `.env` of
   the state folder or without the app database. Not an edit and no "apply"; the fetch right after is df-qrc49.8.
+- Lists the bank connections and lets the person stop or disconnect one (df-qrc49.7; `ninho/financas/bancos.py::listar`,
+  `::parar`, `::desconectar`). `GET /api/financas/bancos` answers `{"bancos", "atencao"}`: her connections in the fetch
+  (every person's for the admin), each with `numero`, `pessoa_id`, `banco` (the institution of its accounts), `estado`,
+  `parado_aceito`, `atualizado_em` and `contas` (`account_uuid`, `nome`, the owner now as `pessoa_id`), never an id of
+  Pluggy. The state comes from the published `dim_item` and the accounts from `dim_account`
+  (`leitura.py::itens_coletados`, `::contas_por_item`), so it is the latest run's and Pluggy is not asked: `esperando`
+  (no fetch saw it yet), `reconectar` (Pluggy says the login failed), `sem_atualizar` (nothing for more than 7 days),
+  `parado` (the same, and the person said she knows), `atualizado`. `atencao` is true when one of her own is
+  `sem_atualizar` or `reconectar`. `PUT /api/financas/bancos/{numero}/parado` (body `{"parado"}`) marks or unmarks it;
+  the item stays in the fetch and the pipeline's notice goes quiet. `DELETE /api/financas/bancos/{numero}` deletes the
+  item at Pluggy and only then marks it `removido` (one Pluggy no longer has is removed the same way; 502 leaves it as
+  it was); what the raw holds stays. Both answer 204, and 404 for a connection that is not hers, checked before
+  anything is asked of Pluggy; the admin reaches every connection.
 - Lists the person's active holdings the pipeline published (`report_investimentos_holdings`) and keeps the alias the logged person
   gives one (`GET /api/financas/investimentos`, `PUT` and `DELETE /api/financas/investimentos/apelido`;
   `ninho/financas/investimentos.py::listar`, `::apelidar`, `::tirar_apelido`, `leitura.py::holdings_ativos`; df-jppv.5).

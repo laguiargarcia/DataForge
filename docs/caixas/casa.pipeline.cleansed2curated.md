@@ -52,7 +52,7 @@ where to look up the script that writes a table; what each curated table holds:
 - `dim_accounts` reads from it, read-only too, the owner of each account (`ninho/financas/regras/itens.py::donos_das_contas`:
   the admin's mark in `contas_donos`, df-8x0m.23.6.8.4, else the person who connected the item that brought the
   account, `financas_itens`, df-qrc49.5) and stamps it as `dim_account.pessoa`, null for an account with neither.
-  It writes the item of each account as `dim_account.pluggy_item_id`. No account is dropped for having no owner, but each run warns (`DIM_ACCOUNT_RULES`, a data
+  It writes the item of each account as `dim_account.pluggy_item_id`, and `cleansed.items` typed as the published `dim_item` (df-qrc49.7). No account is dropped for having no owner, but each run warns (`DIM_ACCOUNT_RULES`, a data
   notice on top of the finance screens): "account has no owner" names the account without one when others
   have one (df-8x0m.23.6.8.20), and "no account has an owner" says the app database was not found where
   `banco_app` points or it has neither a mark nor an item (df-8x0m.23.6.8.15). A `dim_account` without the column

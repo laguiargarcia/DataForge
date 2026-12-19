@@ -1,5 +1,6 @@
 import json
 from contextlib import closing
+from datetime import UTC, datetime
 from pathlib import Path
 
 import polars as pl
@@ -7,6 +8,7 @@ import yaml
 
 from tests import _delta_util
 
+from ninho.financas.publicadas import PUBLICADAS
 from ninho.financas.regras import itens
 from ninho.financas.regras.edicao import abrir, ler_versoes, marcar_dono, salvar_apelido
 
@@ -366,3 +368,30 @@ def test_rerun_is_idempotent(tmp_path):
     _run(tmp_path, cfg)
     _run(tmp_path, cfg)
     assert len(_read_dim(tmp_path)) == 1
+
+
+# --- dim_item, what the Bancos screen reads of each connection (df-qrc49.7) --------------------
+
+_ITEMS = {"item": pl.Utf8, "status": pl.Utf8, "lastUpdatedAt": pl.Utf8, "ingested_at": pl.Utf8, "stale": pl.Boolean}
+
+
+def test_dim_item_carries_each_item_of_the_fetch_typed_by_its_number(tmp_path):
+    _seed_cleansed_accounts(tmp_path, _TWO_ACCOUNTS)
+    _delta_util.seed(tmp_path, "cleansed", "items", pl.DataFrame([
+        ("1", "UPDATED", "2026-06-19T05:00:00.000Z", "2026-06-20T09:00:00.123456Z", False),
+        ("2", "LOGIN_ERROR", None, "2026-06-20T09:00:00.123456Z", True),
+        ("sem-numero", "UPDATED", None, "2026-06-20T09:00:00.123456Z", True),   # never a row: the key is the number
+    ], schema=_ITEMS, orient="row"))
+    _run(tmp_path, _write_institutions(tmp_path, {"901": "Banco Fictício"}))
+    dim = _delta_util.read(tmp_path, "curated", "dim_item").sort("item")
+    assert dict(dim.schema) == PUBLICADAS["dim_item"]
+    assert dim.rows() == [
+        (1, "UPDATED", datetime(2026, 6, 19, 5, tzinfo=UTC), datetime(2026, 6, 20, 9, 0, 0, 123456, tzinfo=UTC), False),
+        (2, "LOGIN_ERROR", None, datetime(2026, 6, 20, 9, 0, 0, 123456, tzinfo=UTC), True)]
+
+
+def test_dim_item_is_empty_and_typed_in_a_lake_whose_cleansed_has_no_items(tmp_path):
+    _seed_cleansed_accounts(tmp_path, _TWO_ACCOUNTS)
+    _run(tmp_path, _write_institutions(tmp_path, {"901": "Banco Fictício"}))
+    dim = _delta_util.read(tmp_path, "curated", "dim_item")
+    assert (dim.height, dict(dim.schema)) == (0, PUBLICADAS["dim_item"])

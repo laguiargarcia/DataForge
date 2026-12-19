@@ -140,6 +140,18 @@ validate(layer_totals(cleansed_accounts.select(pl.col("id").alias("pluggy_accoun
                       ["pluggy_account_id"]),
          "curated.dim_account vs cleansed", ROWS_CARRIED_RULES, "pluggy_account_id")
 write_delta_overwrite(args.target, "dim_account", dim)
+# dim_item: each bank connection of the latest fetch, by its number in the app's items table (never its
+# Pluggy id): the status Pluggy gave, when it last brought data, when it was fetched, and whether it is
+# stale (stale_item, the rule of the warning). The Bancos screen reads it (df-qrc49.7). Empty in a lake
+# whose cleansed has no items yet.
+items = (read_delta_table(args.source, "items") if delta_table_exists(args.source, "items")
+         else pl.DataFrame(schema={"item": pl.Utf8, "status": pl.Utf8, "lastUpdatedAt": pl.Utf8, "ingested_at": pl.Utf8, "stale": pl.Boolean}))
+dim_item = items.select(
+    pl.col("item").cast(pl.Int64, strict=False), "status",
+    pl.col("lastUpdatedAt").str.to_datetime(time_unit="us", time_zone="UTC", strict=False).alias("last_updated_at"),
+    pl.col("ingested_at").str.to_datetime(time_unit="us", time_zone="UTC", strict=False).alias("fetched_at"),
+    "stale").filter(pl.col("item").is_not_null())
+write_delta_overwrite(args.target, "dim_item", dim_item)
 write_delta_overwrite(args.target, "edicao_lida", pl.DataFrame(
     {"pessoa": list(versions), "versao": list(versions.values())}, schema={"pessoa": pl.String, "versao": pl.Int64}))
 

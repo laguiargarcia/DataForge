@@ -585,13 +585,17 @@ def _day(col):
 STALE_ITEM_DAYS = 7
 
 
-def stale_item_rule(accepted=(), days=STALE_ITEM_DAYS):
-    # The rule "the item brought nothing for more than <days> days before the fetch" on raw.items,
-    # whose key is the item's number in the items table (never its id). An item never updated is stale too.
+def stale_item(days=STALE_ITEM_DAYS):
+    # True where the item brought nothing for more than <days> days before the fetch, on raw.items. An
+    # item never updated is stale too. The warning and the published dim_item (the Bancos screen) share it.
     last = _day("lastUpdatedAt")
-    stale = last.is_null() | ((_day("ingestion_date") - last).dt.total_days() > days)
+    return last.is_null() | ((_day("ingestion_date") - last).dt.total_days() > days)
+
+
+def stale_item_rule(accepted=(), days=STALE_ITEM_DAYS):
+    # The rule on raw.items, whose key is the item's number in the items table (never its id).
     return (f"item do Pluggy sem atualizar há mais de {days} dias", SUSPICIOUS,
-            stale & ~pl.col("id").is_in(list(accepted)))
+            stale_item(days) & ~pl.col("id").is_in(list(accepted)))
 
 
 def run_day():
