@@ -1,7 +1,12 @@
 import pytest
 from pathlib import Path
-from dataforge.engine import run_task_with_retry, run_job
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from dataforge.db import ExecucaoORM, init_db
+from dataforge.engine import run_status, run_task_with_retry, run_job
 from dataforge.models import Task, Job, RetryConfig
+from dataforge.tasks import SKIP_EXIT_CODE
 
 
 def make_task(name, script_name, depends_on=None, active=True, attempts=1):
@@ -64,6 +69,28 @@ def test_downstream_skipped_when_parent_fails(tmp_path, db_url):
     assert results["t2"] == "skipped"
 
 
+def test_a_task_that_exits_with_the_skip_code_is_skipped_once_and_the_run_succeeds(tmp_path, db_url):
+    """A script that decides to skip (df-7p0bm.1) leaves one skipped row with its output, however
+    many attempts it has; its default dependent is skipped, a `when: skipped` one runs, and the
+    run is a success."""
+    write_script(tmp_path, "decide.py", f"import sys; print('nothing new'); sys.exit({SKIP_EXIT_CODE})\n")
+    write_script(tmp_path, "ok.py", "print('ok')\n")
+    decide = make_task("decide", "decide.py", attempts=3)
+    after = make_task("after", "ok.py", depends_on=["decide"])
+    on_skip = make_task("on_skip", "ok.py", depends_on=[{"task": "decide", "when": "skipped"}])
+    job = Job(name="j", tasks=[decide, after, on_skip], retry=RetryConfig(attempts=1, delay_seconds=0))
+
+    results = run_job(job, tmp_path, db_url, "run-1")
+
+    assert results == {"decide": "skipped", "after": "skipped", "on_skip": 0}
+    assert run_status(job, results) == "success"
+    with Session(init_db(db_url)) as s:
+        rows = s.execute(select(ExecucaoORM.status, ExecucaoORM.output)
+                         .where(ExecucaoORM.task == "decide")).all()
+    assert [status for status, _ in rows] == ["skipped"]
+    assert "nothing new" in rows[0].output
+
+
 def test_when_failed_triggers_handler(tmp_path, db_url):
     write_script(tmp_path, "fail.py", "import sys; sys.exit(1)\n")
     write_script(tmp_path, "ok.py", "print('ok')\n")
@@ -95,7 +122,6 @@ def test_match_any_fan_in(tmp_path, db_url):
 
 def test_leaf_only_outcome_non_leaf_failure_is_success(tmp_path, db_url, global_engine):
     from dataforge.db import JobRunORM
-    from sqlalchemy.orm import Session
     write_script(tmp_path, "fail.py", "import sys; sys.exit(1)\n")
     write_script(tmp_path, "ok.py", "print('ok')\n")
     (tmp_path / "logs").mkdir()
@@ -115,7 +141,6 @@ def test_leaf_only_outcome_non_leaf_failure_is_success(tmp_path, db_url, global_
 
 def test_error_task_forces_run_failed(tmp_path, db_url, global_engine):
     from dataforge.db import JobRunORM
-    from sqlalchemy.orm import Session
     write_script(tmp_path, "ok.py", "print('ok')\n")
     (tmp_path / "logs").mkdir()
     t1 = make_task("t1", "ok.py")
@@ -320,7 +345,6 @@ def test_a_queued_run_stays_pending_then_ends_failed_under_the_lock(dataforge_ho
     (on_running not called yet); once the lock is ours it reads `running` when on_running fires,
     and a failure nobody takes over (a fetch whose chain was skipped) still ends the run `failed`."""
     import threading
-    from sqlalchemy.orm import Session
     from dataforge.db import JobRunORM
     from dataforge.runlock import workspace_run_lock
 
@@ -367,9 +391,6 @@ def test_duas_execucoes_do_mesmo_workspace_no_mesmo_processo_fazem_fila(dataforg
     run's own run_id, so the second run waits (on_wait once) and its task starts after the first's
     task ended. Reentry is only for the same run_id (a nested `type: job`)."""
     import threading
-    from sqlalchemy import select
-    from sqlalchemy.orm import Session
-    from dataforge.db import ExecucaoORM, init_db
 
     ws = dataforge_home / "workspaces" / "fila_ws"
     write_script(ws, "lento.py", "import time\ntime.sleep(1)\n")

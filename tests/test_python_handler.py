@@ -1,10 +1,10 @@
 """Rules of dataforge/tasks/python_handler.py, the `python` task: it runs scripts/<task.script> with
 the interpreter running DataForge, each param as '--<name> <value>', and the process environment plus
 the job's env file (whose variables win); its row reads `running` while the script runs and then
-`success` or `failed` by the exit code, with the script's stdout and stderr as its output, which the
+`success`, `skipped` (the reserved skip code) or `failed` by the exit code, with the script's stdout and stderr as its output, which the
 script prints and the engine reads in UTF-8; the handler returns the script's exit code.
 
-Four tests start a short Python child each; the scripts only touch the test's tmp_path."""
+Five tests start a short Python child each; the scripts only touch the test's tmp_path."""
 import json
 import logging
 import subprocess
@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from dataforge.compat import db_url as make_db_url
 from dataforge.db import ExecucaoORM, init_db, utcnow
 from dataforge.models import Job, RetryConfig, Task
+from dataforge.tasks import SKIP_EXIT_CODE
 from dataforge.tasks.python_handler import PythonHandler
 
 _NO_RETRY = RetryConfig(attempts=1, delay_seconds=0)
@@ -111,6 +112,19 @@ def test_a_failing_script_returns_its_code_and_its_row_keeps_stdout_and_stderr(t
     assert "to stdout" in row.output
     assert "to stderr" in row.output
     assert row.duracao_segundos == (row.fim - row.inicio).total_seconds()
+
+
+def test_a_script_that_exits_with_the_skip_code_leaves_a_skipped_row_with_its_output(tmp_path):
+    """The skip code (df-7p0bm.1) is the script deciding there is nothing to do: its row is `skipped`,
+    not `failed`, keeps what it printed, and the handler returns the code for the engine."""
+    _plant_script(tmp_path, "decide.py", f"import sys\nprint('nothing new')\nsys.exit({SKIP_EXIT_CODE})\n")
+
+    rc, url = _run(tmp_path, "decide.py", {})
+
+    assert rc == SKIP_EXIT_CODE
+    [row] = _rows(url)
+    assert (row.status, row.output.strip()) == ("skipped", "nothing new")
+    assert row.fim is not None
 
 
 def test_a_row_gone_while_the_script_ran_is_logged_and_the_code_returned(tmp_path, caplog):
