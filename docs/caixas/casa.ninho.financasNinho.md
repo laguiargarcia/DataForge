@@ -68,13 +68,14 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   detail goes to the report, which holds real values, so a `--relatorio` inside a git repository (some folder above it
   has a `.git`) is refused before anything is read or written
   (`revisoes.py::ler_do_lago`, `::triar`, `::relatorio`; `__main__.py::_triagem`). A table the pipeline has not published (`fact_transaction_classified` or `lancamentos_suspeitos`) refuses the command before any database is opened; the report file is opened for writing (an existing one is overwritten) before any mark is made.
-- Asks for the job `refazer` (the daily job without the fetch; df-5exw.13) with `dataforge run --detach` and follows it with
+- Asks for the job `refazer` (the daily job without the fetch; df-5exw.13) with `dataforge run --detach --if-busy refuse`, and
+  without the option when the run that holds the workspace does not give the same (below), and follows it with
   `run-state --wait` (`ninho/financas/aplicar.py::pedir`, `::andamento`).
 - Keeps the PDF of a bank statement the logged person sends (`POST /api/financas/extratos?nome=<file name>.pdf` or `.ofx`,
   the raw body, `Content-Type: application/pdf`; no multipart, which is not a dependency) in `extratos` beside the app
-  database, then asks for the apply's job `refazer`, which reads the statements folder again (`ninho/financas/extratos.py::guardar`, `::pedir`, `aplicar.py::pedir`).
+  database, then asks for the apply's job `refazer`, which reads the statements folder again (`ninho/financas/extratos.py::guardar`, `rotas.py::_pedido`, `aplicar.py::pedir`).
   A PDF sent while a run goes gets a run queued behind it, never that run, which may have read the folder already
-  (df-5exw.20; the queue: below).
+  (df-5exw.20; the rule: below).
   The answer has `execucao`, the run to follow at `GET /api/financas/extratos/<run id>`; when the engine cannot be asked
   the PDF stays and the answer is 502, and `POST /api/financas/extratos/job` asks again. Refusals: 413 over 20 MB (the
   declared length first, then what arrives), 415 not `application/pdf` (a name ending in `.ofx` is an OFX statement,
@@ -178,11 +179,13 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
 - Delta reads run on a pool of long-lived threads (`ninho/financas/leitura.py::_POOL`, `::_ler`): on Windows a Delta
   read on a thread that then ends crashes the process later (df-5lk8). `_ler` is the only read of the lake in ninho, each call
   naming a published table by a constant of `leitura.py` (quality-gate rule DF006, df-8x0m.23.45.3).
-- An apply or an upload while another run holds the workspace (an apply or the daily job) waits in the engine's
-  queue and starts when it ends, so it reads every edit and statement saved before it was asked (df-6p3iu, which
-  replaced the refusal of df-8x0m.23.57). While the run asked last has not started (`pending`, `waiting`), the next
-  request answers that run: a lost answer or a second tab never makes a queue of its own
-  (`ninho/financas/aplicar.py::pedir`, `ninho/financas/rotas.py::pedir_aplicar`).
+- An apply or an upload never runs what the run going already gives (df-8x0m.23.57, df-6p3iu): when the run that
+  holds the workspace is a `refazer` asked at least a second after the last edit (`edicoes.py::editado_em`, whole
+  seconds) and the last statement (`extratos.py::enviado_em`), it reads them all, and the request answers that run.
+  Else (a `refazer` asked before the change, or the daily job, whose tasks stop at a failed fetch) the request waits
+  in the engine's queue and starts when that run ends. While the run asked last has not started (`pending`,
+  `waiting`), the next request answers it: a lost answer or a second tab never makes a queue of its own
+  (`ninho/financas/aplicar.py::pedir`, `::_em_curso_que_basta`, `ninho/financas/rotas.py::_pedido`).
 - An engine that does not answer as the contract says is 502; the reason goes to the server log,
   not the screen, since it may carry paths (`ninho/financas/aplicar.py::SemMotor`, `ninho/financas/rotas.py::_sem_motor`).
 - A missing published table is 503 naming it, not an empty list (`ninho/financas/leitura.py::TabelaAusente`, `ninho/financas/rotas.py::transacoes`, `::resumo`).
@@ -236,7 +239,7 @@ the demo, the apply's job `refazer`, so every row is hers (`tests/ninho/conftest
 | Arrow (`arquitetura/`) | Contract |
 | --- | --- |
 | [Núcleo](casa.ninho.servidor.md) → here: answers `/api/financas` for module `financas` | `docs/architecture-v2/server-modules.md` |
-| Here → DataForge CLI: `run --detach`, `run-state --wait` | `docs/architecture-v2/engine-interface.md` |
+| Here → DataForge CLI: `run --detach [--if-busy refuse]`, `run-state --wait` | `docs/architecture-v2/engine-interface.md` |
 | Here → lake: reads `fact_transaction_classified`, the `report_*` of the summary, `report_investimentos_holdings`, `edicao_aplicada`, `dim_account` | `docs/architecture-v2/published-tables.md` |
 | Here → the edits tables of the app database: reads and writes corrections and the owner of each account | `docs/architecture-v2/edits.md` |
 | Here → its own tables of the app database: `financas_extratos_enviados`, `financas_divisoes` | `docs/architecture-v2/server-modules.md` |

@@ -30,7 +30,7 @@ from pathlib import Path
 import polars as pl
 from pypdf import PdfReader
 
-from ninho.financas import aplicar, leitura
+from ninho.financas import leitura
 from ninho.financas.conferencias import extrato
 
 LIMITE = 20 * 1024 * 1024      # bytes: the biggest body an upload may have
@@ -239,7 +239,9 @@ def listar(conn: sqlite3.Connection, pasta: Path, pessoa: str) -> list[dict]:
             for a, t, e, de, ate in linhas if (pasta / a).is_file()]
 
 
-def pedir(workspace: Path) -> dict:
-    """Ask the engine for the apply's job, which reads the statements folder again (``aplicar.pedir``): a run
-    that starts after the file got there, never the one already going (df-5exw.20)."""
-    return aplicar.pedir(workspace)
+def enviado_em(conn: sqlite3.Connection) -> str | None:
+    """When the last statement was kept; None before the first."""
+    try:
+        return conn.execute("SELECT max(enviado_em) FROM financas_extratos_enviados").fetchone()[0]
+    except sqlite3.OperationalError:   # the table is made by the first upload
+        return None

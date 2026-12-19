@@ -253,9 +253,10 @@ Lucas, 2026-12-01 ("ok" to Claude's proposal):
   and the screen follows it; when it is another job (the daily one), the server answers an error
   that says so ("ok" to Claude's proposal; df-8x0m.23.57).
 
-Lucas, 2026-12-19 (df-6p3iu), replacing the two bullets above on ninho: an apply and a statement upload
-share one job since df-5exw.13, and a run already going may have read the edits and the folder before
-the new one was saved. ninho now asks without the option: the run waits in the queue behind whatever
-holds the workspace, and the server answers the run it asked last while that one has not started, so
-a lost answer or a second tab still makes no second run. `--if-busy refuse` stays for
-`scripts/prod/run-job.sh`, the hand run of a prod job.
+Lucas, 2026-12-19 (df-6p3iu), on what the 2026-12-01 rule meant: never run what the run going already
+gives, not "never queue". An apply and a statement upload share one job since df-5exw.13, and a run
+already going may have read the edits and the folder before the new one was saved. So ninho still asks
+with `--if-busy refuse` first, and follows the run that holds the workspace only when it gives the same
+(an apply asked after the last edit and statement); else it asks again without the option, and the run
+waits in the queue (behind the daily job too). While the run it asked last has not started, the server
+answers that one, so a lost answer or a second tab still makes no second run.

@@ -10,7 +10,7 @@ have the finance module, which the database opens with to migrate a database fro
 """
 import sqlite3
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -66,6 +66,19 @@ def efeito_da_regra(workspace: Path, pessoa: str, financistas: list[str], padrao
     if fatos is None:
         return None
     return classificacao.efeito_da_regra(fatos, dicionario, mapeamento, padrao, correcoes)
+
+
+def editado_em(workspace: Path) -> str | None:
+    """When the last edit of anyone was saved (the newest ``editado_em`` of the versions); None before the first,
+    or with no database yet. Read only: nothing is created or migrated."""
+    arquivo = banco.caminho(workspace)
+    if not arquivo.is_file():
+        return None
+    with closing(sqlite3.connect(f"{arquivo.as_uri()}?mode=ro", uri=True)) as conn:
+        try:
+            return conn.execute(f"SELECT max(editado_em) FROM {edicao.T_VERSAO}").fetchone()[0]  # noqa: S608 -- the table is the rules' constant
+        except sqlite3.OperationalError:   # the table is made by the first open of the edits
+            return None
 
 
 @contextmanager

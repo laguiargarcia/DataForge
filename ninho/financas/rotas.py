@@ -12,7 +12,7 @@ import os
 import sqlite3
 import uuid
 from contextlib import suppress
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -467,14 +467,20 @@ def _sem_motor(erro: aplicar.SemMotor) -> HTTPException:
     return HTTPException(status.HTTP_502_BAD_GATEWAY, "o DataForge não respondeu; o motivo está no log do servidor")
 
 
-@rotas.post("/aplicar", status_code=status.HTTP_202_ACCEPTED)
-def pedir_aplicar(workspace: Workspace) -> dict:
-    """Ask the engine to redo the categories and the numbers; answers the run to follow, which waits in
-    the engine's queue while another run holds the workspace (``aplicar.pedir``)."""
+def _pedido(workspace: Path, conn: sqlite3.Connection) -> dict:
+    """The engine's answer to the apply's job (``refazer``): a run that reads every edit and statement saved
+    until now (``aplicar.pedir``); 502 when the engine fails."""
+    mudancas = [datetime.fromisoformat(m) for m in (edicoes.editado_em(workspace), extratos.enviado_em(conn)) if m]
     try:
-        return aplicar.pedir(workspace)
+        return aplicar.pedir(workspace, max(mudancas, default=None))
     except aplicar.SemMotor as erro:
         raise _sem_motor(erro) from erro
+
+
+@rotas.post("/aplicar", status_code=status.HTTP_202_ACCEPTED)
+def pedir_aplicar(workspace: Workspace, conn: Conexao) -> dict:
+    """Ask the engine to redo the categories and the numbers; answers the run to follow (``_pedido``)."""
+    return _pedido(workspace, conn)
 
 
 @rotas.get("/aplicar/{run_id}")
@@ -500,14 +506,6 @@ def _pasta_extratos() -> Path:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(erro)) from erro
 
 
-def _extrato_pedido(workspace: Path) -> dict:
-    """The engine's answer to the apply's job (``refazer``), which reads the statements again; 502 when the engine fails."""
-    try:
-        return extratos.pedir(workspace)
-    except aplicar.SemMotor as erro:
-        raise _sem_motor(erro) from erro
-
-
 @rotas.post("/extratos", status_code=status.HTTP_201_CREATED)
 async def enviar_extrato(request: Request, nome: Annotated[str, Query()],  # noqa: PLR0913 -- the request and the name and the person and the connection and the folder and the workspace
                          pessoa: Propria,
@@ -527,7 +525,7 @@ async def enviar_extrato(request: Request, nome: Annotated[str, Query()],  # noq
     except extratos.Recusa as recusa:
         raise HTTPException(_STATUS_EXTRATO[recusa.motivo], str(recusa)) from recusa
     try:
-        return {**guardado, "execucao": await run_in_threadpool(_extrato_pedido, workspace)}
+        return {**guardado, "execucao": await run_in_threadpool(_pedido, workspace, conn)}
     except HTTPException as erro:
         raise HTTPException(erro.status_code, f"o arquivo foi guardado como {guardado['arquivo']}, mas o job refazer "
                                               f"não foi pedido: {erro.detail}") from erro
@@ -542,9 +540,9 @@ def listar_extratos(pessoa: Propria,
 
 
 @rotas.post("/extratos/job", status_code=status.HTTP_202_ACCEPTED)
-def pedir_extrato(workspace: Workspace) -> dict:
+def pedir_extrato(workspace: Workspace, conn: Conexao) -> dict:
     """Ask the engine for the apply's job again (when the one an upload asked did not start); the run to follow."""
-    return _extrato_pedido(workspace)
+    return _pedido(workspace, conn)
 
 
 @rotas.get("/extratos/{run_id}")

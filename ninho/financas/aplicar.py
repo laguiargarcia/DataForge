@@ -5,9 +5,10 @@ ninho talks to DataForge only through its command line: `run --detach` answers a
 `run-state --wait` follows the run with one process. Starting the command costs about a second on
 Windows, so a caller asks to wait instead of asking again and again (df-8x0m.23.17).
 
-A request while the workspace is busy waits in the engine's queue, so the run reads every edit and
-statement saved before it was asked; requests while that run has not started share it (df-6p3iu, which
-replaced the refusal of df-8x0m.23.57: a run already going may have read them before they were saved).
+A request never runs what the run going already gives (df-8x0m.23.57): when the run that holds the
+workspace is the apply's own job and was asked after the last edit or statement, the request follows it.
+Else the request waits in the engine's queue, so its run reads everything saved before it; requests while
+that run has not started share it (df-6p3iu).
 
 The engine's home is ``NINHO_DATAFORGE_HOME`` when set, and the engine knows the workspace by the
 name its ``workspace.yaml`` gives (the name it is registered under, df-7cyk); unset, the default
@@ -19,6 +20,7 @@ import subprocess
 import sys
 import sysconfig
 import threading
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import yaml
@@ -29,6 +31,7 @@ _SAIDA_AINDA_RODANDO = 4        # `run-state --wait --timeout`: the time ran out
 _SEGUNDOS_DO_COMANDO = 120      # the command itself answering, beyond any wait asked of it
 _AINDA_NA_FILA = ("pending", "waiting")   # the states of a run that has not started
 _PEDIDA: dict[Path, str] = {}   # per workspace, the run of JOB last asked here
+_FOLGA = timedelta(seconds=1)   # the edits keep whole seconds (``editado_em``): within that second, it may be after
 _TRAVA = threading.Lock()
 
 
@@ -74,23 +77,50 @@ def _chamar(workspace: Path, argumentos: list[str], espera: float = 0) -> tuple[
     return feito.returncode, resposta
 
 
-def pedir(workspace: Path) -> dict:
-    """Ask for the apply job; the engine's answer, with the run id to follow. The run asked here before is
-    the answer while it has not started: it will read everything saved until now, so two taps or two tabs
-    never make a queue of their own. Else a new run, which waits in the engine's queue while another run
-    (an apply or the daily job) holds the workspace (df-6p3iu)."""
+def pedir(workspace: Path, mudou_em: datetime | None) -> dict:
+    """Ask for the apply job; the engine's answer, with the run id to follow: a run that reads everything saved
+    until ``mudou_em`` (the last edit or statement; None before the first). The run that holds the workspace
+    when it does the apply's work and was asked after that, since a new run would give the same (df-8x0m.23.57;
+    the answer is then ``run-state``'s); the run asked here before, while it has not started; else a new run,
+    which waits in the engine's queue while another one holds the workspace (df-6p3iu)."""
     with _TRAVA:
         anterior = _PEDIDA.get(workspace)
         if anterior:
-            try:
-                estado = andamento(workspace, anterior)
-            except Desconhecida:   # the engine's history lost it: a new one is asked
-                estado = {"state": None}
+            estado = _estado(workspace, anterior)
             if estado["state"] in _AINDA_NA_FILA:
                 return estado
-        resposta = _aceite(*_chamar(workspace, ["run", "--detach", "--", _motor(workspace)[1], JOB]))
+        saida, resposta = _chamar(workspace, ["run", "--detach", "--if-busy", "refuse", "--", _motor(workspace)[1], JOB])
+        if resposta.get("state") == "refused":
+            em_curso = _em_curso_que_basta(workspace, resposta.get("held_by") or {}, mudou_em)
+            if em_curso:
+                return em_curso
+            saida, resposta = _chamar(workspace, ["run", "--detach", "--", _motor(workspace)[1], JOB])
+        resposta = _aceite(saida, resposta)
         _PEDIDA[workspace] = resposta["run_id"]
         return resposta
+
+
+def _estado(workspace: Path, run_id: str) -> dict:
+    """``andamento``, with a run the engine's history lost as one with no state."""
+    try:
+        return andamento(workspace, run_id)
+    except Desconhecida:
+        return {"run_id": run_id, "state": None}
+
+
+def _em_curso_que_basta(workspace: Path, dono: dict, mudou_em: datetime | None) -> dict | None:
+    """The state of the run that holds the workspace when it gives what a new apply would: a run of JOB, not
+    ended, asked at least ``_FOLGA`` after ``mudou_em`` (the engine's ``started_at`` is when it was asked, before
+    it read anything); else None. The daily is never that run: its tasks stop at a failed fetch, so it may
+    apply nothing."""
+    if dono.get("job") != JOB or not dono.get("run_id"):
+        return None
+    estado = _estado(workspace, dono["run_id"])
+    if estado["state"] is None or estado.get("finished_at") or not estado.get("started_at"):
+        return None
+    pedida = datetime.fromisoformat(estado["started_at"])
+    pedida = pedida if pedida.tzinfo else pedida.replace(tzinfo=UTC)   # the engine keeps UTC without the zone
+    return estado if mudou_em is None or pedida >= mudou_em + _FOLGA else None
 
 
 def _aceite(saida: int, resposta: dict) -> dict:
