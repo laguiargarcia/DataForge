@@ -41,10 +41,8 @@ class PluggyFalso:
         self.atualiza_em: dict[str, int] = {}       # item -> how many more GET /items answer UPDATING before UPDATED
 
     def motor(self, _workspace, argumentos, *_):
-        """The engine: a run asked with refuse is accepted, or refused while ``ocupado``; a run-state says it still runs."""
+        """The engine: a run asked with refuse is accepted, or refused while ``ocupado``."""
         self.ao_motor.append(argumentos)
-        if argumentos[0] == "run-state":
-            return 0, {"run_id": argumentos[-1], "state": "running", "finished_at": None}
         if self.ocupado:
             return 3, {"run_id": "recusada", "state": "refused", "held_by": {"run_id": "outra", "job": "refazer"}}
         return 0, {**COLETA, "state": "pending"}
@@ -90,7 +88,6 @@ def falso(cliente, workspace, monkeypatch):
     monkeypatch.setattr(pluggy, "_cliente", lambda: httpx.Client(base_url="https://pluggy.falso", transport=httpx.MockTransport(pluggy_falso.tratar)))
     monkeypatch.setattr(aplicar, "_chamar", pluggy_falso.motor)   # no test here starts a real job
     monkeypatch.setattr(bancos, "_PASSO_DA_ESPERA", 0)
-    aplicar._COLETA.clear()
     return pluggy_falso
 
 
@@ -171,13 +168,13 @@ def test_um_item_ainda_atualizando_e_registrado(cliente, falso, workspace):
     assert len(_guardados(workspace)) == 1
 
 
-def test_o_mesmo_item_da_mesma_pessoa_de_novo_responde_o_mesmo_numero_sem_conferir_as_contas_de_novo(cliente, falso, workspace):
+def test_o_mesmo_item_da_mesma_pessoa_de_novo_responde_o_mesmo_numero_sem_perguntar_ao_pluggy(cliente, falso, workspace):
     falso.por(NOVO, IDS[ANA], ["conta-1"])
     primeira = cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA).json()
     falso.pedidos.clear()
     r = cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA)
     assert (r.status_code, r.json()["numero"]) == (200, primeira["numero"])
-    assert [p[:2] for p in falso.pedidos] == [("POST", "/auth"), ("GET", f"/items/{NOVO}")]   # only whether it is ready to fetch
+    assert [p[:2] for p in falso.pedidos] == [("POST", "/auth")]
     assert len(_guardados(workspace)) == 1
 
 
@@ -311,7 +308,7 @@ def test_dois_registros_do_mesmo_item_ao_mesmo_tempo_respondem_o_mesmo_numero(cl
     falso.por(NOVO, IDS[ANA], ["conta-1"])
     falso.ao_pedir_contas = lambda: _ja_na_coleta(workspace, NOVO, IDS[ANA])
     r = cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA)
-    assert (r.status_code, r.json()) == (200, {"numero": 1, "trocou": False, "coleta": COLETA})
+    assert (r.status_code, r.json()) == (200, {"numero": 1, "trocou": False, "coleta": "depois"})   # the one that wrote asks for the run
     assert len(_guardados(workspace)) == 1
 
 
@@ -377,14 +374,29 @@ def test_um_item_com_o_login_recusado_nao_pede_coleta(cliente, falso):
     assert falso.ao_motor == []
 
 
-def test_o_mesmo_item_entregue_duas_vezes_segue_a_mesma_rodada_e_outro_banco_nao(cliente, falso, beto_com_financas):
+def test_o_mesmo_item_entregue_de_novo_responde_a_rodada_do_seu_registro_e_nao_pede_outra(cliente, falso):
     falso.por(NOVO, IDS[ANA], ["conta-1"])
-    falso.por(DO_BETO, IDS[BETO], ["conta-9"])
-    respostas = [cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA).json()["coleta"] for _ in range(2)]
-    assert respostas == [COLETA, COLETA]
-    assert len(_pedidos_de_rodada(falso)) == 1   # the second followed the first one's run
-    falso.ocupado = True                          # that run holds the workspace: it may be past the fetch already
-    assert cliente.post(BANCOS, json={"item_id": DO_BETO}, auth=BETO).json()["coleta"] == "depois"
+    respostas = [cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA).json()["coleta"] for _ in range(3)]
+    assert respostas == [COLETA] * 3              # the phone hands the id twice; a reloaded page, once more
+    assert len(falso.ao_motor) == 1               # one finance_daily, whatever state it is in by then
+
+
+def test_o_item_entregue_de_novo_sem_rodada_lembrada_fica_para_a_proxima_coleta(cliente, falso):
+    falso.por(NOVO, IDS[ANA], ["conta-1"])
+    falso.ocupado = True
+    cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA)
+    falso.ocupado = False                         # free now, and still the repeat asks for nothing
+    assert cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA).json()["coleta"] == "depois"
+    assert len(falso.ao_motor) == 1
+
+
+def test_a_espera_pelo_item_nao_segura_a_trava_do_aplicar(cliente, falso, monkeypatch):
+    travada = []
+    monkeypatch.setattr(bancos.time, "sleep", lambda _: travada.append(aplicar._TRAVA.locked()))
+    falso.por(NOVO, IDS[ANA], ["conta-1"])
+    falso.atualiza_em[NOVO] = 3
+    assert cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA).json()["coleta"] == COLETA
+    assert travada == [False, False]              # an Aplicar asked meanwhile is not held for those seconds
 
 
 @pytest.mark.parametrize("falha", ["motor", "pluggy"])

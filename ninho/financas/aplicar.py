@@ -27,13 +27,12 @@ from pathlib import Path
 import yaml
 
 JOB = "refazer"   # the daily job without the fetch (df-5exw.13): the apply and the statement upload ask for it
-JOB_COLETA = "finance_daily"   # the fetch and all that follows it: a bank just connected asks for it (df-qrc49.8)
+JOB_COLETA = "finance_daily"   # the fetch and all that follows it: what a bank just connected asks for (df-qrc49.8)
 _SAIDA_PEDIDO_INVALIDO = 2      # the engine's exit code for an invalid request or an unknown run id
 _SAIDA_AINDA_RODANDO = 4        # `run-state --wait --timeout`: the time ran out before the run ended
 _SEGUNDOS_DO_COMANDO = 120      # the command itself answering, beyond any wait asked of it
 _AINDA_NA_FILA = ("pending", "waiting")   # the states of a run that has not started
 _PEDIDA: dict[Path, str] = {}   # per workspace, the run of JOB last asked here
-_COLETA: dict[Path, tuple[int, str]] = {}   # per workspace, the bank the fetch was last asked for here and its run
 _FOLGA = timedelta(seconds=1)   # the edits keep whole seconds (``editado_em``): within that second, it may be after
 _TRAVA = threading.Lock()
 
@@ -103,23 +102,13 @@ def pedir(workspace: Path, mudou_em: datetime | None) -> dict:
         return resposta
 
 
-def coletar(workspace: Path, numero: int) -> dict | None:
-    """Ask for the fetch (``JOB_COLETA``) because the bank ``numero`` was just connected: the engine's answer, with
-    the run id to follow, or None when another run holds the workspace. Nothing is queued then: the bank enters
-    the next fetch (Lucas, 2026-12-19, df-qrc49). The run asked here for the same bank, while it has not ended:
-    a phone hands the same item twice, and the second request must not be told to wait for the first one's run."""
+def coletar(workspace: Path, job: str = JOB_COLETA) -> dict | None:
+    """Ask for a fetch job, never queued: the engine's answer, with the run id to follow (``andamento``), or None
+    when another run holds the workspace. What was to be fetched then enters the next fetch (Lucas, 2026-12-19,
+    df-qrc49). ``pedir`` is not this with another job: it queues and follows a run that gives the same."""
     with _TRAVA:
-        do_banco, anterior = _COLETA.get(workspace, (None, None))
-        if anterior and do_banco == numero:
-            estado = _estado(workspace, anterior)
-            if estado["state"] is not None and not estado.get("finished_at"):
-                return estado
-        saida, resposta = _chamar(workspace, ["run", "--detach", "--if-busy", "refuse", "--", _motor(workspace)[1], JOB_COLETA])
-        if resposta.get("state") == "refused":
-            return None
-        resposta = _aceite(saida, resposta)
-        _COLETA[workspace] = (numero, resposta["run_id"])
-        return resposta
+        saida, resposta = _chamar(workspace, ["run", "--detach", "--if-busy", "refuse", "--", _motor(workspace)[1], job])
+        return None if resposta.get("state") == "refused" else _aceite(saida, resposta)
 
 
 def _estado(workspace: Path, run_id: str) -> dict:

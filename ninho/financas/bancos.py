@@ -98,11 +98,12 @@ def _ja_guardado(conn: sqlite3.Connection, item_id: str, pessoa: str) -> dict | 
         raise Recusa("ausente", _NAO_E_SEU)
     if ja.estado == itens.REMOVIDO:
         raise Recusa("conflito", "esse item foi desconectado: conecte o banco de novo")
-    return {"numero": ja.numero, "trocou": False}
+    return {"numero": ja.numero, "trocou": False, "novo": False}
 
 
 def registrar(conn: sqlite3.Connection, api: Pluggy, item_id: str, pessoa: str) -> dict:
-    """Keep the item Pluggy Connect created for ``pessoa``: ``{numero, trocou}``.
+    """Keep the item Pluggy Connect created for ``pessoa``: ``{numero, trocou, novo}``, ``novo`` false when the
+    table already had it and nothing was written.
 
     The id reaches here from the screen (on a phone, from the address the bank's login came back to), so
     Pluggy is asked (``_conferir``): the item must exist, be of Meu Pluggy and carry the person's id as
@@ -127,7 +128,7 @@ def registrar(conn: sqlite3.Connection, api: Pluggy, item_id: str, pessoa: str) 
     velhos = _com_as_mesmas_contas(api, item_id, pessoa, [item for item in itens.ler(conn) if item.estado != itens.REMOVIDO])
     try:
         if not velhos:
-            return {"numero": itens.guardar(conn, item_id, pessoa), "trocou": False}
+            return {"numero": itens.guardar(conn, item_id, pessoa), "trocou": False, "novo": True}
         numero = itens.trocar(conn, velhos[0].numero, item_id, tuple(velho.numero for velho in velhos[1:]))
     except edicao.Recusa as recusa:
         # The other request of the same item wrote first, while this one was asking Pluggy.
@@ -137,7 +138,7 @@ def registrar(conn: sqlite3.Connection, api: Pluggy, item_id: str, pessoa: str) 
         raise Recusa(recusa.motivo, str(recusa)) from recusa
     for velho in velhos:
         _apagar_no_pluggy(api, velho.item_id, f"o item {velho.numero}, trocado por outro")
-    return {"numero": numero, "trocou": True}
+    return {"numero": numero, "trocou": True, "novo": True}
 
 
 def pronto(api: Pluggy, item_id: str) -> bool:

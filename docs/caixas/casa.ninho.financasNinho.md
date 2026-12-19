@@ -164,14 +164,16 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   lists no account yet (the screen asks again). 502 when Pluggy fails (the answer says
   the call and the status, never a key, an id or a body), 503 without `CLIENT_ID` and `CLIENT_SECRET` in the `.env` of
   the state folder or without the app database. Not an edit and no "apply".
-- Fetches a bank right after it is connected (df-qrc49.8; `rotas.py::_coleta`, `bancos.py::pronto`, `aplicar.py::coletar`). Once the
+- Fetches a bank right after it is connected (df-qrc49.8; `rotas.py::_coleta`, `bancos.py::pronto`, `aplicar.py::coletar`). Once an
   item is kept, the server waits for it to have its data at Pluggy (status `UPDATED`; right after the login it is
-  `UPDATING` for some seconds, asked again every 2 s for up to 20 s) and asks the engine for `finance_daily` with
-  `--if-busy refuse`. `coleta` in the answer is `{"run_id"}`, a run the screen follows by `GET /api/financas/aplicar/{run_id}`,
-  or `"depois"`: another run holds the workspace (nothing is queued; Lucas, 2026-12-19), the item did not get ready in
-  time or its login failed, or Pluggy or the engine failed (logged with the bank's number). The bank is kept in every case and
-  enters the next fetch. The same item handed again follows the run asked for it while that run has not ended; another
-  bank never does, since that run may be past its fetch.
+  `UPDATING` for some seconds, asked again every 2 s for up to 20 s, outside the lock of the apply) and asks the engine
+  for `finance_daily` with `--if-busy refuse` (`coletar(workspace, job)` asks any fetch job that way). `coleta` in the
+  answer is `{"run_id"}`, a run the screen follows by `GET /api/financas/aplicar/{run_id}`, or `"depois"`: another run
+  holds the workspace (nothing is queued; Lucas, 2026-12-19), the item did not get ready in time or its login failed, or
+  Pluggy or the engine failed (logged with the bank's number). The bank is kept in every case and enters the next fetch.
+  Only an item kept now asks for a run: one the table already had (the phone hands the id twice; a page reloaded with
+  the id in its address) answers the run of its registration, which the server remembers until it restarts, else
+  `"depois"`, and never starts another.
 - Lists the bank connections and lets the person stop or disconnect one (df-qrc49.7; `ninho/financas/bancos.py::listar`,
   `::parar`, `::desconectar`). `GET /api/financas/bancos` answers `{"bancos", "atencao"}`: her connections in the fetch
   (every person's for the admin), each with `numero`, `pessoa_id`, `banco` (the institution of its accounts), `estado`,
