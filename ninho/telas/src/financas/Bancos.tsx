@@ -1,29 +1,55 @@
 import { useCallback, useEffect, useState } from 'react'
 import { DoisToques } from '../DoisToques'
 import type { Eu } from '../eu'
-import type { Pessoa } from '../pessoas'
+import { lerPessoas, type Pessoa } from '../pessoas'
 import { diaEHora } from '../quando'
-import { desconectarBanco, lerBancos, marcarParado, type Banco } from './api'
+import { desconectarBanco, lerBancos, lerDonos, marcarDono, marcarParado, type Banco, type Bancos as Conexoes, type ContaDoBanco, type Donos } from './api'
 import { mensagem } from './aplicar'
-import { ofereceParado, pedeAtencao, rotuloDoEstado } from './bancosLogica'
+import { ofereceParado, pedeAtencao, rotuloDoEstado, semBanco } from './bancosLogica'
 import { ConectarBanco } from './ConectarBanco'
 import { useLeitura } from './leitura'
 
 // A parte Bancos do módulo finanças (df-qrc49.9): as conexões de banco de quem entrou, cada uma com as contas, a
 // última atualização e o estado em palavras. Quem conectou diz que sabe que o banco parou (o aviso some) e
 // desconecta, com dois toques: o servidor apaga a conexão no Pluggy e ela sai da coleta. O admin vê as de todos,
-// com o nome de quem conectou, só para ler. Abaixo da lista, o Conectar um banco (src/financas/ConectarBanco.tsx).
-// Nada aqui passa pelo Aplicar.
+// com o nome de quem conectou, só para ler, e diz de quem é cada conta (df-qrc49.11): a de um banco, entre as pessoas
+// da casa (escolher quem conectou tira a marca); a que nenhum banco trouxe, também "Sem dono". A troca é uma edição
+// das finanças, que vale na próxima rodada, e o aviso fica até lá. Os outros leem de quem é a conta que não é de quem
+// conectou. Abaixo da lista, o Conectar um banco (src/financas/ConectarBanco.tsx). Nada aqui passa pelo Aplicar.
 
 type Props = Readonly<{
   eu: Eu
-  /** As pessoas da casa, que só o admin tem: o nome de quem conectou. */
-  pessoas: readonly Pessoa[] | null | undefined
   /** A cada leitura: se uma conexão de quem entrou pede atenção (a bolinha dos Ajustes). */
   aoLer?: (atencao: boolean) => void
   /** A coleta de um banco recém-conectado acabou: as outras partes têm dados novos. */
   aoColetar?: () => void
 }>
+
+/** `donos`: as contas publicadas com o dono, que só o admin lê. */
+type Dados = Conexoes & { pessoas: Pessoa[]; donos: Donos | null }
+const ler = async (admin: boolean): Promise<Dados> => {
+  const [conexoes, pessoas, donos] = await Promise.all([lerBancos(), lerPessoas(), admin ? lerDonos() : null])
+  return { ...conexoes, pessoas, donos }
+}
+const lerDeQuemEntrou = () => ler(false)
+const lerDoAdmin = () => ler(true)
+
+const SOLTAS = 'soltas'
+const LINHA_DA_CONTA = 'py-2 border-t border-linha flex flex-col gap-2 min-[480px]:flex-row min-[480px]:items-center'
+
+/** O seletor do admin. `padrao` é quem conectou o banco da conta: escolhê-lo tira a marca; sem ele há o "Sem dono". */
+function Dono({ conta, pessoas, padrao, ocupado, marcar }: Readonly<{
+  conta: ContaDoBanco; pessoas: readonly Pessoa[]; padrao: string | null; ocupado: boolean; marcar: (pessoa: string | null) => void
+}>) {
+  return (
+    <select aria-label={`De quem é ${conta.nome}`} value={conta.pessoa_id ?? ''} disabled={ocupado}
+      onChange={e => marcar(e.target.value === '' || e.target.value === padrao ? null : e.target.value)}
+      className={`w-full min-[480px]:w-44 shrink-0 h-11 rounded-[10px] px-3 ${conta.pessoa_id ? 'bg-faixa text-texto' : 'bg-alerta-fundo text-alerta font-semibold'}`}>
+      {padrao === null && <option value="">Sem dono</option>}
+      {pessoas.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
+    </select>
+  )
+}
 
 function Selo({ b }: Readonly<{ b: Banco }>) {
   let cor = 'bg-faixa text-secundario'
@@ -32,10 +58,10 @@ function Selo({ b }: Readonly<{ b: Banco }>) {
   return <span className={`inline-flex px-2.5 py-0.5 rounded-[999px] text-[13px] font-semibold ${cor}`}>{rotuloDoEstado(b, new Date())}</span>
 }
 
-export function Bancos({ eu, pessoas, aoLer, aoColetar }: Props) {
-  const { carga, carregar } = useLeitura(lerBancos, 0)
-  const [ocupado, setOcupado] = useState<number | null>(null)   // a conexão com um pedido no caminho
-  const [falha, setFalha] = useState<{ numero: number; mensagem: string } | null>(null)
+export function Bancos({ eu, aoLer, aoColetar }: Props) {
+  const { carga, carregar } = useLeitura(eu.admin ? lerDoAdmin : lerDeQuemEntrou, 0)
+  const [ocupado, setOcupado] = useState<number | typeof SOLTAS | null>(null)   // o cartão com um pedido no caminho
+  const [falha, setFalha] = useState<{ numero: number | typeof SOLTAS; mensagem: string } | null>(null)
   const atencao = carga.fase === 'ok' ? carga.valor.atencao : null
   useEffect(() => { if (atencao !== null) aoLer?.(atencao) }, [atencao, aoLer])
 
@@ -53,15 +79,20 @@ export function Bancos({ eu, pessoas, aoLer, aoColetar }: Props) {
 
   // Cada mudança relê a lista, também a que o servidor recusa (o banco pode ter sido desconectado em outro aparelho):
   // o estado e a bolinha são do servidor.
-  const mudar = (numero: number, pedido: Promise<void>) => {
+  const mudar = (numero: number | typeof SOLTAS, pedido: Promise<unknown>) => {
     setOcupado(numero)
     setFalha(null)
     void pedido.catch((e: unknown) => setFalha({ numero, mensagem: mensagem(e) }))
       .then(() => carregar(true)).finally(() => setOcupado(null))
   }
-  const { bancos } = carga.valor
+  const { bancos, pessoas, donos } = carga.valor
+  const nomeDe = (id: string | null) => pessoas.find(p => p.id === id)?.nome ?? 'outra pessoa'
+  const soltas = donos ? semBanco(donos.contas, bancos) : []
   return (
     <div className="flex flex-col gap-3">
+    {donos?.pendente && (
+      <output className="block rounded-[20px] bg-ativa px-4 py-3">Há trocas de dono que só valem na próxima rodada das finanças.</output>
+    )}
     {bancos.length === 0 && <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhum banco conectado.</p>}
     {bancos.length > 0 && (
     <ul aria-label="Bancos conectados" className="m-0 p-0 list-none flex flex-col gap-3">
@@ -73,12 +104,19 @@ export function Bancos({ eu, pessoas, aoLer, aoColetar }: Props) {
             <div className="flex flex-col gap-1 items-start">
               <h2 className="m-0 text-[18px] font-semibold break-words">{nome}</h2>
               <Selo b={b} />
-              {!meu && <span className="text-[14px] text-secundario break-words">De {pessoas?.find(p => p.id === b.pessoa_id)?.nome ?? 'outra pessoa'}</span>}
+              {!meu && <span className="text-[14px] text-secundario break-words">De {nomeDe(b.pessoa_id)}</span>}
               {b.atualizado_em && <span className="text-[14px] text-secundario">Atualizado em {diaEHora(new Date(b.atualizado_em))}</span>}
             </div>
             {b.contas.length > 0 && (
               <ul aria-label={`Contas de ${nome}`} className="m-0 p-0 list-none flex flex-col">
-                {b.contas.map(c => <li key={c.account_uuid} className="py-2 border-t border-linha break-words">{c.nome}</li>)}
+                {b.contas.map(c => (
+                  <li key={c.account_uuid} className={LINHA_DA_CONTA}>
+                    <span className="flex-1 min-w-0 break-words">{c.nome}</span>
+                    {donos && <Dono conta={c} pessoas={pessoas} padrao={b.pessoa_id} ocupado={ocupado !== null}
+                      marcar={pessoa => mudar(b.numero, marcarDono(c.account_uuid, pessoa))} />}
+                    {!donos && c.pessoa_id !== b.pessoa_id && <span className="text-[14px] text-secundario break-words">De {nomeDe(c.pessoa_id)}</span>}
+                  </li>
+                ))}
               </ul>
             )}
             {meu && ofereceParado(b) && (
@@ -99,6 +137,24 @@ export function Bancos({ eu, pessoas, aoLer, aoColetar }: Props) {
         )
       })}
     </ul>
+    )}
+    {soltas.length > 0 && (
+      <section aria-label="Contas sem banco" className="rounded-[20px] bg-cartao px-4 py-4 flex flex-col gap-3 min-w-0">
+        <h2 className="m-0 text-[18px] font-semibold">Contas sem banco</h2>
+        <ul aria-label="Contas sem banco" className="m-0 p-0 list-none flex flex-col">
+          {soltas.map(c => (
+            <li key={c.account_uuid} className={LINHA_DA_CONTA}>
+              <div className="flex-1 min-w-0">
+                <span className="block break-words">{c.nome}</span>
+                <span className="block text-[13px] text-secundario break-words">{c.instituicao} · {c.tipo}</span>
+              </div>
+              <Dono conta={c} pessoas={pessoas} padrao={null} ocupado={ocupado !== null}
+                marcar={pessoa => mudar(SOLTAS, marcarDono(c.account_uuid, pessoa))} />
+            </li>
+          ))}
+        </ul>
+        {falha?.numero === SOLTAS && <p role="alert" className="m-0 text-[14px] text-alerta break-words">{falha.mensagem}</p>}
+      </section>
     )}
     <ConectarBanco aoMudar={relerCalado} aoColetar={aoColetar} />
     </div>

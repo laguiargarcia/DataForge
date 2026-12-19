@@ -237,6 +237,17 @@ export type Bancos = { bancos: Banco[]; atencao: boolean }
 export const lerBancos = () => pedir<Bancos>('GET', 'bancos')
 export const marcarParado = (numero: number, parado: boolean) => pedir<void>('PUT', `bancos/${numero}/parado`, { parado })
 export const desconectarBanco = (numero: number) => pedir<void>('DELETE', `bancos/${numero}`)
+
+/** Uma conta publicada, com o dono (GET /api/admin/contas, só o admin; docs/architecture-v2/edits.md, "The owner of each
+ * account"). `pendente`: algum dono ainda difere do que a última rodada publicou. */
+export type ContaDaCasa = ContaDoBanco & { instituicao: string; tipo: string }
+export type Donos = { contas: ContaDaCasa[]; pendente: boolean }
+const CONTAS = 'api/admin/contas'
+export const lerDonos = () => pedirAoServidor<Donos>('GET', CONTAS)
+/** Diz de quem é a conta; `null` tira a marca, e a conta volta a quem conectou o banco dela (sem dono, se ninguém
+ * conectou). O account_uuid leva dígitos reais: vai no corpo, nunca no caminho, que o log de acesso da prod guarda. */
+export const marcarDono = (account_uuid: string, pessoa_id: string | null) =>
+  pedirAoServidor<Pick<ContaDaCasa, 'account_uuid' | 'pessoa_id'>>('PUT', CONTAS, { account_uuid, pessoa_id })
 /** O banco que o servidor guardou: `trocou` quando ele entrou no lugar de uma conexão das mesmas contas (uma
  * reconexão); `coleta`, a rodada que busca os dados dele agora, ou 'depois' quando ele entra na próxima coleta. */
 export type BancoRegistrado = { numero: number; trocou: boolean; coleta: { run_id: string } | 'depois' }

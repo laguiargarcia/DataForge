@@ -139,7 +139,7 @@ export function Ajustes({ nome, financas, painel, alertas, verComo, fechar, abri
         )}
         {painel && (
           <Secao titulo="Casa">
-            <Item rotulo="Painel" sub="De quem é cada conta, backup e deploy" aoTocar={abrirPainel} />
+            <Item rotulo="Painel" sub="Backup e deploy" aoTocar={abrirPainel} />
           </Secao>
         )}
         <section aria-label="Conta" className="flex flex-col gap-1">

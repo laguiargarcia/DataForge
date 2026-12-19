@@ -156,12 +156,6 @@ model {
       codigo ['ninho/telas/index.html', 'ninho/telas/src/eu.ts', 'ninho/telas/src/pedido.ts']
     }
   }
-  casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Lista as contas publicadas e marca o dono de cada uma, só o admin (/api/admin/contas)' {
-    metadata {
-      chamada 'http'
-      codigo ['ninho/telas/src/admin/api.ts', 'ninho/telas/src/pedido.ts']
-    }
-  }
   casaHoje.telasNinhoHoje.listaTelasHoje -> casaHoje.ninhoHoje.listaHoje 'Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens, leva os comprados ao histórico e desfaz (/api/lista)' {
     metadata {
       chamada 'http'
@@ -192,7 +186,7 @@ model {
       codigo ['ninho/telas/src/agenda/Agenda.tsx', 'ninho/telas/src/pessoas.ts']
     }
   }
-  casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos, as conexões de banco e o que mudou; pede o aplicar e o acompanha (/api/financas)' {
+  casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos, as conexões de banco e o que mudou; pede o aplicar e o acompanha (/api/financas); o admin lista as contas publicadas e diz de quem é cada uma (/api/admin/contas)' {
     metadata {
       chamada 'http'
       codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/pedido.ts']

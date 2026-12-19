@@ -602,11 +602,6 @@ model {
       codigo ['ninho/telas/src/TelaDeListas.tsx', 'ninho/telas/src/admin']
     }
   }
-  casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo 'Lista as contas publicadas e marca o dono de cada uma, só o admin (/api/admin/contas)' {
-    metadata {
-      codigo ['ninho/telas/src/admin/api.ts', 'ninho/telas/src/pedido.ts']
-    }
-  }
   casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.financasTelasAlvo 'Monta a tela de finanças e guarda de quem são os dados que o admin escolheu nos Ajustes' {
     metadata {
       codigo ['ninho/telas/src/App.tsx']
@@ -632,7 +627,7 @@ model {
       codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx', 'ninho/telas/src/desejos/MeusPresentes.tsx']
     }
   }
-  casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo 'Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos, as conexões de banco e o que mudou; pede o aplicar e o acompanha (/api/financas)' {
+  casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo 'Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos, as conexões de banco e o que mudou; pede o aplicar e o acompanha (/api/financas); o admin lista as contas publicadas e diz de quem é cada uma (/api/admin/contas)' {
     metadata {
       codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/pedido.ts']
     }

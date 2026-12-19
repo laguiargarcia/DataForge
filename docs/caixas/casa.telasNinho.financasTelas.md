@@ -152,7 +152,14 @@ status: pronto
   primeira coleta"), when it last brought data and its accounts. Who connected it has "Sei que está parado" on a
   stopped one (`::ofereceParado`; the mark silences the notice and the dot) and "Desconectar", two taps
   ([Comum às telas](casa.telasNinho.comumTelas.md), "Two taps"): the server deletes the connection at Pluggy and it leaves the
-  fetch. The admin sees everybody's, each with whose it is and nothing to change. Each write re-reads the list; a
+  fetch. The admin sees everybody's, each with whose it is, and says whose each account is (df-qrc49.11, only he:
+  `GET` and `PUT /api/admin/contas`, `src/financas/api.ts::lerDonos`, `::marcarDono`, the account in the body, never in
+  the path): a select of the people of the house on each account of a bank, where choosing who connected the bank takes
+  the mark away, and a card "Contas sem banco" with the published accounts no connection brought
+  (`src/financas/bancosLogica.ts::semBanco`), whose select also has "Sem dono". The change is an edit: while the route says
+  `pendente`, the part says the changes take effect on the next run (the notice comes from the route, so it survives a
+  reload or another device; contract: [edits](../architecture-v2/edits.md), "The owner of each account"). Anyone else reads "De <name>" on an account of
+  theirs that the admin gave to another person, and never asks that route. Each write re-reads the list; a
   refusal stays on the bank's card. No connection: one sentence. Nothing here goes through the Aplicar, and the
   "Ver as finanças de" choice does not change it, so the card that says whose data is on screen is not shown there
   (`Financas.tsx::Financas`, `comCartaoDeQuem`). A write the server refuses re-reads the list too: a bank disconnected on another device leaves it. The dot of the Ajustes is the server's `atencao`, read by the

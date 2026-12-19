@@ -67,8 +67,8 @@ export async function registrar(itemId: string, dormir: (ms: number) => Promise<
   for (let tentativa = 1; ; tentativa++) {
     try {
       return await registrarBanco(itemId)
-    } catch (erro) {
-      if (!(erro instanceof ErroPedido && erro.status === 425) || tentativa === TENTATIVAS) throw erro
+    } catch (error) {
+      if (!(error instanceof ErroPedido && error.status === 425) || tentativa === TENTATIVAS) throw error
       await dormir(PAUSA)
     }
   }
