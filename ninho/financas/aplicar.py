@@ -5,8 +5,9 @@ ninho talks to DataForge only through its command line: `run --detach` answers a
 `run-state --wait` follows the run with one process. Starting the command costs about a second on
 Windows, so a caller asks to wait instead of asking again and again (df-8x0m.23.17).
 
-An apply never waits in the queue: it asks with `--if-busy refuse`, so a second request while the
-workspace is busy starts nothing (df-8x0m.23.57).
+A request while the workspace is busy waits in the engine's queue, so the run reads every edit and
+statement saved before it was asked; requests while that run has not started share it (df-6p3iu, which
+replaced the refusal of df-8x0m.23.57: a run already going may have read them before they were saved).
 
 The engine's home is ``NINHO_DATAFORGE_HOME`` when set, and the engine knows the workspace by the
 name its ``workspace.yaml`` gives (the name it is registered under, df-7cyk); unset, the default
@@ -17,6 +18,7 @@ import os
 import subprocess
 import sys
 import sysconfig
+import threading
 from pathlib import Path
 
 import yaml
@@ -25,6 +27,9 @@ JOB = "refazer"   # the daily job without the fetch (df-5exw.13): the apply and 
 _SAIDA_PEDIDO_INVALIDO = 2      # the engine's exit code for an invalid request or an unknown run id
 _SAIDA_AINDA_RODANDO = 4        # `run-state --wait --timeout`: the time ran out before the run ended
 _SEGUNDOS_DO_COMANDO = 120      # the command itself answering, beyond any wait asked of it
+_AINDA_NA_FILA = ("pending", "waiting")   # the states of a run that has not started
+_PEDIDA: dict[Path, str] = {}   # per workspace, the run of JOB last asked here
+_TRAVA = threading.Lock()
 
 
 class SemMotor(Exception):
@@ -33,15 +38,6 @@ class SemMotor(Exception):
 
 class Desconhecida(Exception):
     """The engine knows no run with that id."""
-
-
-class Ocupado(Exception):
-    """A run that is not an apply holds the workspace; ``job`` is its name, None when the engine
-    could not say which run it is."""
-
-    def __init__(self, job: str | None):
-        super().__init__(job)
-        self.job = job
 
 
 def _comando() -> list[str]:
@@ -79,15 +75,27 @@ def _chamar(workspace: Path, argumentos: list[str], espera: float = 0) -> tuple[
 
 
 def pedir(workspace: Path) -> dict:
-    """Ask for the apply job; the engine's answer, with the run id to follow. When that same job already
-    holds the workspace nothing new starts and the answer is that run, as ``run_id``, ``job`` and
-    ``state`` only; another job holding it is ``Ocupado``."""
-    saida, resposta = _chamar(workspace, ["run", "--detach", "--if-busy", "refuse", "--", _motor(workspace)[1], JOB])
-    if resposta.get("state") == "refused":
-        dono = resposta.get("held_by") or {}
-        if dono.get("job") == JOB and dono.get("run_id"):
-            return {"run_id": dono["run_id"], "job": JOB, "state": "running"}
-        raise Ocupado(dono.get("job"))
+    """Ask for the apply job; the engine's answer, with the run id to follow. The run asked here before is
+    the answer while it has not started: it will read everything saved until now, so two taps or two tabs
+    never make a queue of their own. Else a new run, which waits in the engine's queue while another run
+    (an apply or the daily job) holds the workspace (df-6p3iu)."""
+    with _TRAVA:
+        anterior = _PEDIDA.get(workspace)
+        if anterior:
+            try:
+                estado = andamento(workspace, anterior)
+            except Desconhecida:   # the engine's history lost it: a new one is asked
+                estado = {"state": None}
+            if estado["state"] in _AINDA_NA_FILA:
+                return estado
+        resposta = _aceite(*_chamar(workspace, ["run", "--detach", "--", _motor(workspace)[1], JOB]))
+        _PEDIDA[workspace] = resposta["run_id"]
+        return resposta
+
+
+def _aceite(saida: int, resposta: dict) -> dict:
+    """The answer to `run --detach` of a run that was recorded; ``SemMotor`` when it was not, or when its
+    process never started."""
     if saida == _SAIDA_PEDIDO_INVALIDO or "run_id" not in resposta:
         raise SemMotor(str(resposta.get("error", resposta)))
     if resposta.get("started_at") and resposta.get("state") == "failed" and resposta.get("failed_task") is None:

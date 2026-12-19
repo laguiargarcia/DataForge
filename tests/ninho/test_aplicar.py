@@ -146,24 +146,28 @@ def _execucoes(workspace) -> list[tuple[str, str]]:
         return banco.execute("select job, status from job_runs order by rowid").fetchall()
 
 
-def test_um_segundo_aplicar_com_o_primeiro_rodando_devolve_a_mesma_execucao_e_nao_inicia_outra(cliente, workspace):
-    """The answer to the first POST was lost, or two tabs asked: against the real engine."""
+def test_um_aplicar_com_outro_rodando_entra_na_fila_e_os_seguintes_seguem_o_da_fila(cliente, workspace):
+    """df-6p3iu, against the real engine: the run going may have read the edits already, so the second apply is
+    a run queued behind it; a third (a lost answer, another tab) while that one has not started is the same."""
     script, sinal = _espera_o_sinal(workspace)
     _trocar_job(workspace, script)
     antes = _execucoes(workspace)
-    primeiro = cliente.post(ROTA, auth=AUTH)
-    segundo = cliente.post(ROTA, auth=AUTH)
+    primeiro = cliente.post(ROTA, auth=AUTH).json()
+    _espera_rodar(workspace, primeiro["run_id"])
+    segundo, terceiro = cliente.post(ROTA, auth=AUTH), cliente.post(ROTA, auth=AUTH)
     sinal.touch()
-    assert (primeiro.status_code, segundo.status_code) == (202, 202), segundo.text
-    assert segundo.json() == {"run_id": primeiro.json()["run_id"], "job": "refazer", "state": "running"}
+    assert (segundo.status_code, terceiro.status_code) == (202, 202), terceiro.text
+    assert segundo.json()["run_id"] != primeiro["run_id"]
+    assert segundo.json()["state"] in ("pending", "waiting")
+    assert terceiro.json()["run_id"] == segundo.json()["run_id"]
     fim = cliente.get(f"{ROTA}/{segundo.json()['run_id']}", params={"esperar": 60}, auth=AUTH)
     assert fim.json()["state"] == "success"
-    # One run ran; the second request is in the history as refused, never as a run.
-    assert _execucoes(workspace)[len(antes):] == [("refazer", "success"), ("refazer", "refused")]
+    assert _execucoes(workspace)[len(antes):] == [("refazer", "success"), ("refazer", "success")]
 
 
-def test_aplicar_com_outro_job_rodando_e_409_diz_qual_e_nao_entra_na_fila(cliente, workspace):
+def test_aplicar_com_outro_job_rodando_entra_na_fila_e_roda_quando_ele_acaba(cliente, workspace):
     script, sinal = _espera_o_sinal(workspace)
+    _trocar_job(workspace, "print('aplicado')\n")
     antes = _execucoes(workspace)
     (workspace / "scripts" / "t_outro.py").write_text(script, encoding="utf-8")
     (workspace / "jobs" / "outro").mkdir()
@@ -174,28 +178,32 @@ def test_aplicar_com_outro_job_rodando_e_409_diz_qual_e_nao_entra_na_fila(client
     _espera_rodar(workspace, outro["run_id"])
 
     pedido = cliente.post(ROTA, auth=AUTH)
-    assert pedido.status_code == 409, pedido.text
-    assert pedido.json()["detail"] == "o job outro está rodando; tente de novo quando acabar"
+    assert pedido.status_code == 202, pedido.text
+    assert pedido.json()["state"] in ("pending", "waiting")
     sinal.touch()
-    assert aplicar.andamento(workspace, outro["run_id"], 60)["state"] == "success"
-    assert _execucoes(workspace)[len(antes):] == [("outro", "success"), ("refazer", "refused")]
-    assert cliente.post(ROTA, auth=AUTH).status_code == 202   # free again: the apply starts
+    fim = cliente.get(f"{ROTA}/{pedido.json()['run_id']}", params={"esperar": 60}, auth=AUTH)
+    assert fim.json()["state"] == "success"
+    assert _execucoes(workspace)[len(antes):] == [("outro", "success"), ("refazer", "success")]
 
 
-def test_recusado_sem_o_motor_dizer_por_quem_e_409(cliente, monkeypatch):
-    recusado = {"run_id": str(uuid.uuid4()), "state": "refused", "held_by": None}
-    monkeypatch.setattr("ninho.financas.aplicar._chamar", lambda *a, **k: (3, recusado))
-    pedido = cliente.post(ROTA, auth=AUTH)
-    assert pedido.status_code == 409
-    assert pedido.json()["detail"] == "outra execução está rodando; tente de novo quando acabar"
+def test_o_pedido_nao_leva_a_opcao_de_recusa_e_a_execucao_que_ja_comecou_nao_e_repetida(cliente, monkeypatch):
+    vistos, estados = [], iter(["running"])
+    monkeypatch.setattr("ninho.financas.aplicar._chamar", lambda _ws, argumentos, *a: vistos.append(argumentos) or (
+        (0, {"run_id": f"r{len(vistos)}", "state": "pending"}) if argumentos[0] == "run"
+        else (0, {"run_id": argumentos[-1], "state": next(estados)})))
+    assert cliente.post(ROTA, auth=AUTH).json()["run_id"] == "r1"
+    assert cliente.post(ROTA, auth=AUTH).json()["run_id"] == "r3"   # r1 started: a new run
+    assert [a[:3] for a in vistos] == [["run", "--detach", "--"], ["run-state", "--", "r1"], ["run", "--detach", "--"]]
 
 
-def test_o_pedido_leva_a_opcao_de_recusa(cliente, monkeypatch):
-    vistos = []
-    monkeypatch.setattr("ninho.financas.aplicar._chamar",
-                        lambda _ws, argumentos, *a: vistos.append(argumentos) or (0, {"run_id": "r", "state": "running"}))
-    assert cliente.post(ROTA, auth=AUTH).status_code == 202
-    assert vistos[0][:4] == ["run", "--detach", "--if-busy", "refuse"]
+def test_o_pedido_anterior_que_o_motor_esqueceu_da_lugar_a_um_novo(cliente, monkeypatch):
+    def motor(_ws, argumentos, *a):
+        if argumentos[0] == "run-state":
+            return 2, {"error": "desconhecida"}
+        return 0, {"run_id": str(uuid.uuid4()), "state": "pending"}
+    monkeypatch.setattr("ninho.financas.aplicar._chamar", motor)
+    primeiro = cliente.post(ROTA, auth=AUTH).json()["run_id"]
+    assert cliente.post(ROTA, auth=AUTH).json()["run_id"] != primeiro
 
 
 def test_execucao_cujo_processo_nao_subiu_e_502_e_nao_um_aceite(cliente, monkeypatch):

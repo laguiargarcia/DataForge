@@ -207,8 +207,8 @@ export const lerHistorico = (pessoa: DeQuem) => pedir<Historico>('GET', comPesso
 
 /** Um PDF de extrato guardado: o período vem do PDF; `enviado_em` é um instante ISO com fuso; o tamanho, em bytes. */
 export type ExtratoGuardado = { arquivo: string; tamanho: number; enviado_em: string; periodo: { de: string; ate: string } }
-/** A resposta do envio (201): o PDF fica guardado mesmo sem job; `execucao` é null, com o `aviso`, quando outro job segura o workspace. */
-export type Aceite = ExtratoGuardado & { execucao: Execucao | null; aviso: string | null }
+/** A resposta do envio (201): o PDF guardado e a execução do job refazer que o lê (na fila, quando outra roda). */
+export type Aceite = ExtratoGuardado & { execucao: Execucao }
 
 export const lerExtratos = () => pedir<{ arquivos: ExtratoGuardado[] }>('GET', 'extratos').then(c => c.arquivos)
 /** Sobe o PDF cru (Content-Type application/pdf; o nome vai em ?nome=, o servidor não lê multipart). */

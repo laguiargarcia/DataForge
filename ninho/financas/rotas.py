@@ -469,14 +469,10 @@ def _sem_motor(erro: aplicar.SemMotor) -> HTTPException:
 
 @rotas.post("/aplicar", status_code=status.HTTP_202_ACCEPTED)
 def pedir_aplicar(workspace: Workspace) -> dict:
-    """Ask the engine to redo the categories and the numbers; answers the run to follow, which is
-    the apply already running when there is one. 409 while another job holds the workspace."""
+    """Ask the engine to redo the categories and the numbers; answers the run to follow, which waits in
+    the engine's queue while another run holds the workspace (``aplicar.pedir``)."""
     try:
         return aplicar.pedir(workspace)
-    except aplicar.Ocupado as ocupado:
-        qual = f"o job {ocupado.job}" if ocupado.job else "outra execução"
-        raise HTTPException(status.HTTP_409_CONFLICT,
-                            f"{qual} está rodando; tente de novo quando acabar") from ocupado
     except aplicar.SemMotor as erro:
         raise _sem_motor(erro) from erro
 
@@ -505,12 +501,9 @@ def _pasta_extratos() -> Path:
 
 
 def _extrato_pedido(workspace: Path) -> dict:
-    """The engine's answer to the apply's job (``refazer``), which reads the statements again. 409 while another job holds the workspace; 502 when the engine fails."""
+    """The engine's answer to the apply's job (``refazer``), which reads the statements again; 502 when the engine fails."""
     try:
         return extratos.pedir(workspace)
-    except aplicar.Ocupado as ocupado:
-        qual = f"o job {ocupado.job}" if ocupado.job else "outra execução"
-        raise HTTPException(status.HTTP_409_CONFLICT, f"{qual} está rodando; tente de novo quando acabar") from ocupado
     except aplicar.SemMotor as erro:
         raise _sem_motor(erro) from erro
 
@@ -523,8 +516,8 @@ async def enviar_extrato(request: Request, nome: Annotated[str, Query()],  # noq
                          workspace: Workspace) -> dict:
     """Keep a bank statement (the raw body, a PDF with ``Content-Type: application/pdf`` or, when the name
     ends in .ofx, an OFX with ``application/x-ofx``; its file name in ``nome``) as sent by the person, and ask
-    the engine for the apply's job (``refazer``), which reads it. The file stays even
-    when the job cannot be asked: ``execucao`` is then null and ``aviso`` says why (502 when the engine fails)."""
+    the engine for the apply's job (``refazer``), a run that reads it (``execucao``). The file stays even
+    when the job cannot be asked: the answer is then 502, saying so."""
     tipo = extratos.TIPOS.get(Path(nome).suffix.lower(), extratos.TIPOS[".pdf"])
     if request.headers.get("content-type", "").split(";")[0].strip().lower() != tipo:
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, f"o corpo deve ser o arquivo (Content-Type: {tipo})")
@@ -534,10 +527,8 @@ async def enviar_extrato(request: Request, nome: Annotated[str, Query()],  # noq
     except extratos.Recusa as recusa:
         raise HTTPException(_STATUS_EXTRATO[recusa.motivo], str(recusa)) from recusa
     try:
-        return {**guardado, "execucao": await run_in_threadpool(_extrato_pedido, workspace), "aviso": None}
+        return {**guardado, "execucao": await run_in_threadpool(_extrato_pedido, workspace)}
     except HTTPException as erro:
-        if erro.status_code == status.HTTP_409_CONFLICT:
-            return {**guardado, "execucao": None, "aviso": erro.detail}
         raise HTTPException(erro.status_code, f"o arquivo foi guardado como {guardado['arquivo']}, mas o job refazer "
                                               f"não foi pedido: {erro.detail}") from erro
 
@@ -552,7 +543,7 @@ def listar_extratos(pessoa: Propria,
 
 @rotas.post("/extratos/job", status_code=status.HTTP_202_ACCEPTED)
 def pedir_extrato(workspace: Workspace) -> dict:
-    """Ask the engine for the apply's job again (when an upload found the workspace busy); the run to follow."""
+    """Ask the engine for the apply's job again (when the one an upload asked did not start); the run to follow."""
     return _extrato_pedido(workspace)
 
 

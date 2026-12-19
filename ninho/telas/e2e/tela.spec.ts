@@ -2110,11 +2110,13 @@ test('nos Extratos, um arquivo que não é um extrato é recusado com o texto do
   recusasDoServidor()
 })
 
-test('nos Extratos, o envio em curso não deixa enviar duas vezes, e com o workspace ocupado a tela oferece pedir o job', async ({ page }) => {
+test('nos Extratos, o envio em curso não deixa enviar duas vezes, e o job na fila atrás de outro é seguido até o fim', async ({ page }) => {
   const enviados: { nome: string | null; tipo: string | null }[] = []
-  const pedidosDoJob: string[] = []
+  const fila = '00000000-0000-4000-8000-0000000000f1'
   let soltar!: () => void
   const segurar = new Promise<void>(r => { soltar = r })
+  let acabar!: () => void
+  const fim = new Promise<void>(r => { acabar = r })
   await page.route('**/api/financas/extratos?**', async rota => {
     const r = rota.request()
     if (r.method() !== 'POST') return rota.fallback()
@@ -2122,12 +2124,13 @@ test('nos Extratos, o envio em curso não deixa enviar duas vezes, e com o works
     await segurar
     return rota.fulfill({ status: 201, json: {
       arquivo: 'ocupado.pdf', tamanho: 3000, enviado_em: '2026-06-05T13:00:00+00:00', periodo: { de: '2026-05-31', ate: '2026-06-05' },
-      execucao: null, aviso: 'o job finance_daily está rodando; tente de novo quando acabar',
+      execucao: { run_id: fila, state: 'waiting', finished_at: null },
     } })
   })
-  await page.route('**/api/financas/extratos/job', async rota => {
-    pedidosDoJob.push(rota.request().method())
-    return rota.fulfill({ status: 409, json: { detail: 'o job finance_daily está rodando; tente de novo quando acabar' } })
+  // O job pedido espera na fila do motor atrás de outra execução (df-6p3iu) até o teste deixá-lo acabar.
+  await page.route(`**/api/financas/extratos/${fila}?**`, async rota => {
+    await fim
+    return rota.fulfill({ json: { run_id: fila, state: 'success', finished_at: '2026-06-05T13:05:00+00:00' } })
   })
   await abrirParte(page, 'Extratos')
   await escolherPdf(page, 'ocupado.pdf', pdfFalso(EXTRATO_A))
@@ -2136,10 +2139,10 @@ test('nos Extratos, o envio em curso não deixa enviar duas vezes, e com o works
   soltar()
   await expect(page.getByText('Extrato aceito: 31/05/2026 a 05/06/2026.')).toBeVisible()
   expect(enviados).toEqual([{ nome: 'ocupado.pdf', tipo: 'application/pdf' }])
-  await expect(page.getByText('o job refazer não foi pedido: o job finance_daily está rodando')).toBeVisible()
-  await page.getByRole('button', { name: 'Pedir o job' }).click()
-  await expect(page.getByRole('alert')).toContainText('O job refazer não começou: o job finance_daily está rodando')
-  expect(pedidosDoJob).toEqual(['POST'])
+  await expect(page.getByText('Na fila: o job refazer vai começar…')).toBeVisible()
+  acabar()
+  await expect(page.getByText('Veredito refeito: a Conferência já mostra este extrato.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pedir o job' })).toHaveCount(0)
   recusasDoServidor()
 })
 
@@ -2163,6 +2166,8 @@ test('nos Extratos, um 502 diz que o PDF foi guardado e a lista que falha oferec
   await expect(extratos(page).getByText('Carregando…')).toHaveCount(0)
   await escolherPdf(page, 'x.pdf', pdfFalso(EXTRATO_A))
   await expect(page.getByRole('alert')).toContainText('O PDF foi guardado como x.pdf, mas o job refazer não foi pedido: motor fora do ar')
+  await expect(page.getByText('Peça o job refazer de novo para ler o PDF guardado.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pedir o job' })).toBeVisible()
   recusasDoServidor()
 })
 

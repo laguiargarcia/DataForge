@@ -75,12 +75,12 @@ export function Extratos({ aoTerminar }: Props) {
     emEnvio.current = false
     setEnvio(resultado)
     if (resultado.fase !== 'recusado' && resultado.fase !== 'erro') carregar()   // aceito ou guardado: o PDF está na lista
-    if (resultado.fase === 'aceito' && resultado.execucao) acompanhar(aplicador.seguirPedida(resultado.execucao.run_id))
+    if (resultado.fase === 'aceito') acompanhar(aplicador.seguirPedida(resultado.execucao.run_id))
   }
 
   const enviando = envio?.fase === 'enviando'
   const rodando = job?.fase === 'rodando'
-  const semJob = envio?.fase === 'aceito' && envio.execucao === null && !rodando && job === null
+  const semJob = envio?.fase === 'guardado' && !rodando && job === null   // 502: o PDF ficou, o job não foi pedido
   const problema = envio?.fase === 'recusado' || envio?.fase === 'erro' || envio?.fase === 'guardado'
 
   return (
@@ -107,7 +107,7 @@ export function Extratos({ aoTerminar }: Props) {
       {(semJob || aviso) && (
         <div role={aviso ? 'alert' : undefined} className="rounded-[20px] bg-cartao px-4 py-3 flex items-center gap-3">
           <p className="m-0 flex-1 min-w-0 break-words">
-            {aviso ?? `O PDF está guardado, mas o job refazer não foi pedido: ${envio?.fase === 'aceito' ? envio.aviso : ''}`}
+            {aviso ?? 'Peça o job refazer de novo para ler o PDF guardado.'}
           </p>
           <button type="button" className={botao} onClick={() => acompanhar(aplicador.iniciar())}>Pedir o job</button>
         </div>

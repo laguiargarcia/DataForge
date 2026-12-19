@@ -240,5 +240,6 @@ def listar(conn: sqlite3.Connection, pasta: Path, pessoa: str) -> list[dict]:
 
 
 def pedir(workspace: Path) -> dict:
-    """Ask the engine for the apply's job, which reads the statements folder again (``aplicar.pedir``)."""
+    """Ask the engine for the apply's job, which reads the statements folder again (``aplicar.pedir``): a run
+    that starts after the file got there, never the one already going (df-5exw.20)."""
     return aplicar.pedir(workspace)
