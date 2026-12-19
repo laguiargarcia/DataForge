@@ -8,7 +8,7 @@ status: pronto
 
 # cleansed2curated
 
-The tasks that build the curated layer (Delta) of `finance_daily` and `finance_demo`: dimensions,
+The tasks that build the curated layer (Delta) of `finance_daily`, `finance_demo` and `refazer`: dimensions,
 facts and the checks. Paths below are under `ninho/financas/pipeline/`; the task order and every data
 dependency are commented in `jobs/finance_daily/job.yaml::tasks`.
 
