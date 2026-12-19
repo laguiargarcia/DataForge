@@ -85,16 +85,19 @@ def guardar(conn: sqlite3.Connection, item_id: str, pessoa: str) -> int:
         return _inserir(conn, item_id, pessoa, ATIVO)
 
 
-def trocar(conn: sqlite3.Connection, numero_velho: int, item_id_novo: str) -> int:
+def trocar(conn: sqlite3.Connection, numero_velho: int, item_id_novo: str, outros: tuple[int, ...] = ()) -> int:
     """A reconexão: o item novo nasce ativo, da mesma pessoa, e o velho sai da coleta, numa transação só.
-    Os dois numa mesma coleta seriam lidos como contas diferentes para sempre (df-plnmm). Devolve o
-    `numero` do novo."""
+    Os dois numa mesma coleta seriam lidos como contas diferentes para sempre (df-plnmm). `outros`: mais
+    itens que trazem as mesmas contas e saem junto. Devolve o `numero` do novo."""
     with conn:
         conn.execute(_ESCRITA)
         conn.execute(_TABELA)
         pessoa, _ = _vivo(conn, numero_velho)
+        for outro in outros:
+            _vivo(conn, outro)
         novo = _inserir(conn, item_id_novo, pessoa, ATIVO)
-        _mudar_estado(conn, numero_velho, REMOVIDO)
+        for numero in (numero_velho, *outros):
+            _mudar_estado(conn, numero, REMOVIDO)
         return novo
 
 

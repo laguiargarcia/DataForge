@@ -154,13 +154,14 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   `{"connect_token"}`, the token the screen opens Pluggy Connect with: tagged with her id (`clientUserId`), never with
   `avoidDuplicates` (Pluggy then refuses every new Meu Pluggy item while the app has one). `retorno` is where the bank's
   login comes back to on a phone (`oauthRedirectUri`): an HTTPS address of the screen itself, checked against the
-  request's `Origin`, 422 otherwise. `POST /api/financas/bancos` (body `{"item_id"}`, never in the path) keeps the item
+  request's `Origin`, 422 otherwise. `POST /api/financas/bancos` (body `{"item_id"}`, a UUID, never in the path) keeps the item
   Connect created and answers `{"numero", "trocou"}`; on a phone the id comes in the address of the return
   (`?itemId=`) and, with the first tab still open, again from the widget, so the same item of the same person
   answers its number again. What the server checks at Pluggy before keeping it, and the reconnection: `edits.md`, "The Pluggy
   items of the house". The item may still be updating. Refusals: 404 an item Pluggy does not have as hers (another
-  person's answers the same), 422 one that is not of Meu Pluggy, 409 an account another person of the house connected
-  (the new item is deleted at Pluggy) or an item already kept for someone else. 502 when Pluggy fails (the answer says
+  person's answers the same, kept here or not), 422 one that is not of Meu Pluggy or an id that is not a UUID, 409 an account
+  another person of the house connected (the new item is deleted at Pluggy) or an item she disconnected, 425 while the item
+  lists no account yet (the screen asks again). 502 when Pluggy fails (the answer says
   the call and the status, never a key, an id or a body), 503 without `CLIENT_ID` and `CLIENT_SECRET` in the `.env` of
   the state folder or without the app database. Not an edit and no "apply"; the fetch right after is df-qrc49.8.
 - Lists the person's active holdings the pipeline published (`report_investimentos_holdings`) and keeps the alias the logged person

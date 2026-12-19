@@ -608,7 +608,12 @@ class Retorno(BaseModel):
 
 
 class ItemConectado(BaseModel):
-    item_id: str   # in the body, never in the path: the access log keeps every path, and this is the aggregator's id
+    # In the body, never in the path: the access log keeps every path, and this is the aggregator's id. A UUID, as
+    # Pluggy's are: the id goes into the address of the calls to Pluggy, where a "#" or a "/" would name another one.
+    item_id: uuid.UUID
+
+
+_STATUS_BANCO = {**_STATUS, "cedo": 425}
 
 
 def _pluggy_falhou(erro: Exception) -> HTTPException:
@@ -640,12 +645,12 @@ def registrar_banco(corpo: ItemConectado, pessoa: Propria, workspace: Workspace)
     """Keep the item Pluggy Connect created as a bank of the person logged in (``bancos.registrar``):
     ``{numero, trocou}``, ``trocou`` true when it took the place of an item with the same accounts. 404 for
     an item Pluggy does not have as hers, 422 for one that is not of Meu Pluggy, 409 for an account another
-    person of the house already connected."""
+    person of the house already connected, 425 while the item lists no account yet (ask again)."""
     try:
         with bancos.aberto(workspace) as conn, pluggy.aberto(workspace) as api:
-            return bancos.registrar(conn, api, corpo.item_id, pessoa["id"])
+            return bancos.registrar(conn, api, str(corpo.item_id), pessoa["id"])
     except bancos.Recusa as recusa:
-        raise HTTPException(_STATUS[recusa.motivo], str(recusa)) from recusa
+        raise HTTPException(_STATUS_BANCO[recusa.motivo], str(recusa)) from recusa
     except (bancos.SemBanco, pluggy.SemChaves, pluggy.ErroPluggy) as erro:
         raise _pluggy_falhou(erro) from erro
 

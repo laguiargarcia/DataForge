@@ -64,6 +64,18 @@ def test_trocar_poe_o_novo_no_lugar_do_velho_com_a_mesma_pessoa(conn):
     assert _resumo(conn) == [(1, "item-a", "p-1", itens.REMOVIDO), (2, "item-b", "p-1", itens.ATIVO)]
 
 
+def test_trocar_tira_junto_os_outros_velhos_e_sem_um_deles_nao_muda_nada(conn):
+    for item_id in ("item-a", "item-b", "item-c"):
+        itens.guardar(conn, item_id, "p-1")
+    antes = _resumo(conn)
+    with pytest.raises(edicao.Recusa) as ausente:
+        itens.trocar(conn, 1, "item-d", (2, 9))
+    assert ausente.value.motivo == "ausente"
+    assert _resumo(conn) == antes
+    assert itens.trocar(conn, 1, "item-d", (2,)) == 4
+    assert [linha[3] for linha in _resumo(conn)] == [itens.REMOVIDO, itens.REMOVIDO, itens.ATIVO, itens.ATIVO]
+
+
 def test_trocar_recusado_nao_muda_nada(conn):
     itens.guardar(conn, "item-a", "p-1")
     itens.guardar(conn, "item-b", "p-1")
