@@ -8,7 +8,7 @@ status: pronto
 
 # validation
 
-`clear_findings` at the start of `finance_daily` and `finance_demo`, which empties
+`clear_findings` at the start of `finance_daily`, `finance_demo` and `refazer`, which empties
 [achados](casa.pipeline.achados.md) before any check writes there
 (`ninho/financas/pipeline/scripts/validation/clear_findings.py`, df-k98z), and three tasks at their end: `data_warnings`
 (`ninho/financas/pipeline/scripts/validation/data_warnings.py`, decided in ADR 0004, df-ahua.3),

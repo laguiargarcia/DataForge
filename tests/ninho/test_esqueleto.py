@@ -20,10 +20,12 @@ import polars as pl
 import pytest
 
 from ninho import banco as banco_de_edicoes
+from ninho.financas.publicadas import PUBLICADAS
 from ninho.financas.regras import edicao
 from ninho.servidor import app as servidor
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import pessoas, sessoes
+from scripts import finance_workspace
 from tests.ninho.conftest import ANA, BETO
 
 ESQUELETO = Path(__file__).resolve().parents[2] / "scripts" / "dev" / "esqueleto.py"
@@ -47,6 +49,20 @@ def _parar(processo: subprocess.Popen) -> int:
             processo.kill()
             processo.wait(_PARADA)
     return processo.returncode
+
+
+def _o_lago_e_todo_dela(http: httpx.Client, home: Path, pessoa: str) -> None:
+    """The apply the skeleton ran after giving her the demo rebuilt every table: each published one with a
+    person column has only her, the investment position too, so the summary of the last month has her
+    investido (df-5exw.13, was df-8x0m.23.6.8.30)."""
+    curated = finance_workspace.in_home(home) / "data" / "curated"
+    for tabela, esquema in PUBLICADAS.items():
+        if "pessoa" in esquema:
+            assert pl.read_delta(str(curated / tabela))["pessoa"].unique().to_list() in ([], [pessoa]), tabela
+    ultimo = pl.read_delta(str(curated / "report_investimentos"))["anomes_key"].max()
+    resumo = http.get("/api/financas/resumo", params={"mes": f"{ultimo // 100}-{ultimo % 100:02d}"})
+    assert resumo.status_code == 200, resumo.text
+    assert resumo.json()["investido"] is not None
 
 
 @pytest.fixture
@@ -118,6 +134,7 @@ def test_o_esqueleto_le_corrige_aplica_e_mostra_o_resultado(esqueleto):
         # The demo's accounts are hers, someone the house knows (df-8x0m.23.6.8.14).
         assert eu["id"] in {p["id"] for p in http.get("/api/pessoas").json()["pessoas"]}
         assert {c["pessoa_id"] for c in http.get("/api/admin/contas").json()["contas"]} == {eu["id"]}
+        _o_lago_e_todo_dela(http, home, eu["id"])
         pagina = http.get("/")
         # dist/ is not versioned (df-n8ac.56.2): a worktree that built the screens gets the page, one
         # that did not (the CI shards) gets the server's 404. The page itself is checked by

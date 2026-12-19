@@ -1,0 +1,356 @@
+name: refazer
+# O diário sem a coleta (df-5exw.13): as tasks do finance_daily menos fetch (Pluggy), fetch_extratos (a caixa de
+# e-mail) e alert_failure, com os mesmos scripts, params e arestas. É o que o Aplicar do app e o envio de um
+# extrato pedem (ninho/financas/aplicar.py, JOB): refaz o cleansed e o curated a partir do raw que já existe,
+# com as edições e decisões do banco do app e os PDFs da pasta extratos. Sem schedule: roda sob demanda.
+# tests/test_refazer.py mantém as tasks iguais às do finance_daily: mude uma task nos dois arquivos.
+# Sem alert_failure: o app segue a rodada e mostra a falha, e uma rodada sem coleta não diz que o dado é
+# novo (ultima_rodada_boa.json é do diário). Os avisos de dado (data_warnings, alert_warnings) ficam: o
+# aviso de um extrato que ficou de fora chega na hora. O .env é o do diário (ITEM_IDS_PARADOS cala o aviso
+# de item parado); sem ele, como no demo, o motor não carrega nada e segue.
+env_file: .env
+retry:
+  attempts: 2
+  delay_seconds: 5
+
+# WHY SERIALIZED, NOT PARALLEL: cleansed and curated layers use Delta tables
+# (Polars + delta-rs). Each table is an independent Delta directory, so there is
+# no shared file lock. The branches are chained for data-dependency correctness;
+# the data volumes are tiny, so true parallel branches would not add value today.
+tasks:
+  # Calendar regenerates the dim_calendar Delta table at data/curated/dim_calendar/ —
+  # its own Delta directory, no shared lock, floats independently of the medallion branches.
+  - name: calendar
+    script: cleansed2curated/dim_calendar.py
+    depends_on: []
+
+  # Empties data/validation/ (df-k98z), so data_warnings reports only the findings of the checks
+  # that ran this time: a check whose task failed or was skipped leaves no old file behind. Every
+  # task that calls validate() comes after transform_accounts, which waits for this one.
+  - name: clear_findings
+    script: validation/clear_findings.py
+    depends_on: []
+
+  # ── Accounts branch ────────────────────────────────────────────────────────
+  - name: transform_accounts
+    script: raw2cleansed/raw2cleansed_accounts.py
+    params:
+      source: raw
+      target: cleansed
+    depends_on: [clear_findings]
+
+  - name: dim_accounts
+    script: cleansed2curated/cleansed2curated_accounts.py
+    params:
+      source: cleansed
+      target: curated
+    depends_on: [transform_accounts]
+
+  - name: fact_balance
+    script: cleansed2curated/fact_balance_snapshot.py
+    params:
+      source: raw
+      target: curated
+    depends_on: [dim_accounts]
+
+  # ── Bills branch ─────────────────────────────────────────────────────────────
+  # Credit-card statements (one row per billing cycle), from raw/bills.
+  # transform_bills serializes after fact_balance (serialization edge only) to keep
+  # the cleansed/curated writers single-threaded.
+  - name: transform_bills
+    script: raw2cleansed/raw2cleansed_bills.py
+    params:
+      source: raw
+      target: cleansed
+    depends_on: [fact_balance]
+
+  # ── Investments branch ──────────────────────────────────────────────────────
+  # depends_on transform_bills is a *serialization* edge, not a data dep: its only
+  # purpose is to single-thread transform_investments so it never shares a level
+  # with another cleansed/curated writer. (Was fact_card_statement before df-hog
+  # moved that task after `transform` — see the Transactions branch.)
+  - name: transform_investments
+    script: raw2cleansed/raw2cleansed_investments.py
+    params:
+      source: raw
+      target: cleansed
+    depends_on: [transform_bills]
+
+  - name: dim_investments
+    script: cleansed2curated/cleansed2curated_investments.py
+    params:
+      source: cleansed
+      target: curated
+    depends_on: [transform_investments]
+
+  - name: fact_investments
+    script: cleansed2curated/fact_investment_position.py
+    params:
+      source: cleansed
+      target: curated
+    depends_on: [dim_investments]
+
+  # ── Statement branch ────────────────────────────────────────────────────────
+  # Extrato do banco (df-z4fh.5, df-5exw.8): os PDFs de ninho-dados/extratos/ (conexão extratos) viram
+  # cleansed.extrato, cleansed.extrato_saldos (o saldo de cada dia e se ele fecha com os lançamentos) e
+  # cleansed.extrato_arquivos, pelo id de conta do Pluggy. Real data dep: cleansed.accounts (transform_accounts);
+  # depends_on fact_investments is a serialization edge (single-threads the cleansed writer). It runs before
+  # transform, which will read it (df-5exw.14). An empty or missing folder writes empty tables; PDFs without pypdf
+  # installed print a warning and leave the tables as they were. A bad PDF (any error reading it, or not exactly
+  # one BANK account) is left out with a suspicious finding naming its position, and the good ones are written:
+  # the task does not fail for it. Two files with different balances for one day do not fail it either: the day
+  # is marked divergente and the task warns. One attempt: what still fails it (an impossible finding, a missing
+  # cleansed.accounts) fails the same way on a retry, which reads the same files.
+  - name: transform_extrato
+    script: raw2cleansed/raw2cleansed_extrato.py
+    params:
+      source: extratos
+      target: cleansed
+    depends_on:
+      - transform_accounts
+      - fact_investments
+    retry:
+      attempts: 1
+      delay_seconds: 0
+
+  # ── Transactions branch ─────────────────────────────────────────────────────
+  # depends_on transform_extrato is a serialization edge (single-threads the cleansed writer), `when:
+  # completed` so a failed statement reading does not stop the transactions (job_failed still fails the run).
+  # curate's real data deps are both made explicit below.
+  - name: transform
+    script: raw2cleansed/raw2cleansed.py
+    params:
+      source: raw
+      target: cleansed
+    depends_on:
+      - fact_investments
+      - {task: transform_extrato, when: completed}
+
+  # fact_card_statement real data deps: cleansed.bills (transform_bills), curated.dim_account
+  # (dim_accounts), AND — since df-hog — cleansed.transactions (transform): charge references
+  # for re-issue dedup + BANK 05100000 settlement legs. Moved into this branch after
+  # `transform` so the transactions data dep is satisfied without a cycle.
+  - name: fact_card_statement
+    script: cleansed2curated/fact_card_statement.py
+    params:
+      source: cleansed
+      target: curated
+    depends_on: [transform_bills, dim_accounts, transform]
+
+  - name: curate
+    script: cleansed2curated/cleansed2curated.py
+    params:
+      source: cleansed
+      target: curated
+    # Real data deps: cleansed.transactions and cleansed.transactions_saidas (transform) AND
+    # curated.dim_account (dim_accounts) — fact_transaction inner-joins dim_account for account_uuid;
+    # the saídas give curated.vivo_do_id, which classify reads (df-5exw.6).
+    # depends_on fact_card_statement is a serialization edge (single-threads the
+    # curated writers after the df-hog reorder).
+    depends_on: [transform, dim_accounts, fact_card_statement]
+
+  # Counterparty dimension (df-pzu): one row per CPF/CNPJ from the frozen cleansed counterparty
+  # columns. Reads cleansed.transactions; serialized after curate to keep the curated writer
+  # single-threaded (its real data dep is transform).
+  - name: dim_counterparty
+    script: cleansed2curated/dim_counterparty.py
+    params:
+      source: cleansed
+      target: curated
+    depends_on: [transform, curate]
+
+  # Fatura per due-month (fatura-panel spec). Real data deps: curated.fact_card_statement
+  # (fact_card_statement) + curated.fact_transaction (curate). depends_on dim_counterparty
+  # additionally serializes it as the last curated writer in the chain.
+  - name: fact_fatura_mes
+    script: cleansed2curated/fact_fatura_mes.py
+    params:
+      source: cleansed
+      target: curated
+    depends_on: [curate, fact_card_statement, dim_counterparty]
+
+  # Resumo v3 no ETL (df-cns etapa 1). classify aplica o roteamento de categorias com o dicionário
+  # e o mapeamento das edições (o banco do app, conexão banco_app); report grava os números e listas do Resumo.
+  # classify grava como aplicada, de cada pessoa, a menor entre a versão que leu e a que o dim_accounts leu
+  # (curated.edicao_lida): quem lê as edições antes do classify não pode deixar de fora uma salva no meio.
+  - name: classify
+    script: report/classify.py
+    params:
+      source: curated
+      target: curated
+    depends_on: [curate, fact_fatura_mes]
+
+  # Conferência pelo saldo (df-z4fh.1): por conta BANK e intervalo entre dois snapshots, a variação do
+  # saldo menos os lançamentos, e o saldo calculado de um saldo que o banco contradiz (df-27rx1). Real data
+  # deps: raw.accounts (the daily's fetch), cleansed.transactions (transform) and curated.dim_account (dim_accounts, via
+  # fact_balance). Before report, which reads the calculated balance; depends_on classify and
+  # fact_investments are serialization edges (the curated writers before it). Its only warning is a break
+  # that a new snapshot made the account's third-newest interval (new_balance_break_rule in functions.py).
+  - name: conferencia_saldo
+    script: cleansed2curated/cleansed2curated_conferencia_saldo.py
+    params:
+      source: raw
+      target: curated
+    depends_on: [transform, fact_balance, fact_investments, classify]
+
+  # The cash of an account whose balance the bank contradicts is conferencia_saldo's calculated one
+  # (df-27rx1). `when: completed`: when the check failed, report still runs, and a snapshot the check did not
+  # see keeps the bank's balance (report_lib._saldo_calculado).
+  - name: report
+    script: report/report_curated.py
+    params:
+      source: curated
+      target: curated
+    depends_on:
+      - classify
+      - fact_balance
+      - fact_investments
+      - fact_fatura_mes
+      - {task: conferencia_saldo, when: completed}
+
+  # Lançamentos suspeitos (df-z4fh.2): cada lançamento que um motivo marca, com o intervalo da conferência
+  # em que cai. Real data deps: curated.conferencia_saldo (conferencia_saldo), cleansed.transactions and
+  # cleansed.transactions_saidas (transform); depends_on report is a serialization edge, and it is the last
+  # curated writer. It only marks: no suspicious finding of its own.
+  - name: lancamentos_suspeitos
+    script: cleansed2curated/cleansed2curated_lancamentos_suspeitos.py
+    params:
+      source: cleansed
+      target: curated
+    depends_on: [conferencia_saldo, report]
+
+  # Tabelas publicadas (df-8x0m.23.45.2): compares every published table (ninho/financas/publicadas/__init__.py)
+  # with its declared schema and fails naming each difference; job_failed turns that into a failed run
+  # and alert_failure still leaves its notice. After lancamentos_suspeitos, the last writer of a published
+  # table (extrato, veredito_suspeitos and conferencia_fatura write none); skipped when it did not
+  # succeed, a failure job_failed already catches. Three attempts, 10 s apart, like
+  # alert_warnings: a file of a _delta_log that Windows holds locked for an instant reads on the next one (df-8x0m.23.45.5).
+  - name: conferir_publicadas
+    script: validation/conferir_publicadas.py
+    params:
+      target: curated
+    depends_on: [lancamentos_suspeitos]
+    retry:
+      attempts: 3
+      delay_seconds: 10
+
+  # Extrato do banco no curated (df-z4fh.5, df-5exw.8): cleansed.extrato* com o account_uuid e o dono de cada
+  # conta, de curated.dim_account. Real data deps: the cleansed tables (transform_extrato, `when: completed`:
+  # when that one failed, yesterday's tables are still a statement to read) and curated.dim_account
+  # (dim_accounts). The edge to lancamentos_suspeitos only serializes it after the last curated writer, so it
+  # also runs when that task failed or was skipped (the statement does not depend on the balance check). When
+  # transform_extrato was skipped (the investments branch failed) it is skipped too and yesterday's tables stay.
+  # It only records: no suspicious finding.
+  - name: extrato
+    script: cleansed2curated/cleansed2curated_extrato.py
+    params:
+      source: cleansed
+      target: curated
+    depends_on:
+      - dim_accounts
+      - {task: transform_extrato, when: completed}
+      - {task: lancamentos_suspeitos, when: [completed, skipped]}
+
+  # Veredito do extrato (df-z4fh.3): cada lançamento de cleansed é casado com uma linha do extrato, e cada
+  # suspeito ganha um veredito (no_extrato, fora_do_extrato, sem_extrato_no_periodo); grava
+  # curated.veredito_suspeitos, curated.extrato_sem_lancamento e curated.acerto_por_motivo. Real data deps:
+  # curated.lancamentos_suspeitos (lancamentos_suspeitos, which must have succeeded: otherwise its table is
+  # yesterday's), curated.extrato and curated.extrato_saldos (extrato) and cleansed.transactions
+  # (transform, via lancamentos_suspeitos). The extrato edge is `when: completed`: when it fails it wrote
+  # nothing (yesterday's tables stay), still a statement to read. No statement tables yet: every
+  # suspect is sem_extrato_no_periodo and the task succeeds. It is the last curated writer, and it only reads
+  # and records: no suspicious finding.
+  - name: veredito_suspeitos
+    script: cleansed2curated/cleansed2curated_veredito_suspeitos.py
+    params:
+      source: cleansed
+      target: curated
+    depends_on:
+      - lancamentos_suspeitos
+      - {task: extrato, when: completed}
+
+  # Conferência do cartão pela fatura (df-acz4): por fatura fechada de curated.fact_card_statement, o total
+  # menos os lançamentos do cartão dela (cleansed.transactions pelo cc_bill_id) e menos os pagamentos de fatura
+  # lançados perto do vencimento; grava curated.conferencia_fatura. Real data deps: curated.fact_card_statement
+  # (fact_card_statement), cleansed.bills and cleansed.transactions (upstream of it). The veredito_suspeitos edge
+  # only serializes it after the last curated writer, whatever that task ended with. It only measures: no
+  # suspicious finding (df-5g8b).
+  - name: conferencia_fatura
+    script: cleansed2curated/cleansed2curated_conferencia_fatura.py
+    params:
+      source: cleansed
+      target: curated
+    depends_on:
+      - fact_card_statement
+      - {task: veredito_suspeitos, when: [completed, skipped]}
+
+  # ── Data checks and alerts (ADR 0004, df-ahua.3) ────────────────────────────
+  # The checks themselves run inside the scripts above, before each write (validate() in
+  # functions.py). An IMPOSSIBLE finding fails its task and skips the tasks downstream in the data chain
+  # (calendar, checks with skipped edges still run). A SUSPICIOUS finding is recorded, the data goes on.
+  #
+  # Two engine rules shape what follows (dataforge/engine.py, run_status; DataForge df-h864, core
+  # PR #49, which replaced the old leaf-only rule): the run is `failed` when a task failed and no
+  # dependent whose edge accepts `failed` (`when: failed` or `completed`) ran, or when an `error`
+  # task ran. Skipped tasks are neutral: they neither fail the run nor hide a failure.
+  # And there is no warning state, so warnings travel as a failed check task plus a message task.
+
+  # Prints every suspicious finding of this run and exits 1 if there is any. One attempt: it reads
+  # the findings this run recorded, so a retry only repeats the same answer (df-ahua.3.4). The
+  # job-level `retry:` above does not reach tasks (DataForge df-a16k): without its own, a task gets
+  # the engine default, 3 attempts 30 s apart. It runs whether conferencia_saldo succeeded or failed
+  # (`when: completed`), so a failure of the balance check does not hide the other tasks' warnings; that
+  # failure still fails the run through job_failed. The same for lancamentos_suspeitos, which is also
+  # skipped when the balance check failed, for extrato, for veredito_suspeitos, skipped when the suspect
+  # marking did not succeed, and for conferencia_fatura, skipped when fact_card_statement did not succeed.
+  # When a task upstream of conferencia_saldo did not succeed, it is skipped and so is this task.
+  - name: data_warnings
+    script: validation/data_warnings.py
+    depends_on:
+      - {task: conferencia_saldo, when: completed}
+      - {task: lancamentos_suspeitos, when: [completed, skipped]}
+      - {task: extrato, when: [completed, skipped]}
+      - {task: veredito_suspeitos, when: [completed, skipped]}
+      - {task: conferencia_fatura, when: [completed, skipped]}
+    retry:
+      attempts: 1
+      delay_seconds: 0
+
+  # Delivers the warnings through the file channel (DataForge df-hsey): rewrites the pending data
+  # notices in data/avisos/pendentes.jsonl, which the ninho finance screen shows. It runs whether
+  # data_warnings failed (findings: one line each) or succeeded (none: no data notice stays
+  # pending). It writes the same lines every time, so it is tried again: on Windows the move onto
+  # the file fails while a reader (the ninho server, the antivirus) holds it open. A channel that
+  # sends outside (e-mail) would be a `type: message` task beside this one, on `when: failed`.
+  - name: alert_warnings
+    script: validation/alert_warnings.py
+    depends_on:
+      - {task: data_warnings, when: completed}
+    retry:
+      attempts: 3
+      delay_seconds: 10
+
+  # Trip-wire: forces the run to `failed` whenever any task failed: report did not succeed
+  # (something upstream failed and the rest was skipped), a check task or calendar failed. The
+  # data_warnings edge is never the one that fires (data_warnings
+  # is skipped only when conferencia_saldo was, after a failure upstream that report's edge catches). It was added so
+  # data_warnings would not be a leaf, which under the old leaf-only rule kept a suspicious finding
+  # from failing the run. Since core PR #49 it no longer does that: a `when: skipped` edge does not
+  # take a failure over. alert_warnings is what takes it over: with the notice written the run is
+  # `success`, and if it cannot write the notice the run is `failed` (DataForge df-vlfl, df-hsey).
+  - name: job_failed
+    type: error
+    match: any
+    depends_on:
+      - {task: report, when: [failed, skipped]}
+      - {task: conferencia_saldo, when: failed}
+      - {task: lancamentos_suspeitos, when: failed}
+      - {task: transform_extrato, when: failed}
+      - {task: extrato, when: failed}
+      - {task: veredito_suspeitos, when: failed}
+      - {task: conferencia_fatura, when: failed}
+      - {task: calendar, when: failed}
+      - {task: conferir_publicadas, when: failed}
+      - {task: data_warnings, when: skipped}
+    params:
+      message: "refazer: uma tarefa falhou (ver failed_tasks no histórico)"

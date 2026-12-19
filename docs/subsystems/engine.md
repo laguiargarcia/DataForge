@@ -35,7 +35,9 @@ status: pronto
 - Inactive tasks (`active: false`) are left out, and their edges are stripped from dependents before
   the DAG is resolved (`dataforge/engine.py::_prune_inactive`).
 - `env_file` on `Job` is relative to the workspace root; `tasks/python_handler.py` loads it
-  (`dataforge/tasks/python_handler.py::_load_env_file`) into the task's environment.
+  (`dataforge/tasks/python_handler.py::_load_env_file`) into the task's environment. A missing file
+  loads nothing and the task's output starts with a line saying so (df-5exw.13, decision df-5o179): a checkout or the demo,
+  without the secrets, still runs the tasks that need none (GetFinance's `refazer`).
 
 ### Per-edge conditions & skipped status
 

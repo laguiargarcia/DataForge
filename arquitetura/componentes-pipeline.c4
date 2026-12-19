@@ -47,7 +47,7 @@ model {
     }
     reportHoje = componente 'report' {
       link ../docs/caixas/casa.pipeline.report.md 'doc'
-      description 'Tasks classify e report do reclassificar e do finance_daily (classificam as transações e montam as tabelas do app no curated) e a semente carga_inicial_edicao, que preenche categorias e regras das edições a partir do config/edicao quando estão vazias, só no finance_demo (não na prod); com as funções do relatório (cartao_listas, report_lib, saude), o pacote ninho.financas.relatorio'
+      description 'Tasks classify e report do finance_daily e do refazer (classificam as transações e montam as tabelas do app no curated) e a semente carga_inicial_edicao, que preenche categorias e regras das edições a partir do config/edicao quando estão vazias, só no finance_demo (não na prod); com as funções do relatório (cartao_listas, report_lib, saude), o pacote ninho.financas.relatorio'
       technology 'Python, polars, deltalake'
       metadata {
         codigo ['ninho/financas/pipeline/scripts/report', 'ninho/financas/relatorio/__init__.py', 'ninho/financas/relatorio/cartao_listas.py', 'ninho/financas/relatorio/report_lib.py', 'ninho/financas/relatorio/saude.py']
@@ -81,7 +81,7 @@ model {
     }
     publicadasHoje = componente 'Tabelas publicadas' {
       link ../docs/caixas/casa.pipeline.publicadas.md 'doc'
-      description 'A lista das tabelas do curated que o pipeline publica para o servidor, com o esquema declarado (colunas e tipos), a função que diz onde o lago difere dele e a task conferir_publicadas, que ao fim de cada job que escreve uma delas (finance_daily, reclassificar, finance_demo) a chama sobre as tabelas que o job refaz e falha a rodada quando diferem'
+      description 'A lista das tabelas do curated que o pipeline publica para o servidor, com o esquema declarado (colunas e tipos), a função que diz onde o lago difere dele e a task conferir_publicadas, que ao fim de cada job que escreve uma delas (finance_daily, refazer, finance_demo) a chama sobre todas e falha a rodada quando diferem'
       technology 'Python, polars, deltalake'
       metadata {
         codigo ['ninho/financas/publicadas/__init__.py', 'ninho/financas/pipeline/scripts/validation/conferir_publicadas.py']
@@ -169,8 +169,7 @@ model {
         'dataforge/tasks/python_handler.py',
         'ninho/financas/pipeline/jobs/finance_daily/job.yaml',
         'ninho/financas/pipeline/jobs/finance_demo/job.yaml',
-        'ninho/financas/pipeline/jobs/reclassificar/job.yaml',
-        'ninho/financas/pipeline/jobs/extrato/job.yaml'
+        'ninho/financas/pipeline/jobs/refazer/job.yaml'
       ]
     }
   }
@@ -181,7 +180,7 @@ model {
         'dataforge/tasks/python_handler.py',
         'ninho/financas/pipeline/jobs/finance_daily/job.yaml',
         'ninho/financas/pipeline/jobs/finance_demo/job.yaml',
-        'ninho/financas/pipeline/jobs/reclassificar/job.yaml'
+        'ninho/financas/pipeline/jobs/refazer/job.yaml'
       ]
     }
   }
@@ -198,7 +197,7 @@ model {
         'dataforge/tasks/python_handler.py',
         'ninho/financas/pipeline/jobs/finance_daily/job.yaml',
         'ninho/financas/pipeline/jobs/finance_demo/job.yaml',
-        'ninho/financas/pipeline/jobs/reclassificar/job.yaml'
+        'ninho/financas/pipeline/jobs/refazer/job.yaml'
       ]
     }
   }

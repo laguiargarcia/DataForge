@@ -44,7 +44,7 @@ views {
 
   dynamic view fluxo-corrigir-categoria-ninho {
     title 'Fluxo: corrigir a categoria no celular e aplicar'
-    description 'Corrige a categoria de uma transação, aplica (o job reclassificar) e vê a categoria nova'
+    description 'Corrige a categoria de uma transação, aplica (o job refazer) e vê a categoria nova'
     link ../ninho/telas/e2e/tela.spec.ts 'e2e: corrige a categoria de uma transação, aplica e vê a categoria nova'
 
     donoHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Abre a página no mês'
@@ -54,11 +54,11 @@ views {
     casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje 'Acha o banco do app no connections.yaml'
     casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.bancoNinhoHoje 'Grava a correção (falta aplicar)'
     casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'POST /api/financas/aplicar'
-    casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.dataforgeHoje.cliHoje 'dataforge run --detach reclassificar'
+    casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.dataforgeHoje.cliHoje 'dataforge run --detach refazer'
     casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.motorHoje 'Grava o pedido e pede o run destacado'
-    casaHoje.dataforgeHoje.motorHoje -> casaHoje.dataforgeHoje.definicaoHoje 'Carrega o job reclassificar'
-    casaHoje.dataforgeHoje.definicaoHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje 'Lê jobs/reclassificar/job.yaml'
-    casaHoje.dataforgeHoje.motorHoje -> casaHoje.dataforgeHoje.tasksHoje 'Roda as tasks do reclassificar'
+    casaHoje.dataforgeHoje.motorHoje -> casaHoje.dataforgeHoje.definicaoHoje 'Carrega o job refazer'
+    casaHoje.dataforgeHoje.definicaoHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje 'Lê jobs/refazer/job.yaml'
+    casaHoje.dataforgeHoje.motorHoje -> casaHoje.dataforgeHoje.tasksHoje 'Roda as tasks do refazer'
     casaHoje.dataforgeHoje.tasksHoje -> casaHoje.pipelineHoje.reportHoje 'Lança as tasks classify e report'
     casaHoje.pipelineHoje.reportHoje -> casaHoje.bancoNinhoHoje 'Lê categorias, regras e correções'
     casaHoje.pipelineHoje.reportHoje -> casaHoje.lagoHoje 'Regrava o curated com a categoria nova'

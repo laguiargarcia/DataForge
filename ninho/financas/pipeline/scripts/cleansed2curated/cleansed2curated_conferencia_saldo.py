@@ -3,7 +3,7 @@
 # instante de cada lançamento), e as divergências explicadas das edições (a conexão banco_app; df-y26v); grava
 # curated.conferencia_saldo (inteira), uma linha por conta BANK e intervalo entre dois snapshots. Só mede: não
 # altera lançamento nenhum. A regra está em ninho/financas/conferencias/conferencia_saldo.py. Roda no finance_daily e no
-# reclassificar (o Aplicar do app, depois de marcar um intervalo como explicado).
+# refazer (o Aplicar do app, depois de marcar um intervalo como explicado).
 import argparse
 import glob as _glob
 from pathlib import Path

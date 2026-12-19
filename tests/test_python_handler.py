@@ -84,6 +84,18 @@ def test_a_script_gets_its_params_and_environment_and_its_row_succeeds(tmp_path,
     assert row.duracao_segundos == (row.fim - row.inicio).total_seconds()
 
 
+def test_a_missing_env_file_loads_nothing_and_the_output_says_so(tmp_path):
+    """The job names an env file the state folder does not have (a checkout or the demo, without the
+    secrets; df-5exw.13): the script still runs, and its output starts with one line saying so."""
+    _plant_script(tmp_path, "ok.py", "print('ran')\n")
+
+    rc, url = _run(tmp_path, "ok.py", {}, env_file=".env")
+
+    assert rc == 0
+    [row] = _rows(url)
+    assert row.output.splitlines() == [f"dataforge: env_file .env não existe em {tmp_path}: nada carregado", "ran"]
+
+
 def test_a_failing_script_returns_its_code_and_its_row_keeps_stdout_and_stderr(tmp_path):
     """A script that exits non-zero makes the handler return that code and its row `failed`, ended,
     with what it wrote to stdout and to stderr in the output."""

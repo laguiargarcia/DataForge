@@ -3,7 +3,7 @@ import { type Aceite, type Execucao, type ExtratoGuardado } from './api'
 import { rotuloDia, rotuloInstante } from './conferenciaLogica'
 
 // Os textos e as regras da parte Extratos (df-8x0m.23.19.9): o envio do PDF e
-// o que dizer de cada resposta, a linha de um extrato guardado e o andamento do job `extrato`. A tela
+// o que dizer de cada resposta, a linha de um extrato guardado e o andamento do job `refazer`. A tela
 // não mostra a contagem de lançamentos de cada extrato: a lista do servidor não a traz.
 
 /** O que a pessoa vê do envio de um PDF. */
@@ -15,7 +15,7 @@ export type Envio =
   | { fase: 'guardado'; motivo: string }   // 502: o PDF foi guardado, mas o job não foi pedido
   | { fase: 'erro'; motivo: string }       // outra falha (rede, 500): não se sabe se o envio foi aceito
 
-/** O job extrato pedido pelo envio, da fila até o fim. */
+/** O job refazer pedido pelo envio, da fila até o fim. */
 export type Job =
   | { fase: 'rodando'; estado: string }
   | { fase: 'concluido' }
@@ -72,8 +72,8 @@ export function jobDe(e: Execucao): Job {
 
 export function textoJob(job: Job): string {
   switch (job.fase) {
-    case 'rodando': return job.estado === 'running' ? 'Refazendo o veredito…' : 'Na fila: o job extrato vai começar…'
+    case 'rodando': return job.estado === 'running' ? 'Refazendo o veredito…' : 'Na fila: o job refazer vai começar…'
     case 'concluido': return 'Veredito refeito: a Conferência já mostra este extrato.'
-    case 'falhou': return `O job extrato ${job.motivo}. O PDF continua guardado.`
+    case 'falhou': return `O job refazer ${job.motivo}. O PDF continua guardado.`
   }
 }

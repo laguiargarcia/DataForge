@@ -242,7 +242,7 @@ def _rodar(tmp_path, tabelas, donos):
 
 
 def test_com_um_dono_so_cada_report_e_o_de_antes_mais_a_coluna_pessoa(tmp_path):
-    """A prod tem um dono só: depois do reclassificar e da diária, cada número tem de sair igual ao de antes,
+    """A prod tem um dono só: depois do refazer e da diária, cada número tem de sair igual ao de antes,
     só com a coluna nova, a mesma em toda linha."""
     tabelas = _tabelas_de_tres_donos()
     tabelas["fact_investment_position"] = tabelas["fact_investment_position"].with_columns(

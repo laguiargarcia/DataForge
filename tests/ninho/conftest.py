@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ninho import banco as banco_de_edicoes
-from ninho.financas import edicoes
+from ninho.financas import aplicar, edicoes
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import pessoas, sessoes
 from ninho.servidor.app import app
@@ -100,20 +100,18 @@ def rodar_demo_uma_vez(pasta: Path) -> Path:
 
 
 def montar_demo(home: Path) -> None:
-    """``finance_demo`` under <home>, run again once the demo is ana's, so her id is on every row of the
-    lake (the routes answer each person her own rows, df-8x0m.23.6.8.8). The second run, not the apply
-    the skeleton uses (``scripts/dev/esqueleto.py::entregar_o_demo``), only for ``report_investimentos``:
-    the apply does not run ``fact_investment_position``, so the position, and the summary's ``investido``,
-    keep the old owner (df-8x0m.23.6.8.22); the seed it runs again changes nothing in a database that has rows. The edits database is then put back
-    as the first seed left it, with the placeholder owner, so the tests of the adoption still find it;
-    ana's first request adopts it again, the same edits the lake was classified with."""
+    """``finance_demo`` under <home>, then the apply's job once the demo is ana's, as the skeleton does
+    (``scripts/dev/esqueleto.py::entregar_o_demo``), so her id is on every row of the lake (the routes
+    answer each person her own rows, df-8x0m.23.6.8.8). The edits database is then put back as the first
+    seed left it, with the placeholder owner, so the tests of the adoption still find it; ana's first
+    request adopts it again, the same edits the lake was classified with."""
     rodar_job(home, "finance_demo")
     workspace = finance_workspace.in_home(home)
     arquivo = banco_de_edicoes.caminho(workspace)
     semente = arquivo.read_bytes()
     with edicoes.aberto(workspace, [IDS["ana"]]):   # opening with the list is what adopts
         pass
-    rodar_job(home, "finance_demo")
+    rodar_job(home, aplicar.JOB)
     arquivo.write_bytes(semente)
 
 

@@ -7,7 +7,7 @@ import yaml
 
 from tests import _delta_util
 
-from ninho.financas.regras.edicao import abrir, marcar_dono
+from ninho.financas.regras.edicao import abrir, ler_versoes, marcar_dono, salvar_apelido
 
 # Cleansed accounts now carry number/subtype/transfer_number (D3); the derivation reads them.
 CLEANSED_COLS = {
@@ -237,9 +237,26 @@ def test_without_an_edits_database_every_account_flows_with_no_owner_and_a_warni
     _run(tmp_path, _write_institutions(tmp_path, {"901": "Banco Fictício", "902": "Banco Modelo"}))
     assert [r["pessoa"] for r in _read_dim(tmp_path)] == [None, None]
     assert not (tmp_path / "banco_app").exists()   # the pipeline only reads the edits database
+    assert _delta_util.read(tmp_path, "curated", "edicao_lida").is_empty()   # no version read: nothing applied
     # df-8x0m.23.6.8.15: every owner null is a data warning naming the cause, not a silent empty screen
     assert _owner_findings(tmp_path) == [
         ("no account has an owner: edits database missing or nobody marked", ["p-1", "p-2"])]
+
+
+def test_the_versions_of_the_edits_it_read_go_to_edicao_lida(tmp_path):
+    # df-5exw.13: this task is the run's first reader of the edits, and classify records as applied no version
+    # past the one it read here, so an edit saved while the run goes never shows as applied without being.
+    _seed_cleansed_accounts(tmp_path, _TWO_ACCOUNTS)
+    with closing(abrir(tmp_path / "banco_app")) as conn:
+        marcar_dono(conn, "banco-ficticio-checking-1236", "pessoa-ana")
+        salvar_apelido(conn, "pessoa-ana", "h-1", "Reserva")
+        salvar_apelido(conn, "pessoa-ana", "h-2", "Viagem")
+        salvar_apelido(conn, "pessoa-bia", "h-3", "Casa")
+        versoes = ler_versoes(conn)
+    _run(tmp_path, _write_institutions(tmp_path, {"901": "Banco Fictício", "902": "Banco Modelo"}))
+    lida = _delta_util.read(tmp_path, "curated", "edicao_lida")
+    assert dict(lida.iter_rows()) == versoes
+    assert versoes["pessoa-ana"] > versoes["pessoa-bia"] > 0
 
 
 def test_multi_institution_resolves_per_bank_code(tmp_path):

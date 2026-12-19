@@ -1,6 +1,6 @@
 """The app database and the finance edits (df-8x0m.23.13.3, docs/architecture-v2/edits.md): only the
 server writes; a correction is saved at once and adds 1 to the version; the pipeline reads the same
-database, read-only, and its next "apply" (the reclassificar job) publishes the corrected category."""
+database, read-only, and its next "apply" (the refazer job) publishes the corrected category."""
 import os
 import shutil
 import sqlite3
@@ -68,7 +68,7 @@ def _corrigir_e_aplicar(cliente, workspace):
     # saved in the app database, not yet in the published table
     assert _classificada(workspace).filter(pl.col("id") == transacao)["subcategoria"][0] != nova
 
-    rodar_job(workspace.parents[1], "reclassificar")   # the pipeline reads the app database
+    rodar_job(workspace.parents[1], "refazer")   # the pipeline reads the app database
     linha = _classificada(workspace).filter(pl.col("id") == transacao).row(0, named=True)
     assert (linha["subcategoria"], linha["corrigida"]) == (nova, True)
     assert cliente.get("/api/financas/edicoes", auth=AUTH).json()["pendente"] is False
@@ -86,7 +86,7 @@ def test_o_apelido_de_um_investimento_chega_ao_dim_pelo_aplicar(cliente, workspa
     antes = pl.read_delta(str(dim))
     assert "Reserva da casa" not in antes["name"].to_list()
 
-    rodar_job(workspace.parents[1], "reclassificar")
+    rodar_job(workspace.parents[1], "refazer")
     depois = pl.read_delta(str(dim))
     assert depois.filter(pl.col("holding_uuid") == holding)["name"].to_list() == ["Reserva da casa"]
     assert depois["holding_uuid"].sort().to_list() == antes["holding_uuid"].sort().to_list()
@@ -270,7 +270,7 @@ def test_o_aplicar_publica_a_versao_de_cada_pessoa_e_a_pendencia_de_uma_nao_apar
                                                            "tipo": "Essencial"}, auth=BETO).status_code == 201
     assert cliente.get("/api/financas/edicoes", auth=BETO).json()["pendente"] is True
 
-    rodar_job(workspace.parents[1], "reclassificar")   # two people with edits: it classifies each one's own
+    rodar_job(workspace.parents[1], "refazer")   # two people with edits: it classifies each one's own
 
     ana, beto = (cliente.get("/api/financas/edicoes", auth=quem).json() for quem in (AUTH, BETO))
     assert (ana["pendente"], beto["pendente"], beto["versao_aplicada"]) == (False, False, 1)

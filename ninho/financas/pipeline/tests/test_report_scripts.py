@@ -29,7 +29,7 @@ from ninho.financas.relatorio.saude import saude_por_mes
 
 # As tabelas do curated que as tasks classify e report leem e não gravam (test_job_wiring confere com os scripts).
 ENTRADAS = ["fact_transaction", "fact_fatura_mes", "fact_balance_snapshot", "fact_investment_position",
-            "dim_investment", "dim_account", "vivo_do_id", "conferencia_saldo"]
+            "dim_investment", "dim_account", "vivo_do_id", "conferencia_saldo", "edicao_lida"]
 _SAIDAS = ["report_saude", "report_saude_categoria", "report_parcelas", "report_fatura_itens",
            "report_liquidity", "report_cartao", "report_investimentos"]
 _ARGV = ["--source", "curated", "--target", "curated"]
@@ -50,7 +50,8 @@ def _dic_rules():
 
 def _preparar(tmp_path, so_banco=False, carregar=True):
     # The balance check without a contradictory balance (df-27rx1): the cash is the bank's, as before it.
-    tabelas = {t: _real(t) for t in ENTRADAS if t != "conferencia_saldo"}
+    # No edicao_lida: classify then records the version it reads itself.
+    tabelas = {t: _real(t) for t in ENTRADAS if t not in ("conferencia_saldo", "edicao_lida")}
     tabelas["conferencia_saldo"] = pl.DataFrame(schema=PUBLICADAS["conferencia_saldo"])
     if so_banco:
         tabelas["fact_transaction"] = tabelas["fact_transaction"].filter(pl.col("account_type") == "BANK")

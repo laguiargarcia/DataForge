@@ -65,7 +65,7 @@ def describe(notice: dict) -> tuple[str, str]:
         return (f"Rodada do finance_daily falhou em {notice['date']} (tasks: {notice.get('tasks', '?')})",
                 "Aviso do job (alert_warnings, df-hsey): a rodada falhou. Ver o log da rodada na prod "
                 "(docs/commands.md, 'Running a prod job by hand').")
-    return (f"Aviso de dado do finance_daily: {notice['key']} ({notice.get('count', '?')} em {notice['date']})",
+    return (f"Aviso de dado das finanças: {notice['key']} ({notice.get('count', '?')} em {notice['date']})",
             f"Aviso do job (alert_warnings, df-hsey): a conferência {notice.get('check', '?')} achou "
             f"{notice.get('count', '?')} casos da regra {notice.get('rule', '?')} na rodada de {notice['date']}. "
             "Investigar com o dado na prod; nenhum valor real neste bead.")
