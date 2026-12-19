@@ -2079,8 +2079,8 @@ test('nos Extratos, envia um PDF falso, vê a linha na lista e o job refazer o v
   // O corpo que o servidor guardou é o PDF inteiro, byte a byte (o tamanho vem da lista dele).
   const guardados: { arquivo: string; tamanho: number }[] = (await (await page.request.get('api/financas/extratos')).json()).arquivos
   expect(guardados.filter(g => g.arquivo === nome).map(g => g.tamanho)).toEqual([pdf.length])
-  // O job refazer do finance_demo roda de verdade e termina com o veredito refeito.
-  await expect(page.getByText(/Veredito refeito/)).toBeVisible()
+  // O job refazer roda de verdade (o pipeline inteiro, sem a coleta) e termina com o veredito refeito.
+  await expect(page.getByText(/Veredito refeito/)).toBeVisible({ timeout: 150_000 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
   // A mesma lista depois de recarregar, e o mesmo PDF sob outro nome: o servidor recusa e a tela mostra o texto dele.

@@ -26,6 +26,13 @@ def _corrigir_uma(cliente, workspace) -> tuple[str, str]:
     return linha["id"], nova
 
 
+def test_o_aplicar_e_o_envio_de_extrato_pedem_o_refazer_do_workspace(workspace):
+    """df-5exw.13: the apply's job is refazer, the daily without the fetches (its own test in the workspace,
+    tests/test_refazer.py), and the workspace has it."""
+    assert aplicar.JOB == "refazer"
+    assert (workspace / "jobs" / aplicar.JOB / "job.yaml").is_file()
+
+
 def test_aplicar_devolve_um_id_o_andamento_chega_a_sucesso_e_a_categoria_nova_aparece(cliente, workspace):
     transacao, nova = _corrigir_uma(cliente, workspace)
     assert cliente.get("/api/financas/edicoes", auth=AUTH).json()["pendente"] is True

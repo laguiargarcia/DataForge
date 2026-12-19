@@ -1,5 +1,5 @@
 """The apply's job (refazer, df-5exw.13): finance_daily without the fetches, which the Aplicar of the app and
-the upload of a statement ask for (ninho/financas/aplicar.py, JOB).
+the upload of a statement ask for (ninho/financas/aplicar.py, JOB: tests/ninho/test_aplicar.py pins that it names this job).
 
 What is pinned: refazer is finance_daily without fetch (Pluggy), fetch_extratos (the mailbox) and alert_failure
 (the run notice and the age of the data are the daily's), every other task with the same script, params, retry
@@ -15,8 +15,6 @@ from dataforge.dag import topological_levels
 from dataforge.parser import load_job
 from tests import _delta_util
 
-from ninho.financas import aplicar
-
 WORKSPACE = _delta_util.ROOT
 # The daily's tasks the apply does not run.
 SO_NO_DIARIO = {"fetch", "fetch_extratos", "alert_failure"}
@@ -30,10 +28,6 @@ def _comparable(task):
     d = task.model_dump(exclude={"depends_on"})
     d["depends_on"] = sorted((e.task, str(e.when)) for e in task.depends_on if e.task not in SO_NO_DIARIO)
     return d
-
-
-def test_o_aplicar_e_o_envio_de_extrato_pedem_o_refazer():
-    assert aplicar.JOB == "refazer"
 
 
 def test_o_refazer_e_o_diario_sem_as_coletas():
