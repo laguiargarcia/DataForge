@@ -5,6 +5,7 @@ import pytest
 from pathlib import Path
 from unittest.mock import patch
 
+from ninho.financas.regras.itens import Item
 from tests import _delta_util
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
@@ -31,7 +32,6 @@ def run_script(name: str, argv: list[str], overrides: dict | None = None) -> dic
 def _pluggy_env(monkeypatch):
     monkeypatch.setenv("CLIENT_ID", "test-client")
     monkeypatch.setenv("CLIENT_SECRET", "test-secret")
-    monkeypatch.setenv("ITEM_IDS", "item-111")
 
 
 def _raw_overrides(raw_root: Path) -> dict:
@@ -73,7 +73,7 @@ def test_landing2raw_writes_accounts_transactions_investments(tmp_path):
         mock_get.return_value.json.side_effect = [mock_accounts, mock_transactions, mock_investments, MOCK_ITEM]
 
         run_script("landing2raw", ["--target", "raw"], overrides={
-            "ITEMS_ID": ["item-111"],
+            "pluggy_items": lambda: [Item(1, "item-111", "pessoa", "ativo", None)],
             **_raw_overrides(raw_root),
         })
 
@@ -97,7 +97,7 @@ def test_landing2raw_partition_stamped_with_ingestion_date(tmp_path):
         mock_get.return_value.json.side_effect = [mock_accounts, mock_transactions, mock_investments, MOCK_ITEM]
 
         run_script("landing2raw", ["--target", "raw"], overrides={
-            "ITEMS_ID": ["item-111"],
+            "pluggy_items": lambda: [Item(1, "item-111", "pessoa", "ativo", None)],
             **_raw_overrides(raw_root),
         })
 
@@ -125,7 +125,7 @@ def test_landing2raw_stamps_ingested_at_as_the_fetch_instant(tmp_path):
         mock_get.return_value.json.side_effect = [mock_accounts, mock_transactions, mock_investments, MOCK_ITEM]
 
         run_script("landing2raw", ["--target", "raw"], overrides={
-            "ITEMS_ID": ["item-111"],
+            "pluggy_items": lambda: [Item(1, "item-111", "pessoa", "ativo", None)],
             **_raw_overrides(raw_root),
         })
 
@@ -138,7 +138,7 @@ def test_landing2raw_stamps_ingested_at_as_the_fetch_instant(tmp_path):
 def test_landing2raw_fails_on_a_failed_item(tmp_path):
     # df-ahua.10.1: a failed Pluggy call fails the run (it used to skip the item and end with success).
     raw_root = tmp_path / "raw"
-    overrides = {"ITEMS_ID": ["item-111"], **_raw_overrides(raw_root)}
+    overrides = {"pluggy_items": lambda: [Item(1, "item-111", "pessoa", "ativo", None)], **_raw_overrides(raw_root)}
 
     with patch("requests.post") as mock_post, patch("requests.get") as mock_get:
         mock_post.return_value.status_code = 200

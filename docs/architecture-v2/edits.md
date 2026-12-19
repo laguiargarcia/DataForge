@@ -359,7 +359,11 @@ ninho, in her own name, and the list lives in the app database.
   `.env`'s order, one of `ITEM_IDS_PARADOS` as `parado` (`ninho/servidor/app.py::importar_itens_do_env`,
   `ninho/financas/bancos.py::importar_do_env`). With no admin, or more than one, or
   while the file of the `banco_app` connection does not exist, nothing is moved.
-- Tests: `tests/ninho/test_itens.py`.
+- The fetch walks the rows that are not `removido`, in the order of `numero`, and `raw.items` names each by
+  its `numero` (`scripts/functions/functions.py::pluggy_items`, `scripts/landing/landing2raw.py`, df-qrc49.3); partitions
+  written before that carry the position in the old list. With no row and `ITEM_IDS` still in the `.env`,
+  the fetch fails saying the server must start once.
+- Tests: `tests/ninho/test_itens.py`; the fetch, `ninho/financas/pipeline/tests/test_landing2raw_fake_pluggy.py`.
 
 ## Decision
 

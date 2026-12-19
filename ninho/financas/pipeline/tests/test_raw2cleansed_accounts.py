@@ -1,4 +1,6 @@
 import json
+import sqlite3
+from contextlib import closing
 
 import polars as pl
 import pytest
@@ -6,6 +8,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from pathlib import Path
 
+from ninho.financas.regras import itens
 from tests import _delta_util
 
 ACC_RAW_COLS = ["id", "itemId", "type", "subtype", "name", "balance",
@@ -351,9 +354,8 @@ def _write_items(raw_root: Path, day: str, items: list[tuple]) -> None:
     pl.DataFrame(rows, schema={c: pl.Utf8 for c in ITEM_COLS}).write_parquet(str(part_dir / "data.parquet"))
 
 
-def _item_findings(tmp_path: Path, **overrides) -> list[dict]:
-    _delta_util.run_script("raw2cleansed", "raw2cleansed_accounts", ["--source", "raw", "--target", "cleansed"],
-                           tmp_path, overrides=overrides)
+def _item_findings(tmp_path: Path) -> list[dict]:
+    _delta_util.run_script("raw2cleansed", "raw2cleansed_accounts", ["--source", "raw", "--target", "cleansed"], tmp_path)
     return json.loads((tmp_path / "validation" / "raw.items.json").read_text(encoding="utf-8"))["findings"]
 
 
@@ -373,7 +375,14 @@ def test_an_item_stale_for_more_than_the_limit_is_a_warning_naming_its_position_
 def test_an_item_never_updated_is_stale_and_an_accepted_item_is_quiet(tmp_path):
     _write_items(tmp_path / "raw", "2026-06-20", [("item-novo", "1", None), ("item-parado", "2", "2025-12-01")])
     assert [f["keys"] for f in _item_findings(tmp_path)] == [["1", "2"]]
-    assert _item_findings(tmp_path, STOPPED_ITEMS_OK=["item-parado", "item-novo"]) == []
+    # Marked as stopped in the items table of the app database, both are quiet (df-qrc49.3).
+    with closing(sqlite3.connect(tmp_path / "banco_app")) as conn:
+        for item_id in ("item-novo", "item-parado", "item-ativo"):
+            itens.guardar(conn, item_id, "pessoa-de-teste")
+        itens.marcar_parado(conn, 1, True)
+        assert [f["keys"] for f in _item_findings(tmp_path)] == [["2"]]
+        itens.marcar_parado(conn, 2, True)
+    assert _item_findings(tmp_path) == []
 
 
 def test_only_the_days_last_fetch_of_the_items_counts(tmp_path):

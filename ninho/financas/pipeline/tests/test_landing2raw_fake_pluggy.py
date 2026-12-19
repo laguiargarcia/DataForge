@@ -8,10 +8,12 @@ xfail(strict=True) marks a bug or suspicion with its bead: the test states the b
 starts passing (so failing the strict xfail) when the bead is fixed.
 """
 import ast
+import contextlib
 import os
 import re
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -24,6 +26,7 @@ import requests
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from ninho.financas.regras import itens
 from tests import _delta_util
 from tests import _fake_pluggy as fp
 from tests import _landing_crash as crash
@@ -46,11 +49,12 @@ def raw(ws):
 
 @pytest.fixture
 def pluggy(monkeypatch, ws, raw):
-    """The fake, installed fail-closed, with one item (item-a) unless a test sets ITEM_IDS."""
+    """The fake, installed fail-closed, with one item (item-a) unless a test sets others (fp.set_items)."""
     fake = fp.FakePluggy()
     for key, value in fp.FAKE_ENV.items():
         monkeypatch.setenv(key, value)
-    monkeypatch.setenv("ITEM_IDS", "item-a")
+    monkeypatch.delenv("ITEM_IDS", raising=False)
+    fp.set_items(ws, "item-a")
     fp.install(monkeypatch.setattr, fake, ws)
     return fake
 
@@ -412,9 +416,9 @@ def test_a_timeout_or_connection_error_aborts_the_run_before_any_write(pluggy, w
     assert written(raw) == []
 
 
-def test_a_failed_accounts_call_fails_the_run_before_the_next_item(pluggy, ws, raw, monkeypatch):
+def test_a_failed_accounts_call_fails_the_run_before_the_next_item(pluggy, ws, raw):
     """df-ahua.10.1: a failed accounts call raises; the item after it is not asked, nothing is written."""
-    monkeypatch.setenv("ITEM_IDS", "item-a,item-b")
+    fp.set_items(ws, "item-a", "item-b")
     pluggy.accounts["item-a"] = Reply(500)
     pluggy.accounts["item-b"] = {"results": [account("acc-b", "BANK", item_id="item-b")]}
     pluggy.transactions["acc-b"] = [{"results": [txn("t-b")]}]
@@ -544,10 +548,10 @@ def test_bills_are_fetched_for_credit_accounts_only(pluggy, ws, raw):
     assert bills["accountName"].to_list() == ["Conta acc-card"] * 2
 
 
-def test_every_item_in_item_ids_lands_in_one_partition(pluggy, ws, raw, monkeypatch):
-    """ITEM_IDS (comma list, blanks ignored) are fetched in order into one partition per entity;
-    investments carry their itemId."""
-    monkeypatch.setenv("ITEM_IDS", " item-a , ,item-b,")
+def test_every_item_of_the_table_lands_in_one_partition(pluggy, ws, raw):
+    """The items of the app database's table are fetched in the order of their number into one partition per
+    entity; investments carry their itemId."""
+    fp.set_items(ws, "item-a", "item-b")
     for item in ("item-a", "item-b"):
         pluggy.accounts[item] = {"results": [account(f"acc-{item}", "BANK", item_id=item)]}
         pluggy.transactions[f"acc-{item}"] = [{"results": [txn(f"t-{item}")]}]
@@ -558,14 +562,61 @@ def test_every_item_in_item_ids_lands_in_one_partition(pluggy, ws, raw, monkeypa
     assert ids(raw, "transactions") == ["t-item-a", "t-item-b"]
     assert today(raw, "investments")["itemId"].to_list() == ["item-a", "item-b"]
     assert len(fp.partition_files(raw)) == 4
-    # The item is named by its position in ITEM_IDS, which the warning quotes instead of its id (df-hm2fm).
+    # The item is named by its number in the table, which the warning quotes instead of its id (df-hm2fm).
     assert today(raw, "items").select("item", "id").rows() == [("1", "item-a"), ("2", "item-b")]
 
 
-def test_empty_item_ids_calls_nothing(pluggy, ws, raw, monkeypatch):
-    """Pins: no ITEM_IDS means no Pluggy call and no partition (and no error)."""
-    monkeypatch.setenv("ITEM_IDS", "")
+def test_no_item_calls_nothing(pluggy, ws, raw):
+    """Pins: no item in the table and none in the environment means no Pluggy call and no partition (and no error)."""
+    fp.set_items(ws)
     assert outcome(ws) is None
+    assert pluggy.calls == []
+    assert written(raw) == []
+
+
+def _one_account_each(pluggy, *item_ids):
+    for item in item_ids:
+        pluggy.accounts[item] = {"results": [account(f"acc-{item}", "BANK", item_id=item)]}
+        pluggy.transactions[f"acc-{item}"] = [{"results": [txn(f"t-{item}")]}]
+        pluggy.investments[item] = offset_pages([], 500)
+
+
+def test_a_row_added_to_the_table_is_fetched_by_the_next_run_with_no_item_ids_in_the_environment(pluggy, ws, raw):
+    """df-qrc49.3: connecting a bank writes a row; nobody copies an id into the .env."""
+    assert "ITEM_IDS" not in os.environ
+    _one_account_each(pluggy, "item-a", "item-novo")
+    fp.run_landing(ws)
+    assert ids(raw, "accounts") == ["acc-item-a"]
+    with contextlib.closing(sqlite3.connect(fp.app_db(ws))) as conn:
+        itens.guardar(conn, "item-novo", "outra-pessoa")
+    fp.run_landing(ws, now=fp.DEFAULT_NOW + timedelta(days=1))
+    next_day = (fp.DEFAULT_NOW + timedelta(days=1)).date().isoformat()
+    landed = pl.read_parquet(raw / "items" / f"ingestion_date={next_day}" / "data.parquet")
+    assert landed.select("item", "id").rows() == [("1", "item-a"), ("2", "item-novo")]
+
+
+def test_a_removed_item_is_not_asked_and_the_others_keep_their_numbers(pluggy, ws, raw):
+    """df-qrc49.3: a removed item leaves the fetch; a stopped one is still fetched (only its warning is quiet)."""
+    fp.set_items(ws, "item-a", "item-b", "item-c")
+    with contextlib.closing(sqlite3.connect(fp.app_db(ws))) as conn:
+        itens.remover(conn, 2)
+        itens.marcar_parado(conn, 3, True)
+    _one_account_each(pluggy, "item-a", "item-c")
+    fp.run_landing(ws)
+    assert not [url for url in pluggy.urls() if "item-b" in url]
+    assert ids(raw, "accounts") == ["acc-item-a", "acc-item-c"]
+    assert today(raw, "items").select("item", "id").rows() == [("1", "item-a"), ("3", "item-c")]
+
+
+def test_items_still_in_the_env_and_none_in_the_table_fail_the_run_saying_what_to_do(pluggy, ws, raw, monkeypatch):
+    """The transition (df-qrc49.12 removes it): the server has not moved the .env's items yet. Fetching nothing
+    would read as "no bank"."""
+    fp.set_items(ws)
+    monkeypatch.setenv("ITEM_IDS", "item-a")
+    error = outcome(ws)
+    assert isinstance(error, RuntimeError)
+    assert "start the ninho server once" in str(error)
+    assert "item-a" not in str(error)
     assert pluggy.calls == []
     assert written(raw) == []
 

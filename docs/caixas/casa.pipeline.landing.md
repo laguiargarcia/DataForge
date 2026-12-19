@@ -17,9 +17,9 @@ below are under `ninho/financas/pipeline/`.
 
 ## What it does, and what not
 
-- For each Pluggy item in `ITEM_IDS` it lists accounts, their transactions, the bills of CREDIT
+- For each Pluggy item of the items table of the app database that is not removed (`scripts/functions/functions.py::pluggy_items`, df-qrc49.3), in the order of its number, it lists accounts, their transactions, the bills of CREDIT
   accounts and the item's investments, then the item itself (`GET /items/{id}`: its `status` and
-  `lastUpdatedAt`, with `item`, its position in `ITEM_IDS`; df-hm2fm), stamps every record with `ingested_at`, the fetch's UTC instant
+  `lastUpdatedAt`, with `item`, its number in that table; df-hm2fm), stamps every record with `ingested_at`, the fetch's UTC instant
   (`YYYY-MM-DDTHH:MM:SS.ffffffZ`, df-5exw.1), and writes one parquet partition per entity and UTC day, `raw/<entity>/ingestion_date=<day>/data.parquet`
   (`scripts/landing/landing2raw.py`).
 - Every value is written as text (`scripts/functions/functions.py::write_parquet_partition`); typing is raw2cleansed's job
@@ -41,7 +41,8 @@ below are under `ninho/financas/pipeline/`.
 ## How to run and test
 
 - Runs only in prod, from the trigger or by hand (see CLAUDE.md, "Any session may run any prod
-  job"); needs `.env` with the Pluggy credentials and `ITEM_IDS` (`scripts/functions/functions.py::ITEMS_ID`).
+  job"); needs `.env` with the Pluggy credentials. While the table has no row and the `.env` still has `ITEM_IDS`, the
+  run fails saying the ninho server must start once (it moves them; the guard leaves with df-qrc49.12).
 - Retry is per task: 7 attempts 300 s apart to wait for the network at wake-up
   (the comment over `fetch` in `jobs/finance_daily/job.yaml`, df-muzy).
 - Tests with a fake Pluggy, no network: `tests/test_landing2raw.py`,

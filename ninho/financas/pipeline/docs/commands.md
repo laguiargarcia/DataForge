@@ -22,10 +22,14 @@ worktree like any other; how to run the tests and commit with `GETFINANCE_DATA`:
 ```
 CLIENT_ID=<pluggy client id>
 CLIENT_SECRET=<pluggy client secret>
-ITEM_IDS=<comma-separated pluggy item IDs>
 EXTRATO_IMAP_USUARIO=<optional: the Gmail address the bank sends the statement to>
 EXTRATO_IMAP_SENHA=<optional: a Google app password of that mailbox>
 ```
+
+The Pluggy items the fetch walks are not here: they are rows of the items table of the house app
+database, written by the ninho server (DataForge's `docs/architecture-v2/edits.md`, "The Pluggy items of
+the house"). `ITEM_IDS` in the `.env` only brings the first ones in: the server moves them at its first
+start, and a fetch that finds them there with the table still empty fails saying so.
 
 Without the two `EXTRATO_IMAP_` values the task `fetch_extratos` looks at no mailbox
 (DataForge's `docs/caixas/email.md`).

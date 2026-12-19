@@ -5643,6 +5643,20 @@
     },
     {
       "description": null,
+      "id": "casaHoje.pipelineHoje.functionsHoje -> casaHoje.pipelineHoje.regrasHoje: Importa itens e edicao (lê os itens do Pluggy que a coleta percorre)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/functions/functions.py"
+      },
+      "source": "casaHoje.pipelineHoje.functionsHoje",
+      "tags": [],
+      "target": "casaHoje.pipelineHoje.regrasHoje",
+      "technology": null,
+      "title": "Importa itens e edicao (lê os itens do Pluggy que a coleta percorre)"
+    },
+    {
+      "description": null,
       "id": "casaHoje.pipelineHoje.landingHoje -> casaHoje.extratosHoje: Guarda o extrato que chegou por e-mail (task fetch_extratos)",
       "kind": null,
       "links": [],
