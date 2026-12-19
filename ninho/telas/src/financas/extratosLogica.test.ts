@@ -76,7 +76,7 @@ describe('textoEnvio', () => {
 
 describe('jobDe e textoJob', () => {
   it('sem hora do fim ainda anda, na fila ou rodando', () => {
-    expect(textoJob(jobDe(exec('pending')))).toBe('Na fila: o job extrato vai começar…')
+    expect(textoJob(jobDe(exec('pending')))).toBe('Na fila: o job refazer vai começar…')
     expect(textoJob(jobDe(exec('running')))).toBe('Refazendo o veredito…')
   })
 
@@ -87,7 +87,7 @@ describe('jobDe e textoJob', () => {
 
   it('o fim sem sucesso diz a tarefa e o motivo, e que o PDF continua guardado', () => {
     const falha = jobDe(exec('failed', { finished_at: 'x', failed_task: 'extrato', reason: 'PDF ruim' }))
-    expect(textoJob(falha)).toBe('O job extrato falhou na tarefa extrato: PDF ruim. O PDF continua guardado.')
-    expect(textoJob(jobDe(exec('failed', { finished_at: 'x' })))).toBe('O job extrato falhou. O PDF continua guardado.')
+    expect(textoJob(falha)).toBe('O job refazer falhou na tarefa extrato: PDF ruim. O PDF continua guardado.')
+    expect(textoJob(jobDe(exec('failed', { finished_at: 'x' })))).toBe('O job refazer falhou. O PDF continua guardado.')
   })
 })

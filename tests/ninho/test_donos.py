@@ -3,15 +3,16 @@ per person"): the admin lists the published accounts with their owners and marks
 edit of the people it touches, and the one-time command gives every account nobody owns to a person."""
 import sqlite3
 
+import polars as pl
 import pytest
 
 from ninho import banco as banco_de_edicoes
 from ninho.__main__ import main
-from ninho.financas import leitura
+from ninho.financas import aplicar, leitura
 from ninho.financas.regras import edicao
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import pessoas
-from tests.ninho.conftest import ANA, BETO
+from tests.ninho.conftest import ANA, BETO, rodar_job
 
 ROTA = "/api/admin/contas"
 
@@ -134,6 +135,23 @@ def test_quem_perde_e_quem_ganha_veem_a_pendencia_ate_o_aplicar_de_cada_um(clien
     assert _edicoes(cliente)["pendente"] is True
     do_beto = cliente.get("/api/financas/edicoes", auth=BETO).json()
     assert (do_beto["versao"], do_beto["pendente"]) == (1, True)
+
+
+def test_depois_do_aplicar_a_posicao_dos_investimentos_e_do_dono_novo(cliente, workspace, ids):
+    """The apply's job rebuilds every table (df-5exw.13): after every account goes to beto, the position of the
+    holdings and the investment report are summed by him, not by the owner of the last daily run (was
+    df-8x0m.23.6.8.22, when the apply did not run fact_investment_position)."""
+    for conta in _contas(cliente):
+        assert cliente.put(ROTA, json={"account_uuid": conta["account_uuid"], "pessoa_id": ids["beto"]},
+                           auth=ANA).status_code == 200
+
+    rodar_job(workspace.parents[1], aplicar.JOB)
+
+    curated = workspace / "data" / "curated"
+    for tabela in ("fact_investment_position", "report_investimentos"):
+        posicao = pl.read_delta(str(curated / tabela))
+        assert posicao.height > 0, tabela
+        assert posicao["pessoa"].unique().to_list() == [ids["beto"]], tabela
 
 
 def test_banco_de_edicoes_de_antes_das_pessoas_com_dois_financistas_recusa_com_409(cliente, workspace, banco, ids, capsys):

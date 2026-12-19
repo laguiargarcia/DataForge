@@ -31,11 +31,11 @@ package with the business rules and the routes of its screens. In the target all
   schedules: DataForge; the server follows a run it asked for (`engine-interface.md`).
 - **Statement PDFs** (`ninho-dados/extratos`, beside the app database; Lucas, 2026-11-30,
   df-8x0m.23.35). The server writes what a person uploads; the pipeline reads them as input (the
-  `extrato` job), like the edits; the `backup` job zips them with the app database. Moving today's
+  `refazer` job, which the upload asks for), like the edits; the `backup` job zips them with the app database. Moving today's
   `data/extratos` there is df-qut6.1 (the pipeline) and df-qut6.2 (the real files, backed up first).
 - **Dependencies.** The product uses the engine only through its public interface, the CLI
   (`engine-interface.md`); the engine never imports the product and has no rule, route or job for
-  one product only. "Apply" after an edit stays a job asked of the engine (`reclassificar`).
+  one product only. "Apply" after an edit stays a job asked of the engine (`refazer`, the daily job without the fetch; df-5exw.13).
 - **Without a network** the phone keeps working: it holds a local copy of what it shows and a
   queue of the changes made meanwhile, sent when the network is back. The server stays the only
   writer of the app database (df-8x0m.23.8).

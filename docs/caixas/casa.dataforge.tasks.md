@@ -18,7 +18,8 @@ status: pronto
   `dataforge` loads none of them (and none of their SQLAlchemy, twilio or requests; df-8x0m.23.18)
   (`dataforge/tasks/__init__.py::_load_builtin`, `::get_handler`):
   - `python`: records the task row, runs `scripts/<task.script>` as a process with `--key value`
-    params and the job's `env_file` over the environment (`dataforge/tasks/python_handler.py::PythonHandler.run`).
+    params and the job's `env_file` over the environment, none when that file is missing, which the output's first
+    line says (`dataforge/tasks/python_handler.py::PythonHandler.run`, decision df-5o179).
     It also tells the script, in `DATAFORGE_FAILED_TASKS`, which other tasks of the run failed so far
     (`python_handler.py::_failed_tasks`; [engine-interface.md](../architecture-v2/engine-interface.md), "What a task gets"),
     and has it print in UTF-8, which it reads back in UTF-8 (`python_handler.py::OUTPUT_ENCODING`).

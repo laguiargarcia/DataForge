@@ -2,7 +2,7 @@
 (df-8x0m.23.19.8; docs/caixas/casa.extratos.md). What is said of a PDF below holds for an OFX.
 
 The server writes the PDF into the folder ``extratos`` beside the app database, where the pipeline's
-``extrato`` job reads it as input. The job leaves out a PDF it cannot read, on every run and with a data
+``refazer`` job (the apply's) reads it as input. The job leaves out a PDF it cannot read, on every run and with a data
 notice, so the upload refuses before the file gets its name in the folder, with the
 pipeline's own statement reader (``ninho.financas.conferencias.extrato``, one copy of the rules): the layout must be
 known, exactly one BANK account of ``cleansed.accounts`` that the person may send for must match
@@ -33,7 +33,6 @@ from pypdf import PdfReader
 from ninho.financas import aplicar, leitura
 from ninho.financas.conferencias import extrato
 
-JOB = "extrato"
 LIMITE = 20 * 1024 * 1024      # bytes: the biggest body an upload may have
 VIDA_PARCIAL = 3600            # seconds a temporary file of a dead upload stays before the next upload deletes it
 _CABECALHO = b"%PDF-"
@@ -241,5 +240,5 @@ def listar(conn: sqlite3.Connection, pasta: Path, pessoa: str) -> list[dict]:
 
 
 def pedir(workspace: Path) -> dict:
-    """Ask the engine for the ``extrato`` job (``aplicar.pedir_job``)."""
-    return aplicar.pedir_job(workspace, JOB)
+    """Ask the engine for the apply's job, which reads the statements folder again (``aplicar.pedir``)."""
+    return aplicar.pedir(workspace)

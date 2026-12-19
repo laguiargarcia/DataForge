@@ -35,8 +35,7 @@ jobs ([agendador](agendador.md)).
 - The job's comments are the record of why a param has its value (e.g. `fetch` retry,
   `jobs/finance_daily/job.yaml`, df-muzy).
 - A job that writes a published table ends with the task `conferir_publicadas`, after the last
-  writer of one; its `tabelas` names the published tables the job rebuilds, or is left out when that
-  is all of them ([publicadas](casa.pipeline.publicadas.md), df-8x0m.23.45.2).
+  writer of one, which checks every published table ([publicadas](casa.pipeline.publicadas.md), df-8x0m.23.45.2).
 
 ## How to run and test
 

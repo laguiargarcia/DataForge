@@ -2085,8 +2085,8 @@ test('nos Extratos, envia um PDF falso, vê a linha na lista e o job refazer o v
   // O corpo que o servidor guardou é o PDF inteiro, byte a byte (o tamanho vem da lista dele).
   const guardados: { arquivo: string; tamanho: number }[] = (await (await page.request.get('api/financas/extratos')).json()).arquivos
   expect(guardados.filter(g => g.arquivo === nome).map(g => g.tamanho)).toEqual([pdf.length])
-  // O job extrato do finance_demo roda de verdade e termina com o veredito refeito.
-  await expect(page.getByText(/Veredito refeito/)).toBeVisible()
+  // O job refazer roda de verdade (o pipeline inteiro, sem a coleta) e termina com o veredito refeito.
+  await expect(page.getByText(/Veredito refeito/)).toBeVisible({ timeout: 150_000 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
   // A mesma lista depois de recarregar, e o mesmo PDF sob outro nome: o servidor recusa e a tela mostra o texto dele.
@@ -2136,9 +2136,9 @@ test('nos Extratos, o envio em curso não deixa enviar duas vezes, e com o works
   soltar()
   await expect(page.getByText('Extrato aceito: 31/05/2026 a 05/06/2026.')).toBeVisible()
   expect(enviados).toEqual([{ nome: 'ocupado.pdf', tipo: 'application/pdf' }])
-  await expect(page.getByText('o job extrato não foi pedido: o job finance_daily está rodando')).toBeVisible()
+  await expect(page.getByText('o job refazer não foi pedido: o job finance_daily está rodando')).toBeVisible()
   await page.getByRole('button', { name: 'Pedir o job' }).click()
-  await expect(page.getByRole('alert')).toContainText('O job extrato não começou: o job finance_daily está rodando')
+  await expect(page.getByRole('alert')).toContainText('O job refazer não começou: o job finance_daily está rodando')
   expect(pedidosDoJob).toEqual(['POST'])
   recusasDoServidor()
 })
@@ -2147,7 +2147,7 @@ test('nos Extratos, um 502 diz que o PDF foi guardado e a lista que falha oferec
   let leituras = 0
   await page.route('**/api/financas/extratos?**', async rota => {
     if (rota.request().method() === 'POST') {
-      return rota.fulfill({ status: 502, json: { detail: 'o PDF foi guardado como x.pdf, mas o job extrato não foi pedido: motor fora do ar' } })
+      return rota.fulfill({ status: 502, json: { detail: 'o PDF foi guardado como x.pdf, mas o job refazer não foi pedido: motor fora do ar' } })
     }
     return rota.fallback()
   })
@@ -2162,7 +2162,7 @@ test('nos Extratos, um 502 diz que o PDF foi guardado e a lista que falha oferec
   await expect(page.getByText('Não foi possível carregar os extratos')).toHaveCount(0)
   await expect(extratos(page).getByText('Carregando…')).toHaveCount(0)
   await escolherPdf(page, 'x.pdf', pdfFalso(EXTRATO_A))
-  await expect(page.getByRole('alert')).toContainText('O PDF foi guardado como x.pdf, mas o job extrato não foi pedido: motor fora do ar')
+  await expect(page.getByRole('alert')).toContainText('O PDF foi guardado como x.pdf, mas o job refazer não foi pedido: motor fora do ar')
   recusasDoServidor()
 })
 

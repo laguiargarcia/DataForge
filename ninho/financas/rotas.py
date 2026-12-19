@@ -505,7 +505,7 @@ def _pasta_extratos() -> Path:
 
 
 def _extrato_pedido(workspace: Path) -> dict:
-    """The engine's answer to the ``extrato`` job. 409 while another job holds the workspace; 502 when the engine fails."""
+    """The engine's answer to the apply's job (``refazer``), which reads the statements again. 409 while another job holds the workspace; 502 when the engine fails."""
     try:
         return extratos.pedir(workspace)
     except aplicar.Ocupado as ocupado:
@@ -523,7 +523,7 @@ async def enviar_extrato(request: Request, nome: Annotated[str, Query()],  # noq
                          workspace: Workspace) -> dict:
     """Keep a bank statement (the raw body, a PDF with ``Content-Type: application/pdf`` or, when the name
     ends in .ofx, an OFX with ``application/x-ofx``; its file name in ``nome``) as sent by the person, and ask
-    the engine for the ``extrato`` job. The file stays even
+    the engine for the apply's job (``refazer``), which reads it. The file stays even
     when the job cannot be asked: ``execucao`` is then null and ``aviso`` says why (502 when the engine fails)."""
     tipo = extratos.TIPOS.get(Path(nome).suffix.lower(), extratos.TIPOS[".pdf"])
     if request.headers.get("content-type", "").split(";")[0].strip().lower() != tipo:
@@ -538,7 +538,7 @@ async def enviar_extrato(request: Request, nome: Annotated[str, Query()],  # noq
     except HTTPException as erro:
         if erro.status_code == status.HTTP_409_CONFLICT:
             return {**guardado, "execucao": None, "aviso": erro.detail}
-        raise HTTPException(erro.status_code, f"o arquivo foi guardado como {guardado['arquivo']}, mas o job extrato "
+        raise HTTPException(erro.status_code, f"o arquivo foi guardado como {guardado['arquivo']}, mas o job refazer "
                                               f"não foi pedido: {erro.detail}") from erro
 
 
@@ -552,14 +552,14 @@ def listar_extratos(pessoa: Propria,
 
 @rotas.post("/extratos/job", status_code=status.HTTP_202_ACCEPTED)
 def pedir_extrato(workspace: Workspace) -> dict:
-    """Ask the engine for the ``extrato`` job again (when an upload found the workspace busy); the run to follow."""
+    """Ask the engine for the apply's job again (when an upload found the workspace busy); the run to follow."""
     return _extrato_pedido(workspace)
 
 
 @rotas.get("/extratos/{run_id}")
 def andamento_extrato(run_id: uuid.UUID, workspace: Workspace,
                       esperar: Annotated[float, Query(ge=0, le=60)] = 0) -> dict:
-    """The state of an ``extrato`` run; ``esperar`` (seconds, up to 60) holds the answer until it ends."""
+    """The state of a run asked by an upload; ``esperar`` (seconds, up to 60) holds the answer until it ends."""
     return andamento_aplicar(run_id, workspace, esperar)
 
 

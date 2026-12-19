@@ -9,7 +9,7 @@ status: pronto
 
 # report
 
-The `classify` and `report` tasks (in `finance_daily`, `finance_demo` and `reclassificar`) and the
+The `classify` and `report` tasks (in `finance_daily`, `finance_demo` and `refazer`) and the
 demo's seed `seed_edicao`. Bare file names below are under `ninho/financas/pipeline/scripts/report/`. The
 functions the `report` task calls are the package `ninho/financas/relatorio` (df-8x0m.23.14.4); the
 [regras](casa.pipeline.regras.md) it imports are the package `ninho/financas/regras`.
@@ -32,7 +32,8 @@ functions the `report` task calls are the package `ninho/financas/relatorio` (df
   the larger id. Until the first daily run writes `vivo_do_id`, each correction applies to its own id only. The
   screens and the rule-effect count of the server do not follow the group yet. A transaction of an account
   nobody owns gets nobody's edits (only the pipeline's tags and the side's default). It then records, per
-  person, the edits version it used (`classify.py::aplicada`, df-cns.8) so the screen can say "edits not applied
+  person, the edits version it used, never past the one `dim_accounts`, the run's first reader, read and wrote to
+  `curated.edicao_lida` (`classify.py::aplicada`, df-cns.8, df-5exw.13), so the screen can say "edits not applied
   yet" to that person only ([edits](../architecture-v2/edits.md), "Edits per person").
   In the same read it takes the owner of each account (`ninho/financas/regras/edicao.py::ler_donos`) and stamps it on every row as
   `pessoa`, null for an account nobody owns (`classify.py::fact`, df-8x0m.23.6.8.4): the version it records
@@ -71,8 +72,8 @@ functions the `report` task calls are the package `ninho/financas/relatorio` (df
 
 ## How to run and test
 
-- After an edit in the ninho Finanças screen, "Aplicar" runs `reclassificar` (classify, `dim_accounts` for the owners of the accounts, `dono_das_contas` for the owner on the tables it does not rebuild, `dim_investments` for the aliases of the holdings, report, the balance check and
-  the suspects, `jobs/reclassificar/job.yaml`), with no Pluggy call.
+- After an edit in the ninho Finanças screen, "Aplicar" runs `refazer`, the daily job without the fetch (`jobs/refazer/job.yaml`, df-5exw.13): every table is
+  rebuilt from the cleansed layer, with no Pluggy call.
 - Tests: `tests/test_classify_script.py`, `tests/test_report_curated_script.py`,
   `tests/test_report_v3.py`, `tests/test_report_v3_propriedades.py`, `tests/test_report_paridade.py`,
   `tests/test_cartao_listas.py`, `tests/test_saude.py`, `tests/test_report_build.py`.

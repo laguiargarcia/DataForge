@@ -362,10 +362,10 @@ tasks, what they read and write and the jobs they run in are in
 [report](../../../../docs/caixas/casa.pipeline.report.md). The ninho finance module (`ninho/financas`) reads their tables (`curated.fact_transaction_classified`,
 `curated.edicao_aplicada`, `curated.report_*`) and edits the
 categories, rules and per-transaction corrections in the app database and asks the engine for a
-`reclassificar` run when the user clicks Aplicar (DataForge df-cns.8); it also marks a balance-check interval
-as an explained divergence, which `reclassificar` carries to `curated.conferencia_saldo` (DataForge df-y26v). The
-alias a person gives a holding is in the app database too, and `reclassificar` carries it to
-`curated.dim_investment.name` (the task `dim_investments`, after `classify`; DataForge df-jppv.3). The Excel workbooks are gone
+`refazer` run (the daily job without the fetch; DataForge df-5exw.13) when the user clicks Aplicar; it also marks a
+balance-check interval as an explained divergence, which `refazer` carries to `curated.conferencia_saldo` (DataForge
+df-y26v). The alias a person gives a holding is in the app database too, and `refazer` carries it to
+`curated.dim_investment.name` (the task `dim_investments`; DataForge df-jppv.3). The Excel workbooks are gone
 (DataForge df-qzabd).
 
 ## Data checks (DataForge df-ahua.3 and df-ahua.22)
@@ -421,12 +421,11 @@ so the owner sees it among the pending notices (DataForge df-jppv.7).
 
 Job wiring: when a run is `failed` is the engine's rule (`dataforge/engine.py::run_status`, df-h864;
 `docs/subsystems/engine.md`, "Outcome rule").
-In `finance_daily`/`finance_demo` and `extrato` the `job_failed` error task is what fails the run: a
+In `finance_daily`, `finance_demo` and `refazer` the `job_failed` error task is what fails the run: a
 failed check task (`conferencia_saldo`, `lancamentos_suspeitos`, `transform_extrato`, `extrato`, `veredito_suspeitos`,
 `conferencia_fatura`) is taken over by a dependent whose edge accepts `failed` and that runs anyway (`data_warnings`,
 `transform`, `extrato`, `veredito_suspeitos`, `conferencia_fatura`; their `depends_on` in `jobs/finance_daily/job.yaml`),
-so without it the run would end `success` (the comment over `job_failed`, there and in `jobs/extrato/job.yaml`). In
-`reclassificar`, a linear chain, it only says why.
+so without it the run would end `success` (the comment over `job_failed`).
 A suspicious finding does not fail the run: `alert_warnings` takes the failure of `data_warnings`
 over once the notice is written, and fails the run if it cannot write it (DataForge df-vlfl, df-hsey).
 The notices file and each task's retry: [validation](../../../../docs/caixas/casa.pipeline.validation.md).

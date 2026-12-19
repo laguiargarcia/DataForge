@@ -83,7 +83,7 @@ def test_o_apelido_e_gravado_sobe_a_versao_e_o_aplicar_o_publica_como_nome(clien
                        auth=AUTH).status_code == 200
     assert _edicoes(cliente)["versao"] == depois["versao"]
 
-    rodar_job(workspace.parents[1], "reclassificar")
+    rodar_job(workspace.parents[1], "refazer")
     publicado = {h["holding_uuid"]: h for h in _lista(cliente)["holdings"]}[alvo["holding_uuid"]]
     assert (publicado["apelido"], publicado["nome"]) == ("Reserva da casa", "Reserva da casa")
     assert _edicoes(cliente)["pendente"] is False

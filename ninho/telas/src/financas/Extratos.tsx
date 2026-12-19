@@ -5,7 +5,7 @@ import { Aplicador, guardaLocal, mensagem, textoSemContato, type Fim } from './a
 import { enviarExtrato, jobDe, rotuloGuardado, textoEnvio, textoJob, type Envio, type Job } from './extratosLogica'
 
 // A parte Extratos do módulo finanças (df-8x0m.23.19.9): a pessoa envia o PDF do extrato da conta
-// corrente, vê os que já enviou e o andamento do job `extrato`, que refaz o veredito da Conferência. O
+// corrente, vê os que já enviou e o andamento do job `refazer` (o do Aplicar), que refaz o veredito da Conferência. O
 // andamento do job é o do Aplicar
 // (`aplicar.ts::Aplicador`): o id da execução fica guardado, e a página recarregada volta a segui-la.
 // Para a Conferência: um job que termina chama `aoTerminar`, e ela relê.
@@ -15,7 +15,7 @@ type Carga = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fas
 const botao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold shrink-0 disabled:opacity-40'
 
 type Props = Readonly<{
-  /** O job extrato acabou (com ou sem sucesso): as tabelas da conferência podem ter mudado. */
+  /** O job refazer acabou (com ou sem sucesso): as tabelas da conferência podem ter mudado. */
   aoTerminar: () => void
 }>
 
@@ -50,7 +50,7 @@ export function Extratos({ aoTerminar }: Props) {
     seguindo
       .then(async fim => {
         if (fim.tipo === 'parada') return
-        if (fim.tipo === 'naoComecou') { setJob(null); setAviso(`O job extrato não começou: ${mensagem(fim.erro)}`); return }
+        if (fim.tipo === 'naoComecou') { setJob(null); setAviso(`O job refazer não começou: ${mensagem(fim.erro)}`); return }
         if (fim.tipo === 'esquecida') { setJob(null); return }
         await carregar()
         aoTerminar()
@@ -107,7 +107,7 @@ export function Extratos({ aoTerminar }: Props) {
       {(semJob || aviso) && (
         <div role={aviso ? 'alert' : undefined} className="rounded-[20px] bg-cartao px-4 py-3 flex items-center gap-3">
           <p className="m-0 flex-1 min-w-0 break-words">
-            {aviso ?? `O PDF está guardado, mas o job extrato não foi pedido: ${envio?.fase === 'aceito' ? envio.aviso : ''}`}
+            {aviso ?? `O PDF está guardado, mas o job refazer não foi pedido: ${envio?.fase === 'aceito' ? envio.aviso : ''}`}
           </p>
           <button type="button" className={botao} onClick={() => acompanhar(aplicador.iniciar())}>Pedir o job</button>
         </div>

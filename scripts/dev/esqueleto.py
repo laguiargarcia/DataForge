@@ -14,8 +14,9 @@ screen's browser test reads its events through a mocked route; df-8x0m.23.21.6).
 
 finance_demo seeds the dictionary and gives the synthetic accounts to the placeholder owner
 (config/edicao/donos.csv); once the people exist the skeleton hands both to the one person with the
-finance module (the adoption the server would do on its first read) and runs the apply job, so the
-published tables carry her and nothing shows pending (df-8x0m.23.6.8.14).
+finance module (the adoption the server would do on its first read) and runs the apply job, which
+rebuilds every table, so each published one carries her and nothing shows pending (df-8x0m.23.6.8.14,
+df-5exw.13).
 
 Used by hand, by the end-to-end test (tests/ninho/test_esqueleto.py) and by the screen's browser test
 (ninho/telas/playwright.config.ts).

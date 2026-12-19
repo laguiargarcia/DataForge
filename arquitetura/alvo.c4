@@ -88,7 +88,7 @@ model {
     pipelineAlvo = conteiner 'Pipeline do módulo finanças' {
       #muda
       link ../docs/caixas/casa.pipeline.md 'doc'
-      description 'As tasks dos jobs (finance_daily, extrato, reclassificar, backup), cada uma um processo lançado pelo DataForge, e o pacote de regras de edição e classificação, que o servidor também importa. Único escritor do lago. Muda: a semente das edições sai do pipeline, que só lê o banco do app (df-8x0m.23.77)'
+      description 'As tasks dos jobs (finance_daily, refazer, backup), cada uma um processo lançado pelo DataForge, e o pacote de regras de edição e classificação, que o servidor também importa. Único escritor do lago. Muda: a semente das edições sai do pipeline, que só lê o banco do app (df-8x0m.23.77)'
       technology 'Python, polars, deltalake; um processo por task, lançado pelo DataForge'
       metadata {
         bead 'df-8x0m.23.77'
@@ -139,7 +139,7 @@ model {
     }
   }
   casaAlvo.pipelineAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Lê as edições como entrada (abrir_leitura); o job backup copia'
-  casaAlvo.pipelineAlvo -[leitura]-> casaAlvo.extratosAlvo 'O job extrato lê os PDFs como entrada; o job backup copia'
+  casaAlvo.pipelineAlvo -[leitura]-> casaAlvo.extratosAlvo 'Os jobs finance_daily e refazer leem os PDFs como entrada; o job backup copia'
   casaAlvo.pipelineAlvo -> pluggyAlvo 'Busca contas, transações, faturas e investimentos (task fetch do finance_daily)'
   casaAlvo.pipelineAlvo -> outrasFontesAlvo 'Busca dados' {
     #novo

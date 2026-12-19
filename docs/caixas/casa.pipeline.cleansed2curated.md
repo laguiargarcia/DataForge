@@ -8,7 +8,7 @@ status: pronto
 
 # cleansed2curated
 
-The tasks that build the curated layer (Delta) of `finance_daily` and `finance_demo`: dimensions,
+The tasks that build the curated layer (Delta) of `finance_daily`, `finance_demo` and `refazer`: dimensions,
 facts and the checks. Paths below are under `ninho/financas/pipeline/`; the task order and every data
 dependency are commented in `jobs/finance_daily/job.yaml::tasks`.
 
@@ -86,9 +86,8 @@ where to look up the script that writes a table; what each curated table holds:
   bank's name. With edits of two people it uses nobody's
   alias, says so and goes on, until the aliases are read per person (df-xq33r): stopping here would skip the
   day's transactions and positions (`jobs/finance_daily/job.yaml`). The balance check uses only the
-  explanations of each account's owner (`cleansed2curated_conferencia_saldo.py`, `functions.py::per_owner`; df-8x0m.23.6.8.5). In `reclassificar` the task comes
-  after `classify`, which records the version of the edits as applied, so a failure of the investments
-  dim also fails an "apply" of a category edit.
+  explanations of each account's owner (`cleansed2curated_conferencia_saldo.py`, `functions.py::per_owner`; df-8x0m.23.6.8.5). A failure of the investments
+  dim also fails an "apply" of a category edit (`refazer` runs it like the daily job).
 - `dim_investment` is checked before its write (`functions.py::DIM_INVESTMENT_RULES`): a null or
   repeated `holding_uuid` stops the task; a holding of an item with no bank/credit account enters under
   the institution `unknown` (`functions.py::UNKNOWN_INSTITUTION`), the run goes on, and the finding
@@ -98,9 +97,10 @@ where to look up the script that writes a table; what each curated table holds:
 
 ## How to run and test
 
-- In the jobs; `dim_accounts` and `dim_investments` (after `classify`, for the owners and the aliases), `dono_das_contas` (the owner of today onto `fact_transaction` and the three `extrato*`, which an apply does not rebuild; `dono_das_contas.py`), `conferencia_saldo` and `lancamentos_suspeitos` also run in `reclassificar`
-  (`jobs/reclassificar/job.yaml`), `extrato` in its own job `extrato`, after `transform_extrato` and followed by
-  `veredito_suspeitos` (`jobs/extrato/job.yaml`).
+- In the jobs: every task runs in `finance_daily` and in `refazer`, the daily job without the fetch that the app's
+  Aplicar and the statement upload ask for (`jobs/refazer/job.yaml`, df-5exw.13). `dim_accounts` is the first reader
+  of the edits in a run and records the version it read (`curated.edicao_lida`), so `classify` never marks as applied
+  an edit saved after it (`tests/test_refazer.py`).
 - Tests: one file per script (`tests/test_cleansed2curated*.py`, `tests/test_dim_*.py`,
   `tests/test_fact_*.py`), the job wiring in `tests/test_finance_daily_dag.py` and
   `tests/test_job_wiring.py`.

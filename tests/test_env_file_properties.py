@@ -2,7 +2,8 @@
 (`_load_env_file` in dataforge/tasks/python_handler.py and dataforge/tasks/message/handler.py; the
 message doc says it is "exactly the same loader"): one KEY=VALUE per line, blanks around the key and
 the value dropped, one pair of surrounding quotes dropped, and blank lines, comments (a commented-out
-assignment included) and lines without '=' skipped wherever they are. The file is UTF-8."""
+assignment included) and lines without '=' skipped wherever they are. The file is UTF-8; a missing one
+loads nothing."""
 import tempfile
 from pathlib import Path
 
@@ -51,3 +52,9 @@ def test_the_env_file_yields_every_assignment_and_nothing_else(load, data):
     lines = data.draw(st.permutations(lines))
     newline = data.draw(st.sampled_from(["\n", "\r\n"]))
     assert _load_from(load, lines, newline) == {k: v for k, v, _ in pairs}
+
+
+@_LOADERS
+def test_a_missing_env_file_loads_nothing(load, tmp_path):
+    """A checkout or the demo has no .env: the tasks that need no secret still run (df-5exw.13)."""
+    assert load(tmp_path / ".env") == {}
