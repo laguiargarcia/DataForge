@@ -78,8 +78,7 @@ and still produce **no** `ExecucaoORM` row, as before.
 reads `skipped` with its output (`dataforge/tasks/python_handler.py::_status`), it is not tried again
 (`dataforge/engine.py::run_task_with_retry`), and its dependents see a skipped parent, exactly as
 after an unmet edge (`dataforge/engine.py::_run_parallel`): a default edge skips them, a `when:
-skipped` edge runs them. Like every skip, it is neutral for the run's outcome. GetFinance's job
-`coleta` uses it: its first task ends the run in seconds when the bank aggregator has nothing new.
+skipped` edge runs them. Like every skip, it is neutral for the run's outcome.
 
 ### Outcome rule for `JobRunORM.status` (df-h864, replaces the leaf-only rule)
 
