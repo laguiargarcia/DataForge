@@ -125,8 +125,7 @@ the app (built in df-ezrzv, `src/voltar.ts`).
 - **Inside a module, what has its own on-screen Voltar or Fechar closes with back**, before the
   module itself goes back: an open list returns to its index (the Listas index; the same for a
   Compras list and its index), an open wish closes, an open editor closes (a list's edit, a
-  transaction or category row being corrected, an investment nickname), the queue of the review in Transações
-  (tapping "N para revisar"; back returns to the month), and a detail with its Voltar
+  transaction or category row being corrected, an investment nickname), and a detail with its Voltar
   returns to the list it came from (a category of Resumo, an interval of Conferência). The Ajustes are a
   layer of the module they opened over (`src/voltar.ts::useVoltar` with its third argument); what opens
   from them (a part of Finanças, the Painel) is a layer that goes back to them, even when the address

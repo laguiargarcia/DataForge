@@ -56,30 +56,18 @@ status: pronto
   "Marcar como explicado" or "Desfazer", and the Extratos part shows a sentence instead of the upload and the list
   (`GET /extratos` is only one's own; `src/financas/deQuem.ts::extratosSoLeitura`). "Sem dono" has no edits (`/edicoes` answers 422):
   the screen does not ask for them, and the Categorias say the unowned accounts have none.
-- The review count (`src/financas/paraRevisar.ts::useParaRevisar`, df-8ghce.5): "· N para revisar" from `GET /api/financas/revisoes`
-  (`?pessoa=` through `comPessoa`, so the admin sees the person's count). It has no row and no status region:
-  `Avisos` renders it beside the quiet line under the pipeline's notices (the line's own `<p>`, alert or not, keeps its exact
-  text and role; a stale-data alert fills the column's width and the count sits under it, outside it), in every part.
-  Tapping it (a button, only with one's own data; with another person's it is a plain `<span>`) opens Transações in the
-  queue mode (below). Zero, "Sem dono" (no read at
-  all), a failed read and an address person the house may not have (not asked until the people list confirms it, like the
-  other reads) show nothing. It reads like `Avisos`: on open, when the page becomes visible again, when an apply ends and
-  when a mark is written or undone (the count drops with no reload).
-- Reviewing in the list (df-8ghce.6): a not-reviewed row (`revisado: false` from `GET /transacoes`) carries a dot
-  (`aria-hidden`, with the visually hidden text "Não revisada." beside it for the screen reader) on its name line, except in "Sem dono" (no queue there); an open not-reviewed row offers
+- Reviewing in the list (df-8ghce.6, df-uyqru): nothing on a row or in the notices says it is not reviewed (Lucas on
+  2026-12-19: no dot, no count, no queue). The filter "Só não revisadas" in the Filtros panel
+  (`src/financas/filtro.ts::filtrar`, over `revisado` of each row of `GET /transacoes`; not offered in "Sem dono",
+  which has no marks) is the only way to them. (The day titles carry the year whenever the rows listed are of more than one year,
+  `src/financas/filtro.ts::maisDeUmAno`.) An open not-reviewed row offers
   "Revisado", and the selection bar (df-66255) offers "Revisado" for the selected ones that are not yet (`PUT
-  /api/financas/revisoes`, ids in the body). The list changes as soon as the server answers, with no re-read, and the
+  /api/financas/revisoes`, ids in the body). The list changes as soon as the server answers, with no re-read (with the
+  filter on, the marked row leaves the list), and the
   "Lote" notice (the same one of the category batch, which also moves the focus to it each time) says "N transações
-  revisadas." with "Desfazer" (`DELETE /revisoes`). A refused mark stays on the row (alert) or in the notice, with no
-  count change; a batch that ends after the mode changed leaves no notice. It is not
+  revisadas." with "Desfazer" (`DELETE /revisoes`). A refused mark stays on the row (alert) or in the notice. It is not
   `src/desfazer.tsx::useDesfazer`: that notice is an always-mounted `<output>`, a `role="status"` the part must not
-  have. With another person's data the rows show the dot but no control: no "Revisado", no "Selecionar".
-- The queue mode (`src/financas/fila.ts::useFila`, called by `src/financas/Financas.tsx::Financas`; `Transacoes` takes it as the prop `fila`): tapping the count opens Transações titled "Para
-  revisar", listing `GET /api/financas/revisoes/transacoes` (the not-reviewed of all months, newest first, grouped by day
-  like the full list), with "Voltar a todas" (also the phone's back, a `useVoltar` step; focus goes to the list). The day titles carry the year, and the
-  list region is named "Fila para revisar". Marking takes a row out of the queue and the
-  count and the undo brings it back; an empty queue says "Nada para revisar". The mode is state of the shell, never
-  set by the address: a reload, or another "De quem" (the queue belongs to the person it was opened for), is back on the full list.
+  have. With another person's data the filter works but there is no control: no "Revisado", no selection.
 - The pipeline's notice (`src/financas/Avisos.tsx::Avisos`): what the last run left pending
   (`GET /api/financas/avisos`), above everything in every part, as "N avisos do pipeline" and one line each
   (`src/financas/avisosLogica.ts::textoAviso`: a data notice says the check, the rule, the count and the run day; a failed
@@ -104,7 +92,7 @@ status: pronto
   person scrolls (an `IntersectionObserver`, `::ANTES_DO_FIM`). A new filter goes back to the first 40.
 - Several at once (df-66255): holding the finger still on a row for half a second (`src/segurar.ts::useSegurar`; a
   finger that moves more than 10 px is scrolling and selects nothing; Android's long-press, which arrives as the
-  context menu, counts as the hold and the menu does not open), or "Selecionar" beside the count, turns the selection on. Then a
+  context menu, counts as the hold and the menu does not open) turns the selection on; there is no button for it (df-uyqru). Then a
   tap marks or unmarks a row instead of opening it, and a bar floats above the bar of modules: "N selecionadas",
   "Cancelar", the select "Nova categoria" and "Mudar". There is no "Todas": with every month on the list it would
   reach years of rows the person never saw (Lucas, 2026-12-15; df-ifc8e), so each row is marked by its own tap. The phone's back turns the selection off, like "Cancelar". Only marked rows that the
@@ -226,7 +214,7 @@ status: pronto
 - The filters of the Transações are applied on the device over all the rows loaded, and all sit in the panel the
   "Filtros" button opens (df-65be2, asked by Lucas on 2026-12-14): the search (description, ignoring case and accents),
   the period "De" and "Até" (both ends included, either one alone), Categoria, Banco (the `banco` of each row, the
-  `institution` of its account; a row with none is "(sem banco)") and Tipo de conta, each the full width so its text is
+  `institution` of its account; a row with none is "(sem banco)") Tipo de conta and, last, the checkbox "Só não revisadas", each the full width so its text is
   never cut. The button counts the chosen ones, the period as one ("Filtros (2)"; `src/financas/filtro.ts::escolhidosEm`),
   and "Limpar filtros" shows in the panel while one is chosen. Beside the button, "N transações" counts what the filters
   show (`src/financas/filtro.ts::filtrar`, `::categoriasDe`, `::bancosDe`, `::contasDe`).
@@ -264,7 +252,7 @@ status: pronto
 `npm test` runs `src/financas/{api,aplicar,avisos,conferencia,deQuem,efeito,extratos,filtro,formato}.test.ts` and the
 component tests `src/financas/{Linha,Transacoes}.test.tsx` (save, refused save and undo of a row; the three exclusive
 apply notices, the failed run, the apply that never started, resuming the kept run id, the read-only person; the day
-headers and their sums, the held finger, the finger that scrolls, Android's context menu and "Selecionar", the batch,
+headers and their sums, the held finger, the finger that scrolls, Android's context menu, the batch,
 its undo, the batch and the undo that stop halfway; all months drawn 40 at a time as the list nears the end, and the
 panel with search, period, bank and the count), with
 `src/financas/lote.test.ts` for the rules; browser tests

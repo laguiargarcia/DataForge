@@ -154,9 +154,7 @@ def test_origem_desconhecida_e_recusada(tmp_path):
         revisoes.marcar(conn, "p", ["a"], "outra")
 
 
-def _contar(cliente, auth=AUTH, **params):
-    return cliente.get(ROTA, auth=auth, params=params)
-
+# --- the mark on each transaction of GET /transacoes (df-8ghce.2, df-uyqru) ----------------------------
 
 def _todos(workspace, dono: str) -> list[str]:
     return list(leitura.fatos(workspace, dono)["id"])
@@ -168,55 +166,43 @@ def _marcas(cliente, auth=AUTH, **params):
     return {t["id"]: t["revisado"] for t in r.json()["transacoes"]}
 
 
-def test_sem_marca_nenhuma_a_contagem_e_a_de_todos_os_lancamentos_dela_em_todos_os_meses(cliente, workspace):
-    r = _contar(cliente)
-
-    assert r.status_code == 200, r.text
-    assert r.json() == {"para_revisar": len(set(_todos(workspace, IDS["ana"])))}
-    assert r.json()["para_revisar"] > 0
-
-
 def test_a_leitura_nao_cria_o_arquivo_nem_a_tabela(cliente, workspace):
     arquivo = banco_de_edicoes.caminho(workspace)
     arquivo.unlink(missing_ok=True)
 
-    assert _contar(cliente).status_code == 200
     assert not any(_marcas(cliente).values())
 
     assert not arquivo.exists()
 
 
-def test_marcar_tira_da_contagem_e_acende_o_revisado_do_lancamento(cliente, workspace):
-    antes = _contar(cliente).json()["para_revisar"]
+def test_marcar_acende_o_revisado_do_lancamento_e_desmarcar_apaga(cliente, workspace):
     um = _todos(workspace, IDS["ana"])[0]
     assert not any(_marcas(cliente).values())
 
     cliente.put(ROTA, json={"transacao_ids": [um]}, auth=AUTH)
 
-    assert _contar(cliente).json()["para_revisar"] == antes - 1
     assert [i for i, v in _marcas(cliente).items() if v] == [um]
     cliente.request("DELETE", ROTA, json={"transacao_ids": [um]}, auth=AUTH)
-    assert _contar(cliente).json()["para_revisar"] == antes
+    assert not any(_marcas(cliente).values())
 
 
-def test_marca_de_id_que_nao_esta_mais_publicado_nao_conta_e_nao_e_apagada(cliente, workspace):
-    antes = _contar(cliente).json()["para_revisar"]
+def test_marca_de_id_que_nao_esta_mais_publicado_nao_aparece_e_nao_e_apagada(cliente, workspace):
     with closing(sqlite3.connect(banco_de_edicoes.caminho(workspace))) as conn:
         revisoes.marcar(conn, IDS["ana"], ["id-que-saiu"], "pessoa")
 
-    assert _contar(cliente).json()["para_revisar"] == antes
+    assert not any(_marcas(cliente).values())
     assert _marcados(workspace, IDS["ana"]) == {"id-que-saiu"}
 
 
-def test_rodar_o_finance_demo_de_novo_mantem_as_marcas_e_a_contagem(cliente, workspace):
+def test_rodar_o_finance_demo_de_novo_mantem_as_marcas(cliente, workspace):
     tres = _todos(workspace, IDS["ana"])[:3]
     cliente.put(ROTA, json={"transacao_ids": tres}, auth=AUTH)
-    antes = _contar(cliente).json()
+    antes = _marcas(cliente)
 
     rodar_job(workspace.parents[1], "finance_demo")
 
     assert _marcados(workspace, IDS["ana"]) == set(tres)
-    assert _contar(cliente).json() == antes
+    assert _marcas(cliente) == antes
 
 
 def _admin(quem: str) -> None:
@@ -224,97 +210,27 @@ def _admin(quem: str) -> None:
         pessoas.definir_admin(conn, quem, True)
 
 
-def test_o_admin_com_pessoa_le_a_contagem_e_as_marcas_dela(cliente, workspace):
+def test_o_admin_com_pessoa_le_as_marcas_dela(cliente, workspace):
     (dela,) = _ids(workspace, IDS["ana"], 1)
-    antes = _contar(cliente).json()["para_revisar"]
     assert cliente.put(ROTA, json={"transacao_ids": [dela]}, auth=AUTH).status_code == 204
-    esperado = antes - 1
     _dar_financas_ao_beto()   # after the mark: with two people with finances the edits file is not migrated
     _admin("beto")
 
-    assert _contar(cliente, BETO, pessoa=IDS["ana"]).json() == {"para_revisar": esperado}
-    assert _contar(cliente, BETO).json() == {"para_revisar": 0}   # his own: he owns no account
     assert [i for i, v in _marcas(cliente, BETO, pessoa=IDS["ana"]).items() if v] == [dela]
 
 
-def test_sem_dono_conta_zero_e_nenhuma_marca(cliente, workspace):
+def test_sem_dono_nenhuma_marca(cliente, workspace):
     _admin("ana")
     (dela,) = _ids(workspace, IDS["ana"], 1)
     cliente.put(ROTA, json={"transacao_ids": [dela]}, auth=AUTH)
 
-    assert _contar(cliente, pessoa="sem-dono").json() == {"para_revisar": 0}
     assert not any(_marcas(cliente, pessoa="sem-dono").values())
 
 
-def test_quem_nao_e_admin_pedindo_a_de_outra_pessoa_e_403_e_sem_sessao_e_401(cliente):
-    _dar_financas_ao_beto()
-
-    assert _contar(cliente, BETO, pessoa=IDS["ana"]).status_code == 403
-    assert cliente.get(ROTA).status_code == 401
-
-
-def test_sem_a_tabela_publicada_a_contagem_e_503(cliente, workspace, monkeypatch):
-    def ausente(*_):
-        raise leitura.TabelaAusente
-
-    monkeypatch.setattr(leitura, "_ler", ausente)
-
-    assert _contar(cliente).status_code == 503
-
-
-# --- the queue over all months (df-8ghce.7) ------------------------------------------------------------
-
-FILA = ROTA + "/transacoes"
-
-
-def _fila(cliente, auth=AUTH, **params):
-    return cliente.get(FILA, auth=auth, params=params)
-
-
-def test_a_fila_sao_os_nao_marcados_de_todos_os_meses_do_mais_novo_ao_mais_antigo(cliente, workspace):
-    assert len(cliente.get("/api/financas/meses", auth=AUTH).json()["meses"]) > 1
-    todas = cliente.get("/api/financas/transacoes", auth=AUTH).json()["transacoes"]
-
-    r = _fila(cliente)
-
-    assert r.status_code == 200, r.text
-    assert r.json() == {"transacoes": todas}   # every month, newest first, each item as /transacoes gives it
-    assert len(todas) == _contar(cliente).json()["para_revisar"]
-
-
-def test_marcar_tira_da_fila_e_desmarcar_devolve(cliente, workspace):
-    antes = _fila(cliente).json()["transacoes"]
-    um = antes[1]["id"]
-
-    cliente.put(ROTA, json={"transacao_ids": [um]}, auth=AUTH)
-
-    assert _fila(cliente).json()["transacoes"] == [t for t in antes if t["id"] != um]
-    cliente.request("DELETE", ROTA, json={"transacao_ids": [um]}, auth=AUTH)
-    assert _fila(cliente).json()["transacoes"] == antes
-
-
-def test_o_admin_le_a_fila_dela_a_de_sem_dono_e_vazia_e_outro_e_403(cliente, workspace):
-    (dela,) = _ids(workspace, IDS["ana"], 1)
-    cliente.put(ROTA, json={"transacao_ids": [dela]}, auth=AUTH)
-    esperada = _fila(cliente).json()
-    _dar_financas_ao_beto()
-
-    assert _fila(cliente, BETO, pessoa=IDS["ana"]).status_code == 403
-    assert cliente.get(FILA).status_code == 401
-    _admin("beto")
-    assert _fila(cliente, BETO, pessoa=IDS["ana"]).json() == esperada
-    assert dela not in {t["id"] for t in esperada["transacoes"]}
-    assert _fila(cliente, BETO).json() == {"transacoes": []}   # his own: he owns no account
-    assert _fila(cliente, BETO, pessoa="sem-dono").json() == {"transacoes": []}
-
-
-def test_sem_a_tabela_publicada_a_fila_e_503(cliente, workspace, monkeypatch):
-    def ausente(*_):
-        raise leitura.TabelaAusente
-
-    monkeypatch.setattr(leitura, "_ler", ausente)
-
-    assert _fila(cliente).status_code == 503
+def test_nao_ha_rota_de_contagem_nem_de_fila(cliente):
+    # df-uyqru: the screen filters "revisado" on the rows of /transacoes; nothing counts or lists apart.
+    assert cliente.get(ROTA, auth=AUTH).status_code == 404
+    assert cliente.get(ROTA + "/transacoes", auth=AUTH).status_code == 404
 
 
 # --- the triage command (df-8ghce.4) -----------------------------------------------------------------

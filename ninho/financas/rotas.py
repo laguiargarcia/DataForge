@@ -412,33 +412,6 @@ def _revisar(corpo: Lancamentos, pessoa: dict, financistas: list[str], workspace
         raise _recusada(recusa) from recusa
 
 
-@rotas.get(_REVISOES)
-def para_revisar(dono: DeQuem, workspace: Workspace) -> dict:
-    """How many of the person's published transactions have no "revisado" mark, over all months. A mark of a
-    transaction no longer published does not count (and stays). The rows nobody owns count 0."""
-    if dono is None:
-        return {"para_revisar": 0}
-    try:
-        publicados = leitura.ids_publicados(workspace, dono)
-    except leitura.TabelaAusente as erro:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
-    return {"para_revisar": len(publicados - revisoes.lidos(workspace, dono))}
-
-
-@rotas.get(_REVISOES + "/transacoes")
-def fila_para_revisar(dono: DeQuem, workspace: Workspace) -> dict:
-    """The person's published transactions with no "revisado" mark, over all months, newest first: the ones
-    ``para_revisar`` counts, each as ``/transacoes`` gives it. The rows nobody owns have no queue."""
-    if dono is None:
-        return {"transacoes": []}
-    try:
-        linhas = leitura.transacoes_fora_de(workspace, dono, revisoes.lidos(workspace, dono))
-    except leitura.TabelaAusente as erro:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
-                            f"tabela publicada ausente: {Path(str(erro)).name}") from erro
-    return {"transacoes": [{**linha, "revisado": False} for linha in linhas]}
-
-
 @rotas.put(_REVISOES, status_code=status.HTTP_204_NO_CONTENT)
 def revisar(corpo: Lancamentos, pessoa: Propria, financistas: Financistas, workspace: Workspace) -> None:
     """Mark transactions of the person logged in as reviewed (not an edit: no new version, nothing to apply);

@@ -19,8 +19,6 @@ type Props = Readonly<{
   segurar?: () => void
   /** Marca este lançamento como revisado (df-8ghce.6); rejeita com o motivo se não gravou. */
   revisar: (id: string) => Promise<void>
-  /** Falso nas contas sem dono: não há fila a revisar nelas, então nenhuma linha leva o ponto. */
-  comMarca: boolean
 }>
 
 /** O que muda no próximo aplicar, ou null quando a linha já mostra o que está gravado. */
@@ -49,17 +47,9 @@ const Marca = ({ marcada }: Readonly<{ marcada: boolean }>) => (
   </span>
 )
 
-/** A marca do lançamento que ainda não foi revisado: um ponto da cor do acento, na linha do nome, e o texto só para o leitor de tela. */
-const NaoRevisada = () => (
-  <>
-    <span aria-hidden="true" className="inline-block size-2 rounded-full bg-acento mr-2 align-middle" />
-    <span className="sr-only">Não revisada. </span>
-  </>
-)
-
 const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-export function Linha({ transacao: t, correcao, categorias, soLeitura, aberta, alternar, gravado, marcada, segurar, revisar, comMarca }: Props) {
+export function Linha({ transacao: t, correcao, categorias, soLeitura, aberta, alternar, gravado, marcada, segurar, revisar }: Props) {
   const { toques, segurou } = useSegurar(segurar)
   const atual = correcao?.subcategoria ?? t.subcategoria ?? ''
   const [escolhida, setEscolhida] = useState(atual)
@@ -83,7 +73,7 @@ export function Linha({ transacao: t, correcao, categorias, soLeitura, aberta, a
   const resumo = (
     <>
       <span className="flex-1 min-w-0">
-        <span className="block font-medium truncate">{comMarca && !t.revisado && <NaoRevisada />}{t.description_normalized}</span>
+        <span className="block font-medium truncate">{t.description_normalized}</span>
         <span className="block text-[14px] text-secundario">
           {tipoConta(t.account_type)} · <span data-campo="categoria">{t.subcategoria ?? 'Sem categoria'}</span>
           {t.corrigida && <span className="text-acento"> · corrigida</span>}

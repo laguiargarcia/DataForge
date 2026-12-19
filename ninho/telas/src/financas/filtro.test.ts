@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Transacao } from './api'
-import { andar, anosDe, bancosDe, categoriasDe, contasDe, entre, escolhidosEm, filtrar, haFiltro, opcoesDeMes, SEM_BANCO, SEM_CATEGORIA, SEM_FILTRO, umMes, vizinho } from './filtro'
+import { andar, anosDe, bancosDe, categoriasDe, contasDe, entre, escolhidosEm, filtrar, haFiltro, maisDeUmAno, opcoesDeMes, SEM_BANCO, SEM_CATEGORIA, SEM_FILTRO, umMes, vizinho } from './filtro'
 
 const t = (id: string, descricao: string, categoria: string | null, conta = 'BANK', banco: string | null = 'Banco Azul',
   date = '2026-06-01'): Transacao => ({
@@ -12,6 +12,14 @@ const txs = [t('a', 'PADARIA SÃO JOÃO', 'Alimentação', 'BANK', 'Banco Azul',
   t('c', 'Mercado Central', 'Alimentação', 'CREDIT', 'Banco Azul', '2026-05-01T09:00:00'),
   t('d', 'Pix desconhecido', null, 'BANK', null, '2025-12-31')]
 const ids = (l: Transacao[]) => l.map(x => x.id)
+
+describe('maisDeUmAno', () => {
+  it('é falso com um ano só ou sem linha, e verdadeiro quando a lista junta dois anos', () => {
+    expect(maisDeUmAno([])).toBe(false)
+    expect(maisDeUmAno(txs.slice(0, 3))).toBe(false)
+    expect(maisDeUmAno(txs)).toBe(true)
+  })
+})
 
 describe('filtrar', () => {
   it('sem filtro devolve tudo, na ordem de entrada', () => {
@@ -59,14 +67,19 @@ describe('o que a tela oferece', () => {
   it('tipos de conta sem repetir', () => {
     expect(contasDe(txs)).toEqual(['BANK', 'CREDIT'])
   })
-  it('escolhidosEm conta a busca, o período (uma vez, com uma ponta ou duas), a categoria, o banco e a conta', () => {
+  it('"só não revisadas" tira as que a pessoa já revisou', () => {
+    const marcadas = txs.map(t => ({ ...t, revisado: t.id === 'b' }))
+    expect(ids(filtrar(marcadas, { ...SEM_FILTRO, naoRevisadas: true }))).toEqual(['a', 'c', 'd'])
+    expect(ids(filtrar(marcadas, { ...SEM_FILTRO, naoRevisadas: true, conta: 'CREDIT' }))).toEqual(['c'])
+  })
+  it('escolhidosEm conta a busca, o período (uma vez, com uma ponta ou duas), a categoria, o banco, a conta e o "só não revisadas"', () => {
     expect(escolhidosEm(SEM_FILTRO)).toBe(0)
     expect(escolhidosEm({ ...SEM_FILTRO, busca: '  ' })).toBe(0)
     expect(escolhidosEm({ ...SEM_FILTRO, busca: 'mercado' })).toBe(1)
     expect(escolhidosEm({ ...SEM_FILTRO, de: '2026-05-01' })).toBe(1)
     expect(escolhidosEm({ ...SEM_FILTRO, ate: '2026-05-31' })).toBe(1)
     expect(escolhidosEm({ ...SEM_FILTRO, de: '2026-05-01', ate: '2026-05-31' })).toBe(1)
-    expect(escolhidosEm({ busca: 'x', de: '2026-05-01', ate: '', categoria: 'Groceries', banco: 'Banco Azul', conta: 'BANK' })).toBe(5)
+    expect(escolhidosEm({ busca: 'x', de: '2026-05-01', ate: '', categoria: 'Groceries', banco: 'Banco Azul', conta: 'BANK', naoRevisadas: true })).toBe(6)
   })
 
   it('haFiltro vê busca só de espaços como nenhuma, e qualquer outro filtro como filtro', () => {
