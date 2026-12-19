@@ -60,7 +60,9 @@ status: pronto
   every published account (`GET /api/admin/contas`) with a select of the people of the house
   (`/api/pessoas`, through `src/desejos/api.ts::lerPessoas`) plus "Sem dono"; changing it sends
   `PUT /api/admin/contas` with the account in the body, never in the path
-  (`src/admin/api.ts::marcarDono`). A mark is an edit: while the route says `pendente` (some mark
+  (`src/admin/api.ts::marcarDono`). "Sem dono" takes the mark away: an account whose bank a person connected
+  goes back to her and shows her name after the reread (df-qrc49.5; the Bancos screen of df-qrc49.11 replaces this
+  list). A mark is an edit: while the route says `pendente` (some mark
   differs from the owner the last run published), the panel says marks are not in effect yet and that
   they take effect on the next pipeline run (the daily one, or an Aplicar by whoever gained or lost
   the account). The notice comes from the route, so it survives a reload or another device
