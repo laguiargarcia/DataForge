@@ -621,6 +621,17 @@ def test_items_still_in_the_env_and_none_in_the_table_fail_the_run_saying_what_t
     assert written(raw) == []
 
 
+def test_every_item_removed_is_no_bank_and_not_the_transition(pluggy, ws, raw, monkeypatch):
+    """The server already moved the .env's items (a removed item is still a row): starting it again would move
+    nothing, so the run fetches nothing and does not fail."""
+    with contextlib.closing(sqlite3.connect(fp.app_db(ws))) as conn:
+        itens.remover(conn, 1)
+    monkeypatch.setenv("ITEM_IDS", "item-a")
+    assert outcome(ws) is None
+    assert pluggy.calls == []
+    assert written(raw) == []
+
+
 # --- payload shape -------------------------------------------------------------------------
 
 def test_columns_are_the_union_of_every_record_in_first_seen_order(pluggy, ws, raw):

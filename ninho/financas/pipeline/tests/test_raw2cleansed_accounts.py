@@ -359,7 +359,7 @@ def _item_findings(tmp_path: Path) -> list[dict]:
     return json.loads((tmp_path / "validation" / "raw.items.json").read_text(encoding="utf-8"))["findings"]
 
 
-def test_an_item_stale_for_more_than_the_limit_is_a_warning_naming_its_position_never_its_id(tmp_path):
+def test_an_item_stale_for_more_than_the_limit_is_a_warning_naming_its_number_never_its_id(tmp_path):
     _write_items(tmp_path / "raw", "2026-06-20", [
         ("item-fresco", "1", "2026-06-19T05:00:00.000Z"),
         ("item-parado", "2", "2025-12-01T05:00:00.000Z"),

@@ -339,7 +339,7 @@ load). It is made by the first mark, like `financas_extratos_enviados`. Tests: `
 ## The Pluggy items of the house (df-qrc49.2, 2026-12-19)
 
 The table `financas_itens` (`numero`, `item_id`, `pessoa`, `estado`, `criado_em`, `conexao`) is the list of
-bank connections the fetch goes through, in the place of `ITEM_IDS` of the `.env`
+bank connections the fetch goes through, in the place of the list the `.env` held
 (`ninho/financas/regras/itens.py`). Lucas, 2026-12-19 (df-qrc49): a person connects a bank on a screen of
 ninho, in her own name, and the list lives in the app database.
 

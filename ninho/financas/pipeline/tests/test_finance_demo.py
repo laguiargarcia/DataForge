@@ -20,7 +20,6 @@ import polars as pl
 import pytest
 
 from dataforge.parser import load_job
-from ninho.financas.regras.itens import Item
 from tests import _delta_util
 
 WORKSPACE = _delta_util.ROOT
@@ -160,8 +159,7 @@ def test_real_landing_refuses_a_raw_layer_the_demo_wrote(tmp_path, capsys, exit_
     _generate(tmp_path)
     before = _raw_contents(tmp_path / "raw")
     with patch("requests.post") as post, patch("requests.get") as get:
-        _delta_util.run_script("landing", "landing2raw", ["--target", "raw"], tmp_path,
-                               overrides={"pluggy_items": lambda: [Item(1, "item-fake-0001", "pessoa", "ativo", None)]})
+        _delta_util.run_script("landing", "landing2raw", ["--target", "raw"], tmp_path)
     assert exit_codes == [1]
     assert not post.called
     assert not get.called

@@ -1,7 +1,7 @@
 """itens.py — os itens do Pluggy que a casa conectou (df-qrc49.2): a tabela `financas_itens` do banco do app
 (conexão `banco_app`), uma linha por item, com a pessoa que o conectou.
 
-É a lista que a coleta percorre, no lugar do `ITEM_IDS` do .env. Quem escreve é o servidor do ninho; o
+É a lista que a coleta percorre, no lugar da que o .env guardava. Quem escreve é o servidor do ninho; o
 pipeline só lê (`ler`, por uma conexão de `edicao.abrir_leitura`). A tabela nasce na primeira gravação,
 nunca numa leitura. Não é uma edição: não sobe a versão de ninguém nem pede o "aplicar".
 

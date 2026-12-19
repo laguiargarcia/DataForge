@@ -363,7 +363,10 @@ changelog) reaches GetFinance through that layer, not through a connector of our
 
 1. The items table of the app database (`ninho/financas/regras/itens.py`) → a new bank is a new row; a
    reconnect replaces the old item by the new one **in one write** (`::trocar`; the old item is deleted at
-   Pluggy): a fetch that brings the old and the new item together keeps their accounts apart for
+   Pluggy). Until the screen that does it exists (df-qrc49.6, df-qrc49.10) nothing writes those rows: editing
+   the `.env` no longer adds or swaps an item (the server moves its list only into an empty table), so a bank
+   that must come in before then is a write by hand to the app database with those two functions, with
+   Lucas's yes (df-qrc49.14). Why one write: a fetch that brings the old and the new item together keeps their accounts apart for
    good (end of §4, df-plnmm). No other config needs an edit: accounts, bills, balances, transactions
    and holdings continue under the new ids. Corrections made by hand on transactions of the old
    ids have to be made again (end of §4, df-z9tvs).
