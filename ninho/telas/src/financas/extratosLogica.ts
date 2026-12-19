@@ -9,8 +9,8 @@ import { rotuloDia, rotuloInstante } from './conferenciaLogica'
 /** O que a pessoa vê do envio de um PDF. */
 export type Envio =
   | { fase: 'enviando' }
-  /** `execucao` é null quando outro job segura o workspace: o PDF está guardado e o `aviso` diz por quê. */
-  | { fase: 'aceito'; arquivo: string; periodo: string; aviso: string | null; execucao: Execucao | null }
+  /** `execucao` é a do job refazer que lê o PDF: na fila, quando outra execução segura o workspace. */
+  | { fase: 'aceito'; arquivo: string; periodo: string; execucao: Execucao }
   | { fase: 'recusado'; motivo: string }   // 409, 413, 415, 422: nada foi guardado
   | { fase: 'guardado'; motivo: string }   // 502: o PDF foi guardado, mas o job não foi pedido
   | { fase: 'erro'; motivo: string }       // outra falha (rede, 500): não se sabe se o envio foi aceito
@@ -42,7 +42,7 @@ export const rotuloGuardado = (g: ExtratoGuardado) => ({
 export async function enviarExtrato(pdf: Blob, nome: string, enviar: (p: Blob, n: string) => Promise<Aceite>): Promise<Envio> {
   try {
     const r = await enviar(pdf, nome)
-    return { fase: 'aceito', arquivo: r.arquivo, periodo: rotuloPeriodo(r.periodo), aviso: r.aviso, execucao: r.execucao }
+    return { fase: 'aceito', arquivo: r.arquivo, periodo: rotuloPeriodo(r.periodo), execucao: r.execucao }
   } catch (e) {
     const motivo = e instanceof Error ? e.message : String(e)
     if (e instanceof ErroPedido && RECUSAS.has(e.status)) return { fase: 'recusado', motivo }

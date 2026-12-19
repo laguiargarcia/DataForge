@@ -255,3 +255,11 @@ Lucas, 2026-12-01 ("ok" to Claude's proposal):
 - When the run that holds the workspace is also an "apply", the server answers the id of that run
   and the screen follows it; when it is another job (the daily one), the server answers an error
   that says so ("ok" to Claude's proposal; df-8x0m.23.57).
+
+Lucas, 2026-12-19 (df-6p3iu), on what the 2026-12-01 rule meant: never run what the run going already
+gives, not "never queue". An apply and a statement upload share one job since df-5exw.13, and a run
+already going may have read the edits and the folder before the new one was saved. So ninho still asks
+with `--if-busy refuse` first, and follows the run that holds the workspace only when it gives the same
+(an apply asked after the last edit and statement); else it asks again without the option, and the run
+waits in the queue (behind the daily job too). While the run it asked last has not started, the server
+answers that one, so a lost answer or a second tab still makes no second run.

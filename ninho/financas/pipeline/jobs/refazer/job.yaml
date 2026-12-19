@@ -6,8 +6,8 @@ name: refazer
 # tests/test_refazer.py mantém as tasks iguais às do finance_daily: mude uma task nos dois arquivos.
 # Sem alert_failure: o app segue a rodada e mostra a falha, e uma rodada sem coleta não diz que o dado é
 # novo (ultima_rodada_boa.json é do diário). Os avisos de dado (data_warnings, alert_warnings) ficam: o
-# aviso de um extrato que ficou de fora chega na hora. O .env é o do diário (ITEM_IDS_PARADOS cala o aviso
-# de item parado); sem ele, como no demo, o motor não carrega nada e segue.
+# aviso de um extrato que ficou de fora chega na hora. O .env é o do diário; sem ele, como no demo,
+# o motor não carrega nada e segue.
 env_file: .env
 retry:
   attempts: 2

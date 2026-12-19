@@ -56,7 +56,8 @@ real bank via [Pluggy](https://pluggy.ai) (Open Finance Brazil):
 2. Copy the example settings and fill in your credentials:
    ```bash
    cp ninho/financas/pipeline/.env.example ninho-dados/financas/.env
-   # edit ninho-dados/financas/.env — add CLIENT_ID, CLIENT_SECRET, ITEM_IDS
+   # edit ninho-dados/financas/.env — add CLIENT_ID, CLIENT_SECRET and ITEM_IDS (your first bank
+   # connections: the ninho server moves them into its database at its first start)
    ```
 3. Run the daily job:
    ```bash

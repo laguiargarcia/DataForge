@@ -37,8 +37,10 @@ Two token types, both derived from the dashboard `CLIENT_ID` / `CLIENT_SECRET`:
 | **Connect Token** | `POST /connect_token` (needs an API Key) | 30 min | Frontend only (the Connect widget). **Cannot read product data.** |
 
 Every data request sends the API Key in the `X-API-KEY` header. GetFinance caches the
-token for 7200 s (`functions.get_api_token`). The credentials and `ITEM_IDS` (one item id per
-connection) live in the workspace's `.env`: `ninho/financas/pipeline/docs/commands.md`, "Configuration".
+token for 7200 s (`functions.get_api_token`). The credentials live in the workspace's `.env`
+(`ninho/financas/pipeline/docs/commands.md`, "Configuration"); the items (one item id per connection) are
+rows of the items table of the app database, which the fetch reads (`scripts/functions/functions.py::pluggy_items`;
+`docs/architecture-v2/edits.md`, "The Pluggy items of the house", df-qrc49.3).
 
 ---
 
@@ -47,7 +49,7 @@ connection) live in the workspace's `.env`: `ninho/financas/pipeline/docs/comman
 | Endpoint | Wrapper | Notes |
 |----------|---------|-------|
 | `POST /auth` | `functions.py::get_api_token` | 2 h cache |
-| `GET /items/{id}` | `raw/items` (`status`, `lastUpdatedAt`, position in `ITEM_IDS`) | item status + `connector` block; the stale-item warning reads it (df-hm2fm) |
+| `GET /items/{id}` | `raw/items` (`status`, `lastUpdatedAt`, the item's number in the items table) | item status + `connector` block; the stale-item warning reads it (df-hm2fm) |
 | `GET /accounts?itemId={id}` | `functions.py::list_accounts` | all accounts for one connection |
 | `GET /v2/transactions?accountId={id}` | `functions.py::list_transactions` | cursor: follows `next` until `null` |
 | `GET /bills?accountId={id}&pageSize=500&page=N` | `functions.py::list_bills` | CREDIT accounts only; page-based |
@@ -221,10 +223,10 @@ first arrived. From raw on, every script uses the current id (`functions.py::to_
 
 What it does not do:
 
-- **Both ids in one fetch are never joined.** If the old and the new item are both in `ITEM_IDS` for
+- **Both ids in one fetch are never joined.** If the old and the new item are both in the items table for
   one daily fetch, the two ids share a fetch day, are taken for two accounts, and `dim_accounts`
   fails on "account_uuid is not unique" every day; raw is never edited, so it does not heal. Replace
-  the old item id by the new one in the same edit of `ITEM_IDS` (§9).
+  the old item by the new one in one write of the items table (`ninho/financas/regras/itens.py::trocar`, §9).
 - **An account with no bank code is never joined** (an item with no BANK account, or a connector
   that sends only agency/account): two such accounts with the same last 4 digits cannot be told
   from one, so `dim_accounts` fails as above.
@@ -244,15 +246,16 @@ Official: *"Listing existing connections is not provided due to security reasons
 all our customers to track all their connections in the datasource referencing the `itemId`
 of Pluggy."* Confirmed live — `GET /items` (no id) → **401**.
 
-So `ITEM_IDS` (the persisted list) is unavoidable. Ways to capture a new `item_id` without
-hand-copying:
+So a persisted list is unavoidable: the items table of the app database (df-qrc49). Ways to capture a new
+`item_id` without hand-copying:
 
 - **Connect widget `onSuccess`** returns the created item — capture it there.
 - **Webhooks**: subscribe to `item/created` (also `item/updated`, `item/deleted`,
   `item/login_succeeded`) by passing `webhookUrl` when creating the connect token / item, or
   via `POST /webhooks`. Pluggy `POST`s JSON; you must reply `2xx` within 5 s (retries up to 9×).
 - **Reality for this local tool**: no public HTTPS endpoint → webhooks are impractical;
-  capture the `item_id` once from the dashboard / widget and put it in `ITEM_IDS` (§9). The
+  the Connect widget on a screen of ninho is the way chosen (df-qrc49; checked live on 2026-12-19: our
+  app's Connect takes connector 200 and `onSuccess` gives the item). The
   natural-key linking (§4) removed the account-map churn, which was the bulk of the pain.
 
 `clientUserId` can tag items at creation (carried from the connect token), but does **not**
@@ -297,9 +300,9 @@ Stored data is only as fresh as the item's last sync. An item re-syncs two ways:
   MeuPluggy app, stays `UPDATED` when that one stops, and only its `lastUpdatedAt` shows it. So each
   `finance_daily` lands every item's `lastUpdatedAt` in `raw/items`, and `transform_accounts` warns
   (`suspicious`, so a data notice on the finance screen) for an item that brought nothing for more than
-  `STALE_ITEM_DAYS` (7) days before the fetch, naming its position in `ITEM_IDS`, never its id. An item
-  known to be stopped goes in `ITEM_IDS_PARADOS` in the same `.env` and stays quiet
-  (`scripts/functions/functions.py::stale_item_rule`, df-hm2fm).
+  `STALE_ITEM_DAYS` (7) days before the fetch, naming its number in the items table, never its id. An item
+  known to be stopped is marked `parado` there and stays quiet
+  (`scripts/functions/functions.py::stale_item_rule`, `::stopped_items`, df-hm2fm).
 - **Manual** `PATCH /items/{id}`: triggers a fresh sync (optionally updating credentials).
   Rate-limited (20/min). Pluggy explicitly says **don't** build a batch `PATCH` loop for
   daily refresh — use auto-sync instead.
@@ -358,15 +361,18 @@ changelog) reaches GetFinance through that layer, not through a connector of our
 
 ## 9. How GetFinance onboards a new bank today
 
-1. The workspace's `.env` (in prod, `<prod>/ninho-dados/financas/.env`) → a new bank appends its `item_id`
-   to `ITEM_IDS`; a reconnect replaces the old item's id with the new one **in the same edit** (the old item is deleted at
-   Pluggy): a fetch that brings the old and the new item together keeps their accounts apart for
+1. The items table of the app database (`ninho/financas/regras/itens.py`) → a new bank is a new row; a
+   reconnect replaces the old item by the new one **in one write** (`::trocar`; the old item is deleted at
+   Pluggy). Until the screen that does it exists (df-qrc49.6, df-qrc49.10) nothing writes those rows: editing
+   the `.env` no longer adds or swaps an item (the server moves its list only into an empty table), so a bank
+   that must come in before then is a write by hand to the app database with those two functions, with
+   Lucas's yes (df-qrc49.14). Why one write: a fetch that brings the old and the new item together keeps their accounts apart for
    good (end of §4, df-plnmm). No other config needs an edit: accounts, bills, balances, transactions
    and holdings continue under the new ids. Corrections made by hand on transactions of the old
    ids have to be made again (end of §4, df-z9tvs).
    A new Pluggy app (new `CLIENT_ID` and `CLIENT_SECRET`) needs every item connected again in it
-   (MeuPluggy, §8): the credentials and the whole `ITEM_IDS` change in one edit, and an item listed
-   in `ITEM_IDS_PARADOS` is replaced by its new id there too. With connector 200 nothing else
+   (MeuPluggy, §8): the credentials of the `.env` and every row of the items table change together, a
+   stopped item keeping its mark. With connector 200 nothing else
    changes (§4, the MeuPluggy row), and each item keeps the update hour of its MeuPluggy
    connection, not the hour it was created in the app (`lastUpdatedAt` stayed the same, df-tnvhq).
 2. `config/institutions.yaml` → add the bank's COMPE line under `banks:` only if it is missing;

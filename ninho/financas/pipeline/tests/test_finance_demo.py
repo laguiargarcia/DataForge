@@ -161,8 +161,7 @@ def test_real_landing_refuses_a_raw_layer_the_demo_wrote(tmp_path, capsys, exit_
     _generate(tmp_path)
     before = _raw_contents(tmp_path / "raw")
     with patch("requests.post") as post, patch("requests.get") as get:
-        _delta_util.run_script("landing", "landing2raw", ["--target", "raw"], tmp_path,
-                               overrides={"ITEMS_ID": ["item-fake-0001"]})
+        _delta_util.run_script("landing", "landing2raw", ["--target", "raw"], tmp_path)
     assert exit_codes == [1]
     assert not post.called
     assert not get.called

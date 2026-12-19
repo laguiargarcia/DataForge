@@ -35,7 +35,7 @@ item_files = sorted(_glob.glob(str(src_root / "items" / "ingestion_date=*" / "da
 if item_files:
     items = read_raw(item_files[-1:])
     validate(items.filter(pl.col("ingested_at") == pl.col("ingested_at").max()), "raw.items",
-             [stale_item_rule(STOPPED_ITEMS_OK)], key="item")
+             [stale_item_rule(stopped_items())], key="item")
 
 files = sorted(_glob.glob(acc_glob))
 

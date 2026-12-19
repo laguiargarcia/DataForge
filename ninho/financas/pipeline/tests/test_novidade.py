@@ -1,5 +1,5 @@
 """novidade.py, the first task of the job coleta (df-7p0bm.2), against the fake Pluggy: it asks each item of
-ITEM_IDS for its lastUpdatedAt and compares it with raw.items, by item id. Nothing new: it exits with the engine's
+the app's items table for its lastUpdatedAt and compares it with raw.items, by item id. Nothing new: it exits with the engine's
 skip code; something new: exit 0, and the job goes on to the fetch; an item whose authorization ran out: it fails.
 It only reads: raw is byte-for-byte the same after any outcome. How the job ends in each case: test_job_wiring.py.
 """
@@ -32,7 +32,8 @@ def pluggy(monkeypatch, ws, raw):
     fake = fp.FakePluggy()
     for key, value in fp.FAKE_ENV.items():
         monkeypatch.setenv(key, value)
-    monkeypatch.setenv("ITEM_IDS", "item-a,item-b")
+    monkeypatch.delenv("ITEM_IDS", raising=False)
+    fp.set_items(ws, "item-a", "item-b")
     fp.install(monkeypatch.setattr, fake, ws)
     return fake
 
@@ -123,8 +124,8 @@ def test_no_raw_items_yet_is_new(pluggy, ws, capsys):
     assert exit_code(ws, capsys)[0] == 0
 
 
-def test_an_item_that_left_the_list_is_not_asked_and_does_not_count(pluggy, ws, raw, capsys, monkeypatch):
-    monkeypatch.setenv("ITEM_IDS", "item-a")
+def test_an_item_that_left_the_table_is_not_asked_and_does_not_count(pluggy, ws, raw, capsys):
+    fp.set_items(ws, "item-a")
     seen(raw, item_a=NOON, item_old="2020-01-01T00:00:00.000Z")
     pluggy.items = {"item-a": fp.item("item-a", NOON)}
 
@@ -154,7 +155,7 @@ def test_an_expired_authorization_fails_without_fetching_and_names_the_position(
     code, out = exit_code(ws, capsys)
 
     assert code == 1
-    assert "itens 2 de ITEM_IDS" in out
+    assert "nos itens 2:" in out
     assert "item-b" not in out
     assert fp.hashes(raw) == before
 
@@ -166,10 +167,19 @@ def test_a_pluggy_error_fails_the_task(pluggy, ws, raw):
         fp.run_script(ws, "novidade.py", ["--source", "raw"])
 
 
-def test_no_items_asks_nothing_and_skips(pluggy, ws, capsys, monkeypatch):
-    """The demo and a checkout with no ITEM_IDS: no Pluggy call at all, not even the token."""
-    monkeypatch.setenv("ITEM_IDS", "")
+def test_no_items_asks_nothing_and_skips(pluggy, ws, capsys):
+    """The demo and a checkout with no bank: no Pluggy call at all, not even the token."""
+    fp.set_items(ws)
     assert exit_code(ws, capsys)[0] == SKIP_EXIT_CODE
+    assert pluggy.calls == []
+
+
+def test_items_still_in_the_env_and_not_in_the_table_fail_instead_of_skipping(pluggy, ws, monkeypatch):
+    """Before the ninho server moved them (landing2raw.py has the same guard; both leave with df-qrc49.12)."""
+    fp.set_items(ws)
+    monkeypatch.setenv("ITEM_IDS", "item-a")
+    with pytest.raises(RuntimeError, match="start the ninho server once"):
+        fp.run_script(ws, "novidade.py", ["--source", "raw"])
     assert pluggy.calls == []
 
 

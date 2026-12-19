@@ -2,8 +2,9 @@
 // Um aplicar em curso nunca vira dois (df-8x0m.23.13.10): o Aplicador recusa um segundo pedido
 // enquanto o primeiro vive, um erro ao acompanhar volta a acompanhar o mesmo id, e o id fica guardado
 // no aparelho até o fim, para a página recarregada retomar a mesma execução.
-// Um pedido cuja resposta se perdeu também não: o servidor responde ao seguinte com a execução que já
-// roda, e é essa que a tela segue (df-8x0m.23.57).
+// Um pedido cuja resposta se perdeu também não: o servidor responde ao seguinte com a execução em curso
+// quando ela dá o mesmo, ou com a que pôs na fila enquanto ela não começou, e é essa que a tela segue
+// (df-8x0m.23.57, df-6p3iu).
 import { ErroPedido } from '../pedido'
 import { type Execucao } from './api'
 

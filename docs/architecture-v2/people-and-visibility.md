@@ -207,9 +207,9 @@ children of df-8x0m.23.6.8.
 
 ### How accounts arrive today
 
-- One Pluggy application (`CLIENT_ID`/`CLIENT_SECRET`) and a list of connections, `ITEM_IDS`, in
-  the prod-only `.env` (`ninho/financas/pipeline/.env.example`;
-  `scripts/functions/functions.py::ITEMS_ID`). `landing2raw.py` walks each item, its accounts, their
+- One Pluggy application (`CLIENT_ID`/`CLIENT_SECRET`) in the prod-only `.env`
+  (`ninho/financas/pipeline/.env.example`), and a list of connections, the items table of the app database, each
+  with the person who connected it (`scripts/functions/functions.py::pluggy_items`; [edits.md](edits.md), "The Pluggy items of the house"). `landing2raw.py` walks each item, its accounts, their
   transactions, bills and the item's investments.
 - `curated.dim_account` (`cleansed2curated/cleansed2curated_accounts.py`) has one row per account:
   `account_uuid` (built from the bank, the kind and the account's last 4 digits, e.g.
