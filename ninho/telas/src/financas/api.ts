@@ -237,6 +237,14 @@ export type Bancos = { bancos: Banco[]; atencao: boolean }
 export const lerBancos = () => pedir<Bancos>('GET', 'bancos')
 export const marcarParado = (numero: number, parado: boolean) => pedir<void>('PUT', `bancos/${numero}/parado`, { parado })
 export const desconectarBanco = (numero: number) => pedir<void>('DELETE', `bancos/${numero}`)
+/** O banco que o servidor guardou: `trocou` quando ele entrou no lugar de uma conexão das mesmas contas (uma
+ * reconexão); `coleta`, a rodada que busca os dados dele agora, ou 'depois' quando ele entra na próxima coleta. */
+export type BancoRegistrado = { numero: number; trocou: boolean; coleta: { run_id: string } | 'depois' }
+/** O token com que a tela abre o Pluggy Connect. `retorno`: o endereço HTTPS desta tela, para onde o login do banco
+ * volta no celular. */
+export const pedirTokenDoConnect = (retorno: string | null) =>
+  pedir<{ connect_token: string }>('POST', 'bancos/token', retorno === null ? {} : { retorno }).then(c => c.connect_token)
+export const registrarBanco = (itemId: string) => pedir<BancoRegistrado>('POST', 'bancos', { item_id: itemId })
 
 /** Marca (PUT) ou tira a marca (DELETE) 'revisado' de vários lançamentos de quem entrou (df-8ghce.1); os ids vão no corpo. */
 export const marcarRevisados = (ids: string[]) => pedir<void>('PUT', 'revisoes', { transacao_ids: ids })

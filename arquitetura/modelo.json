@@ -2609,6 +2609,7 @@
         "codigo": [
           "ninho/telas/src/financas/Linha.tsx",
           "ninho/telas/src/financas/Bancos.tsx",
+          "ninho/telas/src/financas/conectar.ts",
           "ninho/telas/src/financas/api.ts",
           "ninho/telas/src/financas/aplicar.ts",
           "ninho/telas/src/financas/extratosLogica.ts",
@@ -6453,6 +6454,7 @@
         "codigo": [
           "ninho/telas/src/financas/Linha.tsx",
           "ninho/telas/src/financas/Bancos.tsx",
+          "ninho/telas/src/financas/conectar.ts",
           "ninho/telas/src/financas/api.ts",
           "ninho/telas/src/financas/aplicar.ts",
           "ninho/telas/src/financas/extratosLogica.ts",

@@ -159,6 +159,21 @@ status: pronto
   module shell on mount, after an apply and on leaving the part, and by the part itself while open
   (`Financas.tsx::Financas`, like the Conferência's). Tests: `src/financas/Bancos.test.tsx`, `bancosLogica.test.ts`
   and `e2e/bancos.spec.ts` (a fake route: the `finance_demo` has no connection).
+  Under the list, "Conectar um banco" (`src/financas/ConectarBanco.tsx::ConectarBanco`, rules in `src/financas/conectar.ts`, df-qrc49.10):
+  the tap asks `POST /api/financas/bancos/token` and opens Pluggy Connect with the Meu Pluggy connector alone
+  (`::abrirConnect`; the package `pluggy-connect-sdk` is its own chunk, fetched at the first tap). The id of the connection
+  Connect created goes to `POST /api/financas/bancos` (`::registrar`: a 425 waits and asks again, up to `TENTATIVAS`), the
+  list is re-read, and the run the server asked for is followed by the apply's follower (`aplicar.ts::Aplicador`, nothing kept on the
+  device) until it ends, when the list is re-read again and the other parts are told (`aoColetar`). The words: "Guardando o
+  banco…", "Banco conectado. Buscando os dados…", "Banco conectado." ("reconectado" when the server swapped an old
+  connection of the same accounts: reconnecting is this same button), "Os dados entram na próxima coleta." when no run
+  was asked or it failed; a refusal of the server in its own words. Closing Connect without connecting changes nothing.
+  **On a phone the bank's login leaves the page and comes back to it reloaded, with `?itemId=` in the address**, and Connect
+  says nothing (seen live, df-qrc49.1): the token carries the address to come back to (`conectar.ts::enderecoDeRetorno`, HTTPS only), the
+  shell sees the return on load (`conectar.ts::voltouDoBanco`), opens Finanças on Bancos and takes the id out of the address
+  (`src/App.tsx::App`), and the part registers it once (`conectar.ts::tomarItemDaVolta`). What is not a UUID there is ignored. The id
+  lives only in memory until the request: never shown, never kept on the device. Not checked: an Android WebView, where the
+  return may open the browser. Tests: `ConectarBanco.test.tsx` (a fake Connect), `conectar.test.ts`, and the return in `e2e/bancos.spec.ts`.
 - Conferência: the balance check (`src/financas/Conferencia.tsx::Conferencia`, rules in
   `src/financas/conferenciaLogica.ts::montarConferencia`, ported from the PC app's, deleted in df-8x0m.23.61). The summary (each account's accumulated difference, the suspects
   outside any interval) sits beside the list of intervals between collections, the ones that do not close

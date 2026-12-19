@@ -4,6 +4,8 @@ import { abrirParte } from './financas'
 
 // A parte Bancos dos Ajustes (df-qrc49.9). O finance_demo não tem nenhum banco conectado: estes testes dão à tela as
 // conexões que o servidor listaria, com bancos e contas inventados, e o servidor de mentira guarda o que ela manda.
+// O Conectar um banco (df-qrc49.10) é visto pela volta do login no celular, que não passa pelo Connect: o Connect
+// de mentira está em src/financas/ConectarBanco.test.tsx.
 
 let problemas: string[] = []
 test.beforeEach(async ({ page }) => {
@@ -97,4 +99,42 @@ test('nos Bancos, sem nenhuma conexão a parte diz só isso e nada pede atençã
   await expect(page.getByText('Nenhum banco conectado.', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Voltar para os ajustes' }).click()
   await expect(itemBancos(page)).toHaveAccessibleDescription('')
+})
+
+test('na volta do login do banco no celular, a tela abre nos Bancos, guarda a conexão, segue a coleta e mostra o banco', async ({ page }) => {
+  const eu = (await (await page.request.get('api/eu')).json()).id as string
+  const ITEM = 'aaaaaaaa-0000-4000-8000-000000000001'   // inventado
+  const bancos: Banco[] = []
+  const pedidos = await servidorDeBancos(page, bancos, eu)
+  let acabar = () => undefined as void
+  const coleta = new Promise<void>(r => { acabar = r })
+  // O registro: o servidor guarda o banco (ainda sem dado) e pede a coleta; a rodada acaba quando o teste mandar.
+  await page.route('**/api/financas/bancos', async r => {
+    if (r.request().method() !== 'POST') return r.fallback()
+    pedidos.push(`POST bancos ${r.request().postData()}`)
+    bancos.push({ numero: 1, pessoa_id: eu, banco: null, estado: 'esperando', parado_aceito: false, atualizado_em: null, contas: [] })
+    return r.fulfill({ json: { numero: 1, trocou: false, coleta: { run_id: 'r1' } } })
+  })
+  await page.route('**/api/financas/aplicar/r1**', async r => {
+    await coleta
+    Object.assign(bancos[0], { banco: 'Banco Fictício', estado: 'atualizado', atualizado_em: new Date().toISOString(),
+      contas: [{ account_uuid: 'c-1', nome: 'Conta Corrente Fictícia', pessoa_id: eu }] })
+    return r.fulfill({ json: { run_id: 'r1', state: 'success', finished_at: new Date().toISOString() } })
+  })
+
+  await page.goto(`?itemId=${ITEM}`)
+  await expect(page.getByRole('heading', { name: 'Bancos', exact: true })).toBeVisible()
+  await expect(page.getByRole('status')).toHaveText('Banco conectado. Buscando os dados…')
+  expect(pedidos).toEqual([`POST bancos {"item_id":"${ITEM}"}`])
+  expect(page.url()).not.toContain('itemId')
+  const cartao = page.getByRole('list', { name: 'Bancos conectados' }).locator('> li')
+  await expect(cartao).toContainText('Banco novo')
+  await expect(page.getByRole('button', { name: 'Conectar um banco' })).toBeDisabled()
+
+  acabar()
+  await expect(page.getByRole('status')).toHaveText('Banco conectado.')
+  await expect(cartao.getByRole('heading', { name: 'Banco Fictício' })).toBeVisible()
+  await expect(cartao).toContainText('Conta Corrente Fictícia')
+  await expect(page.getByRole('button', { name: 'Conectar um banco' })).toBeEnabled()
+  await expect(page.locator('body')).not.toContainText(ITEM)
 })
