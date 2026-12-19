@@ -139,13 +139,15 @@ def test_an_edge_to_an_inactive_task_is_dropped(tmp_path, db_url, outcomes):
     assert run_job(job(t1, t2), tmp_path, db_url, "run-1") == {"t1": None, "t2": 0}
 
 
-def test_retry_waits_between_attempts_but_not_after_the_last(tmp_path, db_url, monkeypatch):
+@pytest.mark.parametrize("code", [1, 7])
+def test_retry_waits_between_attempts_but_not_after_the_last(tmp_path, db_url, monkeypatch, code):
+    """Any failure code is tried again, the plain 1 too: only 0 and the skip code stop at once."""
     sleeps: list[float] = []
     calls: list[int] = []
     monkeypatch.setattr(engine.time, "sleep", sleeps.append)
-    monkeypatch.setattr(engine, "run_task", lambda *_a, **_k: calls.append(1) or 7)
+    monkeypatch.setattr(engine, "run_task", lambda *_a, **_k: calls.append(1) or code)
     t = Task(name="t", script="t.py", retry=RetryConfig(attempts=3, delay_seconds=5))
-    assert run_task_with_retry(t, job(t), tmp_path, db_url, "run-1") == 7
+    assert run_task_with_retry(t, job(t), tmp_path, db_url, "run-1") == code
     assert len(calls) == 3
     assert sleeps == [5, 5]
 
