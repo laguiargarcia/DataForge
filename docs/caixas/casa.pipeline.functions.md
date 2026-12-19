@@ -15,6 +15,8 @@ is not a module and nothing imports it.
 ## What it holds
 
 The Pluggy HTTP client (credentials from `.env`, `load_dotenv` at load; `scripts/functions/functions.py::get_api_token`), the
+Pluggy items the fetch walks and the stopped ones, read from the items table of the app database
+(`::pluggy_items`, `::stopped_items`, df-qrc49.3), the
 workspace root and connections (`::_connection_root`), the raw write
 (`::write_parquet_partition`), the transform rules
 (`::latest_by_key`; `::kept_bill_ids`, df-hog), the
