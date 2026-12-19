@@ -429,6 +429,44 @@ def test_a_rules_table_from_before_the_prefix_is_read_too(tmp_path):
     assert set(values) - set(antes) == {"farmacia da esquina"}
 
 
+_ITEMS = ("CREATE TABLE financas_itens (numero INTEGER PRIMARY KEY, item_id TEXT, pessoa TEXT, estado TEXT, "
+          "criado_em TEXT, conexao TEXT)")
+
+
+def test_the_pluggy_items_of_the_app_database_are_real_values_in_any_state(tmp_path):
+    """df-qrc49.4: the items left the .env for the app database; an id only there is still the aggregator's."""
+    workspace = make_workspace(tmp_path / "prod" / "workspaces" / "ws")
+    antes = leakguard_values.real_values(workspace)
+    _app_db(workspace, _ITEMS,
+            "INSERT INTO financas_itens VALUES (1, 'item-uuid-0101-so-na-tabela', 'p1', 'ativo', 'x', NULL)",
+            "INSERT INTO financas_itens VALUES (2, 'item-uuid-0102-removido', 'p1', 'removido', 'x', 'conexao-uuid-0103')",
+            "INSERT INTO financas_itens VALUES (3, 'item-uuid-0002-bbbb', 'p1', 'parado', 'x', NULL)")   # also in raw and .env
+    values = leakguard_values.real_values(workspace)
+    assert values["item-uuid-0101-so-na-tabela"] == "ninho.financas_itens.item_id"
+    assert values["item-uuid-0102-removido"] == "ninho.financas_itens.item_id"
+    assert values["conexao-uuid-0103"] == "ninho.financas_itens.conexao"
+    assert set(values) - set(antes) == {"item-uuid-0101-so-na-tabela", "item-uuid-0102-removido", "conexao-uuid-0103"}
+
+
+def test_an_item_id_that_is_only_in_the_items_table_is_blocked_in_a_versioned_file(tmp_path, repo, capsys, monkeypatch):
+    workspace = make_workspace(tmp_path / "prod" / "workspaces" / "ws")
+    _app_db(workspace, _ITEMS, "INSERT INTO financas_itens VALUES (1, 'item-uuid-0101-so-na-tabela', 'p1', 'ativo', 'x', NULL)")
+    monkeypatch.setenv("GETFINANCE_DATA", str(workspace / "data"))
+    code, _, failures = run(capsys, repo("a.py", 'ITEM = "item-uuid-0101-so-na-tabela"\n'))
+    assert code == 1
+    assert len(failures) == 1
+    assert failures[0].startswith("REAL: a.py:1 -> ")
+    assert "ninho.financas_itens.item_id" in failures[0]
+    assert "so-na-tabela" not in failures[0]   # the finding masks the value
+
+
+def test_an_items_table_from_before_the_connection_column_is_read_by_the_id(tmp_path):
+    workspace = make_workspace(tmp_path / "prod" / "workspaces" / "ws")
+    _app_db(workspace, "CREATE TABLE financas_itens (numero INTEGER PRIMARY KEY, item_id TEXT)",
+            "INSERT INTO financas_itens VALUES (1, 'item-uuid-0101-so-na-tabela')")
+    assert leakguard_values.real_values(workspace)["item-uuid-0101-so-na-tabela"] == "ninho.financas_itens.item_id"
+
+
 def test_an_app_database_without_the_edits_tables_adds_nothing(tmp_path):
     workspace = make_workspace(tmp_path / "prod" / "workspaces" / "ws")
     antes = leakguard_values.real_values(workspace)

@@ -1,5 +1,5 @@
 """The leak guard's real values: where they come from (GETFINANCE_DATA, .leakguard-workspaces, the main
-checkout's finance workspace's data/), how they are read (raw parquet, the app database's rules, .env) and how they
+checkout's finance workspace's data/), how they are read (raw parquet, the app database's rules and Pluggy items, .env) and how they
 are found in a text. Part of scripts/leakguard.py (df-n8ac.36), whose docstring describes the whole
 guard. Only the stdlib at import: polars is imported where raw parquet is read.
 
@@ -36,7 +36,8 @@ DATA_VARIABLE = "GETFINANCE_DATA"   # a workspace's data/ directory, set on the 
 NO_DATA_VARIABLE = "LEAKGUARD_NO_REAL_DATA"
 SYNTHETIC_MARKER = "SYNTHETIC"   # in data/raw/: written by the demo's generate_synthetic_data.py
 # From the workspace: the house app database, its `banco_app` connection, where the finance edits are:
-# real categories and rules (docs/architecture-v2/edits.md, "Where the edits are"; df-e56rc, df-mqlg5.3).
+# real categories and rules (docs/architecture-v2/edits.md, "Where the edits are"; df-e56rc, df-mqlg5.3), and
+# the Pluggy items the house connected (the same doc, "The Pluggy items of the house"; df-qrc49.4).
 APP_DB = Path("..", "..", "ninho-dados", "ninho.db")
 # In the attribution files (NAME_EXEMPT_PATHS), a real value read from an owner column is let through.
 ATTRIBUTION_SOURCES = (".owner",)
@@ -235,6 +236,26 @@ def _rule_patterns(database):
         yield padrao, f"ninho.{table}"
 
 
+# The Pluggy items of the app database (ninho/financas/regras/itens.py): the id of each item, in whatever
+# state (one out of the fetch is still an id of the aggregator), and the id of its connection at Pluggy.
+ITEMS_TABLE = "financas_itens"
+ITEM_COLUMNS = ("item_id", "conexao")
+
+
+def _item_ids(database):
+    """The Pluggy ids of the items table of the app database; none where it has no such table (no server
+    started there since the table exists) or a column is still missing."""
+    conn = sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True)
+    try:
+        present = {row[1] for row in conn.execute(f"PRAGMA table_info({ITEMS_TABLE})")}
+        rows = [(value, col) for col in ITEM_COLUMNS if col in present
+                for (value,) in conn.execute(f"SELECT {col} FROM {ITEMS_TABLE} WHERE {col} IS NOT NULL")]  # noqa: S608 -- table and column are the constants above
+    finally:
+        conn.close()
+    for value, col in rows:
+        yield value, f"ninho.{ITEMS_TABLE}.{col}"
+
+
 def _strip_inline_comment(value):
     """`abc # note` -> `abc `: a '#' after whitespace starts a comment (a '#' inside a value stays)."""
     for i in range(1, len(value)):
@@ -263,6 +284,7 @@ def real_values(workspace):
         sources.append(_identifier_values(raw))
     if (workspace / APP_DB).is_file():
         sources.append(_rule_patterns((workspace / APP_DB).resolve()))
+        sources.append(_item_ids((workspace / APP_DB).resolve()))
     if (workspace / ".env").is_file():
         sources.append(_env_values(workspace / ".env"))
     found = {}

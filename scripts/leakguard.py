@@ -24,7 +24,7 @@ audits every version of every file, every commit message and every path ever com
    byte too.
 3. Real values, on the owner's machine: identifiers, names and documents read from a workspace's
    data/raw (Pluggy raw), the house app database of its banco_app connection (category rules:
-   df-e56rc, df-mqlg5.3) and .env; and from raw, the names and shops
+   df-e56rc, df-mqlg5.3; the ids of the Pluggy items the house connected: df-qrc49.4) and .env; and from raw, the names and shops
    in transaction descriptions, amounts with cents and a card's last four digits (df-88xr). A pattern
    cannot tell a real account number in a docstring example from a fake one (df-k37o); this list
    can. A number matches with any or no separator between its digits, a name with any whitespace
