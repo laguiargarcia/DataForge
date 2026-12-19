@@ -134,6 +134,20 @@ def test_a_copia_da_conta_velha_e_gemea_do_id_que_a_recriacao_trouxe_e_nao_do_pe
     assert vivos["id"].to_list() == ["fundo", "p2"]
 
 
+def test_o_pendente_recriado_no_dia_em_que_o_outro_parou_e_o_gemeo_do_lancado_da_conta_recriada():
+    # df-3hne2: no raw antigo, p2 (p recriado) veio no último dia de p; a conta recriada trouxe o lançado dele.
+    # O gêmeo de lr é p2, o que apareceu depois, e p sai substituído: a compra conta uma vez.
+    dias = [_antiga(d) for d in range(5)]
+    linhas = (_vem("f-velho", dias[:3], 0, amount=-999.0, original_account=VELHA)
+              + _vem("fundo", dias[3:], 0, amount=-999.0)
+              + _vem("p", dias[:3], 0, "PENDING", original_account=VELHA)
+              + _vem("p2", dias[2:3], 0, "PENDING", original_account=VELHA) + _vem("lr", dias[3:], 0))
+    vivos = _julgar(linhas)[0]
+    assert _saidas(linhas) == {"f-velho": (GEMEO_DE_CONTA, "fundo"), "p": (SUBSTITUIDO, "lr"),
+                               "p2": (GEMEO_DE_CONTA, "lr")}
+    assert vivos["id"].to_list() == ["fundo", "lr"]
+
+
 def test_o_pendente_da_conta_velha_substituido_pelo_lancado_da_atual_e_substituido_e_nao_gemeo():
     linhas = (_vem("f-velho", [0, 1], 0, amount=-999.0, original_account=VELHA) + _vem("fundo", [2, 3], 0, amount=-999.0)
               + _vem("p", [0, 1], 2, "PENDING", original_account=VELHA) + _vem("l", [2, 3], 4))
