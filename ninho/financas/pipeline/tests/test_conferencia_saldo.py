@@ -4,6 +4,7 @@ raw/accounts, a variação do saldo menos a soma dos lançamentos de cleansed.tr
 A função pura (ninho/financas/conferencias/conferencia_saldo.py) e a task que grava curated.conferencia_saldo.
 Dados falsos: nenhum id, nome ou valor vem do dado real.
 """
+import itertools
 import json
 from datetime import date, datetime, timedelta, timezone
 
@@ -271,6 +272,15 @@ def test_vizinho_que_fecha_sozinho_nao_forma_par():
     assert _estados(-1.5, 0.9, 0.0) == [NAO_FECHA, FECHA, FECHA]
 
 
+def test_par_com_um_intervalo_que_fecha_no_meio():
+    # df-ssrnq: uma coleta sem diferença entre os dois que se anulam não desfaz o par.
+    assert _estados(0.0, -80.50, 0.0, 80.43, 0.0) == [FECHA, FECHA_COM_VIZINHO, FECHA, FECHA_COM_VIZINHO, FECHA]
+    # O que fecha no meio conta na soma: com ele o par passa da tolerância.
+    assert _estados(-80.50, 0.9, 80.70, 0.0) == [NAO_FECHA, FECHA, NAO_FECHA, FECHA]
+    # O par é com o próximo que não fecha, não com um mais adiante.
+    assert _estados(-80.50, 30.0, 80.50, 0.0) == [NAO_FECHA, NAO_FECHA, NAO_FECHA, FECHA]
+
+
 def test_vizinhos_que_nao_se_anulam_nao_fecham():
     assert _estados(-20.0, -15.0, 0.0) == [NAO_FECHA, NAO_FECHA, FECHA]
 
@@ -529,20 +539,23 @@ def test_propriedade_estados_de_uma_conta(diferencas):
     assert [e == FECHA for e in estados] == [not _nao_fecha_sozinho(d) for d in diferencas]
     assert EM_ABERTO not in estados[:-1]
     assert estados[-1:] != [NAO_FECHA]
-    # Os pares: vizinhos imediatos, cada intervalo em um par só, e a soma do par na tolerância.
-    i = 0
-    while i < len(estados):
-        if estados[i] == FECHA_COM_VIZINHO:
-            assert estados[i + 1] == FECHA_COM_VIZINHO
-            assert abs(diferencas[i] + diferencas[i + 1]) <= TOLERANCIA
-            i += 2
+    # Os pares: entre os que não fecham sozinhos, vizinhos imediatos (só intervalos que fecham no meio), cada
+    # intervalo em um par só, e a soma de um ao outro na tolerância.
+    nao_fecham = [i for i, e in enumerate(estados) if e != FECHA]
+    k = 0
+    while k < len(nao_fecham):
+        if estados[nao_fecham[k]] == FECHA_COM_VIZINHO:
+            i, j = nao_fecham[k], nao_fecham[k + 1]
+            assert estados[j] == FECHA_COM_VIZINHO
+            assert abs(sum(diferencas[i:j + 1])) <= TOLERANCIA
+            k += 2
         else:
-            i += 1
-    # Nenhum par possível fica sem formar: dois vizinhos soltos não somam dentro da tolerância.
+            k += 1
+    # Nenhum par possível fica sem formar: dois soltos seguidos não somam dentro da tolerância.
     soltos = (NAO_FECHA, EM_ABERTO)
-    for i in range(len(estados) - 1):
-        if estados[i] in soltos and estados[i + 1] in soltos:
-            assert abs(diferencas[i] + diferencas[i + 1]) > TOLERANCIA
+    for i, j in itertools.pairwise(nao_fecham):
+        if estados[i] in soltos and estados[j] in soltos:
+            assert abs(sum(diferencas[i:j + 1])) > TOLERANCIA
 
 
 # Lançamentos em centavos, todos acima da tolerância: a falta de qualquer um quebra o intervalo dele.
