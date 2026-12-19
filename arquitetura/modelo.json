@@ -321,7 +321,7 @@
       "title": "Tela da agenda"
     },
     {
-      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta \"Quem é você?\" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma. Muda: monta também a tela da agenda (df-8x0m.23.21); sem rede, saber quem entrou e abrir as telas (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)",
+      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta \"Quem é você?\" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, o painel de controle (src/admin), com o último backup e o último deploy. Muda: monta também a tela da agenda (df-8x0m.23.21); sem rede, saber quem entrou e abrir as telas (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)",
       "id": "casaAlvo.appCelularAlvo.cascaAlvo",
       "kind": "componente",
       "links": [
@@ -2019,7 +2019,7 @@
       "title": "Casca Android"
     },
     {
-      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta \"Quem é você?\" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, a escolha de quem são as finanças que a tela mostra e o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma",
+      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta \"Quem é você?\" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, a escolha de quem são as finanças que a tela mostra e o painel de controle (src/admin), com o último backup e o último deploy",
       "id": "casaHoje.telasNinhoHoje.cascaHoje",
       "kind": "componente",
       "links": [
@@ -2400,7 +2400,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes; troca os tipos das Listas pela linha das partes e pelo deslizar",
+      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê o backup e o deploy; dá às telas a engrenagem dos Ajustes; troca os tipos das Listas pela linha das partes e pelo deslizar",
       "kind": null,
       "links": [],
       "metadata": {
@@ -2417,7 +2417,7 @@
       "tags": [],
       "target": "casaAlvo.appCelularAlvo.comumTelasAlvo",
       "technology": null,
-      "title": "Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes; troca os tipos das Listas pela linha das partes e pelo deslizar"
+      "title": "Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê o backup e o deploy; dá às telas a engrenagem dos Ajustes; troca os tipos das Listas pela linha das partes e pelo deslizar"
     },
     {
       "description": null,
@@ -6253,7 +6253,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes; troca os tipos das Listas pela linha das partes e pelo deslizar",
+      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê o backup e o deploy; dá às telas a engrenagem dos Ajustes; troca os tipos das Listas pela linha das partes e pelo deslizar",
       "kind": null,
       "links": [],
       "metadata": {
@@ -6270,7 +6270,7 @@
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.comumTelasHoje",
       "technology": null,
-      "title": "Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes; troca os tipos das Listas pela linha das partes e pelo deslizar"
+      "title": "Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê o backup e o deploy; dá às telas a engrenagem dos Ajustes; troca os tipos das Listas pela linha das partes e pelo deslizar"
     },
     {
       "description": null,

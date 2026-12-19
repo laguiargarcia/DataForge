@@ -245,7 +245,7 @@ children of df-8x0m.23.6.8.
   `(anomes_key, pessoa)` instead of per month; the bill-payment mirror pairing stays within one person; the
   statements folder (`extrato`) needs to know whose a PDF is (its account says it).
 - **Published tables:** a `pessoa` column in each, declared in the schema (`published-tables.md`).
-  Rows without an owner are written (nothing is dropped); only the admin's control panel shows them.
+  Rows without an owner are written (nothing is dropped); only the admin sees them, in the Bancos part of Finanças.
 - **Server routes:** every function of `ninho/financas/leitura.py` takes the person and filters on
   `pessoa`; `existe` too, so a correction of someone else's transaction answers 404, not 200. The
   admin may ask as another person (he picks whose data a screen shows); anyone else asking so gets

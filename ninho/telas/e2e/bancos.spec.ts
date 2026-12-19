@@ -141,8 +141,8 @@ test('na volta do login do banco no celular, a tela abre nos Bancos, guarda a co
   await expect(page.locator('body')).not.toContainText(ITEM)
 })
 
-const soltas = (page: Page) => page.getByRole('list', { name: 'Contas sem banco' }).getByRole('listitem')
-const pendente = (page: Page) => page.getByText('Há trocas de dono que só valem na próxima rodada das finanças.')
+const soltas = (page: Page) => page.getByRole('region', { name: 'Contas sem banco' }).getByRole('listitem')
+const pendente = (page: Page) => page.getByText('Há trocas de dono não aplicadas.', { exact: true })
 // Aplica as edições pela rota de verdade e espera a execução acabar: nada fica pendente para a ana.
 async function aplicar(contexto: BrowserContext) {
   const pedido = await contexto.request.post('api/financas/aplicar')

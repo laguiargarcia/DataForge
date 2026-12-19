@@ -164,10 +164,9 @@ and icons test "a página servida mostra o logo do ninho e tem os ícones da ide
 | Arrow | Contract |
 | --- | --- |
 | Casca → ninho server (`/`, `/api/entrar`, `/api/sair`, `/api/eu`) | [people-and-visibility](../architecture-v2/people-and-visibility.md), "The session" |
-| Casca (the panel) → ninho finances (`/api/admin/contas`) | [edits](../architecture-v2/edits.md), "The owner of each account" |
 | Casca (the panel) → ninho server (`/api/admin/saude`) | none; `ninho/servidor/saude.py` |
 | Casca → Comum às telas (request, 401, Logo, the gear's context) | none; TS import |
-| Casca → Compras, Desejos (both inside Listas), Agenda, Finanças (mounts them; the panel reads the people through the Desejos client) | none; TS import |
+| Casca → Compras, Desejos (both inside Listas), Agenda, Finanças (mounts them) | none; TS import |
 | Desejos → Casca (the `Eu` type) | none; TS import |
 | The owner and the other person → Casca: open the page on the phone (`arquitetura/componentes-telas.c4::donoHoje->cascaHoje`, `::outraHoje->cascaHoje`) | [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 

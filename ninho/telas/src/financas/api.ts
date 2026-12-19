@@ -239,8 +239,9 @@ export const marcarParado = (numero: number, parado: boolean) => pedir<void>('PU
 export const desconectarBanco = (numero: number) => pedir<void>('DELETE', `bancos/${numero}`)
 
 /** Uma conta publicada, com o dono (GET /api/admin/contas, só o admin; docs/architecture-v2/edits.md, "The owner of each
- * account"). `pendente`: algum dono ainda difere do que a última rodada publicou. */
-export type ContaDaCasa = ContaDoBanco & { instituicao: string; tipo: string }
+ * account"). `pessoa_do_item`: para quem a conta volta sem a marca, quem conectou o banco dela, ainda que já
+ * desconectado; null quando ninguém conectou. `pendente`: algum dono ainda difere do que a última rodada publicou. */
+export type ContaDaCasa = ContaDoBanco & { instituicao: string; tipo: string; pessoa_do_item: string | null }
 export type Donos = { contas: ContaDaCasa[]; pendente: boolean }
 const CONTAS = 'api/admin/contas'
 export const lerDonos = () => pedirAoServidor<Donos>('GET', CONTAS)

@@ -40,7 +40,7 @@ describe('pedeAtencao e ofereceParado', () => {
 
 describe('semBanco', () => {
   it('fica com as contas publicadas que nenhuma conexão trouxe, na ordem em que vieram', () => {
-    const conta = (account_uuid: string) => ({ account_uuid, nome: account_uuid, instituicao: 'Banco Falso', tipo: 'BANK', pessoa_id: null })
+    const conta = (account_uuid: string) => ({ account_uuid, nome: account_uuid, instituicao: 'Banco Falso', tipo: 'BANK', pessoa_id: null, pessoa_do_item: null })
     const bancos = [banco({ contas: [{ account_uuid: 'c-2', nome: 'c-2', pessoa_id: 'p-ana' }] })]
     expect(semBanco([conta('c-1'), conta('c-2'), conta('c-3')], bancos).map(c => c.account_uuid)).toEqual(['c-1', 'c-3'])
     expect(semBanco([], bancos)).toEqual([])

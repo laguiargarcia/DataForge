@@ -59,7 +59,7 @@ def test_o_admin_lista_toda_conta_publicada_sem_dono_e_depois_com(cliente, works
     publicadas = leitura.contas_publicadas(workspace)
     assert len(publicadas) > 1
     assert [{c: conta[c] for c in ("account_uuid", "nome", "instituicao", "tipo")} for conta in contas] == publicadas
-    assert all(set(conta) == {"account_uuid", "nome", "instituicao", "tipo", "pessoa_id"} for conta in contas)
+    assert all(set(conta) == {"account_uuid", "nome", "instituicao", "tipo", "pessoa_id", "pessoa_do_item"} for conta in contas)
     assert [conta["pessoa_id"] for conta in contas] == [None] * len(contas)
 
     marcada = contas[0]["account_uuid"]
@@ -91,7 +91,7 @@ def test_a_conta_sem_marca_aparece_com_a_pessoa_do_item_e_a_marca_a_mao_vence(cl
     da_ana, do_beto = versoes()
     r = cliente.put(ROTA, json={"account_uuid": marcada, "pessoa_id": ids["ana"]}, auth=ANA)
     assert r.json() == {"account_uuid": marcada, "pessoa_id": ids["ana"]}
-    assert {c["account_uuid"]: c["pessoa_id"] for c in _contas(cliente)}[marcada] == ids["ana"]
+    assert {c["account_uuid"]: (c["pessoa_id"], c["pessoa_do_item"]) for c in _contas(cliente)}[marcada] == (ids["ana"], ids["beto"])
     assert versoes() == (da_ana + 1, do_beto + 1)
     # Taking the mark away gives it back to beto, and the route says so: again an edit of both.
     r = cliente.put(ROTA, json={"account_uuid": marcada, "pessoa_id": None}, auth=ANA)

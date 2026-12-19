@@ -9,7 +9,7 @@ const SEM_DADO_NOVO: ReadonlySet<EstadoDoBanco> = new Set(['parado', 'sem_atuali
 /** Os que pedem a pessoa: os mesmos do `atencao` do servidor (ninho/financas/bancos.py::_PEDE_ATENCAO). */
 const PEDE_ATENCAO: ReadonlySet<EstadoDoBanco> = new Set(['sem_atualizar', 'reconectar'])
 
-/** As contas publicadas que nenhuma conexão trouxe (um extrato enviado, um banco já desconectado). */
+/** As contas publicadas que nenhuma conexão de hoje trouxe (um extrato enviado, um banco já desconectado). */
 export function semBanco(contas: readonly ContaDaCasa[], bancos: readonly Banco[]): ContaDaCasa[] {
   const dosBancos = new Set(bancos.flatMap(b => b.contas.map(c => c.account_uuid)))
   return contas.filter(c => !dosBancos.has(c.account_uuid))

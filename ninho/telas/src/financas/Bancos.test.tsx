@@ -11,7 +11,7 @@ const ANA = { id: 'p-ana', nome: 'Ana', modulos: ['financas'], admin: true }
 const BETO = { id: 'p-beto', nome: 'Beto', modulos: ['financas'], admin: false }
 const PESSOAS = [{ id: 'p-ana', nome: 'Ana' }, { id: 'p-beto', nome: 'Beto' }]
 const solta = (p: Partial<ContaDaCasa> = {}): ContaDaCasa =>
-  ({ account_uuid: 'c-9', nome: 'Conta Solta', instituicao: 'Banco Antigo', tipo: 'BANK', pessoa_id: null, ...p })
+  ({ account_uuid: 'c-9', nome: 'Conta Solta', instituicao: 'Banco Antigo', tipo: 'BANK', pessoa_id: null, pessoa_do_item: null, ...p })
 const banco = (p: Partial<Banco>): Banco => ({
   numero: 1, pessoa_id: 'p-ana', banco: 'Banco Falso', estado: 'atualizado', parado_aceito: false, atualizado_em: '2026-12-10T14:32:00',
   contas: [{ account_uuid: 'c-1', nome: 'Conta Falsa', pessoa_id: 'p-ana' }], ...p,
@@ -24,12 +24,15 @@ const resposta = (status: number, corpo?: unknown) => (corpo === undefined
 
 /** Um servidor que lista `lista`, as pessoas e, ao admin, os donos (`donos`); guarda cada escrita, e `escrita` é o
  * que ele responde a ela. */
-function servidor(lista: () => Dados, escrita = () => resposta(204), donos: () => Donos = () => ({ contas: [], pendente: false })) {
+function servidor(lista: () => Dados, escrita = () => resposta(204), donos: () => Donos | Response = () => ({ contas: [], pendente: false })) {
   const pedidos: string[] = []
   const f = vi.fn(async (caminho: string, opcoes?: RequestInit) => {
     const metodo = opcoes?.method ?? 'GET'
     if (metodo === 'GET' && caminho === 'api/pessoas') return resposta(200, { pessoas: PESSOAS })
-    if (metodo === 'GET' && caminho === 'api/admin/contas') return resposta(200, donos())
+    if (metodo === 'GET' && caminho === 'api/admin/contas') {
+      const lidos = donos()
+      return lidos instanceof Response ? lidos : resposta(200, lidos)
+    }
     if (metodo === 'GET') return resposta(200, lista())
     pedidos.push(`${metodo} ${caminho} ${opcoes?.body ?? ''}`.trim())
     return escrita()
@@ -145,7 +148,7 @@ describe('de quem é cada conta', () => {
 
     dono = 'p-beto'
     fireEvent.change(seletor, { target: { value: 'p-beto' } })
-    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Há trocas de dono que só valem na próxima rodada das finanças.'))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Há trocas de dono não aplicadas.'))
     expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe('p-beto')
     dono = 'p-ana'
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'p-ana' } })   // quem conectou: a marca sai
@@ -166,6 +169,25 @@ describe('de quem é cada conta', () => {
     fireEvent.change(seletor, { target: { value: 'p-beto' } })
     expect((await within(cartao).findByRole('alert')).textContent).toBe('essa pessoa não existe')
     expect(pedidos.filter(p => p.startsWith('PUT'))).toEqual(['PUT api/admin/contas {"account_uuid":"c-9","pessoa_id":"p-beto"}'])
+  })
+
+  it('a conta de um banco já desconectado volta a quem o conectou: sem "Sem dono", e escolher essa pessoa tira a marca', async () => {
+    const pedidos = servidor(() => dados(), () => resposta(200, { account_uuid: 'c-9', pessoa_id: 'p-beto' }),
+      () => ({ contas: [solta({ pessoa_id: 'p-ana', pessoa_do_item: 'p-beto' })], pendente: false }))
+    render(<Bancos eu={ANA} />)
+    const seletor = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'De quem é Conta Solta' })
+    expect([[...seletor.options].map(o => o.text), seletor.value]).toEqual([['Ana', 'Beto'], 'p-ana'])
+    fireEvent.change(seletor, { target: { value: 'p-beto' } })
+    await waitFor(() => expect(pedidos).toEqual(['PUT api/admin/contas {"account_uuid":"c-9","pessoa_id":null}']))
+  })
+
+  it('sem a leitura dos donos o admin segue com os bancos e o Conectar um banco, e a parte diz o que faltou', async () => {
+    servidor(() => dados(banco({})), undefined, () => resposta(503, { detail: 'as contas ainda não foram publicadas' }))
+    render(<Bancos eu={ANA} />)
+    expect((await screen.findByRole('alert')).textContent).toBe('Não foi possível carregar de quem é cada conta: as contas ainda não foram publicadas')
+    expect(screen.getByRole('heading', { name: 'Banco Falso' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Conectar um banco' })).toBeTruthy()
+    expect(screen.queryByRole('combobox')).toBeNull()
   })
 
   it('quem não é admin não pede os donos nem tem seletor: lê de quem é só a conta que não é dele', async () => {

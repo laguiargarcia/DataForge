@@ -13,8 +13,9 @@ import { useLeitura } from './leitura'
 // última atualização e o estado em palavras. Quem conectou diz que sabe que o banco parou (o aviso some) e
 // desconecta, com dois toques: o servidor apaga a conexão no Pluggy e ela sai da coleta. O admin vê as de todos,
 // com o nome de quem conectou, só para ler, e diz de quem é cada conta (df-qrc49.11): a de um banco, entre as pessoas
-// da casa (escolher quem conectou tira a marca); a que nenhum banco trouxe, também "Sem dono". A troca é uma edição
-// das finanças, que vale na próxima rodada, e o aviso fica até lá. Os outros leem de quem é a conta que não é de quem
+// da casa (escolher quem conectou tira a marca); a que nenhuma conexão de hoje trouxe, num cartão à parte, com "Sem
+// dono" quando ninguém conectou o banco dela. A troca é uma edição das finanças, e o aviso fica até a rodada. Sem a
+// leitura dos donos a parte segue de pé, sem os seletores: o Conectar um banco não depende dela. Os outros leem de quem é a conta que não é de quem
 // conectou. Abaixo da lista, o Conectar um banco (src/financas/ConectarBanco.tsx). Nada aqui passa pelo Aplicar.
 
 type Props = Readonly<{
@@ -25,11 +26,15 @@ type Props = Readonly<{
   aoColetar?: () => void
 }>
 
-/** `donos`: as contas publicadas com o dono, que só o admin lê. */
-type Dados = Conexoes & { pessoas: Pessoa[]; donos: Donos | null }
+/** `donos`: as contas publicadas com o dono, que só o admin lê; `semDonos`: por que essa leitura falhou. */
+type Dados = Conexoes & { pessoas: Pessoa[]; donos: Donos | null; semDonos: string | null }
+const SO_BANCOS = { donos: null, semDonos: null }
 const ler = async (admin: boolean): Promise<Dados> => {
-  const [conexoes, pessoas, donos] = await Promise.all([lerBancos(), lerPessoas(), admin ? lerDonos() : null])
-  return { ...conexoes, pessoas, donos }
+  const dosDonos = admin
+    ? lerDonos().then(donos => ({ donos, semDonos: null }), (e: unknown) => ({ donos: null, semDonos: mensagem(e) }))
+    : SO_BANCOS
+  const [conexoes, pessoas, lidos] = await Promise.all([lerBancos(), lerPessoas(), dosDonos])
+  return { ...conexoes, pessoas, ...lidos }
 }
 const lerDeQuemEntrou = () => ler(false)
 const lerDoAdmin = () => ler(true)
@@ -37,7 +42,8 @@ const lerDoAdmin = () => ler(true)
 const SOLTAS = 'soltas'
 const LINHA_DA_CONTA = 'py-2 border-t border-linha flex flex-col gap-2 min-[480px]:flex-row min-[480px]:items-center'
 
-/** O seletor do admin. `padrao` é quem conectou o banco da conta: escolhê-lo tira a marca; sem ele há o "Sem dono". */
+/** O seletor do admin. `padrao` é quem conectou o banco da conta, para quem ela volta sem a marca: escolhê-lo tira a
+ * marca; sem ele há o "Sem dono". */
 function Dono({ conta, pessoas, padrao, ocupado, marcar }: Readonly<{
   conta: ContaDoBanco; pessoas: readonly Pessoa[]; padrao: string | null; ocupado: boolean; marcar: (pessoa: string | null) => void
 }>) {
@@ -85,13 +91,16 @@ export function Bancos({ eu, aoLer, aoColetar }: Props) {
     void pedido.catch((e: unknown) => setFalha({ numero, mensagem: mensagem(e) }))
       .then(() => carregar(true)).finally(() => setOcupado(null))
   }
-  const { bancos, pessoas, donos } = carga.valor
+  const { bancos, pessoas, donos, semDonos } = carga.valor
   const nomeDe = (id: string | null) => pessoas.find(p => p.id === id)?.nome ?? 'outra pessoa'
   const soltas = donos ? semBanco(donos.contas, bancos) : []
   return (
     <div className="flex flex-col gap-3">
     {donos?.pendente && (
-      <output className="block rounded-[20px] bg-ativa px-4 py-3">Há trocas de dono que só valem na próxima rodada das finanças.</output>
+      <output className="block rounded-[20px] bg-ativa px-4 py-3">Há trocas de dono não aplicadas.</output>
+    )}
+    {semDonos !== null && (
+      <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo text-alerta px-4 py-3 break-words">Não foi possível carregar de quem é cada conta: {semDonos}</p>
     )}
     {bancos.length === 0 && <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhum banco conectado.</p>}
     {bancos.length > 0 && (
@@ -139,16 +148,16 @@ export function Bancos({ eu, aoLer, aoColetar }: Props) {
     </ul>
     )}
     {soltas.length > 0 && (
-      <section aria-label="Contas sem banco" className="rounded-[20px] bg-cartao px-4 py-4 flex flex-col gap-3 min-w-0">
-        <h2 className="m-0 text-[18px] font-semibold">Contas sem banco</h2>
-        <ul aria-label="Contas sem banco" className="m-0 p-0 list-none flex flex-col">
+      <section aria-labelledby="contas-sem-banco" className="rounded-[20px] bg-cartao px-4 py-4 flex flex-col gap-3 min-w-0">
+        <h2 id="contas-sem-banco" className="m-0 text-[18px] font-semibold">Contas sem banco</h2>
+        <ul className="m-0 p-0 list-none flex flex-col">
           {soltas.map(c => (
             <li key={c.account_uuid} className={LINHA_DA_CONTA}>
               <div className="flex-1 min-w-0">
                 <span className="block break-words">{c.nome}</span>
                 <span className="block text-[13px] text-secundario break-words">{c.instituicao} · {c.tipo}</span>
               </div>
-              <Dono conta={c} pessoas={pessoas} padrao={null} ocupado={ocupado !== null}
+              <Dono conta={c} pessoas={pessoas} padrao={c.pessoa_do_item} ocupado={ocupado !== null}
                 marcar={pessoa => mudar(SOLTAS, marcarDono(c.account_uuid, pessoa))} />
             </li>
           ))}

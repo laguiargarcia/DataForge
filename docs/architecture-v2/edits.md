@@ -153,8 +153,9 @@ The decision is in [people-and-visibility.md](people-and-visibility.md), "Financ
   marks of `ninho/financas/regras/edicao.py::ler_donos` over the people of the items), which answers empty
   on a database that has neither table yet (the read-only open creates nothing).
 - Routes, admin only (`ninho/servidor/dependencias.py::exigir_admin`, 403 for anyone else):
-  `GET /api/admin/contas` answers `{"contas": [{account_uuid, nome, instituicao, tipo, pessoa_id}], "pendente": bool}`,
-  every account of the published `dim_account` with its owner's id or null, and `pendente` true while
+  `GET /api/admin/contas` answers `{"contas": [{account_uuid, nome, instituicao, tipo, pessoa_id, pessoa_do_item}], "pendente": bool}`,
+  every account of the published `dim_account` with its owner's id or null and the person it goes back to when the mark is
+  cleared (who connected its item, even a disconnected one; null when nobody did, df-qrc49.11), and `pendente` true while
   some mark differs from the `pessoa` the last run stamped on that account in `dim_account`
   (`leitura.py::donos_publicados`; df-8x0m.23.6.8.12): a mark not yet applied;
   `PUT /api/admin/contas` with `{"account_uuid": ..., "pessoa_id": <id> | null}` sets or clears it (404
