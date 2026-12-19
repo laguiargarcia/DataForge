@@ -93,6 +93,15 @@ export function comoLink(texto: string): string {
   return /^https?:\/\//i.test(limpo) ? limpo : `https://${limpo}`
 }
 
+/** Quantos caracteres de um link a tela mostra: o endereço inteiro fica no href. */
+export const LIMITE_LINK_VISTO = 40
+
+/** O texto que a tela mostra de um link: sem "https://" nem "www.", e cortado com "…" passado o limite. */
+export function linkCurto(link: string): string {
+  const sem = link.replace(/^https?:\/\//i, '').replace(/^www\./i, '')
+  return sem.length > LIMITE_LINK_VISTO ? `${sem.slice(0, LIMITE_LINK_VISTO - 1)}…` : sem
+}
+
 export const anotar = (id: string, texto: string) => pedir<Desejo>('POST', `/${segmento(id)}/anotacoes`, { texto })
 export const desanotar = (id: string, anotacao: string) =>
   pedir<void>('DELETE', `/${segmento(id)}/anotacoes/${segmento(anotacao)}`)

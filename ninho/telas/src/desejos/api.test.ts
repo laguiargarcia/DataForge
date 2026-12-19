@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   adicionar, anotar, apagar, apagarLista, comoLink, contagem, criarLista, darPresente, desanotar, desfazerDado, desmarcarPresente,
   destinos, donoDaLista, editar, editarLista, escondivelDe, indice, lerDesejos, lerListas, marcarPresente, meusPresentes,
-  passoDoPresente, resumoDosPresentes, type Desejo, type Lista,
+  LIMITE_LINK_VISTO, linkCurto, passoDoPresente, resumoDosPresentes, type Desejo, type Lista,
 } from './api'
 
 const resposta = (status: number, corpo?: unknown) =>
@@ -78,6 +78,16 @@ describe('api dos desejos', () => {
     expect(comoLink('HTTPS://exemplo.invalid')).toBe('HTTPS://exemplo.invalid')
     expect(comoLink('uma frase')).toBe('')
     expect(comoLink('   ')).toBe('')
+  })
+
+  it('mostra o link sem "https://" nem "www.", cortado com "…" passado o limite', () => {
+    expect(linkCurto('https://www.exemplo.invalid/a')).toBe('exemplo.invalid/a')
+    expect(linkCurto('HTTP://exemplo.invalid')).toBe('exemplo.invalid')
+    const longo = linkCurto(`https://exemplo.invalid/${'a'.repeat(300)}`)
+    expect(longo).toHaveLength(LIMITE_LINK_VISTO)
+    expect(longo).toBe(`exemplo.invalid/${'a'.repeat(LIMITE_LINK_VISTO - 17)}…`)
+    const noLimite = `exemplo.invalid/${'a'.repeat(LIMITE_LINK_VISTO - 16)}`
+    expect(linkCurto(`https://${noLimite}`)).toBe(noLimite)
   })
 
   it('apaga uma anotação com os dois ids em segmentos', async () => {
