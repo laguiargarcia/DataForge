@@ -133,10 +133,16 @@ does not do (df-plnmm).
 | Delete + re-create | `DELETE /items/{id}` then connect again | **New UUIDs** — old data permanently wiped |
 | Sandbox idle cleanup | sandbox item `updatedAt` > **30 days** → auto-deleted | **New UUIDs** on re-create |
 | Connector deprecated | 30-day window, then auto-deleted | **New UUIDs** on re-connect to a new connector |
+| New item of connector 200 (MeuPluggy, §8) over the same MeuPluggy connection, in the same or a new app | Connect again in GetFinance's app (a new app included) | **item_id new; every account.id and transaction id preserved** |
 
 So a normal reconnect that *just refreshes credentials keeps the IDs*. Churn happens on
 **delete-and-recreate**. Prod's items use the connector 200 `MeuPluggy` (§8), not a sandbox
-item, so the sandbox row above is not what churns them; a delete and re-create is. In every churn case the **real bank account is unchanged**, so its
+item, so the sandbox row above is not what churns them; a delete and re-create of the bank's
+connection inside the MeuPluggy app is. Re-creating only GetFinance's item over the same MeuPluggy
+connection is not: on 2026-12-19 every item was created again in a new Pluggy app (the old app was
+deleted) and the next fetch brought the same 5 account ids and the same 1951 transaction ids under
+3 new item ids (df-tnvhq). The account and transaction ids come from the MeuPluggy layer; only
+`item_id` belongs to the app. In every churn case the **real bank account is unchanged**, so its
 natural-identity fields stay identical.
 
 ### The stable natural key (answer to "link independent of ID")
@@ -350,12 +356,17 @@ changelog) reaches GetFinance through that layer, not through a connector of our
 
 ## 9. How GetFinance onboards a new bank today
 
-1. The workspace's `.env` (in prod, `workspaces/GetFinance/.env`) → a new bank appends its `item_id`
+1. The workspace's `.env` (in prod, `<prod>/ninho-dados/financas/.env`) → a new bank appends its `item_id`
    to `ITEM_IDS`; a reconnect replaces the old item's id with the new one **in the same edit** (the old item is deleted at
    Pluggy): a fetch that brings the old and the new item together keeps their accounts apart for
    good (end of §4, df-plnmm). No other config needs an edit: accounts, bills, balances, transactions
    and holdings continue under the new ids. Corrections made by hand on transactions of the old
    ids have to be made again (end of §4, df-z9tvs).
+   A new Pluggy app (new `CLIENT_ID` and `CLIENT_SECRET`) needs every item connected again in it
+   (MeuPluggy, §8): the credentials and the whole `ITEM_IDS` change in one edit, and an item listed
+   in `ITEM_IDS_PARADOS` is replaced by its new id there too. With connector 200 nothing else
+   changes (§4, the MeuPluggy row), and each item keeps the update hour of its MeuPluggy
+   connection, not the hour it was created in the app (`lastUpdatedAt` stayed the same, df-tnvhq).
 2. `config/institutions.yaml` → add the bank's COMPE line under `banks:` only if it is missing;
    without it the account still flows, named `unknown-<code>`.
 3. Holdings need no edit: a new holding enters the position under a derived `holding_uuid`
