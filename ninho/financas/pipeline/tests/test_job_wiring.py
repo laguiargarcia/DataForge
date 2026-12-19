@@ -7,6 +7,7 @@ The jobs are read from this checkout (_delta_util.ROOT).
 """
 import json
 import re
+import shutil
 
 import pytest
 from sqlalchemy.orm import Session
@@ -16,6 +17,7 @@ from dataforge.db import JobRunORM
 from dataforge.engine import run_job, run_task_with_retry
 from dataforge.dag import topological_levels
 from dataforge.models import Job, RetryConfig, Task
+from dataforge.tasks import SKIP_EXIT_CODE
 from dataforge.parser import load_job, load_jobs
 from tests import _delta_util
 from tests.test_report_scripts import ENTRADAS
@@ -67,6 +69,39 @@ def test_finance_daily_fails_when_any_task_fails(tmp_path, db_url, global_engine
     status, results = _run("finance_daily", tmp_path, db_url, global_engine)
     assert status == "failed"
     assert results["job_failed"] == 1
+
+
+# The coleta (df-7p0bm.2): novidade, then finance_daily as a sub-job. The sub-job loads its job.yaml from the
+# workspace the run is given, so the jobs are copied there; job and error tasks run for real, the rest is faked.
+@pytest.fixture
+def coleta(tmp_path, db_url, global_engine, monkeypatch):
+    shutil.copytree(WORKSPACE / "jobs", tmp_path / "jobs")
+    monkeypatch.setattr(engine.time, "sleep", lambda _s: None)   # the sub-job keeps its job.yaml's retries
+    codes: dict[str, int] = {}
+    monkeypatch.setattr(engine, "run_task_with_retry",
+                        lambda t, *a, **k: run_task_with_retry(t, *a, **k) if t.type in ("error", "job")
+                        else codes.get(t.name, 0))
+
+    def run(**outcome):
+        codes.update(outcome)
+        return _run("coleta", tmp_path, db_url, global_engine)
+    return run
+
+
+def test_coleta_with_nothing_new_succeeds_without_running_the_daily(coleta):
+    status, results = coleta(novidade=SKIP_EXIT_CODE)
+    assert (status, results) == ("success", {"novidade": "skipped", "diario": "skipped"})
+
+
+def test_coleta_with_something_new_runs_the_whole_daily(coleta):
+    assert coleta() == ("success", {"novidade": 0, "diario": 0})
+
+
+@pytest.mark.parametrize("failing", ["novidade", "fetch", "report"])
+def test_coleta_fails_when_novidade_or_a_task_of_the_daily_fails(coleta, failing):
+    status, results = coleta(**{failing: 1})
+    assert status == "failed"
+    assert results["diario"] == ("skipped" if failing == "novidade" else 1)
 
 
 # A failed balance check does not hide the other tasks' warnings: data_warnings still runs, and the

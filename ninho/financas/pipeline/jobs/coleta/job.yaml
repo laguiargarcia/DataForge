@@ -1,0 +1,39 @@
+name: coleta
+# A coleta condicional (df-7p0bm.2): the daily job, only when the Pluggy has something the last fetch did not see.
+# The ninho asks for it when the Finanças screen opens (at most once in 10 minutes) and from the Atualizar agora
+# of a bank on the Bancos screen (df-qrc49.13). No schedule: the 06:00 finance_daily stays, and always fetches.
+#
+# novidade asks the Pluggy each item's lastUpdatedAt and compares it with raw.items (scripts/landing/novidade.py).
+# Nothing new: it exits with the engine's skip code, diario is skipped and the run is a success that wrote
+# nothing, in a second or two. Something new: diario runs finance_daily whole, as a sub-job with this run's id.
+#
+# WHY A SUB-JOB, NOT A COPY OF THE DAILY'S TASKS (as refazer is): (1) every task of the daily belongs here,
+# fetch_extratos and alert_failure included (a run that fetched is a good run whose end the screen shows as the
+# age of the data), so a copy would only be a third list to keep equal; (2) in a copy, a skipped novidade
+# would skip report and data_warnings, and job_failed (`when: skipped` on both) would fail the run.
+# The sub-job runs with finance_daily's own retries and .env. A failure in it fails diario and the run; the
+# run's failed task is found by its run id (the sub-job's rows carry it).
+env_file: .env
+retry:
+  attempts: 2
+  delay_seconds: 5
+
+tasks:
+  # One GET /items/{id} per item. At most 3 attempts 30 s apart (the engine default) would wait for a network
+  # that is not up yet; here the person is looking at the screen, so one more after 10 s and no more.
+  - name: novidade
+    script: landing/novidade.py
+    params:
+      source: raw
+    depends_on: []
+    retry:
+      attempts: 2
+      delay_seconds: 10
+
+  - name: diario
+    type: job
+    job: finance_daily
+    depends_on: [novidade]
+    retry:
+      attempts: 1
+      delay_seconds: 0

@@ -283,10 +283,10 @@ def frozen_now(instant):
 
 
 def make_workspace(ws):
-    """A temp workspace holding byte-for-byte copies of this checkout's landing2raw.py, functions.py
-    and connections/: the script runs unmodified (its own exec of functions.py included), and the raw
-    connection resolves through the real _workspace_root / connections.yaml to ws/data/raw."""
-    for rel in ("functions/functions.py", "landing/landing2raw.py"):
+    """A temp workspace holding byte-for-byte copies of this checkout's landing scripts (landing2raw.py,
+    novidade.py), functions.py and connections/: each script runs unmodified (its own exec of functions.py
+    included), and the raw connection resolves through the real _workspace_root / connections.yaml to ws/data/raw."""
+    for rel in ("functions/functions.py", "landing/landing2raw.py", "landing/novidade.py"):
         (ws / "scripts" / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(_delta_util.SCRIPTS / rel, ws / "scripts" / rel)
     shutil.copytree(_delta_util.ROOT / "connections", ws / "connections")
@@ -297,9 +297,14 @@ def run_landing(ws, now=DEFAULT_NOW):
     """Run ws's landing2raw.py --target raw in this process, as `python landing2raw.py` would, with
     datetime.now() frozen at `now`. Exceptions and SystemExit propagate. The caller has set the env
     (FAKE_ENV, ITEM_IDS) and called install()."""
-    script = ws / "scripts" / "landing" / "landing2raw.py"
+    return run_script(ws, "landing2raw.py", ["--target", "raw"], now)
+
+
+def run_script(ws, name, argv, now=DEFAULT_NOW):
+    """Run ws's scripts/landing/<name> with `argv` in this process, as run_landing does."""
+    script = ws / "scripts" / "landing" / name
     ns = {"__file__": str(script), "__name__": "__main__"}
-    old_argv, sys.argv = sys.argv, [str(script), "--target", "raw"]
+    old_argv, sys.argv = sys.argv, [str(script), *argv]
     try:
         with frozen_now(now):
             exec(compile(script.read_text(encoding="utf-8"), str(script), "exec"), ns)

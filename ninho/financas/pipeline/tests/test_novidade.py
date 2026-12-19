@@ -1,0 +1,176 @@
+"""novidade.py, the first task of the job coleta (df-7p0bm.2), against the fake Pluggy: it asks each item of
+ITEM_IDS for its lastUpdatedAt and compares it with raw.items, by item id. Nothing new: it exits with the engine's
+skip code; something new: exit 0, and the job goes on to the fetch; an item whose authorization ran out: it fails.
+It only reads: raw is byte-for-byte the same after any outcome. How the job ends in each case: test_job_wiring.py.
+"""
+import pytest
+
+from dataforge.parser import load_job
+from dataforge.tasks import SKIP_EXIT_CODE
+from tests import _delta_util
+from tests import _fake_pluggy as fp
+from tests._fake_pluggy import Reply
+
+NOON = "2030-01-15T12:00:00.000Z"
+LATER = "2030-01-15T12:00:01.000Z"
+EARLIER = "2030-01-15T11:59:59.000Z"
+
+
+@pytest.fixture
+def ws(tmp_path):
+    return tmp_path / "ws"
+
+
+@pytest.fixture
+def raw(ws):
+    return fp.make_workspace(ws)
+
+
+@pytest.fixture
+def pluggy(monkeypatch, ws, raw):
+    """The fake, installed fail-closed, with items item-a and item-b."""
+    fake = fp.FakePluggy()
+    for key, value in fp.FAKE_ENV.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setenv("ITEM_IDS", "item-a,item-b")
+    fp.install(monkeypatch.setattr, fake, ws)
+    return fake
+
+
+def seen(raw, day="2030-01-14", **updated):
+    """raw.items as a fetch of `day` left it: one row per item id given, with that lastUpdatedAt."""
+    fp.write_partition(raw, "items", day, [
+        {"id": item_id.replace("_", "-"), "item": str(n), "status": "UPDATED", "lastUpdatedAt": at,
+         "ingested_at": f"{day}T09:00:00.000000Z"}
+        for n, (item_id, at) in enumerate(updated.items(), start=1)])
+
+
+def exit_code(ws, capsys):
+    """Run novidade.py --source raw; its exit code (0 when it ended normally) and what it printed."""
+    try:
+        fp.run_script(ws, "novidade.py", ["--source", "raw"])
+        code = 0
+    except SystemExit as exc:
+        code = exc.code
+    return code, capsys.readouterr().out
+
+
+def test_the_skip_code_is_the_engines():
+    ns = _delta_util.exec_functions({})
+    assert ns["SKIP_EXIT_CODE"] == SKIP_EXIT_CODE
+
+
+def test_nothing_new_since_the_last_fetch_skips_and_writes_nothing(pluggy, ws, raw, capsys):
+    seen(raw, item_a=NOON, item_b=NOON)
+    pluggy.items = {"item-a": fp.item("item-a", NOON), "item-b": fp.item("item-b", NOON)}
+    before = fp.hashes(raw)
+
+    code, out = exit_code(ws, capsys)
+
+    assert code == SKIP_EXIT_CODE
+    assert "nada novo" in out
+    assert fp.hashes(raw) == before
+    assert sorted(u for u in pluggy.urls() if "/items/" in u) == ["https://api.pluggy.ai/items/item-a",
+                                                                   "https://api.pluggy.ai/items/item-b"]
+
+
+@pytest.mark.parametrize("at", [LATER, "2030-01-15T12:00:01Z"])
+def test_a_newer_last_update_of_one_item_goes_on_to_the_fetch(pluggy, ws, raw, capsys, at):
+    """Compared as instants: Pluggy's text with or without milliseconds."""
+    seen(raw, item_a=NOON, item_b=NOON)
+    pluggy.items = {"item-a": fp.item("item-a", NOON), "item-b": fp.item("item-b", at)}
+
+    code, out = exit_code(ws, capsys)
+
+    assert code == 0
+    assert "item 2: atualizado" in out
+    assert "item-b" not in out
+
+
+def test_an_older_last_update_is_not_new(pluggy, ws, raw, capsys):
+    seen(raw, item_a=NOON, item_b=NOON)
+    pluggy.items = {"item-a": fp.item("item-a", EARLIER), "item-b": fp.item("item-b", NOON)}
+    assert exit_code(ws, capsys)[0] == SKIP_EXIT_CODE
+
+
+def test_the_newest_fetch_of_any_day_is_the_reference(pluggy, ws, raw, capsys):
+    """An older day with a newer lastUpdatedAt (a fetch of the day before) still counts: max over all fetches."""
+    seen(raw, "2030-01-13", item_a=NOON, item_b=NOON)
+    seen(raw, "2030-01-14", item_a=EARLIER, item_b=EARLIER)
+    pluggy.items = {"item-a": fp.item("item-a", NOON), "item-b": fp.item("item-b", NOON)}
+    assert exit_code(ws, capsys)[0] == SKIP_EXIT_CODE
+
+
+def test_an_item_never_fetched_is_new(pluggy, ws, raw, capsys):
+    """A reconnect gives the item a new id: an id raw.items never had is new, whatever its lastUpdatedAt."""
+    seen(raw, item_a=NOON)
+    pluggy.items = {"item-a": fp.item("item-a", NOON), "item-b": fp.item("item-b", EARLIER)}
+
+    code, out = exit_code(ws, capsys)
+
+    assert code == 0
+    assert "item 2: nunca coletado" in out
+
+
+def test_no_raw_items_yet_is_new(pluggy, ws, capsys):
+    assert exit_code(ws, capsys)[0] == 0
+
+
+def test_an_item_that_left_the_list_is_not_asked_and_does_not_count(pluggy, ws, raw, capsys, monkeypatch):
+    monkeypatch.setenv("ITEM_IDS", "item-a")
+    seen(raw, item_a=NOON, item_old="2020-01-01T00:00:00.000Z")
+    pluggy.items = {"item-a": fp.item("item-a", NOON)}
+
+    assert exit_code(ws, capsys)[0] == SKIP_EXIT_CODE
+    assert [u for u in pluggy.urls() if "/items/" in u] == ["https://api.pluggy.ai/items/item-a"]
+
+
+def test_a_stored_null_last_update_is_older_than_any(pluggy, ws, raw, capsys):
+    seen(raw, item_a=NOON, item_b=None)
+    pluggy.items = {"item-a": fp.item("item-a", NOON), "item-b": fp.item("item-b", NOON)}
+    assert exit_code(ws, capsys)[0] == 0
+
+
+def test_an_item_with_no_last_update_at_pluggy_is_not_new(pluggy, ws, raw, capsys):
+    seen(raw, item_a=NOON, item_b=NOON)
+    pluggy.items = {"item-a": fp.item("item-a", NOON),
+                    "item-b": {"id": "item-b", "status": "UPDATED", "lastUpdatedAt": None}}
+    assert exit_code(ws, capsys)[0] == SKIP_EXIT_CODE
+
+
+def test_an_expired_authorization_fails_without_fetching_and_names_the_position(pluggy, ws, raw, capsys):
+    """LOGIN_ERROR (df-favtx): the lists would come back empty with no error, so the fetch must not run."""
+    seen(raw, item_a=NOON, item_b=NOON)
+    pluggy.items = {"item-a": fp.item("item-a", LATER), "item-b": fp.item("item-b", LATER, status="LOGIN_ERROR")}
+    before = fp.hashes(raw)
+
+    code, out = exit_code(ws, capsys)
+
+    assert code == 1
+    assert "itens 2 de ITEM_IDS" in out
+    assert "item-b" not in out
+    assert fp.hashes(raw) == before
+
+
+def test_a_pluggy_error_fails_the_task(pluggy, ws, raw):
+    seen(raw, item_a=NOON, item_b=NOON)
+    pluggy.items = {"item-a": Reply(500, None)}
+    with pytest.raises(RuntimeError, match="GET /items answered HTTP 500"):
+        fp.run_script(ws, "novidade.py", ["--source", "raw"])
+
+
+def test_no_items_asks_nothing_and_skips(pluggy, ws, capsys, monkeypatch):
+    """The demo and a checkout with no ITEM_IDS: no Pluggy call at all, not even the token."""
+    monkeypatch.setenv("ITEM_IDS", "")
+    assert exit_code(ws, capsys)[0] == SKIP_EXIT_CODE
+    assert pluggy.calls == []
+
+
+def test_the_job_coleta_is_novidade_then_the_daily_as_a_sub_job():
+    job = load_job(_delta_util.ROOT, "coleta")
+    tasks = {t.name: t for t in job.tasks}
+    assert set(tasks) == {"novidade", "diario"}
+    assert (tasks["novidade"].script, tasks["novidade"].params) == ("landing/novidade.py", {"source": "raw"})
+    assert (tasks["diario"].type, tasks["diario"].job) == ("job", "finance_daily")
+    assert [(e.task, e.when) for e in tasks["diario"].depends_on] == [("novidade", ["succeeded"])]
+    assert (job.env_file, job.schedule) == (load_job(_delta_util.ROOT, "finance_daily").env_file, None)

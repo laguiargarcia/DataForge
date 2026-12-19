@@ -215,7 +215,7 @@ model {
   // Quem carrega functions por exec.
   casaHoje.pipelineHoje.landingHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: cliente Pluggy, gravação do raw, validação' {
     metadata {
-      codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py', 'ninho/financas/pipeline/scripts/landing/email2extratos.py']
+      codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py', 'ninho/financas/pipeline/scripts/landing/email2extratos.py', 'ninho/financas/pipeline/scripts/landing/novidade.py']
     }
   }
   casaHoje.pipelineHoje.syntheticHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: gravação do raw' {
@@ -326,12 +326,12 @@ model {
   // Seta única do par pipeline -> Pluggy: o título dela é o rótulo das vistas de contexto e de contêineres (README, Regras do desenho, 5).
   casaHoje.pipelineHoje.landingHoje -> pluggyHoje 'Busca contas, transações, faturas e investimentos (task fetch do finance_daily)' {
     metadata {
-      codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py', 'ninho/financas/pipeline/scripts/functions/functions.py']
+      codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py', 'ninho/financas/pipeline/scripts/functions/functions.py', 'ninho/financas/pipeline/scripts/landing/novidade.py']
     }
   }
-  casaHoje.pipelineHoje.landingHoje -> casaHoje.lagoHoje 'Grava a partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed' {
+  casaHoje.pipelineHoje.landingHoje -> casaHoje.lagoHoje 'Grava a partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed e a task novidade lê raw.items' {
     metadata {
-      codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py', 'ninho/financas/pipeline/scripts/landing/email2extratos.py']
+      codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py', 'ninho/financas/pipeline/scripts/landing/email2extratos.py', 'ninho/financas/pipeline/scripts/landing/novidade.py']
     }
   }
   casaHoje.pipelineHoje.landingHoje -> casaHoje.pipelineHoje.conferenciasHoje 'Importa o leitor do extrato (task fetch_extratos)' {

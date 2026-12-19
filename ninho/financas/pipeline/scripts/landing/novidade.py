@@ -1,0 +1,72 @@
+import argparse
+import glob as _glob
+import sys
+from datetime import datetime
+from pathlib import Path
+
+exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
+
+# Whether the Pluggy has anything the last fetch did not see (df-7p0bm.2): the first task of the job coleta,
+# which the ninho asks for when the Finanças screen opens and from the Atualizar agora of a bank. Each item
+# of the MeuPluggy connector syncs once a day, or when its owner refreshes it by hand (df-ikltj), and its
+# lastUpdatedAt says when: so one GET /items/{id} per item answers, in a second or two, whether a fetch would
+# land anything new. Nothing new: the task exits with the engine's skip code and the run ends there, writing
+# nothing. This script only reads: it never writes data/.
+#
+# The key is the item's Pluggy id (raw.items.id), never raw.items.item: that is the item's position in
+# ITEM_IDS in the partitions written so far, and the row number of the app's item table later (df-qrc49.3).
+# An id raw.items never had is new (a reconnect gives the item a new id). An id that left the list is not asked.
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--source", required=True)
+args = parser.parse_args()
+
+# An item whose MeuPluggy authorization ran out (it lasts a year; df-favtx) answers LOGIN_ERROR, and its
+# accounts and transactions come back EMPTY with no error: a fetch then would land an empty day for it.
+# So the task fails instead, and the run's notice asks for the item to be reconnected.
+LOGIN_ERROR = "LOGIN_ERROR"
+
+
+def _instant(text):
+    # Pluggy's timestamps are ISO 8601 in UTC with a trailing Z; compared as instants, not as text.
+    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+def last_seen(raw_root):
+    # The newest lastUpdatedAt raw.items holds for each item id, over every fetch of every day; an id seen
+    # only with a null lastUpdatedAt maps to None.
+    files = sorted(_glob.glob(str(raw_root / "items" / "ingestion_date=*" / "data.parquet")))
+    if not files:
+        return {}
+    items = read_raw(files).select("id", "lastUpdatedAt")
+    seen = {}
+    for item_id, updated in items.iter_rows():
+        newest = seen.get(item_id)
+        if updated is not None and (newest is None or _instant(updated) > newest):
+            newest = _instant(updated)
+        seen[item_id] = newest
+    return seen
+
+
+seen = last_seen(_connection_root(args.source))
+news = []
+expired = []
+for position, item_id in enumerate(ITEMS_ID, start=1):
+    item = get_item(item_id)
+    updated = item.get("lastUpdatedAt")
+    if item.get("status") == LOGIN_ERROR:
+        expired.append(position)
+    elif item_id not in seen:
+        news.append(f"item {position}: nunca coletado")
+    elif updated is not None and (seen[item_id] is None or _instant(updated) > seen[item_id]):
+        news.append(f"item {position}: atualizado em {updated}")
+
+# Items are named by their position in ITEM_IDS, never by their id (a real value).
+if expired:
+    print(f"autorização vencida no Pluggy (status {LOGIN_ERROR}) nos itens {', '.join(map(str, expired))} "
+          f"de ITEM_IDS: reconectar antes de coletar; nada foi coletado")
+    sys.exit(1)
+if not news:
+    print(f"nada novo no Pluggy desde a última coleta ({len(ITEMS_ID)} itens conferidos)")
+    sys.exit(SKIP_EXIT_CODE)
+print("dado novo no Pluggy: " + "; ".join(news))

@@ -30,6 +30,10 @@ PLUGGY_TOKEN_TTL_SECONDS = 7200
 # Most pages one paginated call may read (df-ahua.10.2): at 500 rows a page that is far beyond any
 # real history, so reaching it means Pluggy's paging is broken and the call raises instead of looping.
 PLUGGY_MAX_PAGES = 1000
+# The exit code a task script uses to say it decided there is nothing to do this time: the engine records the
+# task skipped, does not try it again, and skips what depends on it, without failing the run. It must equal
+# the engine's dataforge/tasks/__init__.py::SKIP_EXIT_CODE (tests/test_novidade.py checks it).
+SKIP_EXIT_CODE = 77
 # The JSON media type every Pluggy call sends and accepts.
 JSON_MEDIA_TYPE = "application/json"
 # Where the workspace keeps its connection paths, relative to the workspace root.
