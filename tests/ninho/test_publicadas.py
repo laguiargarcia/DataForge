@@ -47,8 +47,9 @@ def test_cada_tabela_publicada_e_lida_por_uma_rota(cliente, banco, monkeypatch):
         cliente.get("/api/financas/conferencia", auth=ANA),
         cliente.get("/api/financas/investimentos", auth=ANA),
         cliente.get("/api/admin/contas", auth=ANA),
+        cliente.get("/api/financas/bancos", auth=ANA),
     ]
-    assert [r.status_code for r in respostas] == [200, 200, 200, 201, 200, 200, 200], [r.text for r in respostas]
+    assert [r.status_code for r in respostas] == [200, 200, 200, 201, 200, 200, 200, 200], [r.text for r in respostas]
     assert sorted(set(PUBLICADAS) - lidas) == []
     assert lidas <= set(PUBLICADAS)
 
