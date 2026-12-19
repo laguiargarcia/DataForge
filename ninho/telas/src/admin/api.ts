@@ -20,7 +20,8 @@ export const lerPainel = async (): Promise<Painel> => {
   return { contas, pendente, pessoas: await lerPessoas() }
 }
 
-/** Diz de quem é a conta; `null` a deixa sem dono. Vale nas finanças depois do próximo "aplicar". */
+/** Diz de quem é a conta; `null` tira a marca, e a conta volta a quem conectou o banco dela (sem dono, se
+ * ninguém conectou). Responde o dono que ficou. Vale nas finanças depois do próximo "aplicar". */
 export const marcarDono = (account_uuid: string, pessoa_id: string | null) =>
   pedir<Pick<Conta, 'account_uuid' | 'pessoa_id'>>('PUT', CONTAS, { account_uuid, pessoa_id })
 

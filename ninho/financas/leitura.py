@@ -282,6 +282,16 @@ def donos_publicados(workspace: Path) -> dict[str, str | None]:
     return dict(_ler(workspace, CONTAS, lambda t: t.select("account_uuid", "pessoa")).iter_rows())
 
 
+def itens_das_contas(workspace: Path) -> dict[str, str | None]:
+    """The item that brought each account of the published ``dim_account`` (its ``pluggy_item_id``), by
+    ``account_uuid``. Empty while the table still has no such column (a lake from before df-qrc49.5, until
+    the next run): no account is then given to the person of its item."""
+    try:
+        return dict(_ler(workspace, CONTAS, lambda t: t.select("account_uuid", "pluggy_item_id")).iter_rows())
+    except pl.exceptions.ColumnNotFoundError:
+        return {}
+
+
 def donos_pelo_id_pluggy(workspace: Path) -> dict[str, str | None] | None:
     """The owner of each account of the published ``dim_account`` (its ``pessoa``, None when nobody's), by
     ``pluggy_account_id``, the ``id`` the account has in ``cleansed.accounts`` (not ``account_uuid``). None

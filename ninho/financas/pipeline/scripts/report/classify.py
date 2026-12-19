@@ -16,8 +16,9 @@ import polars as pl
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
 from ninho.financas.regras.classificacao import SUB_SEM_CATEGORIA, classificar, no_vivo
-from ninho.financas.regras.edicao import (abrir_leitura, exigir_categorias, ler_correcoes, ler_dicionario, ler_donos, ler_mapeamento,
+from ninho.financas.regras.edicao import (abrir_leitura, exigir_categorias, ler_correcoes, ler_dicionario, ler_mapeamento,
                                           ler_versoes, retrato)
+from ninho.financas.regras.itens import donos_das_contas
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)   # curated
@@ -33,12 +34,16 @@ vivo_do_id = (read_delta_table(args.source, "vivo_do_id") if delta_table_exists(
 # tabela (o classify rodado sozinho), vale a versão que este passo lê.
 lida = (dict(read_delta_table(args.source, "edicao_lida").iter_rows()) if delta_table_exists(args.source, "edicao_lida")
         else None)
+# O item que trouxe cada conta: a conta sem marca de dono é da pessoa que conectou o item (df-qrc49.5). Sem a
+# tabela (o classify rodado sozinho), só a marca dá dono.
+item_da_conta = (dict(read_delta_table(args.source, "dim_account").select("account_uuid", "pluggy_item_id").iter_rows())
+                 if delta_table_exists(args.source, "dim_account") else {})
 # Fecha também quando a leitura falha. Tudo no mesmo retrato do banco, os donos das contas também: a
 # versão que este passo grava como aplicada cobre a marca de dono que ele carimbou (o Aplicar não refaz o
 # fact_transaction, que tem a da rodada diária).
 with closing(abrir_leitura(_connection_root("banco_app"))) as conn, retrato(conn):
     exigir_categorias(conn)
-    fact = with_owner(fact, ler_donos(conn))
+    fact = with_owner(fact, donos_das_contas(conn, item_da_conta))
     edicoes = {pessoa: (ler_dicionario(conn, pessoa), ler_mapeamento(conn, pessoa), no_vivo(ler_correcoes(conn, pessoa), vivo_do_id))
                for pessoa in [None, *fact[OWNER].drop_nulls().unique().sort()]}
     versoes = ler_versoes(conn)

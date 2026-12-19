@@ -34,8 +34,8 @@ PUBLICADAS = {
         "lado": pl.String, "corrigida": pl.Boolean,
     },
     "dim_account": {
-        "account_uuid": pl.String, "pluggy_account_id": pl.String, "name": pl.String,
-        "institution": pl.String, "type": pl.String, "currency": pl.String,
+        "account_uuid": pl.String, "pluggy_account_id": pl.String, "pluggy_item_id": pl.String,
+        "name": pl.String, "institution": pl.String, "type": pl.String, "currency": pl.String,
         "pessoa": pl.String,
     },
     "edicao_aplicada": {"pessoa": pl.String, "versao": pl.Int64, "aplicada_em": UTC},

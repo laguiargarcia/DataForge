@@ -43,7 +43,9 @@ and by the ninho server (df-8x0m.23.14.4):
   df-8x0m.23.6.8.5); only the aliases are still read for the one person who has rows (`::dono_unico`, refusing with two).
 - The owner of each account is the table `contas_donos` (`ninho/financas/regras/edicao.py::marcar_dono`, `::marcar_sem_dono`,
   `::ler_donos`): a mark adds 1 to the version of who gets and who loses the account, and it does not count as
-  having rows for `::dono_unico` ([edits.md](../architecture-v2/edits.md), "The owner of each account").
+  having rows for `::dono_unico` ([edits.md](../architecture-v2/edits.md), "The owner of each account"). An account
+  without a mark is of the person who connected the item that brought it: `ninho/financas/regras/itens.py::donos_das_contas`
+  gives both, and is what `dim_accounts`, `classify` and the admin's list read (df-qrc49.5).
 - The alias of an investment is the table `apelidos_investimento` (`ninho/financas/regras/edicao.py::salvar_apelido`,
   `::apagar_apelido`, `::ler_apelidos`; df-jppv.2): the name a person gives a holding (`holding_uuid`), 1 to 80
   characters. It is an edit of hers like a correction: it adds 1 to her version only, makes her an owner of edits

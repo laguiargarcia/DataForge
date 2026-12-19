@@ -28,14 +28,14 @@ the raw daily `investments` partitions hold it (df-0xtw).
 ## The owner of each row (`pessoa`)
 
 Since df-8x0m.23.6.8.4 the tables per account or per transaction carry a column `pessoa` (text): the id
-of the ninho person who owns the row's account, or null for an account nobody marked yet. Rows without
+of the ninho person who owns the row's account, or null for an account without an owner. Rows without
 an owner are written like the others: nothing is dropped. The decision is in
 [people-and-visibility.md](people-and-visibility.md), "Finances per person".
 
 | Table | Where its `pessoa` comes from |
 | --- | --- |
-| `dim_account` | `contas_donos` of the edits database (`cleansed2curated_accounts.py`, through `ninho/financas/regras/edicao.py::ler_donos`) |
-| `fact_transaction_classified` | `contas_donos`, read with the edits version it records as applied (`classify.py`); each row is classified with its owner's edits (df-8x0m.23.6.8.5) |
+| `dim_account` | the admin's mark in `contas_donos` of the app database; without one, the person who connected the item that brought the account (`financas_itens`, by the row's `pluggy_item_id`; df-qrc49.5). `cleansed2curated_accounts.py`, through `ninho/financas/regras/itens.py::donos_das_contas` |
+| `fact_transaction_classified` | the same rule as `dim_account`, read with the edits version it records as applied (`classify.py`); each row is classified with its owner's edits (df-8x0m.23.6.8.5) |
 | `edicao_aplicada` | one row per person who owns an account or has an edits version, never past the version the run's first reader of the edits read (`curated.edicao_lida`, internal; `classify.py::aplicada`; df-8x0m.23.6.8.5, df-5exw.13) |
 | `conferencia_saldo`, `lancamentos_suspeitos`, `extrato`, `extrato_saldos`, `extrato_arquivos` | `dim_account`, by `account_uuid` |
 | `dim_investment`, `fact_investment_position`, `report_investimentos_holdings` | the holding's bank connection (item): the one owner of all the item's accounts in `dim_account`, null when an account of the item has no owner, the item has accounts of two people, or none at all (df-8x0m.23.6.8.13) |
