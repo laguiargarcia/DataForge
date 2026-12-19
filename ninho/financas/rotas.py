@@ -678,10 +678,11 @@ def _coleta(workspace: Path, api: pluggy.Pluggy, item_id: str, numero: int, novo
     try:
         rodada = aplicar.coletar(workspace) if bancos.pronto(api, item_id) else None
     except pluggy.ErroPluggy as erro:
-        _log.error("o banco %s fica para a próxima coleta: %s", numero, erro)
+        # A warning, with no traceback: the bank is kept, and the chain of a Pluggy error holds the address with the item's id.
+        _log.warning("o banco %s fica para a próxima coleta: %s", numero, erro)
         return "depois"
     except aplicar.SemMotor as erro:
-        _log.error("o banco %s fica para a próxima coleta, o DataForge não respondeu: %s", numero, erro)
+        _log.warning("o banco %s fica para a próxima coleta, o DataForge não respondeu: %s", numero, erro)
         return "depois"
     if rodada is None:
         return "depois"

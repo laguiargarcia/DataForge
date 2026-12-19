@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { DoisToques } from '../DoisToques'
 import type { Eu } from '../eu'
 import type { Pessoa } from '../pessoas'
@@ -6,12 +6,14 @@ import { diaEHora } from '../quando'
 import { desconectarBanco, lerBancos, marcarParado, type Banco } from './api'
 import { mensagem } from './aplicar'
 import { ofereceParado, pedeAtencao, rotuloDoEstado } from './bancosLogica'
+import { ConectarBanco } from './ConectarBanco'
 import { useLeitura } from './leitura'
 
 // A parte Bancos do módulo finanças (df-qrc49.9): as conexões de banco de quem entrou, cada uma com as contas, a
 // última atualização e o estado em palavras. Quem conectou diz que sabe que o banco parou (o aviso some) e
 // desconecta, com dois toques: o servidor apaga a conexão no Pluggy e ela sai da coleta. O admin vê as de todos,
-// com o nome de quem conectou, só para ler. Nada aqui passa pelo Aplicar.
+// com o nome de quem conectou, só para ler. Abaixo da lista, o Conectar um banco (src/financas/ConectarBanco.tsx).
+// Nada aqui passa pelo Aplicar.
 
 type Props = Readonly<{
   eu: Eu
@@ -19,6 +21,8 @@ type Props = Readonly<{
   pessoas: readonly Pessoa[] | null | undefined
   /** A cada leitura: se uma conexão de quem entrou pede atenção (a bolinha dos Ajustes). */
   aoLer?: (atencao: boolean) => void
+  /** A coleta de um banco recém-conectado acabou: as outras partes têm dados novos. */
+  aoColetar?: () => void
 }>
 
 function Selo({ b }: Readonly<{ b: Banco }>) {
@@ -28,13 +32,14 @@ function Selo({ b }: Readonly<{ b: Banco }>) {
   return <span className={`inline-flex px-2.5 py-0.5 rounded-[999px] text-[13px] font-semibold ${cor}`}>{rotuloDoEstado(b, new Date())}</span>
 }
 
-export function Bancos({ eu, pessoas, aoLer }: Props) {
+export function Bancos({ eu, pessoas, aoLer, aoColetar }: Props) {
   const { carga, carregar } = useLeitura(lerBancos, 0)
   const [ocupado, setOcupado] = useState<number | null>(null)   // a conexão com um pedido no caminho
   const [falha, setFalha] = useState<{ numero: number; mensagem: string } | null>(null)
   const atencao = carga.fase === 'ok' ? carga.valor.atencao : null
   useEffect(() => { if (atencao !== null) aoLer?.(atencao) }, [atencao, aoLer])
 
+  const relerCalado = useCallback(() => { void carregar(true) }, [carregar])
   if (carga.fase === 'carregando') return <p className="m-0 px-4 py-6 text-secundario">Carregando…</p>
   if (carga.fase === 'erro') {
     return (
@@ -55,8 +60,10 @@ export function Bancos({ eu, pessoas, aoLer }: Props) {
       .then(() => carregar(true)).finally(() => setOcupado(null))
   }
   const { bancos } = carga.valor
-  if (bancos.length === 0) return <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhum banco conectado.</p>
   return (
+    <div className="flex flex-col gap-3">
+    {bancos.length === 0 && <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhum banco conectado.</p>}
+    {bancos.length > 0 && (
     <ul aria-label="Bancos conectados" className="m-0 p-0 list-none flex flex-col gap-3">
       {bancos.map(b => {
         const meu = b.pessoa_id === eu.id
@@ -92,5 +99,8 @@ export function Bancos({ eu, pessoas, aoLer }: Props) {
         )
       })}
     </ul>
+    )}
+    <ConectarBanco aoMudar={relerCalado} aoColetar={aoColetar} />
+    </div>
   )
 }

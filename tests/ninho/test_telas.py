@@ -1,7 +1,10 @@
 """The screen (df-8x0m.23.13.5): the server hands out the built page of ninho/telas and its files to
 anyone, logged in or not: they hold no data and "Quem é você?" is part of them (df-szrn9).
 Nothing outside the built folder is handed out, and the data stays behind the session."""
+import logging
+
 import pytest
+from fastapi.testclient import TestClient
 
 from ninho.servidor import app as servidor
 from tests.ninho.conftest import AUTH, Cliente
@@ -70,3 +73,16 @@ def test_os_dados_seguem_atras_da_sessao(telas):
 def test_as_rotas_seguem_respondendo_antes_da_tela(telas, monkeypatch, tmp_path):
     monkeypatch.setenv("NINHO_WORKSPACE", str(tmp_path / "nao-e-workspace"))
     assert telas.get("/api/financas/edicoes", auth=AUTH).status_code == 503
+
+
+def test_o_log_de_acesso_nao_guarda_o_id_do_item_que_vem_no_endereco_da_volta_do_banco(telas, caplog):
+    """On a phone the bank's login comes back as GET /?itemId=<id> (df-qrc49.10): the line is logged, the id is not."""
+    item = "aaaaaaaa-0000-4000-8000-000000000001"   # invented
+    acesso = logging.getLogger("uvicorn.access")
+    with TestClient(servidor.app), caplog.at_level(logging.INFO, logger="uvicorn.access"):   # the start puts the filter
+        for endereco in (f"/?itemId={item}", f"/?tela=financas&itemId={item}&x=1"):
+            acesso.info('%s - "%s %s HTTP/%s" %d', "127.0.0.1:1", "GET", endereco, "1.1", 200)
+    assert [r.getMessage() for r in caplog.records if r.name == "uvicorn.access"] == [
+        '127.0.0.1:1 - "GET /?itemId=... HTTP/1.1" 200',
+        '127.0.0.1:1 - "GET /?tela=financas&itemId=...&x=1 HTTP/1.1" 200',
+    ]

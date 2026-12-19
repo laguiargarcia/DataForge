@@ -6,6 +6,7 @@ import { AjustesDaCasca, type Ajustes as DosAjustes } from './Canto'
 import { Entrar } from './Entrar'
 import { Esqueleto } from './Esqueleto'
 import { lerEuOuNinguem, permitidos, sair, telaAberta, type Eu } from './eu'
+import { voltouDoBanco } from './financas/conectar'
 import { opcoesDeQuem, useDeQuem, VistaDaCasca } from './financas/deQuem'
 import { Financas } from './financas/Financas'
 import { aoFicarSemSessao, sessaoMudou } from './pedido'
@@ -123,7 +124,10 @@ function ListaDeslizante({ modulos, tela, aoEscolher }: Readonly<{ modulos: Modu
 
 export function App() {
   const [carga, setCarga] = useState<Carga>({ fase: 'carregando' })
-  const [escolhida, setEscolhida] = useState(telaPedida)
+  // A volta do login de um banco no celular recarrega a página com o id no endereço (src/financas/conectar.ts): a
+  // casca abre os Bancos, que registram a conexão, e o id sai do endereço.
+  const [escolhida, setEscolhida] = useState(() => (voltouDoBanco() ? 'financas' : telaPedida()))
+  useEffect(() => mudarEndereco(endereco => endereco.delete('itemId')), [])
 
   // As partes dos Ajustes que pedem atenção, das telas montadas: cada sessão começa sem nenhuma.
   const [alertas, setAlertas] = useState<ReadonlySet<string>>(() => new Set())
@@ -149,7 +153,7 @@ export function App() {
 
   const vista = useDeQuem(carga.fase === 'ok' ? carga.eu : null)
   const [ajustes, setAjustes] = useState(false)
-  const [pedida, setPedida] = useState<DosAjustes['parte']>(null)
+  const [pedida, setPedida] = useState<DosAjustes['parte']>(() => (voltouDoBanco() ? { id: 'bancos', vez: 1 } : null))
   // A tela sai na hora, com ou sem resposta do servidor (sem rede, a sessão fica lá até vencer ou
   // ser encerrada), e não leva a tela nem o mês desta pessoa para quem entrar depois.
   const encerrar = () => {

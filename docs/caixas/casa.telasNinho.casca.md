@@ -88,7 +88,9 @@ status: pronto
   the Ajustes on top; Finanças goes back to the Resumo of today when it stops being, df-0pqkt) and `eu`
   (`src/App.tsx::Modulo`, `::App`).
 - `?tela=` is the shell's only part of the address, written through `src/voltar.ts::mudarEndereco`; a module the person lacks falls to the first
-  one they have (`src/App.tsx::App`, `src/eu.ts::telaAberta`).
+  one they have (`src/App.tsx::App`, `src/eu.ts::telaAberta`). One address is read once and removed: `?itemId=`, with which a bank's login
+  comes back on a phone (df-qrc49.10). The shell then opens Finanças on its Bancos part, which registers the connection
+  ([Tela de finanças](casa.telasNinho.financasTelas.md), Bancos).
 - Each session opened or ended calls `sessaoMudou`, so a late 401 of the old session does not log out the
   new one ([Comum às telas](casa.telasNinho.comumTelas.md)).
 - A new module is one entry in `MODULOS` (`src/App.tsx::MODULOS`). An entry may join several server modules (`de`):
