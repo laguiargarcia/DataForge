@@ -18,8 +18,8 @@ status: pronto
 - Its parts are the boxes below: [Casca](casa.telasNinho.casca.md) (page, "Quem é você?", bar, Ajustes),
   [Comum às telas](casa.telasNinho.comumTelas.md) (request, read/re-read, Logo and the gear of the header) and one screen per
   module: [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md) (both parts of "Listas" in the bar),
-  [Agenda](casa.telasNinho.agendaTelas.md), [Finanças](casa.telasNinho.financasTelas.md). The admin's control panel, which says whose each
-  account is, is part of the shell.
+  [Agenda](casa.telasNinho.agendaTelas.md), [Finanças](casa.telasNinho.financasTelas.md). The admin's control panel, with the last backup and the last deploy, is part
+  of the shell; whose each account is belongs to the Bancos part of Finanças.
 - On Android the same screens open inside a Capacitor shell, `ninho/celular` (df-8x0m.23.8.3; why
   Capacitor: [mobile-client](../architecture-v2/mobile-client.md), "Decision"). The shell carries no
   screen of the app: its own start page (`www/`) asks once for the ninho address on the private

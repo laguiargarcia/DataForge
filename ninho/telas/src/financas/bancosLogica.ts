@@ -1,4 +1,4 @@
-import type { Banco, EstadoDoBanco } from './api'
+import type { Banco, ContaDaCasa, EstadoDoBanco } from './api'
 
 // O que a parte Bancos diz de cada conexão (df-qrc49.9): o estado em palavras e o que pede atenção.
 
@@ -8,6 +8,12 @@ const DIA = 86_400_000
 const SEM_DADO_NOVO: ReadonlySet<EstadoDoBanco> = new Set(['parado', 'sem_atualizar'])
 /** Os que pedem a pessoa: os mesmos do `atencao` do servidor (ninho/financas/bancos.py::_PEDE_ATENCAO). */
 const PEDE_ATENCAO: ReadonlySet<EstadoDoBanco> = new Set(['sem_atualizar', 'reconectar'])
+
+/** As contas publicadas que nenhuma conexão de hoje trouxe (um extrato enviado, um banco já desconectado). */
+export function semBanco(contas: readonly ContaDaCasa[], bancos: readonly Banco[]): ContaDaCasa[] {
+  const dosBancos = new Set(bancos.flatMap(b => b.contas.map(c => c.account_uuid)))
+  return contas.filter(c => !dosBancos.has(c.account_uuid))
+}
 
 export const pedeAtencao = (b: Banco) => PEDE_ATENCAO.has(b.estado)
 

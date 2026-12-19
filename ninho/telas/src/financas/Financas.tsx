@@ -204,7 +204,7 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
           {parte === 'extratos' && (soLeitura
             ? <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">{extratosSoLeitura(deQuem)}</p>
             : <Extratos aoTerminar={aoAplicar} />)}
-          {parte === 'bancos' && <Bancos eu={eu} pessoas={pessoas} aoLer={aoLerBancos} aoColetar={aoAplicar} />}
+          {parte === 'bancos' && <Bancos eu={eu} aoLer={aoLerBancos} aoColetar={aoAplicar} />}
           {parte === 'historico' && <Historico pessoa={deQuem} />}
         </main>
       )}

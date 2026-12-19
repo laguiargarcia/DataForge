@@ -181,7 +181,7 @@ model {
     cascaAlvo = componente 'Casca' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.casca.md 'doc'
-      description 'A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta "Quem é você?" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma. Muda: monta também a tela da agenda (df-8x0m.23.21); sem rede, saber quem entrou e abrir as telas (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)'
+      description 'A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta "Quem é você?" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, o painel de controle (src/admin), com o último backup e o último deploy. Muda: monta também a tela da agenda (df-8x0m.23.21); sem rede, saber quem entrou e abrir as telas (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)'
       technology 'React, TypeScript'
       metadata {
         bead ['df-8x0m.23.21', 'df-4x4ht']
@@ -592,7 +592,7 @@ model {
       codigo ['ninho/telas/index.html', 'ninho/telas/src/eu.ts', 'ninho/telas/src/pedido.ts']
     }
   }
-  casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes; troca os tipos das Listas pela linha das partes e pelo deslizar' {
+  casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê o backup e o deploy; dá às telas a engrenagem dos Ajustes; troca os tipos das Listas pela linha das partes e pelo deslizar' {
     metadata {
       codigo ['ninho/telas/src/App.tsx', 'ninho/telas/src/TelaDeListas.tsx', 'ninho/telas/src/eu.ts', 'ninho/telas/src/Entrar.tsx', 'ninho/telas/src/admin', 'ninho/telas/src/Ajustes.tsx']
     }
@@ -600,11 +600,6 @@ model {
   casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.desejosTelasAlvo 'Monta a tela dos desejos, a parte Desejos das Listas; o painel lê as pessoas da casa pelo cliente dela' {
     metadata {
       codigo ['ninho/telas/src/TelaDeListas.tsx', 'ninho/telas/src/admin']
-    }
-  }
-  casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo 'Lista as contas publicadas e marca o dono de cada uma, só o admin (/api/admin/contas)' {
-    metadata {
-      codigo ['ninho/telas/src/admin/api.ts', 'ninho/telas/src/pedido.ts']
     }
   }
   casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.financasTelasAlvo 'Monta a tela de finanças e guarda de quem são os dados que o admin escolheu nos Ajustes' {
@@ -632,7 +627,7 @@ model {
       codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx', 'ninho/telas/src/desejos/MeusPresentes.tsx']
     }
   }
-  casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo 'Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos, as conexões de banco e o que mudou; pede o aplicar e o acompanha (/api/financas)' {
+  casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo 'Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos, as conexões de banco e o que mudou; pede o aplicar e o acompanha (/api/financas); o admin lista as contas publicadas e diz de quem é cada uma (/api/admin/contas)' {
     metadata {
       codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/pedido.ts']
     }

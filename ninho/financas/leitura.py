@@ -49,7 +49,7 @@ COLUNAS_SUSPEITOS = (
     "ultima_coleta", "n_coletas", "intervalo_de", "intervalo_ate", "intervalo_estado",
 )
 
-# The accounts the admin's control panel lists: the published column and the name the route gives it.
+# The accounts the admin lists to say whose each one is: the published column and the name the route gives it.
 CONTAS = "dim_account"
 ITENS = "dim_item"   # each bank connection as the latest fetch saw it, by its number (df-qrc49.7)
 COLUNAS_CONTAS = {"account_uuid": "account_uuid", "name": "nome", "institution": "instituicao", "type": "tipo"}

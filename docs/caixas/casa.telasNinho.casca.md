@@ -57,18 +57,9 @@ status: pronto
 - **Admin's control panel** (df-8x0m.23.6.8.9). The `Painel` (`?tela=admin`) is `soAdmin` in
   `MODULOS`: it mounts for whoever `/api/eu` says has the admin mark, with or without modules, never
   for anyone else (`src/eu.ts::permitidos`). It is not on the bar: it opens from the Casa section of the
-  Ajustes, or from the address. `src/admin/Painel.tsx::Painel` lists
-  every published account (`GET /api/admin/contas`) with a select of the people of the house
-  (`/api/pessoas`, through `src/desejos/api.ts::lerPessoas`) plus "Sem dono"; changing it sends
-  `PUT /api/admin/contas` with the account in the body, never in the path
-  (`src/admin/api.ts::marcarDono`). "Sem dono" takes the mark away: an account whose bank a person connected
-  goes back to her and shows her name after the reread (df-qrc49.5; the Bancos screen of df-qrc49.11 replaces this
-  list). A mark is an edit: while the route says `pendente` (some mark
-  differs from the owner the last run published), the panel says marks are not in effect yet and that
-  they take effect on the next pipeline run (the daily one, or an Aplicar by whoever gained or lost
-  the account). The notice comes from the route, so it survives a reload or another device
-  (df-8x0m.23.6.8.12).
-  Contract: [edits](../architecture-v2/edits.md), "The owner of each account".
+  Ajustes, or from the address. `src/admin/Painel.tsx::Painel` shows the last backup and the last deploy
+  (below). Whose each account is left the panel for the Bancos part of Finanças (df-qrc49.11:
+  [Finanças](casa.telasNinho.financasTelas.md), "Bancos").
 - **Backup and deploy, at the top of the panel** (df-fghwr). `src/admin/Saude.tsx` reads
   `GET /api/admin/saude` and shows the last backup and the last deploy that went through, by day and time
   ("Último backup em 13/12 às 10:02, 12,3 MB."; prod behind main: "desde 14/12 às 08:10"; df-xca50).
@@ -155,8 +146,7 @@ the app (built in df-ezrzv, `src/voltar.ts`).
 ## How to run and test
 
 Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test.ts`,
-`src/admin/api.test.ts` and `src/admin/saudeLogica.test.ts` (unit), `e2e/painel.spec.ts` (the admin marks an owner, the large screen,
-nobody else sees the panel, the backup and deploy lines),
+`src/admin/saudeLogica.test.ts` (unit), `e2e/painel.spec.ts` (nobody else sees the panel, the admin with no module, the backup and deploy lines),
 `e2e/entrar.spec.ts` ("Quem é você?", Trocar de pessoa through the Ajustes, session ended on the server, the sliding bar at the iPhone widths), `e2e/voltar.spec.ts` (the phone's back with `page.goBack()`, the Ajustes and what they open), the bar tests of
 `e2e/tela.spec.ts` ("a barra embaixo abre a Lista…", "quem só tem a lista vê a barra…" and "deslizar o dedo de lado…") and the logo
 and icons test "a página servida mostra o logo do ninho e tem os ícones da identidade".
@@ -174,10 +164,9 @@ and icons test "a página servida mostra o logo do ninho e tem os ícones da ide
 | Arrow | Contract |
 | --- | --- |
 | Casca → ninho server (`/`, `/api/entrar`, `/api/sair`, `/api/eu`) | [people-and-visibility](../architecture-v2/people-and-visibility.md), "The session" |
-| Casca (the panel) → ninho finances (`/api/admin/contas`) | [edits](../architecture-v2/edits.md), "The owner of each account" |
 | Casca (the panel) → ninho server (`/api/admin/saude`) | none; `ninho/servidor/saude.py` |
 | Casca → Comum às telas (request, 401, Logo, the gear's context) | none; TS import |
-| Casca → Compras, Desejos (both inside Listas), Agenda, Finanças (mounts them; the panel reads the people through the Desejos client) | none; TS import |
+| Casca → Compras, Desejos (both inside Listas), Agenda, Finanças (mounts them) | none; TS import |
 | Desejos → Casca (the `Eu` type) | none; TS import |
 | The owner and the other person → Casca: open the page on the phone (`arquitetura/componentes-telas.c4::donoHoje->cascaHoje`, `::outraHoje->cascaHoje`) | [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 

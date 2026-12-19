@@ -160,11 +160,12 @@ children of df-8x0m.23.6.8.
 - **The admin sees everything and sets the marks, in the app.** Lucas's user is the admin: his
   finance screens can show any person's data and the accounts nobody owns yet, and a control panel
   in the app is where he says which account is whose ("minha conta admin vai poder ver no app tudo
-  mesmo e fazer esse tipo de edicao de qual conta ve o que e tal. Um control panel"). "Each person
+  mesmo e fazer esse tipo de edicao de qual conta ve o que e tal. Um control panel"). Since df-qrc49.11 that place is
+  the Bancos part of Finanças, beside the bank connections; the control panel keeps the backup and the deploy. "Each person
   sees only their own" is the rule for everyone else.
 - **Who loses an account** keeps, in her "O que mudou", the line saying it moved and the account's published
   name (df-1jt6e; `edits.md`, "The history of the edits"): she is told, and none of its rows reach her.
-- **An account nobody owns** (no mark, and nobody of the house connected its item) is seen by the admin only, in the control panel, until he marks it;
+- **An account nobody owns** (no mark, and nobody of the house connected its item) is seen by the admin only, in the Bancos part of Finanças (the card "Contas sem banco", df-qrc49.11; it was in the control panel before), until he marks it;
   its rows reach him alone, when a finance route is asked with `?pessoa=sem-dono` (df-8x0m.23.6.8.8).
 - Dropped: the mark per bank connection or per account in a prod file (a hand edit of prod, and a
   reconnect can change the connection's id), the mark known only to the server (the pipeline has
@@ -244,7 +245,7 @@ children of df-8x0m.23.6.8.
   `(anomes_key, pessoa)` instead of per month; the bill-payment mirror pairing stays within one person; the
   statements folder (`extrato`) needs to know whose a PDF is (its account says it).
 - **Published tables:** a `pessoa` column in each, declared in the schema (`published-tables.md`).
-  Rows without an owner are written (nothing is dropped); only the admin's control panel shows them.
+  Rows without an owner are written (nothing is dropped); only the admin sees them, in the Bancos part of Finanças.
 - **Server routes:** every function of `ninho/financas/leitura.py` takes the person and filters on
   `pessoa`; `existe` too, so a correction of someone else's transaction answers 404, not 200. The
   admin may ask as another person (he picks whose data a screen shows); anyone else asking so gets

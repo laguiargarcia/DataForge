@@ -4,9 +4,6 @@
 import { pedir as pedirAoServidor, segmento } from '../pedido'
 import type { Pessoa } from '../pessoas'
 
-// O painel do admin ainda lê as pessoas por aqui (src/admin/api.ts); as outras telas, de src/pessoas.ts.
-export { lerPessoas, type Pessoa } from '../pessoas'
-
 /** Uma anotação: `link` diz se o texto inteiro é um endereço http ou https (o servidor decide). */
 export type Anotacao = { id: string; texto: string; link: boolean }
 

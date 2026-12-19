@@ -1,11 +1,12 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { login, soLista } from '../playwright.config'
 import { abrirParte } from './financas'
 
 // A parte Bancos dos Ajustes (df-qrc49.9). O finance_demo não tem nenhum banco conectado: estes testes dão à tela as
 // conexões que o servidor listaria, com bancos e contas inventados, e o servidor de mentira guarda o que ela manda.
 // O Conectar um banco (df-qrc49.10) é visto pela volta do login no celular, que não passa pelo Connect: o Connect
-// de mentira está em src/financas/ConectarBanco.test.tsx.
+// de mentira está em src/financas/ConectarBanco.test.tsx. De quem é cada conta (df-qrc49.11) é visto com as rotas de
+// verdade: as contas do finance_demo, que nenhum banco trouxe e o esqueleto entrega à pessoa do login, que é admin.
 
 let problemas: string[] = []
 test.beforeEach(async ({ page }) => {
@@ -68,13 +69,14 @@ test('nos Bancos, a conexão parada acende a bolinha, o Sei que está parado a a
   const meu = cartoes.nth(0)
   await expect(meu.getByRole('heading', { name: 'Banco Fictício' })).toBeVisible()
   await expect(meu).toContainText('Parado há 9 dias')
-  await expect(meu.getByRole('list', { name: 'Contas de Banco Fictício' }).getByRole('listitem')).toHaveText(['Conta Corrente Fictícia', 'Cartão Fictício'])
-  // A de outra pessoa, que o admin vê: de quem é, sem nada para mexer.
+  await expect(meu.getByRole('list', { name: 'Contas de Banco Fictício' }).locator('li > span')).toHaveText(['Conta Corrente Fictícia', 'Cartão Fictício'])
+  // A de outra pessoa, que o admin vê: de quem é, sem nada para mexer além do dono de cada conta.
   const dela = cartoes.nth(1)
   await expect(dela).toContainText(`De ${soLista.nome}`)
   await expect(dela).toContainText('Atualizado')
   await expect(dela.getByRole('switch')).toHaveCount(0)
   await expect(dela.getByRole('button')).toHaveCount(0)
+  await expect(dela.getByRole('combobox', { name: 'De quem é Conta de Mentira' }).locator('option:checked')).toHaveText(soLista.nome)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
   await meu.getByRole('switch', { name: 'Sei que está parado' }).click()   // marcado só depois que o servidor responde
@@ -137,4 +139,62 @@ test('na volta do login do banco no celular, a tela abre nos Bancos, guarda a co
   await expect(cartao).toContainText('Conta Corrente Fictícia')
   await expect(page.getByRole('button', { name: 'Conectar um banco' })).toBeEnabled()
   await expect(page.locator('body')).not.toContainText(ITEM)
+})
+
+const soltas = (page: Page) => page.getByRole('region', { name: 'Contas sem banco' }).getByRole('listitem')
+const pendente = (page: Page) => page.getByText('Há trocas de dono não aplicadas.', { exact: true })
+// Aplica as edições pela rota de verdade e espera a execução acabar: nada fica pendente para a ana.
+async function aplicar(contexto: BrowserContext) {
+  const pedido = await contexto.request.post('api/financas/aplicar')
+  expect(pedido.status()).toBe(202)
+  const { run_id } = await pedido.json()
+  await expect.poll(async () => (await (await contexto.request.get(`api/financas/aplicar/${run_id}?esperar=30`)).json()).state,
+    { timeout: 120_000 }).toBe('success')
+  expect((await (await contexto.request.get('api/financas/edicoes')).json()).pendente).toBe(false)
+}
+
+test('nos Bancos, o admin tira o dono de uma conta sem banco, marca outro, e o aviso de troca não aplicada segue ao reabrir até o aplicar', async ({ page }) => {
+  await servidorDeBancos(page, [], 'ninguém')
+  const marcas: string[] = []
+  page.on('request', r => { if (r.method() === 'PUT') marcas.push(`PUT ${new URL(r.url()).pathname}`) })
+  await abrirParte(page, 'Bancos')
+  const dono = soltas(page).first().getByRole('combobox')
+  await expect(dono.locator('option:checked')).toHaveText(login.nome)
+  await expect(pendente(page)).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+  await dono.selectOption({ label: 'Sem dono' })
+  await expect(pendente(page)).toBeVisible()
+  await expect(dono).toHaveValue('')
+  await dono.selectOption({ label: soLista.nome })
+  await expect(dono.locator('option:checked')).toHaveText(soLista.nome)
+  await expect(dono).toBeEnabled()   // o PUT respondeu e a lista foi relida: o seletor fica travado até lá
+  // Relido do servidor: a marca ficou gravada, e o aviso vem da rota, não do toque.
+  await abrirParte(page, 'Bancos')
+  await expect(soltas(page).first().getByRole('combobox').locator('option:checked')).toHaveText(soLista.nome)
+  await expect(pendente(page)).toBeVisible()
+
+  // Devolve a conta ao admin, para os outros testes acharem o esqueleto como estava, e aplica: o aviso some quando
+  // o dono marcado e o publicado voltam a ser iguais.
+  await soltas(page).first().getByRole('combobox').selectOption({ label: login.nome })
+  await expect(soltas(page).first().getByRole('combobox').locator('option:checked')).toHaveText(login.nome)
+  await expect(soltas(page).first().getByRole('combobox')).toBeEnabled()
+  // A conta vai no corpo do PUT, nunca no caminho, que o log de acesso guarda.
+  expect(marcas).toEqual(new Array(3).fill('PUT /api/admin/contas'))
+  await aplicar(page.context())
+  await abrirParte(page, 'Bancos')
+  await expect(soltas(page).first()).toBeVisible()
+  await expect(pendente(page)).toHaveCount(0)
+})
+
+test('nos Bancos, numa tela grande o dono fica ao lado da conta', async ({ page }) => {
+  await servidorDeBancos(page, [], 'ninguém')
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await abrirParte(page, 'Bancos')
+  const linha = soltas(page).first()
+  await expect(linha).toBeVisible()
+  const nome = await linha.locator('span').first().boundingBox()
+  const dono = await linha.getByRole('combobox').boundingBox()
+  expect(dono!.x).toBeGreaterThan(nome!.x + nome!.width - 1)
+  expect(Math.abs(dono!.y - nome!.y)).toBeLessThan(dono!.height)
 })

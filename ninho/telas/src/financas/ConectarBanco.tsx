@@ -58,9 +58,9 @@ export function ConectarBanco({ aoMudar, aoColetar, widget = abrirConnect }: Pro
       avisos.current.aoMudar()
       if (deuCerto) avisos.current.aoColetar?.()
       return setPasso(feito(trocou, deuCerto ? '' : ` A coleta falhou.${NA_PROXIMA}`))
-    } catch (erro) {
-      const cedo = erro instanceof ErroPedido && erro.status === 425
-      return setPasso({ fase: 'falha', mensagem: mensagem(erro), itemId: cedo ? itemId : undefined })
+    } catch (error) {
+      const cedo = error instanceof ErroPedido && error.status === 425
+      return setPasso({ fase: 'falha', mensagem: mensagem(error), itemId: cedo ? itemId : undefined })
     }
   }, [seguidor])
 
@@ -79,8 +79,8 @@ export function ConectarBanco({ aoMudar, aoColetar, widget = abrirConnect }: Pro
         fechar: () => setPasso(p => (p.fase === 'abrindo' ? { fase: 'parado' } : p)),
         falhar: texto => setPasso({ fase: 'falha', mensagem: texto }),
       })
-    } catch (erro) {
-      setPasso({ fase: 'falha', mensagem: mensagem(erro) })
+    } catch (error) {
+      setPasso({ fase: 'falha', mensagem: mensagem(error) })
     }
   }
 
@@ -90,8 +90,8 @@ export function ConectarBanco({ aoMudar, aoColetar, widget = abrirConnect }: Pro
   else if (passo.fase === 'coletando') andando = `Banco ${passo.trocou ? 'reconectado' : 'conectado'}. Buscando os dados…`
   return (
     <div className="flex flex-col gap-3 items-start">
-      {andando && <p role="status" className="m-0 w-full rounded-[14px] bg-ativa px-4 py-3 break-words">{andando}</p>}
-      {passo.fase === 'feito' && <p role="status" className="m-0 w-full rounded-[14px] bg-cartao px-4 py-3 break-words">{passo.texto}</p>}
+      {andando && <output className="block w-full rounded-[14px] bg-ativa px-4 py-3 break-words">{andando}</output>}
+      {passo.fase === 'feito' && <output className="block w-full rounded-[14px] bg-cartao px-4 py-3 break-words">{passo.texto}</output>}
       {passo.fase === 'falha' && <p role="alert" className="m-0 w-full rounded-[14px] bg-alerta-fundo text-alerta px-4 py-3 break-words">{passo.mensagem}</p>}
       {passo.fase === 'falha' && passo.itemId !== undefined
         ? <button type="button" className={BOTAO} onClick={() => void guardar(passo.itemId!)}>Tentar de novo</button>

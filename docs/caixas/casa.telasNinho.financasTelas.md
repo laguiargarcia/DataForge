@@ -40,7 +40,7 @@ status: pronto
   ("<name> (você)", the default), every person of `GET /api/pessoas` (`src/pessoas.ts::lerPessoas`) and "Sem dono"; the choice holds for every
   part and stays in the address as `?pessoa=<id>` or `?pessoa=sem-dono` (himself: no parameter). The list offers
   everyone of the house, not only who has the finance module: no route says who has it, and an account can be
-  marked to anyone in the control panel. The six reads send it (`src/financas/api.ts::comPessoa`: `transacoes`,
+  marked to anyone in the Bancos part. The six reads send it (`src/financas/api.ts::comPessoa`: `transacoes`,
   `meses`, `resumo`, `edicoes`, `investimentos`, `conferencia`); no write ever does. A `?pessoa=` of someone who
   is not admin is dropped from the address and never sent (`src/financas/deQuem.ts::deQuemInicial`); one the house does not have falls
   back to himself once `/api/pessoas` answers, and nothing is read before (`src/financas/deQuem.ts::deQuemValido`). Each change mounts the
@@ -152,7 +152,16 @@ status: pronto
   primeira coleta"), when it last brought data and its accounts. Who connected it has "Sei que está parado" on a
   stopped one (`::ofereceParado`; the mark silences the notice and the dot) and "Desconectar", two taps
   ([Comum às telas](casa.telasNinho.comumTelas.md), "Two taps"): the server deletes the connection at Pluggy and it leaves the
-  fetch. The admin sees everybody's, each with whose it is and nothing to change. Each write re-reads the list; a
+  fetch. The admin sees everybody's, each with whose it is, and says whose each account is (df-qrc49.11, only he:
+  `GET` and `PUT /api/admin/contas`, `src/financas/api.ts::lerDonos`, `::marcarDono`, the account in the body, never in
+  the path): a select of the people of the house on each account of a bank, where choosing who connected the bank takes
+  the mark away, and a card "Contas sem banco" with the published accounts no connection brought
+  (`src/financas/bancosLogica.ts::semBanco`): the select of one whose bank somebody connected and then disconnected works the
+  same way (`pessoa_do_item`), and only an account nobody connected also has "Sem dono". When that read fails (503 while
+  `dim_account` is not published) the part stays up without the selects and says so: Conectar um banco does not depend on it. The change is an edit: while the route says
+  `pendente`, the part says "Há trocas de dono não aplicadas." (the notice comes from the route, so it survives a
+  reload or another device; contract: [edits](../architecture-v2/edits.md), "The owner of each account"). Anyone else reads "De <name>" on an account of
+  theirs that the admin gave to another person, and never asks that route. Each write re-reads the list; a
   refusal stays on the bank's card. No connection: one sentence. Nothing here goes through the Aplicar, and the
   "Ver as finanças de" choice does not change it, so the card that says whose data is on screen is not shown there
   (`Financas.tsx::Financas`, `comCartaoDeQuem`). A write the server refuses re-reads the list too: a bank disconnected on another device leaves it. The dot of the Ajustes is the server's `atencao`, read by the

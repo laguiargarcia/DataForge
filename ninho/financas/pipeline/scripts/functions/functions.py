@@ -1122,7 +1122,7 @@ DIM_ACCOUNT_RULES = [
     mojibake_rule("institution"),
     # An account with no mark, of an item nobody connected through the house, is nobody's: no dictionary
     # classifies it, its card payments pair with no one's, and no screen but the admin's shows it
-    # (df-8x0m.23.6.8.20). The admin marks it in the panel.
+    # (df-8x0m.23.6.8.20). The admin marks it in the Bancos part of the finance screen.
     ("account has no owner", SUSPICIOUS, pl.col(OWNER).is_null() & pl.col(OWNER).is_not_null().any()),
     # No owner at all: the app database was not found where the banco_app connection points, or it has
     # neither a mark (contas_donos) nor an item (financas_itens) yet. Every table then has a null owner and every screen but the admin's is empty
