@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Transacao } from './api'
-import { andar, anosDe, bancosDe, categoriasDe, contasDe, entre, escolhidosEm, filtrar, haFiltro, opcoesDeMes, SEM_BANCO, SEM_CATEGORIA, SEM_FILTRO, umMes, vizinho } from './filtro'
+import { andar, anosDe, bancosDe, categoriasDe, contasDe, entre, escolhidosEm, filtrar, haFiltro, maisDeUmAno, opcoesDeMes, SEM_BANCO, SEM_CATEGORIA, SEM_FILTRO, umMes, vizinho } from './filtro'
 
 const t = (id: string, descricao: string, categoria: string | null, conta = 'BANK', banco: string | null = 'Banco Azul',
   date = '2026-06-01'): Transacao => ({
@@ -12,6 +12,14 @@ const txs = [t('a', 'PADARIA SÃO JOÃO', 'Alimentação', 'BANK', 'Banco Azul',
   t('c', 'Mercado Central', 'Alimentação', 'CREDIT', 'Banco Azul', '2026-05-01T09:00:00'),
   t('d', 'Pix desconhecido', null, 'BANK', null, '2025-12-31')]
 const ids = (l: Transacao[]) => l.map(x => x.id)
+
+describe('maisDeUmAno', () => {
+  it('é falso com um ano só ou sem linha, e verdadeiro quando a lista junta dois anos', () => {
+    expect(maisDeUmAno([])).toBe(false)
+    expect(maisDeUmAno(txs.slice(0, 3))).toBe(false)
+    expect(maisDeUmAno(txs)).toBe(true)
+  })
+})
 
 describe('filtrar', () => {
   it('sem filtro devolve tudo, na ordem de entrada', () => {

@@ -466,7 +466,6 @@ describe('Transacoes: revisar (df-8ghce.6, df-uyqru)', () => {
     mostrar()
     await screen.findByText('Padaria')
     expect(screen.queryByText(/não revisada/i)).toBeNull()
-    expect(screen.queryByText(/para revisar/i)).toBeNull()
     fireEvent.click(linha('Padaria'))
     expect(screen.getByRole('button', { name: 'Revisado' })).toBeTruthy()
     fireEvent.click(linha('Padaria'))
@@ -474,7 +473,7 @@ describe('Transacoes: revisar (df-8ghce.6, df-uyqru)', () => {
     expect(screen.queryByRole('button', { name: 'Revisado' })).toBeNull()
   })
 
-  it('o filtro "Só não revisadas" lista só elas, com o ano em cada dia, e conta como um filtro', async () => {
+  it('o filtro "Só não revisadas" lista só elas e conta como um filtro', async () => {
     comRevisoes()
     mostrar()
     await screen.findByText('Padaria')
@@ -483,7 +482,6 @@ describe('Transacoes: revisar (df-8ghce.6, df-uyqru)', () => {
     expect(contagem()).toBe('2 transações')
     expect(screen.queryByText('Farmácia')).toBeNull()   // a já revisada
     expect(screen.getByRole('button', { name: /^Filtros/ }).textContent).toBe('Filtros (1)')
-    expect(screen.getAllByRole('heading').map(h => h.textContent).join(' ')).toContain('30/06/2026')
     fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }))
     expect(contagem()).toBe('3 transações')
     expect((screen.getByRole('checkbox', { name: 'Só não revisadas' }) as HTMLInputElement).checked).toBe(false)

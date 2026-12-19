@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { andamento, corrigir, desfazer, lerEdicoes, lerTransacoes, pedirAplicar, type DeQuem, type Edicoes, type Execucao, type Transacao } from './api'
 import { Aplicador, guardaLocal, mensagem, textoAndamento, textoFim, textoSemContato, type Fim } from './aplicar'
 import { SEM_DONO } from './deQuem'
-import { bancosDe, categoriasDe, contasDe, escolhidosEm, filtrar, haFiltro, SEM_FILTRO, type Filtro } from './filtro'
+import { bancosDe, categoriasDe, contasDe, escolhidosEm, filtrar, haFiltro, maisDeUmAno, SEM_FILTRO, type Filtro } from './filtro'
 import { brl, rotuloDia, tipoConta } from './formato'
 import { Linha, OpcoesDeCategoria } from './Linha'
 import { useRevisao, type Carga, type Lote } from './revisao'
@@ -18,7 +18,7 @@ import { useVoltar } from '../voltar'
 // como revisadas, e o aviso que fica oferece desfazer), o aviso de edições não aplicadas e o aplicar com o andamento. Com os dados de
 // outra pessoa (o admin escolheu em "De quem") só lê: nenhuma linha abre, o Aplicar não é oferecido e o aplicar
 // dele não é seguido nem mostrado. As
-// linhas sem dono não têm edições nem marca de revisado: nem as lê, nem oferece o filtro. Com "só não revisadas" cada dia leva o ano.
+// linhas sem dono não têm edições nem marca de revisado: nem as lê, nem oferece o filtro. Quando a lista junta mais de um ano, cada dia leva o ano.
 
 const classeBotao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold shrink-0 disabled:opacity-40'
 const classeLigacao = 'h-11 px-3 text-acento font-medium shrink-0 disabled:opacity-40'
@@ -129,6 +129,7 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes }: Props) {
   // Com "só não revisadas", o que acaba de ser revisado sai da lista na hora, e o desfazer o traz de volta ao lugar.
   const visiveis = filtrar(lista, filtro)
   const dias = porDia(visiveis)
+  const comAno = maisDeUmAno(visiveis)
   const desenhados = primeirosDias(dias, limite)
   const haMais = desenhados.length < dias.length
   const correcao = (id: string) => valorEdicoes?.correcoes.find(c => c.transacao_id === id)
@@ -292,7 +293,7 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes }: Props) {
           {transacoes.fase === 'ok' && desenhados.map(({ dia, soma, transacoes: doDia }) => (
             <div key={dia} className="flex flex-col gap-2">
               <h2 id={`dia-${dia}`} className="m-0 pt-2 px-1 flex justify-between gap-3 text-[16px] font-semibold text-acento">
-                <span>{rotuloDia(dia, filtro.naoRevisadas)}</span>
+                <span>{rotuloDia(dia, comAno)}</span>
                 <span className="tabular-nums text-secundario">{brl(soma)}</span>
               </h2>
               <ul className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden" aria-labelledby={`dia-${dia}`}>

@@ -59,7 +59,8 @@ status: pronto
 - Reviewing in the list (df-8ghce.6, df-uyqru): nothing on a row or in the notices says it is not reviewed (Lucas on
   2026-12-19: no dot, no count, no queue). The filter "Só não revisadas" in the Filtros panel
   (`src/financas/filtro.ts::filtrar`, over `revisado` of each row of `GET /transacoes`; not offered in "Sem dono",
-  which has no marks) is the only way to them; with it on, the day titles carry the year. An open not-reviewed row offers
+  which has no marks) is the only way to them. (The day titles carry the year whenever the rows listed are of more than one year,
+  `src/financas/filtro.ts::maisDeUmAno`.) An open not-reviewed row offers
   "Revisado", and the selection bar (df-66255) offers "Revisado" for the selected ones that are not yet (`PUT
   /api/financas/revisoes`, ids in the body). The list changes as soon as the server answers, with no re-read (with the
   filter on, the marked row leaves the list), and the
@@ -212,8 +213,8 @@ status: pronto
   months fails there is no grid and a step is one calendar month.
 - The filters of the Transações are applied on the device over all the rows loaded, and all sit in the panel the
   "Filtros" button opens (df-65be2, asked by Lucas on 2026-12-14): the search (description, ignoring case and accents),
-  the period "De" and "Até" (both ends included, either one alone), "Só não revisadas", Categoria, Banco (the `banco` of each row, the
-  `institution` of its account; a row with none is "(sem banco)") and Tipo de conta, each the full width so its text is
+  the period "De" and "Até" (both ends included, either one alone), Categoria, Banco (the `banco` of each row, the
+  `institution` of its account; a row with none is "(sem banco)") Tipo de conta and, last, the checkbox "Só não revisadas", each the full width so its text is
   never cut. The button counts the chosen ones, the period as one ("Filtros (2)"; `src/financas/filtro.ts::escolhidosEm`),
   and "Limpar filtros" shows in the panel while one is chosen. Beside the button, "N transações" counts what the filters
   show (`src/financas/filtro.ts::filtrar`, `::categoriasDe`, `::bancosDe`, `::contasDe`).

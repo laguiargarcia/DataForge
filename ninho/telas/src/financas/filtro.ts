@@ -17,6 +17,9 @@ const categoriaDe = (t: Transacao) => t.categoria ?? SEM_CATEGORIA
 const bancoDe = (t: Transacao) => t.banco ?? SEM_BANCO
 const diaDe = (t: Transacao) => t.date.slice(0, 10)
 
+/** Se as transações são de mais de um ano: aí o cabeçalho de cada dia leva o ano (df-uyqru). */
+export const maisDeUmAno = (txs: Transacao[]) => new Set(txs.map(t => t.date.slice(0, 4))).size > 1
+
 /** As transações que passam na busca (descrição, sem maiúsculas nem acentos), no período, na categoria, no banco, no
  * tipo de conta e no "só não revisadas"; a ordem é a de entrada. */
 export function filtrar(txs: Transacao[], filtro: Filtro): Transacao[] {

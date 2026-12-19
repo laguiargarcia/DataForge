@@ -2356,13 +2356,13 @@ test('o filtro "Só não revisadas" lista as de todos os meses; "Revisado" tira 
   expect(new Set(inicial.map(t => t.anomes_key)).size, 'as não revisadas do dado sintético têm mais de um mês').toBeGreaterThan(1)
   try {
     await abrirNoMes(page, 'Transações')
+    await expect(page.getByText(/^\d+ transações$/)).toBeVisible()   // a lista e os avisos já chegaram
     await expect(page.getByText(/para revisar/i)).toHaveCount(0)
     await expect(page.getByText(/não revisada\./i)).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Selecionar' })).toHaveCount(0)
     await soNaoRevisadas(page)
     await expect(page.getByRole('button', { name: 'Filtros (1)' })).toBeVisible()
     await listaHa(page, n)
-    await expect(page.getByRole('region', { name: 'Transações', exact: true }).getByRole('heading').first()).toContainText(/\/20\d\d/)
 
     await listadas(page).first().getByRole('button').first().click()
     await listadas(page).first().getByRole('button', { name: 'Revisado' }).click()
