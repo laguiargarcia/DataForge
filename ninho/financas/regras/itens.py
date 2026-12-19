@@ -82,9 +82,13 @@ def donos_das_contas(conn: sqlite3.Connection, item_da_conta: dict[str, str | No
     para a conta sem marca, a pessoa do item que a trouxe. `item_da_conta` dá o item_id de cada conta. Vale
     o item removido também: a conta de um item trocado ou desconectado não perde de quem era. Tirar a marca
     devolve a conta à pessoa do item; a conta de um item que a tabela não tem segue sem dono."""
+    return pelos_itens(conn, item_da_conta) | ler_donos(conn)
+
+
+def pelos_itens(conn: sqlite3.Connection, item_da_conta: dict[str, str | None]) -> dict[str, str]:
+    """account_uuid -> a pessoa que conectou o item que trouxe a conta: o dono dela enquanto não tem marca."""
     do_item = {item.item_id: item.pessoa for item in ler(conn)}
-    pelo_item = {conta: do_item[item] for conta, item in item_da_conta.items() if item in do_item}
-    return pelo_item | ler_donos(conn)
+    return {conta: do_item[item] for conta, item in item_da_conta.items() if item in do_item}
 
 
 def guardar(conn: sqlite3.Connection, item_id: str, pessoa: str) -> int:

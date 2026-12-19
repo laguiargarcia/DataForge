@@ -164,7 +164,7 @@ children of df-8x0m.23.6.8.
   sees only their own" is the rule for everyone else.
 - **Who loses an account** keeps, in her "O que mudou", the line saying it moved and the account's published
   name (df-1jt6e; `edits.md`, "The history of the edits"): she is told, and none of its rows reach her.
-- **An account nobody marked** is seen by the admin only, in the control panel, until he marks it;
+- **An account nobody owns** (no mark, and nobody of the house connected its item) is seen by the admin only, in the control panel, until he marks it;
   its rows reach him alone, when a finance route is asked with `?pessoa=sem-dono` (df-8x0m.23.6.8.8).
 - Dropped: the mark per bank connection or per account in a prod file (a hand edit of prod, and a
   reconnect can change the connection's id), the mark known only to the server (the pipeline has

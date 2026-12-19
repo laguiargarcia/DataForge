@@ -1151,7 +1151,7 @@ def per_owner(df, apply):
 def item_owners(account_ids, dim_account):
     """itemId -> pessoa of each bank connection whose accounts all have that one owner (df-8x0m.23.6.8.13).
     An investment has no account, only its connection: it follows the owner of the connection's accounts.
-    A connection with an account nobody marked, or with accounts of two people, has no owner.
+    A connection with an account nobody owns, or with accounts of two people, has no owner.
     `account_ids` is cleansed.account_ids (current_id, itemId); dim_account gives each current id its owner."""
     contas = with_owner(dim_account.select("account_uuid", "pluggy_account_id"), account_owners(dim_account))
     return dict(

@@ -755,10 +755,15 @@ def ler_donos(conn: sqlite3.Connection) -> dict[str, str]:
     return dict(conn.execute(f"SELECT account_uuid, pessoa FROM {T_DONOS} ORDER BY account_uuid"))  # noqa: S608 -- tabela é constante do módulo
 
 
-def marcar_dono(conn: sqlite3.Connection, conta: str, pessoa: str | None, autor: str | None = None) -> bool:
-    """Diz que a conta é da pessoa (None: de ninguém); `autor` é quem marcou (o admin). Devolve se algo mudou:
-    marcar o dono que a conta já tem não grava nem sobe versão. Se a conta e a pessoa existem é o backend que
-    confere: este módulo não lê o curated nem o banco das pessoas."""
+def marcar_dono(conn: sqlite3.Connection, conta: str, pessoa: str | None, autor: str | None = None,
+                do_item: str | None = None) -> bool:
+    """Marca a conta como da pessoa, ou tira a marca (None); `autor` é quem marcou (o admin). `do_item` é a
+    pessoa que conectou o item que trouxe a conta: é dela a conta sem marca (df-qrc49.5), então é ela quem
+    perde a conta que ganha uma marca para outra pessoa e quem a recebe de volta quando a marca sai. Devolve
+    se a marca mudou: marcar a pessoa que a conta já tem marcada não grava nada. A versão e o histórico são
+    de quem deixa de ser e de quem passa a ser o dono; uma marca que não muda o dono (a da própria pessoa do
+    item) não é edição de ninguém. Se a conta e a pessoa existem é o backend que confere: este módulo não lê
+    o curated nem o banco das pessoas."""
     conta = _texto(conta, "a conta")
     with conn:
         conn.execute(_ESCRITA)
@@ -771,10 +776,11 @@ def marcar_dono(conn: sqlite3.Connection, conta: str, pessoa: str | None, autor:
         else:
             conn.execute(f"INSERT INTO {T_DONOS} (account_uuid, pessoa) VALUES (?, ?) "  # noqa: S608 -- tabela é constante do módulo
                          "ON CONFLICT(account_uuid) DO UPDATE SET pessoa = excluded.pessoa", (conta, pessoa))
-        for afetada in (anterior, pessoa):
+        antes, depois = anterior or do_item, pessoa or do_item
+        for afetada in (antes, depois) if antes != depois else ():
             if afetada is not None:
                 _subir_versao(conn, afetada)
-                _registrar(conn, afetada, autor, "dono", conta, anterior and {"pessoa": anterior}, pessoa and {"pessoa": pessoa})
+                _registrar(conn, afetada, autor, "dono", conta, antes and {"pessoa": antes}, depois and {"pessoa": depois})
     return True
 
 

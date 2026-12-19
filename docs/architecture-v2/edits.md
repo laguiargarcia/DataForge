@@ -139,15 +139,19 @@ The decision is in [people-and-visibility.md](people-and-visibility.md), "Financ
   nobody's when the table does not have that item: clearing a mark gives the account back to the item's person. It is created by the write open with the other
   tables, but is not part of the migration or the adoption (it was born with people), and owning an
   account does not make a person an owner of edits for `dono_unico`.
-- Setting, changing or clearing an owner is an edit (`ninho/financas/regras/edicao.py::marcar_dono`): in one
+- Setting, changing or clearing a mark is an edit (`ninho/financas/regras/edicao.py::marcar_dono`): in one
   `BEGIN IMMEDIATE` transaction it writes the row and adds 1 to the version of the person who gets
-  the account and of the one who loses it. Marking the owner an account already has writes nothing.
+  the account and of the one who loses it. For an account that had, or is left with, no mark, that person
+  is the one who connected its item (`do_item`, which `ninho/financas/donos.py::marcar` gives it): she loses
+  the account marked for someone else and gets it back when the mark goes (df-qrc49.5). Marking the person
+  an account is already marked for writes nothing, and a mark that changes no owner (for the item's own
+  person) is nobody's edit.
   Each person's `pendente` compares with her own row of `edicao_aplicada` (above), so whoever got or
   lost an account sees "edits not applied" until the next apply. The pipeline reads the table read-only and stamps each account's owner as the column
   `pessoa` ([published-tables.md](published-tables.md), "The owner of each row"; df-8x0m.23.6.8.4).
-- The pipeline reads it with `ninho/financas/regras/edicao.py::ler_donos` (`account_uuid -> pessoa`), which answers empty
-  on a database that does not have the table yet (the read-only open creates nothing). Nothing in
-  the pipeline uses it yet: stamping `pessoa` on `dim_account` is df-8x0m.23.6.8.4.
+- The pipeline reads it through `ninho/financas/regras/itens.py::donos_das_contas` (`account_uuid -> pessoa`: the
+  marks of `ninho/financas/regras/edicao.py::ler_donos` over the people of the items), which answers empty
+  on a database that has neither table yet (the read-only open creates nothing).
 - Routes, admin only (`ninho/servidor/dependencias.py::exigir_admin`, 403 for anyone else):
   `GET /api/admin/contas` answers `{"contas": [{account_uuid, nome, instituicao, tipo, pessoa_id}], "pendente": bool}`,
   every account of the published `dim_account` with its owner's id or null, and `pendente` true while

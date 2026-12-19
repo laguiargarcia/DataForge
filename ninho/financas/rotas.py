@@ -605,7 +605,7 @@ def tirar_apelido_do_investimento(corpo: Investimento, pessoa: Propria,
 
 class Dono(BaseModel):
     account_uuid: str       # in the body, never in the path: the access log keeps every path, and this id carries real digits
-    pessoa_id: str | None   # required: null says "nobody's", a missing field is a mistake
+    pessoa_id: str | None   # required: null says "no mark", a missing field is a mistake
 
 
 _CONTAS_AUSENTES = HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.CONTAS}")
@@ -614,8 +614,9 @@ _CONTAS_AUSENTES = HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela p
 @rotas_admin.get(CONTAS)
 def contas_e_donos(financistas: Financistas, workspace: Workspace) -> dict:
     """Every account the pipeline published (``account_uuid``, ``nome``, ``instituicao``, ``tipo``)
-    with ``pessoa_id``, its owner's id, or null when nobody was marked; and ``pendente``, true while
-    some mark is not yet in the published tables (the next run applies it). Admin only."""
+    with ``pessoa_id``, its owner's id (the mark, else who connected the item that brought it), or null
+    when it has neither; and ``pendente``, true while some owner is not yet in the published tables (the
+    next run applies it). Admin only."""
     try:
         return donos.listar(workspace, financistas)
     except leitura.TabelaAusente as erro:
@@ -627,16 +628,18 @@ def contas_e_donos(financistas: Financistas, workspace: Workspace) -> dict:
 @rotas_admin.put(CONTAS)
 def marcar_dono(corpo: Dono, admin: Pessoa, financistas: Financistas, conn: Conexao,
                 workspace: Workspace) -> Dono:
-    """Say whose an account is (``{"account_uuid": ..., "pessoa_id": <id>}``) or that it is nobody's
-    (``"pessoa_id": null``). Admin only. An account that was not published or a person who does not
-    exist is 404. It is an edit: the published tables change at the next "apply"."""
+    """Mark whose an account is (``{"account_uuid": ..., "pessoa_id": <id>}``) or take the mark away
+    (``"pessoa_id": null``): the account goes back to who connected the item that brought it, and is
+    nobody's when no one did. Answers the owner the account has now. Admin only. An account that was not
+    published or a person who does not exist is 404. It is an edit: the published tables change at the
+    next "apply"."""
     if corpo.pessoa_id is not None and pessoas.por_id(conn, corpo.pessoa_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "essa pessoa não existe")
     try:
-        donos.marcar(workspace, financistas, corpo.account_uuid, corpo.pessoa_id, admin["id"])
+        dono = donos.marcar(workspace, financistas, corpo.account_uuid, corpo.pessoa_id, admin["id"])
     except leitura.TabelaAusente as erro:
         raise _CONTAS_AUSENTES from erro
     except edicoes.Recusa as recusa:
         raise _recusada(recusa) from recusa
-    return corpo
+    return Dono(account_uuid=corpo.account_uuid, pessoa_id=dono)
 

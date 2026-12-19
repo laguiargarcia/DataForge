@@ -44,11 +44,30 @@ def test_o_dono_de_cada_conta_e_a_marca_e_sem_ela_a_pessoa_do_item(tmp_path):
             "conta-a": "ana", "conta-b": "beto", "conta-c": "beto", "conta-f": "ana"}
         edicao.marcar_dono(conn, "conta-b", None)
         assert itens.donos_das_contas(conn, item_da_conta)["conta-b"] == "ana"
+        assert itens.pelos_itens(conn, item_da_conta) == {"conta-a": "ana", "conta-b": "ana", "conta-c": "beto"}
+
     vazio = tmp_path / "vazio.db"
     sqlite3.connect(vazio).close()
     with closing(edicao.abrir_leitura(vazio)) as conn:   # neither table yet: nobody owns anything, nothing is created
         assert itens.donos_das_contas(conn, item_da_conta) == {}
         assert conn.execute("SELECT name FROM sqlite_master").fetchall() == []
+
+
+def test_a_marca_numa_conta_que_e_de_alguem_pelo_item_e_edicao_de_quem_perde_e_de_quem_ganha(tmp_path):
+    """df-qrc49.5: quem conectou o item perde a conta que ganha marca para outra pessoa e a recebe de volta
+    quando a marca sai; a versão e o histórico são dos dois, e a marca da própria pessoa do item não é de ninguém."""
+    with closing(edicao.abrir(tmp_path / "ninho.db")) as conn:
+        assert edicao.marcar_dono(conn, "conta-x", "beto", "admin", do_item="ana") is True
+        assert edicao.ler_versoes(conn) == {"ana": 1, "beto": 1}
+        assert edicao.marcar_dono(conn, "conta-x", None, "admin", do_item="ana") is True
+        assert edicao.ler_versoes(conn) == {"ana": 2, "beto": 2}
+        historico = conn.execute(
+            f"SELECT pessoa, antes, depois FROM {edicao.T_HISTORICO} WHERE o_que = 'dono' ORDER BY id").fetchall()  # noqa: S608 -- tabela é constante do módulo
+        assert [(pessoa, "ana" in antes, "beto" in depois) for pessoa, antes, depois in historico] == [
+            ("ana", True, True), ("beto", True, True), ("beto", False, False), ("ana", False, False)]
+        assert edicao.marcar_dono(conn, "conta-x", "ana", "admin", do_item="ana") is True
+        assert edicao.marcar_dono(conn, "conta-x", None, "admin", do_item="ana") is True
+        assert edicao.ler_versoes(conn) == {"ana": 2, "beto": 2}
 
 
 def test_o_etl_le_os_itens_pela_abertura_de_leitura(tmp_path):
