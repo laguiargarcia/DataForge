@@ -2166,7 +2166,6 @@ test('nos Extratos, um 502 diz que o PDF foi guardado e a lista que falha oferec
   await expect(extratos(page).getByText('Carregando…')).toHaveCount(0)
   await escolherPdf(page, 'x.pdf', pdfFalso(EXTRATO_A))
   await expect(page.getByRole('alert')).toContainText('O PDF foi guardado como x.pdf, mas o job refazer não foi pedido: motor fora do ar')
-  await expect(page.getByText('Peça o job refazer de novo para ler o PDF guardado.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Pedir o job' })).toBeVisible()
   recusasDoServidor()
 })

@@ -191,8 +191,8 @@ status: pronto
   no multipart; `src/pedido.ts::pedir` sends a `Blob` as it is). While it goes the button is disabled
   ("Enviando…") and a second pick is ignored. Each refusal shows the server's text: 409, 413, 415 and 422 as
   "Extrato recusado: …", a 502 as the server's text (the PDF is kept, the job was not asked), anything else
-  as "Não foi possível enviar o extrato: …". An accepted upload (201) with `execucao` null, because another
-  job holds the workspace, shows the server's `aviso` and "Pedir o job" (`POST /extratos/job`). The list of
+  as "Não foi possível enviar o extrato: …". An accepted upload (201) always has `execucao`, the run to follow; after
+  the 502 the screen shows "Pedir o job" (`POST /extratos/job`), and a refusal of that one its text beside it. The list of
   what was sent (newest first, the person's own) shows the PDF's period, the file name, the size and when it
   went (Brasília time), and re-reads when the job ends; the job ending calls `aoTerminar`, so the Conferência
   re-reads.

@@ -105,10 +105,8 @@ export function Extratos({ aoTerminar }: Props) {
         ? <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{textoJob(job)}</p>
         : <output className="block rounded-[20px] bg-ativa px-4 py-3 break-words">{semContato ?? textoJob(job)}</output>)}
       {(semJob || aviso) && (
-        <div role={aviso ? 'alert' : undefined} className="rounded-[20px] bg-cartao px-4 py-3 flex items-center gap-3">
-          <p className="m-0 flex-1 min-w-0 break-words">
-            {aviso ?? 'Peça o job refazer de novo para ler o PDF guardado.'}
-          </p>
+        <div role={aviso ? 'alert' : undefined} className="rounded-[20px] bg-cartao px-4 py-3 flex items-center justify-end gap-3">
+          {aviso && <p className="m-0 flex-1 min-w-0 break-words">{aviso}</p>}
           <button type="button" className={botao} onClick={() => acompanhar(aplicador.iniciar())}>Pedir o job</button>
         </div>
       )}

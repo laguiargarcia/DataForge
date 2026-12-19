@@ -12,7 +12,7 @@ import os
 import sqlite3
 import uuid
 from contextlib import suppress
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -467,10 +467,12 @@ def _sem_motor(erro: aplicar.SemMotor) -> HTTPException:
     return HTTPException(status.HTTP_502_BAD_GATEWAY, "o DataForge não respondeu; o motivo está no log do servidor")
 
 
-def _pedido(workspace: Path, conn: sqlite3.Connection) -> dict:
+def _pedido(workspace: Path, conn: sqlite3.Connection, agora: datetime | None = None) -> dict:
     """The engine's answer to the apply's job (``refazer``): a run that reads every edit and statement saved
-    until now (``aplicar.pedir``); 502 when the engine fails."""
+    until now (``aplicar.pedir``); 502 when the engine fails. ``agora``: a change just saved (an upload, whose
+    ``enviado_em`` is taken before the file is in the folder)."""
     mudancas = [datetime.fromisoformat(m) for m in (edicoes.editado_em(workspace), extratos.enviado_em(conn)) if m]
+    mudancas += [agora] if agora else []
     try:
         return aplicar.pedir(workspace, max(mudancas, default=None))
     except aplicar.SemMotor as erro:
@@ -525,7 +527,7 @@ async def enviar_extrato(request: Request, nome: Annotated[str, Query()],  # noq
     except extratos.Recusa as recusa:
         raise HTTPException(_STATUS_EXTRATO[recusa.motivo], str(recusa)) from recusa
     try:
-        return {**guardado, "execucao": await run_in_threadpool(_pedido, workspace, conn)}
+        return {**guardado, "execucao": await run_in_threadpool(_pedido, workspace, conn, datetime.now(UTC))}
     except HTTPException as erro:
         raise HTTPException(erro.status_code, f"o arquivo foi guardado como {guardado['arquivo']}, mas o job refazer "
                                               f"não foi pedido: {erro.detail}") from erro

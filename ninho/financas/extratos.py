@@ -241,7 +241,6 @@ def listar(conn: sqlite3.Connection, pasta: Path, pessoa: str) -> list[dict]:
 
 def enviado_em(conn: sqlite3.Connection) -> str | None:
     """When the last statement was kept; None before the first."""
-    try:
-        return conn.execute("SELECT max(enviado_em) FROM financas_extratos_enviados").fetchone()[0]
-    except sqlite3.OperationalError:   # the table is made by the first upload
-        return None
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'financas_extratos_enviados'").fetchone() is None:
+        return None   # made by the first upload
+    return conn.execute("SELECT max(enviado_em) FROM financas_extratos_enviados").fetchone()[0]

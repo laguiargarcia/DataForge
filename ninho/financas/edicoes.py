@@ -70,15 +70,15 @@ def efeito_da_regra(workspace: Path, pessoa: str, financistas: list[str], padrao
 
 def editado_em(workspace: Path) -> str | None:
     """When the last edit of anyone was saved (the newest ``editado_em`` of the versions); None before the first,
-    or with no database yet. Read only: nothing is created or migrated."""
-    arquivo = banco.caminho(workspace)
-    if not arquivo.is_file():
-        return None
-    with closing(sqlite3.connect(f"{arquivo.as_uri()}?mode=ro", uri=True)) as conn:
-        try:
-            return conn.execute(f"SELECT max(editado_em) FROM {edicao.T_VERSAO}").fetchone()[0]  # noqa: S608 -- the table is the rules' constant
-        except sqlite3.OperationalError:   # the table is made by the first open of the edits
+    or with no database yet. Read only (``edicao.abrir_leitura``): nothing is created or migrated."""
+    with closing(edicao.abrir_leitura(banco.caminho(workspace))) as conn:
+        if not _tem_tabela(conn, edicao.T_VERSAO):   # made by the server's first open of the edits
             return None
+        return conn.execute(f"SELECT max(editado_em) FROM {edicao.T_VERSAO}").fetchone()[0]  # noqa: S608 -- the table is the rules' constant
+
+
+def _tem_tabela(conn: sqlite3.Connection, tabela: str) -> bool:
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (tabela,)).fetchone() is not None
 
 
 @contextmanager

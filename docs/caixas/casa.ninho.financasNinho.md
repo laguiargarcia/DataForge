@@ -209,8 +209,9 @@ the demo, the apply's job `refazer`, so every row is hers (`tests/ninho/conftest
   half a PDF; an upload that died leaves its temporary until the next upload deletes the ones over an hour old
   (`extratos.py::_gravar`, `::_limpar_parciais`).
 
-- The run asked last lives in the server's memory (`aplicar.py::_PEDIDA`): after a restart, a request while that
-  run still waits queues one more run behind it, which only costs one more run of the pipeline.
+- The run asked last lives in the server's memory (`aplicar.py::_PEDIDA`) and covers only the runs the server asked:
+  after a restart, or with a `refazer` asked by hand also waiting, a request queues one more run behind them, which
+  only costs one more run of the pipeline.
 - The rules and the checks are packages the server imports (`ninho.financas.regras`,
   `ninho.financas.conferencias`; df-8x0m.23.14.4), the same ones the pipeline's tasks import: a change
   there reaches the server with the next deploy, as any of its code.
