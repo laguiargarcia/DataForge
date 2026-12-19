@@ -51,7 +51,7 @@ export function Bancos({ eu, pessoas, aoLer }: Props) {
   const mudar = (numero: number, pedido: Promise<void>) => {
     setOcupado(numero)
     setFalha(null)
-    pedido.catch((e: unknown) => setFalha({ numero, mensagem: mensagem(e) }))
+    void pedido.catch((e: unknown) => setFalha({ numero, mensagem: mensagem(e) }))
       .then(() => carregar(true)).finally(() => setOcupado(null))
   }
   const { bancos } = carga.valor
