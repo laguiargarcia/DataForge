@@ -264,7 +264,7 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes }: Props) {
                   <label className="min-h-11 flex items-center gap-3">
                     <input type="checkbox" checked={filtro.naoRevisadas} className="size-5 accent-acento"
                       onChange={e => filtrarPor({ ...filtro, naoRevisadas: e.target.checked })} />
-                    Só não revisadas
+                    <span>Só não revisadas</span>
                   </label>
                 )}
                 {haFiltro(filtro) && (
