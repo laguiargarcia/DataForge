@@ -152,6 +152,11 @@ model {
       codigo ['ninho/financas/aplicar.py']
     }
   }
+  casaHoje.ninhoHoje.financasNinhoHoje -> pluggyHoje 'Pede o connect token da pessoa e confere, compara e apaga itens ao conectar um banco (df-qrc49.6)' {
+    metadata {
+      codigo ['ninho/financas/pluggy.py']
+    }
+  }
   casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.pipelineHoje.regrasHoje 'Importa o pacote de regras de edição e classificação' {
     metadata {
       codigo ['ninho/banco.py', 'ninho/financas/bancos.py', 'ninho/financas/donos.py', 'ninho/financas/edicoes.py', 'ninho/financas/investimentos.py', 'ninho/financas/revisoes.py']

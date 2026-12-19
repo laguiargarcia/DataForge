@@ -356,6 +356,17 @@ ninho, in her own name, and the list lives in the app database.
   `::ler`. The server alone writes; the pipeline reads through `edicao.py::abrir_leitura`. The table is made
   by the first write, never by a read.
 - Not an edit: a write raises nobody's version and asks no "apply".
+- A person connects a bank through the server (df-qrc49.6, `ninho/financas/bancos.py::registrar`): the
+  screen hands the id of the item Pluggy Connect created, and the server asks Pluggy before keeping it. The
+  item must be of Meu Pluggy, carry the person's id as `clientUserId` (the tag of the connect token) and
+  already list its accounts (one with none could not be compared: refused as too early, to be asked again).
+  Its accounts are compared with those of every item in the fetch, asked to Pluggy at that moment and not
+  read from the published tables, which may be a day old. Accounts of an item of the same person: a
+  reconnection (`itens.py::trocar`, and the old item is deleted at Pluggy). Accounts of another person's item:
+  refused, and the new item deleted at Pluggy. The same item of the same person again answers its number,
+  also when the two requests come at once (the second to write reads what the first kept). An old item
+  Pluggy failed to delete stays `removido` here and alive there, logged by its number; nothing tries again
+  (df-qrc49.15).
 - Until the lines leave the `.env` (df-qrc49.12), every start of the server moves them: while the table has
   no row, each item of `ITEM_IDS` in the `.env` of the state folder becomes a row of the one admin, in the
   `.env`'s order, one of `ITEM_IDS_PARADOS` as `parado` (`ninho/servidor/app.py::importar_itens_do_env`,

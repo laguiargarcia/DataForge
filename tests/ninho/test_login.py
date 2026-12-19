@@ -4,6 +4,8 @@ whose the session is. How a session opens, lives and ends is in test_sessao.py.
 Two invented people: here ana has finances only and beto the list and the wishlist. The finance calls are
 stubbed: what is under test is who gets in, not what the route does."""
 import re
+from contextlib import contextmanager
+from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
@@ -12,7 +14,7 @@ from fastapi.routing import APIRoute
 from ninho.desejos import desejos
 from ninho.desejos.rotas import rotas as rotas_desejos
 from ninho.agenda.rotas import rotas as rotas_agenda
-from ninho.financas import aplicar, avisos, divisoes, edicoes, extratos, investimentos, leitura, revisoes
+from ninho.financas import aplicar, avisos, bancos, divisoes, edicoes, extratos, investimentos, leitura, pluggy, revisoes
 from ninho.financas.rotas import rotas as rotas_financas
 from ninho.lista import itens
 from ninho.lista.rotas import rotas as rotas_lista
@@ -56,7 +58,9 @@ FINANCAS = [("GET", "/api/financas/transacoes", None, 200),
             ("GET", "/api/financas/extratos", None, 200),
             ("POST", "/api/financas/extratos?nome=a.pdf", None, 201),
             ("POST", "/api/financas/extratos/job", None, 202),
-            ("GET", f"/api/financas/extratos/{RUN}", None, 200)]
+            ("GET", f"/api/financas/extratos/{RUN}", None, 200),
+            ("POST", "/api/financas/bancos/token", {}, 200),
+            ("POST", "/api/financas/bancos", {"item_id": RUN}, 200)]
 LISTA = [("GET", "/api/lista/itens", None, 200),
          ("POST", "/api/lista/itens", {"texto": "pão"}, 201),
          ("PATCH", "/api/lista/itens/{id}", {"comprado": True}, 200),
@@ -133,6 +137,9 @@ def servidor(banco, tmp_path, monkeypatch):
     monkeypatch.setattr(edicoes, "editado_em", lambda *_: None)
     monkeypatch.setattr(extratos, "guardar", lambda *_: {"arquivo": "a.pdf"})
     monkeypatch.setattr(aplicar, "andamento", lambda *_: {"run_id": RUN, "finished_at": None})
+    monkeypatch.setattr(pluggy, "aberto", contextmanager(lambda *_: (yield SimpleNamespace(connect_token=lambda *_: "token"))))
+    monkeypatch.setattr(bancos, "aberto", contextmanager(lambda *_: (yield None)))
+    monkeypatch.setattr(bancos, "registrar", lambda *_: {"numero": 1, "trocou": False})
     return Cliente()
 
 

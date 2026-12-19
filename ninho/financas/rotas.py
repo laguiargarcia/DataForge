@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from ninho.financas import aplicar, avisos, divisoes, donos, edicoes, extratos, investimentos, leitura, pastas, revisoes
+from ninho.financas import aplicar, avisos, bancos, divisoes, donos, edicoes, extratos, investimentos, leitura, pastas, pluggy, revisoes
 from ninho.servidor import banco, pessoas
 from ninho.servidor.dependencias import Pessoa, conexao
 
@@ -601,6 +601,58 @@ def tirar_apelido_do_investimento(corpo: Investimento, pessoa: Propria,
         investimentos.tirar_apelido(workspace, pessoa["id"], financistas, corpo.holding_uuid)
     except edicoes.Recusa as recusa:
         raise _recusada(recusa) from recusa
+
+
+class Retorno(BaseModel):
+    retorno: str | None = None   # the address of the screen, where the bank's login comes back to on a phone
+
+
+class ItemConectado(BaseModel):
+    # In the body, never in the path: the access log keeps every path, and this is the aggregator's id. A UUID, as
+    # Pluggy's are: the id goes into the address of the calls to Pluggy, where a "#" or a "/" would name another one.
+    item_id: uuid.UUID
+
+
+_STATUS_BANCO = {**_STATUS, "cedo": 425}
+
+
+def _pluggy_falhou(erro: Exception) -> HTTPException:
+    """502 when Pluggy failed (the route and the status, never a body); 503 when the house has no Pluggy keys or
+    no app database yet."""
+    codigo = status.HTTP_502_BAD_GATEWAY if isinstance(erro, pluggy.ErroPluggy) else status.HTTP_503_SERVICE_UNAVAILABLE
+    return HTTPException(codigo, str(erro))
+
+
+@rotas.post("/bancos/token")
+def token_para_conectar(corpo: Retorno, request: Request, pessoa: Propria, workspace: Workspace) -> dict:
+    """The token the screen opens Pluggy Connect with, tagged with the person logged in. ``retorno`` is sent
+    by a screen served over HTTPS, and must be an address of the screen itself (the request's ``Origin``):
+    Pluggy sends the person there with the item's id, so it is never an address someone else chose. 422 otherwise."""
+    retorno = corpo.retorno
+    if retorno is not None:
+        origem = request.headers.get("origin", "")
+        if not origem.startswith("https://") or not (retorno == origem or retorno.startswith(origem + "/")):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "o retorno precisa ser um endereço HTTPS desta tela")
+    try:
+        with pluggy.aberto(workspace) as api:
+            return {"connect_token": api.connect_token(pessoa["id"], retorno)}
+    except (pluggy.SemChaves, pluggy.ErroPluggy) as erro:
+        raise _pluggy_falhou(erro) from erro
+
+
+@rotas.post("/bancos")
+def registrar_banco(corpo: ItemConectado, pessoa: Propria, workspace: Workspace) -> dict:
+    """Keep the item Pluggy Connect created as a bank of the person logged in (``bancos.registrar``):
+    ``{numero, trocou}``, ``trocou`` true when it took the place of an item with the same accounts. 404 for
+    an item Pluggy does not have as hers, 422 for one that is not of Meu Pluggy, 409 for an account another
+    person of the house already connected, 425 while the item lists no account yet (ask again)."""
+    try:
+        with bancos.aberto(workspace) as conn, pluggy.aberto(workspace) as api:
+            return bancos.registrar(conn, api, str(corpo.item_id), pessoa["id"])
+    except bancos.Recusa as recusa:
+        raise HTTPException(_STATUS_BANCO[recusa.motivo], str(recusa)) from recusa
+    except (bancos.SemBanco, pluggy.SemChaves, pluggy.ErroPluggy) as erro:
+        raise _pluggy_falhou(erro) from erro
 
 
 class Dono(BaseModel):

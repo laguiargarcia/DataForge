@@ -496,6 +496,11 @@ model {
       codigo ['ninho/financas/edicoes.py', 'ninho/financas/extratos.py']
     }
   }
+  casaAlvo.servidorAlvo.financasNinhoAlvo -> pluggyAlvo 'Pede o connect token da pessoa e confere, compara e apaga itens ao conectar um banco (df-qrc49.6)' {
+    metadata {
+      codigo ['ninho/financas/pluggy.py']
+    }
+  }
   casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.pipelineAlvo.regrasAlvo 'Importa o pacote de regras de edição e classificação' {
     metadata {
       codigo ['ninho/banco.py', 'ninho/financas/bancos.py', 'ninho/financas/donos.py', 'ninho/financas/edicoes.py', 'ninho/financas/investimentos.py', 'ninho/financas/revisoes.py']
