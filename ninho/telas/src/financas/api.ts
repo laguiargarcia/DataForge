@@ -217,7 +217,6 @@ export const pedirJobExtrato = () => pedir<Execucao>('POST', 'extratos/job')
 export const andamentoExtrato = (runId: string, esperar: number) =>
   pedir<Execucao>('GET', `extratos/${segmento(runId)}?esperar=${esperar}`)
 
-/** Marca (PUT) ou tira a marca (DELETE) 'revisado' de vários lançamentos de quem entrou (df-8ghce.1); os ids vão no corpo. */
 /** Uma conexão de banco da casa (GET /api/financas/bancos, ninho/financas/bancos.py::listar; df-qrc49.7). `numero` é
  * como a tela a conhece: nenhum id do Pluggy chega aqui. `banco` é null enquanto nenhuma coleta trouxe as contas;
  * `atualizado_em`, o instante (UTC) em que o banco trouxe dado pela última vez. */
@@ -239,5 +238,6 @@ export const lerBancos = () => pedir<Bancos>('GET', 'bancos')
 export const marcarParado = (numero: number, parado: boolean) => pedir<void>('PUT', `bancos/${numero}/parado`, { parado })
 export const desconectarBanco = (numero: number) => pedir<void>('DELETE', `bancos/${numero}`)
 
+/** Marca (PUT) ou tira a marca (DELETE) 'revisado' de vários lançamentos de quem entrou (df-8ghce.1); os ids vão no corpo. */
 export const marcarRevisados = (ids: string[]) => pedir<void>('PUT', 'revisoes', { transacao_ids: ids })
 export const desmarcarRevisados = (ids: string[]) => pedir<void>('DELETE', 'revisoes', { transacao_ids: ids })

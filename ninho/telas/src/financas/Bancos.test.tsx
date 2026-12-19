@@ -102,6 +102,17 @@ describe('Bancos', () => {
     expect(screen.getByRole('heading', { name: 'Banco Falso' })).toBeTruthy()
   })
 
+  it('um banco que já foi desconectado em outro aparelho sai da lista quando o servidor recusa o toque', async () => {
+    let lista = dados(banco({}), banco({ numero: 2, banco: 'Outro Banco Falso' }))
+    servidor(() => lista, () => resposta(404, { detail: 'esse banco não está conectado' }))
+    render(<Bancos eu={ANA} pessoas={PESSOAS} />)
+    const cartoes = () => screen.getAllByRole('heading').map(h => h.textContent)
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Desconectar' }))[0])
+    lista = dados(banco({ numero: 2, banco: 'Outro Banco Falso' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Desconectar?' }))
+    await waitFor(() => expect(cartoes()).toEqual(['Outro Banco Falso']))
+  })
+
   it('mostra o erro da leitura e lê de novo ao tentar de novo', async () => {
     const f = vi.fn(async () => resposta(503, { detail: 'fora do ar' }))
     vi.stubGlobal('fetch', f)

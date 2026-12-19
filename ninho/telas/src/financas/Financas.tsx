@@ -140,6 +140,8 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
   // A altura do cartão que diz de quem são os dados (só com os de outra pessoa), acima do conteúdo: o detalhe fixo da
   // Conferência a desconta (--de-quem), para caber acima da barra com a página no topo.
   const soLeitura = deQuem !== null
+  // Os Bancos não mudam com a escolha do admin (ele já vê os de todos, e mexe só nos dele): ali o cartão não aparece.
+  const comCartaoDeQuem = soLeitura && parte !== 'bancos'
   const cartaoDeQuem = useRef<HTMLElement>(null)
   const [alturaDeQuem, setAlturaDeQuem] = useState(0)
   useEffect(() => {
@@ -148,7 +150,7 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
     const medir = new ResizeObserver(() => setAlturaDeQuem(cartao.offsetHeight))
     medir.observe(cartao)
     return () => medir.disconnect()
-  }, [soLeitura])
+  }, [comCartaoDeQuem])
   // A altura do cabeçalho fixo, que muda com a parte (o Mês só em algumas, a volta aos Ajustes em outras): o detalhe
   // fixo da Conferência para logo abaixo dele (--cabecalho).
   const cabecalho = useRef<HTMLElement>(null)
@@ -165,7 +167,7 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
   const { conteudo, gesto } = useTrocaDePartes(NA_LINHA, parte, setParte)
   const largura = LARGURA[parte] ?? LARGURA_PADRAO
   return (
-    <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto" style={{ '--de-quem': `${soLeitura ? alturaDeQuem : 0}px`, '--cabecalho': `${alturaCabecalho}px` } as CSSProperties}>
+    <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto" style={{ '--de-quem': `${comCartaoDeQuem ? alturaDeQuem : 0}px`, '--cabecalho': `${alturaCabecalho}px` } as CSSProperties}>
       <header ref={cabecalho} className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-2 px-4">
         <div className="max-w-[480px] mx-auto">
           {dosAjustes ? <TituloDosAjustes titulo={titulo} aoVoltar={voltarAosAjustes} /> : (
@@ -182,7 +184,7 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
 
       {/* Fora do cabeçalho fixo, que fica com a tela toda; o detalhe fixo da Conferência conta com a altura dele.
           Só com os dados de outra pessoa: o cartão diz que é só para ler e volta aos de quem entrou (df-j54dc, df-hncv6). */}
-      {soLeitura && (
+      {comCartaoDeQuem && (
         <section ref={cartaoDeQuem} aria-label="De quem" className={`${LARGURA_PADRAO} mx-auto px-4 pb-3`}>
           <div className="rounded-[20px] px-4 py-3 bg-ativa flex flex-col gap-2 items-start">
             <p className="m-0 break-words">{avisoSoLeitura(deQuem, pessoas ?? null)}</p>

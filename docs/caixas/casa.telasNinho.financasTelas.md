@@ -154,7 +154,8 @@ status: pronto
   ([Comum às telas](casa.telasNinho.comumTelas.md), "Two taps"): the server deletes the connection at Pluggy and it leaves the
   fetch. The admin sees everybody's, each with whose it is and nothing to change. Each write re-reads the list; a
   refusal stays on the bank's card. No connection: one sentence. Nothing here goes through the Aplicar, and the
-  "Ver as finanças de" choice does not change it. The dot of the Ajustes is the server's `atencao`, read by the
+  "Ver as finanças de" choice does not change it, so the card that says whose data is on screen is not shown there
+  (`Financas.tsx::Financas`, `comCartaoDeQuem`). A write the server refuses re-reads the list too: a bank disconnected on another device leaves it. The dot of the Ajustes is the server's `atencao`, read by the
   module shell on mount, after an apply and on leaving the part, and by the part itself while open
   (`Financas.tsx::Financas`, like the Conferência's). Tests: `src/financas/Bancos.test.tsx`, `bancosLogica.test.ts`
   and `e2e/bancos.spec.ts` (a fake route: the `finance_demo` has no connection).

@@ -46,12 +46,13 @@ export function Bancos({ eu, pessoas, aoLer }: Props) {
     )
   }
 
-  // Cada mudança relê a lista: o estado e a bolinha são do servidor.
+  // Cada mudança relê a lista, também a que o servidor recusa (o banco pode ter sido desconectado em outro aparelho):
+  // o estado e a bolinha são do servidor.
   const mudar = (numero: number, pedido: Promise<void>) => {
     setOcupado(numero)
     setFalha(null)
-    pedido.then(() => carregar(true), (e: unknown) => setFalha({ numero, mensagem: mensagem(e) }))
-      .finally(() => setOcupado(null))
+    pedido.catch((e: unknown) => setFalha({ numero, mensagem: mensagem(e) }))
+      .then(() => carregar(true)).finally(() => setOcupado(null))
   }
   const { bancos } = carga.valor
   if (bancos.length === 0) return <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhum banco conectado.</p>
