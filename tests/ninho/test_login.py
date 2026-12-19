@@ -145,7 +145,7 @@ def servidor(banco, tmp_path, monkeypatch):
     monkeypatch.setattr(bancos, "registrar", lambda *_: {"numero": 1, "trocou": False})
     monkeypatch.setattr(bancos, "listar", lambda *_: {"bancos": [], "atencao": False})
     monkeypatch.setattr(bancos, "parar", lambda *_: None)
-    monkeypatch.setattr(bancos, "da_pessoa", lambda *_: None)
+    monkeypatch.setattr(bancos, "da_pessoa", lambda *_: None)   # the item, which the stubbed desconectar ignores
     monkeypatch.setattr(bancos, "desconectar", lambda *_: None)
     return Cliente()
 

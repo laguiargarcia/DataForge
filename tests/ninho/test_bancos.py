@@ -62,7 +62,7 @@ class PluggyFalso:
         if metodo == "DELETE":
             del self.itens[item_id]
             self.apagados.append(item_id)
-            return httpx.Response(200, json={"count": 1})
+            return httpx.Response(204)   # no body: nothing of the answer is used
         return httpx.Response(200, json={k: v for k, v in self.itens[item_id].items() if k != "contas"})
 
 
@@ -308,6 +308,7 @@ def test_duas_reconexoes_do_mesmo_item_ao_mesmo_tempo_respondem_o_mesmo_numero(c
 
 # --- the connections: listing, stopping, disconnecting (df-qrc49.7) --------------------------------
 
+ATUALIZADO_EM, COLETADO_EM = datetime(2026, 6, 19, 5, tzinfo=UTC), datetime(2026, 6, 20, 9, tzinfo=UTC)
 DO_DEMO = "item-show-0001"   # the item of the synthetic run: number 1 in its fetch, the one its accounts came with
 PARADO = BANCOS + "/{}/parado"
 
@@ -326,8 +327,7 @@ def ana_admin(banco):
 
 def _coletado(workspace, *linhas: tuple) -> None:
     """dim_item as a fetch that saw these (item, status, stale) would publish it."""
-    agora = datetime(2026, 6, 20, 9, tzinfo=UTC)
-    pl.DataFrame([(item, status, agora, agora, stale) for item, status, stale in linhas], schema=PUBLICADAS["dim_item"], orient="row"
+    pl.DataFrame([(item, status, None if status == "UPDATING" else ATUALIZADO_EM, COLETADO_EM, stale) for item, status, stale in linhas], schema=PUBLICADAS["dim_item"], orient="row"
                  ).write_delta(str(pastas.estado(workspace) / "data" / "curated" / "dim_item"), mode="overwrite")
 
 
@@ -360,6 +360,7 @@ def test_o_admin_ve_as_conexoes_de_todos_com_a_pessoa_de_cada_uma_e_a_atencao_e_
     _coletado(workspace, (1, "UPDATED", False), (2, "UPDATED", True))
     da_ana = _bancos(cliente)
     assert [(b["numero"], b["pessoa_id"], b["estado"]) for b in da_ana["bancos"]] == [(1, IDS[ANA], "atualizado"), (2, IDS[BETO], "sem_atualizar")]
+    assert {datetime.fromisoformat(b["atualizado_em"]) for b in da_ana["bancos"]} == {ATUALIZADO_EM}   # never the fetch's instant
     assert da_ana["atencao"] is False
     assert _bancos(cliente, BETO)["atencao"] is True
 
@@ -443,13 +444,30 @@ def test_mexer_na_conexao_de_outra_pessoa_responde_404_sem_mudar_nada_nem_pedir_
     assert falso.pedidos == []
 
 
-def test_o_admin_marca_e_desconecta_a_conexao_de_outra_pessoa(cliente, falso, workspace, beto_com_financas, ana_admin):
+def test_o_admin_ve_mas_nao_marca_nem_desconecta_a_conexao_de_outra_pessoa(cliente, falso, workspace, beto_com_financas, ana_admin):
     _ja_na_coleta(workspace, NOVO, IDS[BETO])
     falso.por(NOVO, IDS[BETO], ["conta-1"])
-    assert cliente.put(PARADO.format(1), json={"parado": True}, auth=ANA).status_code == 204
-    assert _guardados(workspace) == [(1, NOVO, IDS[BETO], itens.PARADO)]
+    assert cliente.put(PARADO.format(1), json={"parado": True}, auth=ANA).status_code == 404
+    assert cliente.delete(f"{BANCOS}/1", auth=ANA).status_code == 404
+    assert (falso.pedidos, _guardados(workspace)) == ([], [(1, NOVO, IDS[BETO], itens.ATIVO)])
+
+
+def test_um_banco_recem_conectado_que_a_coleta_viu_ainda_sem_dado_espera_e_nao_pede_atencao(cliente, workspace):
+    _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+    _coletado(workspace, (1, "UPDATING", True))   # no lastUpdatedAt yet: the pipeline's rule calls it stale
+    agora = _bancos(cliente)
+    assert (agora["bancos"][0]["estado"], agora["bancos"][0]["atualizado_em"], agora["atencao"]) == ("esperando", None, False)
+
+
+def test_uma_conexao_desconectada_no_meio_do_pedido_responde_404_ao_marcar_e_204_ao_desconectar(cliente, falso, workspace, monkeypatch):
+    _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+
+    def ja_saiu(*_):
+        raise itens.Recusa("ausente", "esse banco não está conectado")
+    monkeypatch.setattr(itens, "marcar_parado", ja_saiu)
+    monkeypatch.setattr(itens, "remover", ja_saiu)
+    assert cliente.put(PARADO.format(1), json={"parado": True}, auth=ANA).status_code == 404
     assert cliente.delete(f"{BANCOS}/1", auth=ANA).status_code == 204
-    assert (falso.apagados, _guardados(workspace)) == ([NOVO], [(1, NOVO, IDS[BETO], itens.REMOVIDO)])
 
 
 @pytest.mark.parametrize("pedido", [

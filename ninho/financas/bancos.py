@@ -159,8 +159,8 @@ def _com_as_mesmas_contas(api: Pluggy, item_id: str, pessoa: str, na_coleta: lis
     return velhos
 
 
-# How a connection is, for the screen. "esperando": no fetch saw it yet. "reconectar": Pluggy says the
-# login failed. "sem_atualizar": it brought nothing for more than a week (the pipeline's ``stale_item``).
+# How a connection is, for the screen. "esperando": no fetch saw it yet, or it had brought no data when one
+# did (a bank just connected is still loading). "reconectar": Pluggy says the login failed. "sem_atualizar": it brought nothing for more than a week (the pipeline's ``stale_item``).
 # "parado": the same, and the person said she knows. "atualizado": none of those.
 _PEDE_ATENCAO = {"sem_atualizar", "reconectar"}
 _LOGIN_FALHOU = "LOGIN_ERROR"
@@ -171,13 +171,15 @@ def _estado(item: itens.Item, coletado: dict | None) -> str:
         return "esperando"
     if coletado["status"] == _LOGIN_FALHOU:
         return "reconectar"
+    if coletado["last_updated_at"] is None:
+        return "esperando"
     if coletado["stale"]:
         return "parado" if item.estado == itens.PARADO else "sem_atualizar"
     return "atualizado"
 
 
 def listar(conn: sqlite3.Connection, workspace: Path, pessoa: dict) -> dict:
-    """``{bancos, atencao}``: the connections of ``pessoa`` in the fetch (every person's for the admin),
+    """``{bancos, atencao}``: the connections of ``pessoa`` in the fetch (every person's for the admin, to read),
     each with its number, whose it is, the bank's name, how it is (``_estado``), whether the person
     marked it as stopped, when it last brought data and its accounts with the owner of each. ``atencao``:
     one of her own asks for her (``_PEDE_ATENCAO``). The state and the accounts are the latest run's."""
@@ -199,10 +201,10 @@ def listar(conn: sqlite3.Connection, workspace: Path, pessoa: dict) -> dict:
 
 
 def da_pessoa(conn: sqlite3.Connection, numero: int, pessoa: dict) -> itens.Item:
-    """The item ``numero`` of the fetch, which must be of ``pessoa`` (any person's for the admin). Another
-    person's answers as one that is not there."""
+    """The item ``numero`` of the fetch, which must be of ``pessoa``. Another person's answers as one that is
+    not there, the admin too: only who connected a bank stops or disconnects it."""
     item = next((item for item in itens.ler(conn) if item.numero == numero and item.estado != itens.REMOVIDO), None)
-    if item is None or not (pessoa["admin"] or item.pessoa == pessoa["id"]):
+    if item is None or item.pessoa != pessoa["id"]:
         raise Recusa("ausente", "esse banco não está conectado")
     return item
 
@@ -216,12 +218,11 @@ def parar(conn: sqlite3.Connection, numero: int, parado: bool, pessoa: dict) -> 
         raise Recusa(recusa.motivo, str(recusa)) from recusa
 
 
-def desconectar(conn: sqlite3.Connection, api: Pluggy, numero: int, pessoa: dict) -> None:
-    """Delete the item at Pluggy and only then take it out of the fetch: a failure of Pluggy leaves it as
-    it was (``ErroPluggy``). One Pluggy no longer has is already deleted. What the raw holds stays."""
-    item = da_pessoa(conn, numero, pessoa)
+def desconectar(conn: sqlite3.Connection, api: Pluggy, item: itens.Item) -> None:
+    """Delete the item (one ``da_pessoa`` gave) at Pluggy and only then take it out of the fetch: a failure of
+    Pluggy leaves it as it was (``ErroPluggy``). One Pluggy no longer has is already deleted. What the raw holds stays."""
     api.apagar(item.item_id)
     try:
-        itens.remover(conn, numero)
+        itens.remover(conn, item.numero)
     except edicao.Recusa:   # disconnected meanwhile: it is out, as asked
         return

@@ -657,7 +657,7 @@ def registrar_banco(corpo: ItemConectado, pessoa: Propria, workspace: Workspace)
 
 @rotas.get("/bancos")
 def listar_bancos(pessoa: Propria, workspace: Workspace) -> dict:
-    """The bank connections of the person logged in, every person's for the admin (``bancos.listar``), with no
+    """The bank connections of the person logged in, every person's for the admin to read (``bancos.listar``), with no
     id of Pluggy. None while the house has no app database."""
     try:
         with bancos.aberto(workspace) as conn:
@@ -673,7 +673,7 @@ class Parado(BaseModel):
 @rotas.put("/bancos/{numero}/parado", status_code=status.HTTP_204_NO_CONTENT)
 def marcar_banco_parado(numero: int, corpo: Parado, pessoa: Propria, workspace: Workspace) -> None:
     """The person says she knows this connection stopped updating, or takes it back. 404 for one that is
-    not hers (the admin reaches every connection)."""
+    not hers, the admin's too."""
     try:
         with bancos.aberto(workspace) as conn:
             bancos.parar(conn, numero, corpo.parado, pessoa)
@@ -689,9 +689,9 @@ def desconectar_banco(numero: int, pessoa: Propria, workspace: Workspace) -> Non
     one that is not hers, before anything is asked of Pluggy; 502 when Pluggy failed (the connection stays)."""
     try:
         with bancos.aberto(workspace) as conn:
-            bancos.da_pessoa(conn, numero, pessoa)
+            item = bancos.da_pessoa(conn, numero, pessoa)
             with pluggy.aberto(workspace) as api:
-                bancos.desconectar(conn, api, numero, pessoa)
+                bancos.desconectar(conn, api, item)
     except bancos.Recusa as recusa:
         raise HTTPException(_STATUS_BANCO[recusa.motivo], str(recusa)) from recusa
     except (bancos.SemBanco, pluggy.SemChaves, pluggy.ErroPluggy) as erro:
