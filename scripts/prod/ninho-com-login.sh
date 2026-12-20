@@ -8,8 +8,9 @@
 #
 # A route is "/api/rota" (a GET that must answer 200) or "METODO[=STATUS]:/api/rota": another method
 # and the status it must answer (200 when left out). It goes with no body, unless "#campo=valor&outro=valor"
-# follows the path: then the body is the JSON object of those fields, each a string (df-qa063). A fragment never
-# reaches a server, so "#" cannot be part of a route; no field may hold a space, "&" or "=". A POST on prod does what the
+# follows the path of a method other than GET: then the body is the JSON object of those fields, each a string
+# (df-qa063). A fragment never reaches a server, so "#" cannot be part of a route; no name or value may hold a
+# space, "&" or "#", and a name no "=". A POST on prod does what the
 # route does: /api/financas/aplicar runs the job (df-898a3).
 # Reads NINHO_LOGIN_NOME from ~/.config/dataforge/ninho-login.env (outside the repository, mode 600,
 # written by Lucas; NINHO_LOGIN_ENV overrides the path; any other line of it is ignored), opens a
@@ -29,7 +30,9 @@ if [[ $# -eq 0 ]]; then
     exit 2
 fi
 for rota in "$@"; do
-    if [[ ! "$rota" =~ ^((GET|POST|PUT|PATCH|DELETE)(=[0-9]{3})?:)?/[^[:space:]]*$ ]]; then
+    campos='#[^&=#[:space:]]+=[^&#[:space:]]*(&[^&=#[:space:]]+=[^&#[:space:]]*)*'
+    if [[ ! "$rota" =~ ^((GET|POST|PUT|PATCH|DELETE)(=[0-9]{3})?:)?/[^#[:space:]]*$ ]] \
+        && [[ ! "$rota" =~ ^(POST|PUT|PATCH|DELETE)(=[0-9]{3})?:/[^#[:space:]]*$campos$ ]]; then
         echo "rota inválida: $rota (uso: [METODO[=STATUS]:]/api/rota[#campo=valor&...])" >&2
         exit 2
     fi
