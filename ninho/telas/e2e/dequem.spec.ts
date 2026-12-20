@@ -1,6 +1,6 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { login, soAgenda, soLista } from '../playwright.config'
-import { abrirNoMes, mes, MES } from './financas'
+import { abrirNoMes, mes, MES, semColeta } from './financas'
 
 // "De quem" nas Finanças (df-8x0m.23.6.8.10): o admin (a pessoa do login, no esqueleto) escolhe, nos Ajustes
 // (df-hncv6), de quem são os dados que a tela mostra. No esqueleto as contas do finance_demo são da ana; o beto não tem nenhuma.
@@ -206,6 +206,7 @@ test('com outra pessoa escolhida nenhum controle de escrita é oferecido, e a te
     return caminho in servidas ? r.fulfill({ json: servidas[caminho] }) : r.continue()
   })
   const feitos = pedidos(page)
+  await semColeta(page)
   await abrirNoMes(page, 'Transações', `?pessoa=${beto}`)
   await expect(page.getByText(SO_LEITURA)).toBeVisible()
 
@@ -248,7 +249,8 @@ test('com outra pessoa escolhida nenhum controle de escrita é oferecido, e a te
   await expect(page.getByText('Os extratos ficam com quem os enviou')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Escolher PDF' })).toHaveCount(0)
 
-  expect(feitos.filter(f => !f.startsWith('GET '))).toEqual([])
+  // O único pedido que não é leitura: a checagem da coleta ao abrir, que é da casa e não mexe em nada da pessoa.
+  expect(feitos.filter(f => !f.startsWith('GET '))).toEqual(['POST /api/financas/coleta'])
   expect(feitos.filter(f => f.startsWith('GET /api/financas/extratos'))).toEqual([])
   expect(andamentos).toBe(0)
 

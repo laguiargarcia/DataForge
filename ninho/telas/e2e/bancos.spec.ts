@@ -1,6 +1,6 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { login, soLista } from '../playwright.config'
-import { abrirParte } from './financas'
+import { abrirParte, semColeta } from './financas'
 
 // A parte Bancos dos Ajustes (df-qrc49.9). O finance_demo não tem nenhum banco conectado: estes testes dão à tela as
 // conexões que o servidor listaria, com bancos e contas inventados, e o servidor de mentira guarda o que ela manda.
@@ -108,6 +108,7 @@ test('na volta do login do banco no celular, a tela abre nos Bancos, guarda a co
   const ITEM = 'aaaaaaaa-0000-4000-8000-000000000001'   // inventado
   const bancos: Banco[] = []
   const pedidos = await servidorDeBancos(page, bancos, eu)
+  await semColeta(page)   // o único status da tela é o do banco que se conecta
   let acabar = () => undefined as void
   const coleta = new Promise<void>(r => { acabar = r })
   // O registro: o servidor guarda o banco (ainda sem dado) e pede a coleta; a rodada acaba quando o teste mandar.

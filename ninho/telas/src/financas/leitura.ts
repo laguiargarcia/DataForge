@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { mensagem } from './aplicar'
 
-// A leitura de uma parte das Finanças que também grava (Categorias, Investimentos): lê ao abrir e
-// quando um aplicar termina, e relê em silêncio depois de cada gravação, sem voltar ao esqueleto.
+// A leitura de uma parte das Finanças que também grava (Categorias, Investimentos): lê ao abrir, e relê em
+// silêncio, sem voltar ao esqueleto, depois de cada gravação e quando um aplicar ou uma coleta termina.
 
 export type Carga<T> = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; valor: T }
 
@@ -20,8 +20,10 @@ export function useLeitura<T>(ler: () => Promise<T>, aplicados: number) {
       e => { if (leitura.current === minha) setCarga({ fase: 'erro', mensagem: mensagem(e) }) },
     )
   }, [ler])
+  const lidos = useRef(aplicados)
   useEffect(() => {
-    carregar(false)
+    carregar(lidos.current !== aplicados)
+    lidos.current = aplicados
     return () => { leitura.current++ }
   }, [carregar, aplicados])
   return { carga, carregar }

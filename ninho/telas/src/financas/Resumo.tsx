@@ -81,29 +81,40 @@ export function Resumo({ periodo: { de, ate }, pessoa, aplicados }: Readonly<{ p
   const [aberta, setAberta] = useState<string | null>(null)
   useVoltar(aberta !== null, () => setAberta(null))
 
-  // Cada leitura (a primeira, a de outro mês ou período, a de "Tentar de novo", a de depois de um aplicar) tem o
-  // seu número: só a última vale, e sair da tela invalida a que estiver no ar.
+  // Cada leitura (a primeira, a de outro mês ou período, a de "Tentar de novo", a de depois de um aplicar ou de uma
+  // coleta) tem o seu número: só a última vale, e sair da tela invalida a que estiver no ar. A `silenciosa` mantém
+  // na tela o que já está, até a resposta chegar.
   const leitura = useRef(0)
-  const carregar = useCallback(() => {
+  const carregar = useCallback((silenciosa: boolean) => {
     const minha = ++leitura.current
-    setCarga({ fase: 'carregando' })
-    setAberta(null)
+    if (!silenciosa) {
+      setCarga({ fase: 'carregando' })
+      setAberta(null)
+    }
     lerResumo(de, ate, pessoa).then(
-      valor => { if (leitura.current === minha) setCarga({ fase: 'ok', valor }) },
+      valor => {
+        if (leitura.current !== minha) return
+        setCarga({ fase: 'ok', valor })
+        // O detalhe aberto de uma categoria que a releitura não trouxe fecha, em vez de ficar aberto sem nada na tela.
+        setAberta(a => (valor.categorias.some(c => chave(c) === a) ? a : null))
+      },
       e => { if (leitura.current === minha) setCarga({ fase: 'erro', mensagem: mensagem(e) }) },
     )
-  }, [de, ate, pessoa, aplicados])   // um aplicar que termina muda as tabelas publicadas: relê
+  }, [de, ate, pessoa])
+  // Um aplicar ou uma coleta que termina muda as tabelas publicadas: relê, sem voltar ao esqueleto.
+  const lidos = useRef(aplicados)
   useEffect(() => {
-    carregar()
+    carregar(lidos.current !== aplicados)
+    lidos.current = aplicados
     return () => { leitura.current++ }
-  }, [carregar])
+  }, [carregar, aplicados])
 
   if (carga.fase === 'carregando') return <Esqueleto destaque />
   if (carga.fase === 'erro') {
     return (
       <div role="alert" className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
         <p className="m-0">Não foi possível carregar o resumo: {carga.mensagem}</p>
-        <button type="button" className="h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold" onClick={carregar}>
+        <button type="button" className="h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold" onClick={() => carregar(false)}>
           Tentar de novo
         </button>
       </div>

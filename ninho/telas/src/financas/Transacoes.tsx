@@ -36,6 +36,8 @@ type Props = Readonly<{
   aoAplicar: () => void
   /** Quantas gravações de outra parte (as Categorias) mudaram a versão das edições: relê, para a faixa de pendência aparecer. */
   gravacoes: number
+  /** Quantas coletas terminaram com a tela aberta: as transações e as edições relêem, sem voltar ao esqueleto. */
+  coletas: number
 }>
 
 // Quantas linhas a lista desenha a mais a cada vez que a pessoa chega perto do fim: o iPhone não desenha bem as
@@ -55,7 +57,7 @@ function BotaoFiltros({ escolhidos, aberto, aoTocar }: Readonly<{ escolhidos: nu
   )
 }
 
-export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes }: Props) {
+export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, coletas }: Props) {
   const soLeitura = pessoa !== null
   const [transacoes, setTransacoes] = useState<Carga<Transacao[]>>({ fase: 'carregando' })
   // null: as linhas sem dono, que não têm edições.
@@ -92,8 +94,8 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes }: Props) {
     (pessoa === SEM_DONO ? Promise.resolve(null) : lerEdicoes(pessoa))
       .then(valor => setEdicoes({ fase: 'ok', valor }), e => setEdicoes({ fase: 'erro', mensagem: mensagem(e) })), [pessoa])
 
-  useEffect(() => { carregarTransacoes() }, [carregarTransacoes])
-  useEffect(() => { carregarEdicoes() }, [carregarEdicoes, gravacoes])
+  useEffect(() => { carregarTransacoes() }, [carregarTransacoes, coletas])
+  useEffect(() => { carregarEdicoes() }, [carregarEdicoes, gravacoes, coletas])
 
   const acompanhar = useCallback((execucaoInteira: Promise<Fim> | null) => {
     if (!execucaoInteira) return   // um aplicar já está em curso: o toque não pede outro

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { lerAvisos, type AvisosDoPipeline } from './api'
 import { mensagem } from './aplicar'
 import { idadeDoDado, textoAviso, tituloAvisos } from './avisosLogica'
+import { TEXTO_DA_COLETA, type EstadoDaColeta } from './coleta'
 
 // O aviso do pipeline no topo das telas de finanças (df-8x0m.23.68): o que a rodada deixou pendente (um
 // dado suspeito, a rodada que falhou e quais tasks), em qualquer parte. A tela não limpa nada: mostra o que o arquivo
@@ -9,11 +10,12 @@ import { idadeDoDado, textoAviso, tituloAvisos } from './avisosLogica'
 // aberto vê o aviso da rodada da manhã) e quando um aplicar ou um job de extrato termina. Depois dele, de
 // quando é o dado (df-8x0m.23.69): a rodada que nem começou não deixa aviso, então a tela diz há quantos dias
 // foi a última rodada boa, e avisa quando passa do limite. Em dia, essa linha discreta vai para o fim do conteúdo
-// (order-last; df-j54dc); o alerta de dado velho fica no alto.
+// (order-last; df-j54dc); o alerta de dado velho fica no alto. Ao lado dela, no fim, a checagem da coleta que a tela
+// pediu ao abrir diz que está atualizando, em poucas palavras (df-7p0bm.4).
 
 type Carga = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | ({ fase: 'ok' } & AvisosDoPipeline)
 
-export function Avisos({ aplicados }: Readonly<{ aplicados: number }>) {
+export function Avisos({ aplicados, coleta }: Readonly<{ aplicados: number; coleta: EstadoDaColeta }>) {
   const [carga, setCarga] = useState<Carga>({ fase: 'carregando' })
   const [voltas, setVoltas] = useState(0)   // quantas vezes a página voltou a ficar visível
   useEffect(() => {
@@ -35,6 +37,7 @@ export function Avisos({ aplicados }: Readonly<{ aplicados: number }>) {
   }
   if (carga.fase !== 'ok') return null
   const idade = idadeDoDado(carga.ultima_rodada_boa, new Date())
+  const emDia = !idade.velho
   return (
     <>
       {carga.avisos.length > 0 && (
@@ -47,11 +50,15 @@ export function Avisos({ aplicados }: Readonly<{ aplicados: number }>) {
           </ul>
         </section>
       )}
-      {/* A chave troca o parágrafo inteiro quando o dado envelhece, para o leitor de tela anunciar o alerta. */}
-      <p key={idade.velho ? 'alerta' : 'em-dia'} role={idade.velho ? 'alert' : undefined}
-        className={idade.velho
-          ? 'm-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta'
-          : 'order-last m-0 px-1 text-[14px] text-secundario'}>{idade.texto}</p>
+      {/* O alerta é outro parágrafo, que entra inteiro quando o dado passa do limite, para o leitor de tela o anunciar. */}
+      {emDia ? null : <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta">{idade.texto}</p>}
+      {/* A coleta fica ao lado da idade do dado: no fim do conteúdo com o dado em dia, logo abaixo do alerta com ele velho. */}
+      {(emDia || coleta !== 'nada') && (
+        <div className={`${emDia ? 'order-last ' : ''}px-1 text-[14px] text-secundario flex flex-wrap gap-x-2`}>
+          {emDia && <p className="m-0">{idade.texto}</p>}
+          {coleta !== 'nada' && <output>{TEXTO_DA_COLETA[coleta]}</output>}
+        </div>
+      )}
     </>
   )
 }

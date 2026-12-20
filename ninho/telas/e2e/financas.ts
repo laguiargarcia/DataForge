@@ -39,6 +39,11 @@ export async function abrirNoMes(page: Page, parte = 'Resumo', endereco = '') {
   await abrirParte(page, parte, endereco)
 }
 
+/** O servidor responde ao pedido da coleta que a tela faz ao abrir (df-7p0bm.4) sem rodada a seguir: para o teste que
+ * conta os pedidos de andamento, que a rodada de uma coleta também usa, ou que espera um só status na tela. */
+export const semColeta = (page: Page) =>
+  page.route('**/api/financas/coleta', r => r.fulfill({ status: 202, json: { run_id: null, motivo: 'recente' } }))
+
 /** Recarrega e volta à parte: a página recarregada abre Finanças no Resumo. */
 export async function recarregar(page: Page, parte: string) {
   await page.reload()

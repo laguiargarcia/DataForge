@@ -67,6 +67,12 @@ export const corrigir = (id: string, subcategoria: string) =>
   pedir<Correcao>('PUT', 'correcoes', { transacao_id: id, subcategoria })
 export const desfazer = (id: string) => pedir<void>('DELETE', 'correcoes', { transacao_id: id })
 export const pedirAplicar = () => pedir<Execucao>('POST', 'aplicar')
+/** A resposta de POST /coleta (ninho/financas/aplicar.py::coletar_pela_tela): a rodada a seguir pelo `andamento`, ou
+ * null; `motivo` null é uma rodada pedida agora, 'recente' a de menos de 10 minutos atrás, 'ocupado' outra rodada
+ * segurando o pipeline (nada entra na fila). */
+export type PedidoDeColeta = { run_id: string | null; motivo: 'recente' | 'ocupado' | null }
+/** A checagem que a tela de Finanças pede ao abrir: coleta só se o Pluggy tem dado novo, no máximo uma a cada 10 minutos. */
+export const pedirColetaDaTela = () => pedir<PedidoDeColeta>('POST', 'coleta', { origem: 'tela' })
 /** O estado da execução; com `esperar` (segundos), o servidor só responde quando ela acaba ou o tempo passa. */
 export const andamento = (runId: string, esperar: number) =>
   pedir<Execucao>('GET', `aplicar/${segmento(runId)}?esperar=${esperar}`)
