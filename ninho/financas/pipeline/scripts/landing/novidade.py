@@ -1,6 +1,5 @@
 import argparse
 import glob as _glob
-import os
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -16,7 +15,7 @@ exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(enc
 #
 # The items are the fetch's: the rows of the app's items table that are not removed (functions.py::pluggy_items,
 # df-qrc49.3). The key is the item's Pluggy id (raw.items.id), never raw.items.item: that was the item's position in
-# ITEM_IDS in the partitions written before df-qrc49.3, and is its number in the table since. An id raw.items never
+# the old list of the .env in the partitions written before df-qrc49.3, and is its number in the table since. An id raw.items never
 # had is new (a reconnect gives the item a new id). An id that left the table is not asked.
 
 parser = argparse.ArgumentParser()
@@ -52,11 +51,6 @@ def last_seen(raw_root):
 
 
 items = pluggy_items()
-# The same guard as landing2raw.py's, which leaves with it (df-qrc49.12): no row in the table while the .env still
-# lists items means the ninho server has not moved them yet, and "nothing to ask" would read as "nothing new".
-if not items and os.getenv("ITEM_IDS", "").strip() and not pluggy_items(removed=True):
-    raise RuntimeError("the Pluggy items are still in ITEM_IDS of the .env and the items table of the app "
-                       "database has none: start the ninho server once, it moves them, then run again")
 
 seen = last_seen(_connection_root(args.source))
 news = []

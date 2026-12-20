@@ -40,27 +40,13 @@ from pydantic import BaseModel, Field
 
 from ninho.agenda.rotas import rotas as rotas_agenda
 from ninho.desejos.rotas import rotas as rotas_desejos
-from ninho.financas import bancos
-from ninho.financas.rotas import APELIDO, CONTAS_E_DONOS, CORRECOES, DECISOES, DIVISOES, EXPLICACOES, REVISOES, rotas as rotas_financas, rotas_admin as rotas_contas, workspace_do_ambiente
+from ninho.financas.rotas import APELIDO, CONTAS_E_DONOS, CORRECOES, DECISOES, DIVISOES, EXPLICACOES, REVISOES, rotas as rotas_financas, rotas_admin as rotas_contas
 from ninho.lista.rotas import rotas as rotas_lista
-from ninho.servidor import banco, dependencias, pessoas, sessoes
+from ninho.servidor import dependencias, pessoas, sessoes
 from ninho.servidor.saude import rotas as rotas_saude
 from ninho.servidor.dependencias import Casa, Pessoa, conexao, exigir, exigir_admin
 
 TELAS = Path(__file__).resolve().parents[1] / "telas" / "dist"
-
-def importar_itens_do_env() -> int:
-    """The Pluggy items still listed in the finance ``.env`` become rows of the one admin
-    (``bancos.importar_do_env``, df-qrc49.2). Nothing happens while the finance routes would answer 503
-    (the workspace or the state folder is not usable) or the house has no admin, or more than one."""
-    try:
-        workspace = workspace_do_ambiente()
-    except HTTPException:
-        return 0
-    with banco.aberto(banco.caminho()) as conn:
-        admins = [p["id"] for p in pessoas.listar(conn) if p["admin"]]
-    return bancos.importar_do_env(workspace, admins[0]) if len(admins) == 1 else 0
-
 
 _ITEM_NO_ENDERECO = re.compile(r"([?&]itemId=)[^&\s\"]*")
 
@@ -83,11 +69,6 @@ _SEM_ITEM_NO_LOG = SemItemNoLog()
 async def _subida(_: FastAPI) -> AsyncIterator[None]:
     # At the start, not at import: uvicorn sets its loggers up before it starts the app. Adding it twice adds it once.
     logging.getLogger("uvicorn.access").addFilter(_SEM_ITEM_NO_LOG)
-    try:
-        importar_itens_do_env()
-    except Exception as erro:  # noqa: BLE001 -- the other modules must still start whatever is wrong with the finance files
-        # Only the kind of error is said, never a value of the .env.
-        logging.getLogger(__name__).warning("itens do .env não importados: %s", type(erro).__name__)
     yield
 
 

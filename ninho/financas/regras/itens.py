@@ -132,16 +132,3 @@ def remover(conn: sqlite3.Connection, numero: int) -> None:
         _vivo(conn, numero)
         _mudar_estado(conn, numero, REMOVIDO)
 
-
-def importar(conn: sqlite3.Connection, item_ids: list[str], parados: list[str], pessoa: str) -> int:
-    """A passagem do .env para a tabela (df-qrc49.2): só com a tabela sem nenhuma linha, cada item de
-    `item_ids` vira uma linha da pessoa, na ordem dada, parado quando está em `parados`. Devolve quantos
-    entraram: zero quando a tabela já tinha linha."""
-    with conn:
-        conn.execute(_ESCRITA)
-        conn.execute(_TABELA)
-        if conn.execute(f"SELECT 1 FROM {T_ITENS} LIMIT 1").fetchone():  # noqa: S608 -- tabela é constante do módulo
-            return 0
-        for item_id in dict.fromkeys(item_ids):
-            _inserir(conn, item_id, pessoa, PARADO if item_id in parados else ATIVO)
-        return len(dict.fromkeys(item_ids))

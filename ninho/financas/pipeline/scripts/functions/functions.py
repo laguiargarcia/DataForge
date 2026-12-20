@@ -231,12 +231,12 @@ def _connection_root(name: str) -> Path:
     return _state_root() / _connection_config(name)["path"]
 
 
-def pluggy_items(removed=False):
+def pluggy_items():
     # The house's Pluggy items the fetch walks, in the order of their number: the rows of the items table
     # of the app database that are not removed (ninho/financas/regras/itens.py, df-qrc49.3). The ninho
-    # server alone writes that table; here it is read only. removed=True: every row.
+    # server alone writes that table; here it is read only.
     with contextlib.closing(_edicao.abrir_leitura(_connection_root("banco_app"))) as conn:
-        return [item for item in _itens.ler(conn) if removed or item.estado != _itens.REMOVIDO]
+        return [item for item in _itens.ler(conn) if item.estado != _itens.REMOVIDO]
 
 
 def stopped_items():

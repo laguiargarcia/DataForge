@@ -41,10 +41,6 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
   `NINHO_FINANCAS_ESTADO` set, also when its `banco_app` is not the file of `NINHO_BANCO`
   ([finanças](casa.ninho.financasNinho.md)).
 - No `/docs`, `/redoc` or `/openapi.json`: they would map every route without a session (`ninho/servidor/app.py::app`).
-- At every start the server moves the Pluggy items still listed in the finance `.env` into the app database, as the
-  one admin's (`ninho/servidor/app.py::importar_itens_do_env`, `::_subida`; df-qrc49.2). While the finance
-  routes would answer 503, or the app database of the finance connection does not exist yet, nothing is moved; any
-  failure is logged by its kind only and the server starts anyway.
 - The access log never keeps a Pluggy item id (`ninho/servidor/app.py::SemItemNoLog`, put on `uvicorn.access` at the start;
   df-qrc49.10): on a phone the bank's login comes back to the screen as `GET /?itemId=<id>`, and the line is logged with the id cut.
 

@@ -61,8 +61,7 @@ ends in each case, `tests/test_job_wiring.py`.
 ## How to run and test
 
 - Runs only in prod, from the trigger or by hand (see CLAUDE.md, "Any session may run any prod
-  job"); needs `.env` with the Pluggy credentials. While the table has no row and the `.env` still has `ITEM_IDS`, the
-  run fails saying the ninho server must start once (it moves them; the guard leaves with df-qrc49.12).
+  job"); needs `.env` with the Pluggy credentials.
 - Retry is per task: the task `rede` (`scripts/landing/rede.py`) waits for the network at wake-up, 7 attempts
   300 s apart (df-muzy), and passes on any HTTP answer of the Pluggy; `fetch`, after it, tries 3 times 30 s apart,
   so a coleta asked for from the screen does not hold the workspace for half an hour (the comments over both in
