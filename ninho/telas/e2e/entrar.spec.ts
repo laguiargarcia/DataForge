@@ -402,7 +402,7 @@ test('o canto do cabeçalho cabe ao lado do título em cada tela e parte, do iPh
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   // As partes de Finanças não têm endereço (df-ys7ut): chega-se a cada uma pela tela.
   const dosAjustes = ['Categorias', 'Conferência', 'Extratos', 'O que mudou', '?tela=admin']
-  const lugares = ['Resumo', 'Transações', 'Investimentos', '?tela=listas', '?tela=listas&tipo=desejos', '?tela=agenda', ...dosAjustes]
+  const lugares = ['Resumo', 'Investimentos', 'Transações', '?tela=listas', '?tela=listas&tipo=desejos', '?tela=agenda', ...dosAjustes]
   for (const largura of [320, 360, 375, 390]) {
     await page.setViewportSize({ width: largura, height: 700 })
     for (const endereco of lugares) {

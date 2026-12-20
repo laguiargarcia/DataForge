@@ -12,7 +12,7 @@ export const mes = (page: Page) => page.locator('nav[aria-label="Mês"] button[a
 // As partes de pouco uso (Categorias, Conferência, Extratos, O que mudou) ficam nos Ajustes (df-kzeez); as outras,
 // na linha das partes.
 export async function irParaParte(page: Page, nome: string) {
-  if (['Transações', 'Resumo', 'Investimentos'].includes(nome)) {
+  if (['Resumo', 'Investimentos', 'Transações'].includes(nome)) {
     // De uma parte dos Ajustes, a linha das partes volta pelos Ajustes.
     const voltar = page.getByRole('button', { name: 'Voltar para os ajustes' })
     if (await voltar.count()) {

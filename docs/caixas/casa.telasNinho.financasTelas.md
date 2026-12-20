@@ -11,11 +11,11 @@ status: pronto
 ## What it does, and what not
 
 - The module shell (`src/financas/Financas.tsx::Financas`) holds the title, the switch between the parts
-  (`::PARTES`: Resumo, Transações, Investimentos, Categorias, Conferência, Extratos, Bancos and O que mudou)
+  (`::PARTES`: Resumo, Investimentos, Transações, Categorias, Conferência, Extratos, Bancos and O que mudou)
   and the month switcher, which shows only where the month changes what is seen: the Resumo (`::DO_MES`, df-j54dc;
   the Transações show every month since df-65be2), where it holds a period of months, which the Resumo adds up
   (df-ynlyt). The row of parts has only the daily ones,
-  Resumo, Transações and Investimentos (`::NA_LINHA`), which fit without scrolling from the 375 px
+  Resumo, Investimentos and Transações (`::NA_LINHA`; Investimentos before Transações since df-xl7pq), which fit without scrolling from the 375 px
   iPhone up; sliding the finger sideways on the content moves between them ([Comum às telas](casa.telasNinho.comumTelas.md),
   "The parts of a screen"); Categorias, Conferência, Extratos, Bancos and O que mudou (`::DOS_AJUSTES`) open from the shell's Ajustes
   (df-kzeez, [Casca](casa.telasNinho.casca.md), "Ajustes"), and show "‹ Ajustes" above

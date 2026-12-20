@@ -422,13 +422,13 @@ test('deslizar o dedo de lado troca entre as partes de Finanças e entre os tipo
   await deslizar(conteudo, 120)   // já na primeira: nada antes dela
   await parte('Resumo')
   await deslizar(conteudo, -120)
-  await parte('Transações')
+  await parte('Investimentos')
   await deslizar(conteudo, -120)
-  await parte('Investimentos')
-  await deslizar(conteudo, -120)   // a última: nada depois dela
-  await parte('Investimentos')
-  await deslizar(conteudo, 120)
   await parte('Transações')
+  await deslizar(conteudo, -120)   // a última: nada depois dela
+  await parte('Transações')
+  await deslizar(conteudo, 120)
+  await parte('Investimentos')
 
   await page.getByRole('navigation', { name: 'Módulos' }).getByRole('button', { name: 'Listas', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()
@@ -2196,7 +2196,7 @@ test('as três partes de uso diário ficam numa linha que não passa da tela no 
   await abrirParte(page, 'Investimentos')
   const linha = page.getByRole('navigation', { name: 'Partes de Finanças' })
   const botoes = linha.getByRole('button')
-  await expect(botoes).toHaveText(['Resumo', 'Transações', 'Investimentos'])
+  await expect(botoes).toHaveText(['Resumo', 'Investimentos', 'Transações'])
   const caixaDaLinha = (await linha.boundingBox())!
   expect(caixaDaLinha.x + caixaDaLinha.width).toBeLessThanOrEqual(320)
   expect(await page.getByRole('banner').evaluate(h => getComputedStyle(h).position)).toBe('sticky')
