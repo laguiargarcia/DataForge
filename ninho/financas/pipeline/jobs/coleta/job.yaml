@@ -1,7 +1,7 @@
 name: coleta
 # A coleta condicional (df-7p0bm.2): the daily job, only when the Pluggy has something the last fetch did not see.
-# For the ninho to ask for when the Finanças screen opens (at most once in 10 minutes, df-7p0bm.3) and from the
-# Atualizar agora of a bank on the Bancos screen (df-qrc49.13). No schedule: the 06:00 finance_daily stays, and always fetches.
+# The ninho asks for it (POST /api/financas/coleta, df-7p0bm.3) when a bank is connected, when the Finanças screen
+# opens (at most once in 10 minutes) and from the Atualizar agora of a bank on the Bancos screen (df-qrc49.13). No schedule: the 06:00 finance_daily stays, and always fetches.
 #
 # novidade asks the Pluggy each item's lastUpdatedAt and compares it with raw.items (scripts/landing/novidade.py).
 # Nothing new: it exits with the engine's skip code, diario is skipped and the run is a success that wrote

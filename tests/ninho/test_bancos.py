@@ -332,7 +332,7 @@ def test_um_registro_aceito_pede_a_coleta_na_hora_sem_fila(cliente, falso, works
     falso.por(NOVO, IDS[ANA], ["conta-1"])
     r = cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA)
     assert (r.status_code, r.json()["coleta"]) == (200, COLETA)
-    assert falso.ao_motor == [["run", "--detach", "--if-busy", "refuse", "--", workspace.name, "finance_daily"]]
+    assert falso.ao_motor == [["run", "--detach", "--if-busy", "refuse", "--", workspace.name, "coleta"]]
 
 
 def test_com_o_workspace_ocupado_o_banco_fica_gravado_e_entra_na_proxima_coleta(cliente, falso, workspace):

@@ -251,12 +251,12 @@ def test_antes_da_primeira_mudanca_a_rodada_do_refazer_em_curso_basta(monkeypatc
     assert aplicar.pedir(workspace, None)["run_id"] == "em-curso"
 
 
-def test_o_aplicar_pede_o_refazer_e_a_coleta_de_um_banco_o_finance_daily_sem_fila(monkeypatch, workspace):
+def test_o_aplicar_pede_o_refazer_e_a_coleta_o_job_coleta_sem_fila(monkeypatch, workspace):
     aplicar._PEDIDA.clear()
     vistos = _motor_ocupado(monkeypatch, {"run_id": "em-curso", "job": "outro", "state": "running", "started_at": "2026-01-01T11:00:00", "finished_at": None})
     assert aplicar.pedir(workspace, MUDOU)["run_id"] == "na-fila"      # the apply waits in the queue
     assert aplicar.coletar(workspace) is None                           # the fetch does not: the bank enters the next one
-    assert [(a[-1], "refuse" in a) for a in vistos if a[0] == "run"] == [("refazer", True), ("refazer", False), ("finance_daily", True)]
+    assert [(a[-1], "refuse" in a) for a in vistos if a[0] == "run"] == [("refazer", True), ("refazer", False), ("coleta", True)]
 
 
 def test_a_coleta_pede_o_job_que_lhe_dao_sem_lembrar_de_rodada(monkeypatch, workspace):
@@ -266,8 +266,8 @@ def test_a_coleta_pede_o_job_que_lhe_dao_sem_lembrar_de_rodada(monkeypatch, work
         pedidas.append(argumentos)
         return 0, {"run_id": f"r{len(pedidas)}", "state": "pending"}
     monkeypatch.setattr("ninho.financas.aplicar._chamar", motor)
-    assert [aplicar.coletar(workspace)["run_id"], aplicar.coletar(workspace, "coleta")["run_id"]] == ["r1", "r2"]
-    assert [a[-1] for a in pedidas] == ["finance_daily", "coleta"]
+    assert [aplicar.coletar(workspace)["run_id"], aplicar.coletar(workspace, "finance_daily")["run_id"]] == ["r1", "r2"]
+    assert [a[-1] for a in pedidas] == ["coleta", "finance_daily"]
     assert all(a[:4] == ["run", "--detach", "--if-busy", "refuse"] for a in pedidas)
 
 

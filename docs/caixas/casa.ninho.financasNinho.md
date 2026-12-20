@@ -68,6 +68,16 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   detail goes to the report, which holds real values, so a `--relatorio` inside a git repository (some folder above it
   has a `.git`) is refused before anything is read or written
   (`revisoes.py::ler_do_lago`, `::triar`, `::relatorio`; `__main__.py::_triagem`). A table the pipeline has not published (`fact_transaction_classified` or `lancamentos_suspeitos`) refuses the command before any database is opened; the report file is opened for writing (an existing one is overwritten) before any mark is made.
+- Asks for the fetch from a screen (df-7p0bm.3): `POST /api/financas/coleta` with `{"origem": "tela"}` (the Finanças
+  screen opening) or `{"origem": "banco"}` (the Atualizar agora of a bank on the Bancos screen) asks for the job `coleta`
+  (`aplicar.py::JOB_COLETA`: the daily only when Pluggy has something new, `docs/caixas/casa.pipeline.landing.md`) with
+  `--if-busy refuse`, never queued. 202 with the engine's answer, a run the screen follows by
+  `GET /api/financas/aplicar/{run_id}`; or `run_id` null with `motivo`: `ocupado` (another run holds the workspace;
+  the fetch enters the next one) or, from the screen only, `recente` with `ultima`, when a fetch run started here less
+  than `PISO_DA_TELA` (10 minutes) ago, since each check asks Pluggy and starts the engine. The button has no floor, and
+  its runs and a new bank's count for the screen's. The time lives in the server's memory: a restart costs one check
+  more (`rotas.py::pedir_coleta`, `aplicar.py::coletar_da_tela`, `::coletar`). 422 an unknown `origem`, 502 when the
+  engine fails.
 - Asks for the job `refazer` (the daily job without the fetch; df-5exw.13) with `dataforge run --detach --if-busy refuse`, and
   without the option when the run that holds the workspace does not give the same (below), and follows it with
   `run-state --wait` (`ninho/financas/aplicar.py::pedir`, `::andamento`).
@@ -167,7 +177,8 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
 - Fetches a bank right after it is connected (df-qrc49.8; `rotas.py::_coleta`, `bancos.py::pronto`, `aplicar.py::coletar`). Once an
   item is kept, the server waits for it to have its data at Pluggy (status `UPDATED`; right after the login it is
   `UPDATING` for some seconds, asked again every 2 s for up to 20 s, outside the lock of the apply) and asks the engine
-  for `finance_daily` with `--if-busy refuse` (`coletar(workspace, job)` asks any fetch job that way). `coleta` in the
+  for the job `coleta` with `--if-busy refuse` (`coletar(workspace, job)` asks any fetch job that way; `coleta` fetches
+  since the bank is new to `raw.items`, df-7p0bm.3). `coleta` in the
   answer is `{"run_id"}`, a run the screen follows by `GET /api/financas/aplicar/{run_id}`, or `"depois"`: another run
   holds the workspace (nothing is queued; Lucas, 2026-12-19), the item did not get ready in time or its login failed, or
   Pluggy or the engine failed (logged with the bank's number). The bank is kept in every case and enters the next fetch.

@@ -497,6 +497,24 @@ def andamento_aplicar(run_id: uuid.UUID, workspace: Workspace,
         raise _sem_motor(erro) from erro
 
 
+class PedidoDeColeta(BaseModel):
+    origem: Literal["tela", "banco"]   # the Finanças screen opening (with the floor) or the Bancos screen's button
+
+
+@rotas.post("/coleta", status_code=status.HTTP_202_ACCEPTED)
+def pedir_coleta(corpo: PedidoDeColeta, workspace: Workspace) -> dict:
+    """Ask for the fetch job, never queued (df-7p0bm): the engine's answer with the run to follow by
+    ``GET /aplicar/{run_id}``, or ``run_id`` null with ``motivo``: ``ocupado`` (another run holds the workspace, the
+    fetch enters the next one) or, from the screen only, ``recente`` with ``ultima`` (a fetch started less than
+    ``aplicar.PISO_DA_TELA`` ago)."""
+    try:
+        if corpo.origem == "tela":
+            return aplicar.coletar_da_tela(workspace)
+        return aplicar.coletar(workspace) or {**aplicar.OCUPADO}
+    except aplicar.SemMotor as erro:
+        raise _sem_motor(erro) from erro
+
+
 _STATUS_EXTRATO = {"grande": 413, "nome": 422, "invalido": 422, "conflito": 409, "sem_donos": 503}
 
 
