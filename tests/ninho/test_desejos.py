@@ -590,8 +590,8 @@ def test_a_prioridade_vai_junto_ao_mover_para_outra_lista(servidor, ids):
 
 
 def test_um_banco_com_o_tipo_da_lista_o_perde_e_a_simples_mostra_a_prioridade_guardada(banco):
-    """df-rlba6: every list is of one kind; a 'simples' list's wish shows the priority it kept, and
-    the column goes once."""
+    """df-rlba6: every list is of one kind; a 'simples' list's wish shows the priority it kept and
+    takes the gift of another person, and the column goes once."""
     with banco_do_app.aberto(banco) as conn:
         lista = _desejos_nas_regras(conn, "a")
         desejo = desejos.adicionar(conn, {"titulo": "tênis", "lista_id": lista}, "a", CASA)["id"]
@@ -602,6 +602,8 @@ def test_um_banco_com_o_tipo_da_lista_o_perde_e_a_simples_mostra_a_prioridade_gu
         assert desejos.listar(conn, "a", CASA)[0]["prioridade"] == 3
         assert "tipo" not in desejos.listar_listas(conn, "a", CASA)[0]
         assert not desejos._com_tipo(conn)
+        assert desejos.marcar(conn, desejo, "b", CASA)["presente"] == {"de": "beto", "meu": True, "dado": False}
+        assert desejos.listar(conn, "a", CASA)[0]["presente"] is None   # the owner still never sees it
 
 
 def test_um_banco_de_antes_da_prioridade_ganha_a_coluna_vazia(banco):
@@ -1042,16 +1044,22 @@ def test_um_banco_com_listas_e_de_quem_perde_a_coluna_e_nada_mais(banco):
     old owner) and one on a list that is gone (d5)."""
     with banco_do_app.aberto(banco) as conn:
         _banco_de_antes_das_listas(conn)
-        with conn:
-            conn.execute(desejos._TABELA_LISTAS)
+        with conn:   # the lists as df-q0f5n.1 made them, with their type (df-rlba6); z has none yet
+            conn.execute(desejos._TABELA_LISTAS.replace("    cor TEXT NOT NULL,\n", "    cor TEXT NOT NULL,\n    tipo TEXT NOT NULL,\n"))
             conn.execute("ALTER TABLE desejos_desejos ADD COLUMN lista_id TEXT")
-            da_lista = {dono: desejos._lista_de(conn, dono) for dono in ("a", "b", "z", None)}
+            da_lista = {dono: f"l{ordem}" for ordem, dono in enumerate(("a", "b", None))}
+            conn.executemany("INSERT INTO desejos_listas (id, nome, icone, cor, tipo, dono, ordem, criada_em) "
+                             "VALUES (?, 'Desejos', 'G', '#99b2d9', 'desejos', ?, ?, ?)",
+                             [(id_, dono, ordem, HORA) for ordem, (dono, id_) in enumerate(da_lista.items())])
             conn.executemany("UPDATE desejos_desejos SET lista_id = ? WHERE id = ?",
                              [(da_lista["a"], "d1"), (da_lista["a"], "d2"), (da_lista[None], "d3"), ("sumiu", "d5")])
             conn.execute("INSERT INTO desejos_presentes (desejo_id, quem, marcado_em) VALUES ('d2', 'a', ?)", (HORA,))
         antes = _tudo(conn)
-        assert len(desejos.listar_listas(conn, "c", CASA)) == len(da_lista)
+        listas = desejos.listar_listas(conn, "c", CASA)
+        da_lista["z"] = next(lista["id"] for lista in listas if lista["dono"] == "z")   # made for d5
+        assert len(listas) == len(da_lista)
         assert not desejos._de_antes(conn)
+        assert not desejos._com_tipo(conn)
         depois = _tudo(conn)
         assert [linha[:-1] for linha in depois["desejos_desejos"]] == [(*linha[:2], *linha[3:-1]) for linha in antes["desejos_desejos"]]
         assert (depois["desejos_anotacoes"], depois["desejos_presentes"]) == (

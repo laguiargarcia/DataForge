@@ -132,14 +132,14 @@ def _tabelas(conn: sqlite3.Connection, casa: Casa) -> None:
     Called before any transaction of the caller: the migration takes its own."""
     for comando in _TABELAS:
         conn.execute(comando)
+    if _com_tipo(conn):   # first: the migration of _de_antes may add a list, which no longer has a type
+        _migrar_tipo(conn)
     if _de_antes(conn):
         _migrar(conn, casa)
     if not _com_prioridade(conn):
         _migrar_prioridade(conn)
     if not _com_dado(conn):
         _migrar_dado(conn)
-    if _com_tipo(conn):
-        _migrar_tipo(conn)
 
 
 def _de_antes(conn: sqlite3.Connection) -> bool:
