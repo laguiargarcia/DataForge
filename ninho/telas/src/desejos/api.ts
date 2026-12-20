@@ -23,19 +23,19 @@ export type Desejo = {
   criado_em: string
   anotacoes: Anotacao[]
   presente: Presente | null
-  /** null sem prioridade, e sempre numa lista simples (o servidor guarda a de antes e não a manda). */
+  /** null sem prioridade. */
   prioridade: Prioridade | null
 }
 
-/** A prioridade de um desejo numa lista de desejos (df-j8t5v): 1 "Em dúvida", 2 "Seria bom", 3 "Quero muito". */
+/** A prioridade de um item (df-j8t5v, df-gbrq9): 1 "Baixa", 2 "Média", 3 "Alta". */
 export type Prioridade = 1 | 2 | 3
 
 /** Cada prioridade com o seu rótulo e o seu ícone (estrelas: quantas, tanto quer), da maior para a menor:
  * a marca nunca é só cor. */
 export const PRIORIDADES: readonly { valor: Prioridade; rotulo: string; icone: string }[] = [
-  { valor: 3, rotulo: 'Quero muito', icone: '★★★' },
-  { valor: 2, rotulo: 'Seria bom', icone: '★★' },
-  { valor: 1, rotulo: 'Em dúvida', icone: '★' },
+  { valor: 3, rotulo: 'Alta', icone: '★★★' },
+  { valor: 2, rotulo: 'Média', icone: '★★' },
+  { valor: 1, rotulo: 'Baixa', icone: '★' },
 ]
 
 export type Edicao = { titulo?: string; lista_id?: string; realizado?: boolean; prioridade?: Prioridade | null }
@@ -47,7 +47,6 @@ export type Lista = {
   nome: string
   icone: string
   cor: string
-  tipo: 'desejos' | 'simples'
   dono: string | null
   escondida_de: string | null
   fixada: boolean
@@ -55,9 +54,9 @@ export type Lista = {
 }
 
 /** Uma lista nova: o dono não muda depois. */
-export type NovaLista = Pick<Lista, 'nome' | 'icone' | 'cor' | 'tipo' | 'dono'> &
+export type NovaLista = Pick<Lista, 'nome' | 'icone' | 'cor' | 'dono'> &
   Partial<Pick<Lista, 'escondida_de' | 'fixada' | 'arquivada'>>
-export type EdicaoLista = Partial<Pick<Lista, 'nome' | 'icone' | 'cor' | 'tipo' | 'escondida_de' | 'fixada' | 'arquivada'>>
+export type EdicaoLista = Partial<Pick<Lista, 'nome' | 'icone' | 'cor' | 'escondida_de' | 'fixada' | 'arquivada'>>
 
 /** Os limites de ninho/desejos/desejos.py: título, anotação e anotações por desejo (o do nome de
  * lista é LIMITE_NOME de src/listas.tsx). */
@@ -111,10 +110,10 @@ export const darPresente = (id: string) => pedir<Desejo>('PUT', `/${segmento(id)
 export const desfazerDado = (id: string) => pedir<Desejo>('DELETE', `/${segmento(id)}/presente/dado`)
 
 /** Em que passo a marca está para <eu> num desejo da <lista>, onde o servidor aceitaria mexer nela:
- * 'livre' (a lista é de desejos de outra pessoa e ninguém marcou), 'vou-dar' ou 'dei' (a marca é de
- * <eu>), ou null (a lista é simples, dos dois ou de <eu>, ou outra pessoa já vai dar). */
+ * 'livre' (a lista é de outra pessoa e ninguém marcou), 'vou-dar' ou 'dei' (a marca é de <eu>), ou
+ * null (a lista é dos dois ou de <eu>, ou outra pessoa já vai dar). */
 export function passoDoPresente(desejo: Desejo, lista: Lista, eu: string): 'livre' | 'vou-dar' | 'dei' | null {
-  if (lista.tipo !== 'desejos' || lista.dono === null || lista.dono === eu) return null
+  if (lista.dono === null || lista.dono === eu) return null
   if (desejo.presente === null) return 'livre'
   if (!desejo.presente.meu) return null
   return desejo.presente.dado ? 'dei' : 'vou-dar'

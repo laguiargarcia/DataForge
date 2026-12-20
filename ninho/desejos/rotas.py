@@ -40,7 +40,6 @@ class NovaLista(BaseModel, extra="forbid"):
     nome: str
     icone: str
     cor: str
-    tipo: str
     dono: str | None
     escondida_de: str | None = None
     fixada: StrictBool = False
@@ -49,7 +48,6 @@ class NovaLista(BaseModel, extra="forbid"):
 
 class EdicaoLista(BaseModel, extra="forbid"):   # the owner does not change
     nome: str | None = None
-    tipo: str | None = None
     icone: str | None = None
     cor: str | None = None
     escondida_de: str | None = None
@@ -58,7 +56,7 @@ class EdicaoLista(BaseModel, extra="forbid"):   # the owner does not change
     ordem: StrictInt | None = None
 
 
-def _ausente(mensagem: str = "desejo não encontrado") -> HTTPException:
+def _ausente(mensagem: str = "item não encontrado") -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, mensagem)
 
 
@@ -175,8 +173,7 @@ def desanotar(id_: str, anotacao_id: str, conn: Conexao, quem: Pessoa, casa: DaC
 @rotas.put("/{id_}/presente")
 def marcar(id_: str, conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
     """"Vou dar": the person calling will give this wish of another person; answers the wish. The
-    owner's own wish, a wish of both and one of a 'simples' list are 422, the same whether or not
-    someone marked it."""
+    owner's own wish and a wish of both are 422, the same whether or not someone marked it."""
     try:
         return desejos.marcar(conn, id_, quem["id"], casa)
     except desejos.Invalido as erro:
@@ -201,7 +198,7 @@ def _dar(id_: str, dado: bool, conn: sqlite3.Connection, quem: dict, casa: desej
 @rotas.put("/{id_}/presente/dado")
 def dar(id_: str, conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
     """"Dei": the second step of the person calling's "vou dar" (marking it, when nobody had); answers
-    the wish. The same 422 as marking for the owner, a wish of both and one of a 'simples' list."""
+    the wish. The same 422 as marking for the owner and a wish of both."""
     return _dar(id_, True, conn, quem, casa)
 
 
@@ -213,8 +210,7 @@ def desfazer_dado(id_: str, conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
 
 @rotas.delete("/{id_}/presente", status_code=status.HTTP_204_NO_CONTENT)
 def desmarcar(id_: str, conn: Conexao, quem: Pessoa, casa: DaCasa) -> None:
-    """Undo one's own "vou dar"; the owner, a wish of both and one of a 'simples' list get the same
-    422 as when marking."""
+    """Undo one's own "vou dar"; the owner and a wish of both get the same 422 as when marking."""
     try:
         desejos.desmarcar(conn, id_, quem["id"], casa)
     except desejos.Invalido as erro:

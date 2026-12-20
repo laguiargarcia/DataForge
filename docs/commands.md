@@ -805,44 +805,42 @@ character (422). Marking fulfilled keeps the first time; unmarking clears it. De
 its notes. Every route needs a person with the module `desejos`; 503 without `NINHO_BANCO`.
 
 The surprise gift (df-8x0m.23.23.1): a person who is not the owner marks "vou dar" on a wish of one
-person on a 'desejos' list (table `desejos_presentes`, at most one mark per wish). Every wish answered
-carries `presente`: always `null` for its owner, for a wish of both and for one of a 'simples' list;
+person's list (table `desejos_presentes`, at most one mark per wish). Every wish answered
+carries `presente`: always `null` for its owner and for a wish of both;
 for the others `null` or `{de: <name of who will give it>, meu: <is it me>, dado: <already given>}`. The
 mark has two steps (df-yataq): "vou dar", then "dei" (`PUT .../presente/dado`), which goes back to
-"vou dar" with `DELETE .../presente/dado`; the owner's "recebi" is still `realizado`. The owner's own wish, a
-wish of both and one of a 'simples' list are 422 on every gift route, checked before the mark is
-read, so the owner gets the same answer marked or not. Moving the wish to a list that is not a
-'desejos' list of the same owner deletes the mark, and so does turning its list 'simples'; deleting
-the wish deletes it; fulfilling does not.
+"vou dar" with `DELETE .../presente/dado`; the owner's "recebi" is still `realizado`. The owner's own wish and a
+wish of both are 422 on every gift route, checked before the mark is
+read, so the owner gets the same answer marked or not. Moving the wish to a list of another owner
+deletes the mark; deleting the wish deletes it; fulfilling does not.
 Only who marked unmarks or moves the step (anyone else not the owner: 409, as is marking a wish someone else marked).
 
 ```bash
-curl -b ninho.cookies http://127.0.0.1:8100/api/desejos             # {"desejos": [...]}: not fulfilled first (newest on top), then fulfilled (most recent on top); notes in the order written; ?lista=<id> only that list's (unknown list: 404)
+curl -b ninho.cookies http://127.0.0.1:8100/api/desejos             # {"desejos": [...]}: not fulfilled first (highest priority first, none as 2; newest on top within one), then fulfilled (most recent on top); notes in the order written; ?lista=<id> only that list's (unknown list: 404)
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json'   -d '{"titulo": "bicicleta", "lista_id": "<lista>", "anotacoes": ["https://exemplo.invalid/bici"]}'   http://127.0.0.1:8100/api/desejos                                       # 201 with the wish; anotacoes is optional; no list, or an unknown one: 422
-curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"realizado": true}'   http://127.0.0.1:8100/api/desejos/<id>                                  # titulo?, lista_id? (moves it), realizado?, prioridade? (1 em dúvida, 2 seria bom, 3 quero muito, null: none; on a 'simples' list: 422): the wish; unknown id: 404; unknown list: 422
+curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"realizado": true}'   http://127.0.0.1:8100/api/desejos/<id>                                  # titulo?, lista_id? (moves it), realizado?, prioridade? (1 baixa, 2 média, 3 alta, null: none): the wish; unknown id: 404; unknown list: 422
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>                       # 204, with its notes
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"texto": "a cor azul"}'   http://127.0.0.1:8100/api/desejos/<id>/anotacoes                        # 201 with the wish, the note at the end
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>/anotacoes/<anotacao_id>  # 204; a note of another wish: 404
-curl -b ninho.cookies -X PUT http://127.0.0.1:8100/api/desejos/<id>/presente                 # 200 with the wish, presente {de, meu: true}; again: no change; own wish, both's or of a 'simples' list: 422
-curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>/presente              # 204, also with no mark (and from "dei"); own wish, both's or of a 'simples' list: 422; someone else's mark: 409
+curl -b ninho.cookies -X PUT http://127.0.0.1:8100/api/desejos/<id>/presente                 # 200 with the wish, presente {de, meu: true}; again: no change; own wish or both's: 422
+curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>/presente              # 204, also with no mark (and from "dei"); own wish or both's: 422; someone else's mark: 409
 curl -b ninho.cookies -X PUT http://127.0.0.1:8100/api/desejos/<id>/presente/dado            # 200 with the wish, presente {de, meu: true, dado: true}; with no mark it marks it given; again: keeps the first time; the same 422 and 409
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>/presente/dado         # 200 with the wish, back to "vou dar"; with no mark: no change; the same 422 and 409
 ```
 
 The lists (df-q0f5n.1): a list is `{id, nome, icone, cor,
-tipo, dono, escondida_de, fixada, arquivada, ordem, criada_em}`. `nome` up to 60 characters, `icone`
-up to 16 (an emoji), `cor` `#rrggbb` (kept in lower case), `tipo` `desejos` or `simples`, `dono` and
+dono, escondida_de, fixada, arquivada, ordem, criada_em}`, all of one kind (df-rlba6). `nome` up to 60 characters, `icone`
+up to 16 (an emoji), `cor` `#rrggbb` (kept in lower case), `dono` and
 `escondida_de` the id of a person or `null` (`escondida_de` only on a list of a person, never its owner nor the person sending it), `ordem` an integer from
--1000000 to 1000000; `dono` does not change after creation; `tipo` does, and turning `simples` deletes
-the gift marks of its wishes. The first use of a database from before the lists turns the three parts
-into three `desejos` lists named "Desejos", one per person and one of both, holding every wish. A list
+-1000000 to 1000000; `dono` does not change after creation. The first use of a database from before the lists turns the three parts
+into three lists named "Desejos", one per person and one of both, holding every wish. A list
 hidden from a person (df-q0f5n.3) never reaches that person: not in `GET /listas` nor `GET /api/desejos`, and
 every route by the id of that list or of a wish on it answers what it answers for an id that does not exist.
 
 ```bash
 curl -b ninho.cookies http://127.0.0.1:8100/api/desejos/listas      # {"listas": [...]}: by ordem, then oldest first
-curl -b ninho.cookies -X POST -H 'Content-Type: application/json'   -d '{"nome": "livros", "icone": "📚", "cor": "#addcaa", "tipo": "simples", "dono": null}'   http://127.0.0.1:8100/api/desejos/listas   # 201 with the list, at the end; escondida_de?, fixada?, arquivada?
-curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"fixada": true}'   http://127.0.0.1:8100/api/desejos/listas/<id>   # nome?, icone?, cor?, tipo?, escondida_de?, fixada?, arquivada?, ordem?: the list; dono: 422; unknown id: 404
+curl -b ninho.cookies -X POST -H 'Content-Type: application/json'   -d '{"nome": "livros", "icone": "📚", "cor": "#addcaa", "dono": null}'   http://127.0.0.1:8100/api/desejos/listas   # 201 with the list, at the end; escondida_de?, fixada?, arquivada?
+curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"fixada": true}'   http://127.0.0.1:8100/api/desejos/listas/<id>   # nome?, icone?, cor?, escondida_de?, fixada?, arquivada?, ordem?: the list; dono: 422; unknown id: 404
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/listas/<id>                # 204 when empty; with items (fulfilled too): 422
 ```
 
@@ -919,15 +917,15 @@ The Desejos module opens on its index, the part "Desejos" of "Listas" in the bar
 reads `/api/desejos/listas`, `/api/pessoas` and `/api/desejos` (to count each list's open items) and
 shows "Meus presentes" on top (df-pgm5t: the gifts I marked, by person, and how many are still to give; a tap
 opens them with "Dei" and "Ainda não dei"), then the pinned lists, a group per person ("De <name>") and "Dos dois", the archived
-ones in a collapsed "Arquivadas (n)" at the end. "+ Nova lista" (at the bottom, above the bar, in both indexes) asks name, icon, colour, type
-("Desejos" or "Simples"), owner and, on a person's list, whom it is hidden from. The pencil of a row
+ones in a collapsed "Arquivadas (n)" at the end. "+ Nova lista" (at the bottom, above the bar, in both indexes) asks name, icon, colour,
+owner and, on a person's list, whom it is hidden from. The pencil of a row
 edits name, icon and colour, "Fixar no alto"/"Desafixar", "Arquivar"/"Desarquivar" and, on an empty
 list, "Apagar lista". A tap on a list opens it:
 The Desejos screen of one list (`src/desejos/Desejos.tsx`, df-8x0m.23.22.3, df-q0f5n.4), in the
 Lista's mould (same loading, empty, error and re-read states, the same change-then-re-read): it reads
 `GET /api/desejos?lista=<id>`, `/api/desejos/listas` and `/api/pessoas`. On top, a back button to the
 index, the list's icon on its colour, its name and its owner (a person's name or "Nós dois"). At the
-bottom, above the bar, a field adds to this list ("Novo desejo" on a 'desejos' list, "Novo item" on a 'simples' one); each
+bottom, above the bar, a field adds to this list ("Novo item"); each
 item shows its title and its notes, and a note the server marks `link: true` is an
 `<a target="_blank" rel="noopener noreferrer">` with the text as its href (never HTML built from the
 text). A tap on the title opens the item: add a note (one field, text or address), ✕ deletes a note,
@@ -935,14 +933,13 @@ change the title, "Mover para" another list not archived (each named "<list> · 
 three migrated lists are all called "Desejos"), "Realizado" and "Apagar" (does not ask: the item hides and the notice offers "Desfazer" for 8 s; the
 delete reaches the server only when the notice ends, so undoing keeps the other person's notes and gift mark).
 Fulfilled items sit in a collapsed "Realizados (n)" at the end, where they can be unmarked or deleted.
-On a 'desejos' list an open wish has a "Prioridade" select (Quero muito ★★★, Seria bom ★★, Em dúvida ★, or
-none); the wish shows the stars and the label under its title, and the open wishes come highest priority
-first (none counts as "Seria bom"), newest on top within one (df-j8t5v). A 'simples' list shows no
-priority and refuses one; the server keeps it and it comes back when the list turns 'desejos' again.
+An open item's "Editar" has a "Prioridade" select (★★★ Alta, ★★ Média, ★ Baixa, or "Sem prioridade");
+the item shows the stars and "Prioridade alta" (média, baixa) under its title, and the open items come
+highest priority first (none counts as "Média"), newest on top within one (df-j8t5v, df-gbrq9).
 A person without the module `desejos` does not see it in the bar and the page never calls
 `/api/desejos` (browser test: `beto`).
-The surprise gift (df-8x0m.23.23.2): an open wish on a 'desejos' list of another person (not one's
-own, not of "Nós dois", not a 'simples' list) shows "Vou dar este" (`PUT /api/desejos/{id}/presente`); once marked, the wish shows "Você vai dar"
+The surprise gift (df-8x0m.23.23.2): an open item on a list of another person (not one's
+own, not of "Nós dois") shows "Vou dar este" (`PUT /api/desejos/{id}/presente`); once marked, the wish shows "Você vai dar"
 under its title and the open wish "Dei" (`PUT .../presente/dado`) and "Não vou mais dar" (`DELETE`); once
 given, "Você deu" and "Ainda não dei" (`DELETE .../presente/dado`, back to "vou dar", df-yataq); a mark
 of someone else shows "<name> vai dar" or "<name> deu" with no button. The screen only shows the `presente` the server sends (always null

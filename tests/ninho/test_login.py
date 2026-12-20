@@ -87,8 +87,7 @@ DESEJOS = [("GET", "/api/desejos", None, 200),
            ("PUT", "/api/desejos/{desejo}/presente/dado", None, 200),
            ("DELETE", "/api/desejos/{desejo}/presente/dado", None, 200),
            ("GET", "/api/desejos/listas", None, 200),
-           ("POST", "/api/desejos/listas", {"nome": "livros", "icone": "L", "cor": "#addcaa", "tipo": "simples", "dono": None},
-            201),
+           ("POST", "/api/desejos/listas", {"nome": "livros", "icone": "L", "cor": "#addcaa", "dono": None}, 201),
            ("PATCH", "/api/desejos/listas/{lista}", {"fixada": True}, 200),
            ("DELETE", "/api/desejos/listas/{lista}", None, 204)]
 AGENDA = [("GET", "/api/agenda/eventos", None, 200)]
@@ -158,8 +157,8 @@ def _pedir(servidor, banco, rota, auth):
             casa = desejos.Casa({ana: "ana"}, {ana})
             da_ana = next(lista["id"] for lista in desejos.listar_listas(conn, ana, casa) if lista["dono"] == ana)
             desejo = desejos.adicionar(conn, {"titulo": "livro", "lista_id": da_ana, "anotacoes": ["capa dura"]}, ana, casa)
-            lista = desejos.criar_lista(conn, {"nome": "livros", "icone": "L", "cor": "#addcaa", "tipo": "simples",
-                                               "dono": None}, ana, casa)
+            lista = desejos.criar_lista(conn, {"nome": "livros", "icone": "L", "cor": "#addcaa", "dono": None},
+                                               ana, casa)
             valores = {"id": itens.adicionar(conn, "leite", "ana")["id"], "desejo": desejo["id"],
                        "anotacao": desejo["anotacoes"][0]["id"], "lista": lista["id"],
                        "compras": itens.criar_lista(conn, {"nome": "Farmácia", "icone": "F", "cor": "#f2c6c2"})["id"]}

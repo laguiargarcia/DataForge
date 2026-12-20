@@ -14,7 +14,7 @@ import { comMarcas, FormularioNovaLista, IconeDaLista, IndiceDeListas, type Acoe
 // A tela inicial do módulo desejos, a parte "Desejos" das Listas (src/TelaDeListas.tsx; df-q0f5n.5, desenho aprovado: o índice
 // agrupado por dono): as listas fixadas no alto, depois um grupo por dono (cada pessoa e os dois), cada
 // lista com o seu ícone, cor, nome e quantos itens tem em aberto; as arquivadas recolhidas no fim.
-// "+ Nova lista" pede nome, tipo, dono, de quem fica escondida, ícone e cor. Tocar numa lista abre a
+// "+ Nova lista" pede nome, dono, de quem fica escondida, ícone e cor. Tocar numa lista abre a
 // tela dela (Desejos.tsx), com voltar; segurar o dedo nela abre a edição (df-shar0; na tela da lista, o
 // ícone com lápis): nome, ícone e cor, fixar, arquivar e apagar a lista vazia. O índice fica montado e escondido enquanto uma lista está aberta, e relê ao
 // voltar (src/dados.ts). A página do índice, a linha, a edição e o formulário são de src/listas.tsx.
@@ -29,8 +29,6 @@ type Props = Readonly<{ aberta: boolean; eu: Eu; partes?: ReactNode }>
 type Alterar = (acao: () => Promise<unknown>, antes?: (valor: Dados) => Dados) => void
 
 const classeSelect = 'flex-1 min-w-0 h-11 px-4 rounded-[999px] bg-fundo text-texto disabled:opacity-40'
-const classePilula = (ligada: boolean) =>
-  `h-11 px-4 rounded-[999px] font-semibold ${ligada ? 'bg-marca text-texto' : 'bg-fundo text-secundario'}`
 
 function Rotulado({ rotulo, children }: Readonly<{ rotulo: string; children: ReactNode }>) {
   return (
@@ -43,27 +41,18 @@ function Rotulado({ rotulo, children }: Readonly<{ rotulo: string; children: Rea
 
 type NovaProps = Readonly<{ pessoas: readonly Pessoa[]; eu: string; ocupado: boolean; alterar: Alterar; fechar: () => void }>
 
-/** A lista nova de Desejos: além de nome, ícone e cor, o tipo, o dono e de quem fica escondida. */
+/** A lista nova de Desejos: além de nome, ícone e cor, o dono e de quem fica escondida. */
 function NovaListaDeDesejos({ pessoas, eu, ocupado, alterar, fechar }: NovaProps) {
-  const [tipo, setTipo] = useState<Lista['tipo']>('simples')
   const [dono, setDono] = useState<string | null>(pessoas.some(p => p.id === eu) ? eu : null)
   const [escondida, setEscondida] = useState('')
   const escondiveis = escondivelDe(pessoas, dono, eu)
   const escondida_de = escondiveis.some(p => p.id === escondida) ? escondida : null
 
   // Fecha só quando o servidor criou: recusada, a lista fica no formulário, com o aviso.
-  const criar = (aparencia: Aparencia) => alterar(() => criarLista({ ...aparencia, tipo, dono, escondida_de }).then(fechar))
+  const criar = (aparencia: Aparencia) => alterar(() => criarLista({ ...aparencia, dono, escondida_de }).then(fechar))
 
   return (
     <FormularioNovaLista icones={ICONES} ocupado={ocupado} criar={criar} fechar={fechar}>
-      <fieldset aria-label="Tipo" className="m-0 p-0 border-0 min-w-0 flex flex-wrap gap-2">
-        <button type="button" aria-pressed={tipo === 'desejos'} onClick={() => setTipo('desejos')} className={classePilula(tipo === 'desejos')}>
-          Desejos
-        </button>
-        <button type="button" aria-pressed={tipo === 'simples'} onClick={() => setTipo('simples')} className={classePilula(tipo === 'simples')}>
-          Simples
-        </button>
-      </fieldset>
       <Rotulado rotulo="De quem">
         <select value={dono ?? ''} onChange={e => setDono(e.target.value || null)} className={classeSelect}>
           {pessoas.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}

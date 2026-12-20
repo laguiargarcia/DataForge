@@ -50,18 +50,20 @@ status: pronto
   the phone's back or closing the wish puts them away. The link field adds "https://" to an address typed without it and sends nothing with a space inside
   (`src/desejos/api.ts::comoLink`); the server still stores one kind of note and decides which part each one is in.
 - The gift mark only shows what the server sends (`presente` is null for the owner) and is never
-  optimistic; "Vou dar este", then "Dei", show only on a 'desejos' list of another person (`src/desejos/Desejos.tsx::MarcaDoPresente`, `src/desejos/api.ts::passoDoPresente`); the secret is the
+  optimistic; "Vou dar este", then "Dei", show only on a list of another person (`src/desejos/Desejos.tsx::MarcaDoPresente`, `src/desejos/api.ts::passoDoPresente`); the secret is the
   server's ([people-and-visibility](../architecture-v2/people-and-visibility.md), "The first hidden
   data").
-- The priority shows with its stars and its label in text, never by colour alone, and only on a 'desejos'
-  list (`src/desejos/Desejos.tsx::MarcaDaPrioridade`, `src/desejos/api.ts::PRIORIDADES`).
+- The priority shows with its stars and its label in text ("Prioridade alta", média, baixa), never by colour
+  alone, on every list (`src/desejos/Desejos.tsx::MarcaDaPrioridade`, `src/desejos/api.ts::PRIORIDADES`, df-gbrq9).
+- What a list holds is called an item on the screen ("Novo item", "Apagar item", "Nenhum item…"): every list
+  is of one kind (df-rlba6).
 - The limits mirror `ninho/desejos/desejos.py` (`src/desejos/api.ts::LIMITE_TITULO` and the two after it).
 
 ## How to run and test
 
 `npm test` runs `src/desejos/api.test.ts`; browser tests `e2e/tela.spec.ts` "nas Listas, cria um desejo dos dois…"
-(create, link, move to another list, fulfil, delete), "nas Listas, cria uma lista simples dos dois…" (create,
-pin, open, add, back, archive), "o presente-surpresa…" (the gift in its two steps, seen by two people), "nas Listas, um desejo marcado \"Quero muito\"…" (the priority), "nas Listas, o Enter
+(create, link, move to another list, fulfil, delete), "nas Listas, cria uma lista dos dois…" (create,
+pin, open, add, back, archive), "o presente-surpresa…" (the gift in its two steps, seen by two people), "nas Listas, um item de prioridade alta…" (the priority), "nas Listas, o Enter
 antes de os desejos da lista chegarem…" (an Enter before the load) and "nas Listas, um título recusado…"
 (refused title, long text, collapsed Realizados), and "nas Listas, \"Meus presentes\" no alto…" (the entry, its count and the two steps there). Commands: [commands.md, "The ninho screen"](../commands.md).
 
