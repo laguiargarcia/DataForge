@@ -133,7 +133,8 @@ def coletar_pela_tela(workspace: Path, com_piso: bool) -> dict:
 
 
 def _coletar(workspace: Path, job: str) -> dict:
-    """``coletar_pela_tela``'s answer for a run asked now, under the lock its caller holds."""
+    """Ask for a fetch run now, under the lock its caller holds: ``coletar_pela_tela``'s answer. ``coletar`` (a bank just
+    connected) goes through here too, so its run counts for the screen's floor."""
     saida, resposta = _chamar(workspace, ["run", "--detach", "--if-busy", "refuse", "--", _motor(workspace)[1], job])
     if resposta.get("state") == "refused":
         dono = resposta.get("held_by") or {}

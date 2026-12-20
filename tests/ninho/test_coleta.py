@@ -1,4 +1,4 @@
-""" The fetch asked by a screen (df-7p0bm.3): POST /api/financas/coleta asks the engine for the coleta job, never
+"""The fetch asked by a screen (df-7p0bm.3): POST /api/financas/coleta asks the engine for the coleta job, never
 queued; from the Finanças screen opening at most once in aplicar.PISO_DA_TELA, from the Bancos screen's button always.
 A fake engine answers: no job runs."""
 import uuid
