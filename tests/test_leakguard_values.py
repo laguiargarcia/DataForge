@@ -39,7 +39,7 @@ def test_real_values_come_from_raw_and_env(workspace):
                              (TRANSFER, "raw.accounts.bankData"), (RECEIVER.lower(), "raw.transactions.paymentData"),
                              ("txn-uuid-0003-cccc", "raw.transactions.id"), ("7654321", "raw.transactions.paymentData"),
                              (SECRET, ".env.CLIENT_SECRET"),
-                             ("item-uuid-0009-zzzz", ".env.ITEM_IDS"), ("client-id-123", ".env.CLIENT_ID")]:
+                             ("item-uuid-0009-zzzz", ".env.VARIOS"), ("client-id-123", ".env.CLIENT_ID")]:
         assert values.get(expected) == source, expected
 
 

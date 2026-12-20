@@ -354,9 +354,8 @@ ninho, in her own name, and the list lives in the app database.
   the item (the screen, `raw.items`): never reused (`AUTOINCREMENT`). `item_id` and `conexao` (the id of the
   item's connection at Pluggy, filled by df-qrc49.13) are real values: no message, log or route answer holds one.
   The leak guard reads both from every row, whatever its state, and blocks them in a commit or a push
-  (`scripts/leakguard_values.py::_item_ids`, df-qrc49.4), as it does the `.env`'s while the lines are there.
-- `estado`: `ativo` (fetched), `parado` (fetched, and the person knows it stopped updating: the place of
-  `ITEM_IDS_PARADOS`) or `removido` (out of the fetch; the row stays, so the accounts it brought keep whose
+  (`scripts/leakguard_values.py::_item_ids`, df-qrc49.4).
+- `estado`: `ativo` (fetched), `parado` (fetched, and the person knows it stopped updating) or `removido` (out of the fetch; the row stays, so the accounts it brought keep whose
   they were).
 - `itens.py::guardar`, `::trocar` (a reconnection: the new item in and the old one out in one transaction,
   since both in one fetch would be read as two accounts for good, df-plnmm), `::marcar_parado`, `::remover`,
@@ -378,15 +377,10 @@ ninho, in her own name, and the list lives in the app database.
   `::desconectar`), nobody else, the admin included. Disconnecting deletes the item at Pluggy first and marks the
   row `removido` after: a failure of Pluggy leaves the row as it was. How each connection is comes from the published
   `dim_item`, by `numero` (`published-tables.md`, "What crosses"), never from the item's id.
-- Until the lines leave the `.env` (df-qrc49.12), every start of the server moves them: while the table has
-  no row, each item of `ITEM_IDS` in the `.env` of the state folder becomes a row of the one admin, in the
-  `.env`'s order, one of `ITEM_IDS_PARADOS` as `parado` (`ninho/servidor/app.py::importar_itens_do_env`,
-  `ninho/financas/bancos.py::importar_do_env`). With no admin, or more than one, or
-  while the file of the `banco_app` connection does not exist, nothing is moved.
 - The fetch walks the rows that are not `removido`, in the order of `numero`, and `raw.items` names each by
   its `numero` (`scripts/functions/functions.py::pluggy_items`, `scripts/landing/landing2raw.py`, df-qrc49.3); partitions
-  written before that carry the position in the old list. With no row and `ITEM_IDS` still in the `.env`,
-  the fetch fails saying the server must start once.
+  written before that carry the position in the list the `.env` held until df-qrc49.12. With no such row the
+  fetch asks Pluggy nothing.
 - Tests: `tests/ninho/test_itens.py`; the fetch, `ninho/financas/pipeline/tests/test_landing2raw_fake_pluggy.py`.
 
 ## Decision

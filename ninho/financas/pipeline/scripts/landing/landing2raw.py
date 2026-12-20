@@ -1,5 +1,4 @@
 import argparse
-import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -20,13 +19,8 @@ if (raw_root / SYNTHETIC_MARKER).exists():
           f"({SYNTHETIC_MARKER} file). Delete data/ before running finance_daily on this checkout.")
     sys.exit(1)
 
-# The items come from the items table of the app database (df-qrc49.3). A table with no row at all (a
-# removed item is a row) while the .env still lists items means the ninho server has not moved them yet (it does at its start): fetching
-# nothing then would read as "no bank", so the run fails and says what to do. Leaves with df-qrc49.12.
+# The items come from the items table of the app database (df-qrc49.3).
 items = pluggy_items()
-if not items and os.getenv("ITEM_IDS", "").strip() and not pluggy_items(removed=True):
-    raise RuntimeError("the Pluggy items are still in ITEM_IDS of the .env and the items table of the app "
-                       "database has none: start the ninho server once, it moves them, then run again")
 
 now = datetime.now(timezone.utc)
 ingestion_date = now.date()

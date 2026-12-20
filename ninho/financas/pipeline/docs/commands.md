@@ -28,8 +28,8 @@ EXTRATO_IMAP_SENHA=<optional: a Google app password of that mailbox>
 
 The Pluggy items the fetch walks are not here: they are rows of the items table of the house app
 database, written by the ninho server (DataForge's `docs/architecture-v2/edits.md`, "The Pluggy items of
-the house"). `ITEM_IDS` in the `.env` only brings the first ones in: the server moves them at its first
-start, and a fetch that finds them there with the table still empty fails saying so.
+the house"). Each person connects her banks on the ninho screen (Ajustes > Finanças > Bancos); with no row
+in the table the fetch asks Pluggy nothing.
 
 Without the two `EXTRATO_IMAP_` values the task `fetch_extratos` looks at no mailbox
 (DataForge's `docs/caixas/email.md`).

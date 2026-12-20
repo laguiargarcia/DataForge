@@ -53,7 +53,6 @@ def pluggy(monkeypatch, ws, raw):
     fake = fp.FakePluggy()
     for key, value in fp.FAKE_ENV.items():
         monkeypatch.setenv(key, value)
-    monkeypatch.delenv("ITEM_IDS", raising=False)
     fp.set_items(ws, "item-a")
     fp.install(monkeypatch.setattr, fake, ws)
     return fake
@@ -581,9 +580,8 @@ def _one_account_each(pluggy, *item_ids):
         pluggy.investments[item] = offset_pages([], 500)
 
 
-def test_a_row_added_to_the_table_is_fetched_by_the_next_run_with_no_item_ids_in_the_environment(pluggy, ws, raw):
+def test_a_row_added_to_the_table_is_fetched_by_the_next_run(pluggy, ws, raw):
     """df-qrc49.3: connecting a bank writes a row; nobody copies an id into the .env."""
-    assert "ITEM_IDS" not in os.environ
     _one_account_each(pluggy, "item-a", "item-novo")
     fp.run_landing(ws)
     assert ids(raw, "accounts") == ["acc-item-a"]
@@ -608,25 +606,10 @@ def test_a_removed_item_is_not_asked_and_the_others_keep_their_numbers(pluggy, w
     assert today(raw, "items").select("item", "id").rows() == [("1", "item-a"), ("3", "item-c")]
 
 
-def test_items_still_in_the_env_and_none_in_the_table_fail_the_run_saying_what_to_do(pluggy, ws, raw, monkeypatch):
-    """The transition (df-qrc49.12 removes it): the server has not moved the .env's items yet. Fetching nothing
-    would read as "no bank"."""
-    fp.set_items(ws)
-    monkeypatch.setenv("ITEM_IDS", "item-a")
-    error = outcome(ws)
-    assert isinstance(error, RuntimeError)
-    assert "start the ninho server once" in str(error)
-    assert "item-a" not in str(error)
-    assert pluggy.calls == []
-    assert written(raw) == []
-
-
-def test_every_item_removed_is_no_bank_and_not_the_transition(pluggy, ws, raw, monkeypatch):
-    """The server already moved the .env's items (a removed item is still a row): starting it again would move
-    nothing, so the run fetches nothing and does not fail."""
+def test_every_item_removed_is_no_bank(pluggy, ws, raw):
+    """A removed item is still a row, and none is fetched: the run asks Pluggy nothing and does not fail."""
     with contextlib.closing(sqlite3.connect(fp.app_db(ws))) as conn:
         itens.remover(conn, 1)
-    monkeypatch.setenv("ITEM_IDS", "item-a")
     assert outcome(ws) is None
     assert pluggy.calls == []
     assert written(raw) == []

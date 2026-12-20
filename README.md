@@ -56,10 +56,11 @@ real bank via [Pluggy](https://pluggy.ai) (Open Finance Brazil):
 2. Copy the example settings and fill in your credentials:
    ```bash
    cp ninho/financas/pipeline/.env.example ninho-dados/financas/.env
-   # edit ninho-dados/financas/.env — add CLIENT_ID, CLIENT_SECRET and ITEM_IDS (your first bank
-   # connections: the ninho server moves them into its database at its first start)
+   # edit ninho-dados/financas/.env — add CLIENT_ID and CLIENT_SECRET
    ```
-3. Run the daily job:
+3. Connect your banks on the ninho screen (Ajustes > Finanças > Bancos): the fetch reads the connections from
+   the app database (`docs/architecture-v2/edits.md`, "The Pluggy items of the house").
+4. Run the daily job:
    ```bash
    dataforge run GetFinance finance_daily
    ```

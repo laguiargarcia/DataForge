@@ -146,7 +146,7 @@ def make_workspace(root, owner=OWNER):
         "merchant": [None] * (2 + shops),
     }))
     (root / ".env").write_text(f"DB_NAME=x\nCLIENT_ID=client-id-123\nCLIENT_SECRET='{SECRET}'\n"
-                               "ITEM_IDS=item-uuid-0002-bbbb, item-uuid-0009-zzzz\n", encoding="utf-8")
+                               "VARIOS=item-uuid-0002-bbbb, item-uuid-0009-zzzz\n", encoding="utf-8")
     return root
 
 

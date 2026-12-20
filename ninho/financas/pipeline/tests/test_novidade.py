@@ -32,7 +32,6 @@ def pluggy(monkeypatch, ws, raw):
     fake = fp.FakePluggy()
     for key, value in fp.FAKE_ENV.items():
         monkeypatch.setenv(key, value)
-    monkeypatch.delenv("ITEM_IDS", raising=False)
     fp.set_items(ws, "item-a", "item-b")
     fp.install(monkeypatch.setattr, fake, ws)
     return fake
@@ -171,15 +170,6 @@ def test_no_items_asks_nothing_and_skips(pluggy, ws, capsys):
     """The demo and a checkout with no bank: no Pluggy call at all, not even the token."""
     fp.set_items(ws)
     assert exit_code(ws, capsys)[0] == SKIP_EXIT_CODE
-    assert pluggy.calls == []
-
-
-def test_items_still_in_the_env_and_not_in_the_table_fail_instead_of_skipping(pluggy, ws, monkeypatch):
-    """Before the ninho server moved them (landing2raw.py has the same guard; both leave with df-qrc49.12)."""
-    fp.set_items(ws)
-    monkeypatch.setenv("ITEM_IDS", "item-a")
-    with pytest.raises(RuntimeError, match="start the ninho server once"):
-        fp.run_script(ws, "novidade.py", ["--source", "raw"])
     assert pluggy.calls == []
 
 
