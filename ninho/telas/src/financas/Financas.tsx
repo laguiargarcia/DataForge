@@ -20,8 +20,8 @@ import { AjustesDaCasca, Canto, CLASSE_TITULO, TituloDosAjustes } from '../Canto
 import { mudarEndereco, useVoltar } from '../voltar'
 import { LinhaDePartes, useTrocaDePartes } from '../partes'
 
-// A casca do módulo finanças (df-8x0m.23.19.3): o título, a troca entre as partes (na linha, Transações,
-// Resumo e Investimentos; pelos Ajustes, Categorias, Conferência, Extratos, Bancos e O que mudou) e a troca
+// A casca do módulo finanças (df-8x0m.23.19.3): o título, a troca entre as partes (na linha, Resumo,
+// Investimentos e Transações; pelos Ajustes, Categorias, Conferência, Extratos, Bancos e O que mudou) e a troca
 // de mês (src/financas/Mes.tsx), só no Resumo, a única parte que lê um mês (df-j54dc): ele soma um período de meses
 // (df-ynlyt), e as Transações mostram todos os meses e filtram o período nos Filtros (df-65be2). Finanças abre sempre
 // no Resumo do mês de hoje (df-ys7ut), e volta a ele ao voltar de outro módulo (df-0pqkt) e ao tocar em Resumo com o
@@ -35,8 +35,8 @@ import { LinhaDePartes, useTrocaDePartes } from '../partes'
 
 const PARTES = [
   { id: 'resumo', rotulo: 'Resumo' },
-  { id: 'transacoes', rotulo: 'Transações' },
   { id: 'investimentos', rotulo: 'Investimentos' },
+  { id: 'transacoes', rotulo: 'Transações' },
   { id: 'categorias', rotulo: 'Categorias' },
   { id: 'conferencia', rotulo: 'Conferência' },
   { id: 'extratos', rotulo: 'Extratos' },

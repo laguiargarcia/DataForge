@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, type TouchEvent } from 'react'
 import { ModuloDaTela, temCamada } from './voltar'
 
-// As partes de uma tela (df-75a62): as de Finanças na linha (Transações, Resumo, Investimentos) e os tipos de
+// As partes de uma tela (df-75a62): as de Finanças na linha (Resumo, Investimentos, Transações) e os tipos de
 // lista (Compras, Desejos). A linha de pílulas troca de parte num toque; deslizar o dedo de lado no conteúdo
 // troca para a vizinha. Ao trocar, a página volta ao alto e a parte entra do lado de onde veio.
 
