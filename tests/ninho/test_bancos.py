@@ -332,7 +332,7 @@ def test_um_registro_aceito_pede_a_coleta_na_hora_sem_fila(cliente, falso, works
     falso.por(NOVO, IDS[ANA], ["conta-1"])
     r = cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA)
     assert (r.status_code, r.json()["coleta"]) == (200, COLETA)
-    assert falso.ao_motor == [["run", "--detach", "--if-busy", "refuse", "--", workspace.name, "finance_daily"]]
+    assert falso.ao_motor == [["run", "--detach", "--if-busy", "refuse", "--", workspace.name, "coleta"]]
 
 
 def test_com_o_workspace_ocupado_o_banco_fica_gravado_e_entra_na_proxima_coleta(cliente, falso, workspace):
@@ -374,11 +374,19 @@ def test_um_item_com_o_login_recusado_nao_pede_coleta(cliente, falso):
     assert falso.ao_motor == []
 
 
+def test_a_coleta_de_um_banco_novo_conta_para_o_piso_da_tela_que_segue_a_rodada_dele(cliente, falso):
+    falso.por(NOVO, IDS[ANA], ["conta-1"])
+    cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA)
+    r = cliente.post("/api/financas/coleta", json={"origem": "tela"}, auth=ANA)
+    assert (r.json()["motivo"], r.json()["run_id"]) == ("recente", COLETA["run_id"])
+    assert len(falso.ao_motor) == 1
+
+
 def test_o_mesmo_item_entregue_de_novo_responde_a_rodada_do_seu_registro_e_nao_pede_outra(cliente, falso):
     falso.por(NOVO, IDS[ANA], ["conta-1"])
     respostas = [cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA).json()["coleta"] for _ in range(3)]
     assert respostas == [COLETA] * 3              # the phone hands the id twice; a reloaded page, once more
-    assert len(falso.ao_motor) == 1               # one finance_daily, whatever state it is in by then
+    assert len(falso.ao_motor) == 1               # one fetch, whatever state it is in by then
 
 
 def test_o_item_entregue_de_novo_sem_rodada_lembrada_fica_para_a_proxima_coleta(cliente, falso):

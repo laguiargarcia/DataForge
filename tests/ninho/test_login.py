@@ -55,6 +55,7 @@ FINANCAS = [("GET", "/api/financas/transacoes", None, 200),
             ("DELETE", "/api/financas/revisoes", {"transacao_ids": ["t1"]}, 204),
             ("POST", "/api/financas/aplicar", None, 202),
             ("GET", f"/api/financas/aplicar/{RUN}", None, 200),
+            ("POST", "/api/financas/coleta", {"origem": "banco"}, 202),
             ("GET", "/api/financas/extratos", None, 200),
             ("POST", "/api/financas/extratos?nome=a.pdf", None, 201),
             ("POST", "/api/financas/extratos/job", None, 202),
@@ -136,6 +137,7 @@ def servidor(banco, tmp_path, monkeypatch):
     monkeypatch.setattr(avisos, "pendentes", lambda *_: [])
     monkeypatch.setattr(avisos, "ultima_rodada_boa", lambda *_: None)
     monkeypatch.setattr(aplicar, "pedir", lambda *_: {"run_id": RUN})
+    monkeypatch.setattr(aplicar, "coletar_pela_tela", lambda *_, **__: {"run_id": RUN, "motivo": None})
     monkeypatch.setattr(edicoes, "editado_em", lambda *_: None)
     monkeypatch.setattr(extratos, "guardar", lambda *_: {"arquivo": "a.pdf"})
     monkeypatch.setattr(aplicar, "andamento", lambda *_: {"run_id": RUN, "finished_at": None})
