@@ -565,6 +565,19 @@ def test_every_item_of_the_table_lands_in_one_partition(pluggy, ws, raw):
     assert today(raw, "items").select("item", "id").rows() == [("1", "item-a"), ("2", "item-b")]
 
 
+def test_the_items_status_and_consent_expiry_land_as_the_pluggy_sends_them(pluggy, ws, raw):
+    """What the daily's item checks read (df-nwxln, df-favtx): the status, and consentExpiresAt, null when absent."""
+    fp.set_items(ws, "item-a", "item-b")
+    for item in ("item-a", "item-b"):   # an expired item's lists come back empty, with no error
+        pluggy.accounts[item] = {"results": []}
+        pluggy.investments[item] = offset_pages([], 500)
+    pluggy.items = {"item-a": fp.item("item-a", status="LOGIN_ERROR", consent_expires="2031-01-01T00:00:00.000Z"),
+                    "item-b": fp.item("item-b")}
+    fp.run_landing(ws)
+    assert today(raw, "items").select("item", "status", "consentExpiresAt").rows() == [
+        ("1", "LOGIN_ERROR", "2031-01-01T00:00:00.000Z"), ("2", "UPDATED", None)]
+
+
 def test_no_item_calls_nothing(pluggy, ws, raw):
     """Pins: no item in the table and none in the environment means no Pluggy call and no partition (and no error)."""
     fp.set_items(ws)

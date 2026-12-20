@@ -32,14 +32,16 @@ OUTPUT_SCHEMA = {
 ITEMS_SCHEMA = {"item": pl.Utf8, "status": pl.Utf8, "lastUpdatedAt": pl.Utf8, "ingested_at": pl.Utf8, "stale": pl.Boolean}
 
 
-# Each item of the latest fetch against its lastUpdatedAt (df-hm2fm): a warning, never a stop. The
-# latest day's file holds every fetch of that day (df-5exw.1): only its last fetch counts.
+# Each item of the latest fetch against its lastUpdatedAt (df-hm2fm), its status (df-nwxln) and when its
+# authorization runs out (df-favtx): warnings, never a stop. The latest day's file holds every fetch of that day
+# (df-5exw.1): only its last fetch counts. A fetch before df-favtx has no consentExpiresAt: validate reads the
+# missing column as null, no warning.
 item_files = sorted(_glob.glob(str(src_root / "items" / "ingestion_date=*" / "data.parquet")))
 last_fetch = pl.DataFrame(schema=ITEMS_SCHEMA)
 if item_files:
     items = read_raw(item_files[-1:])
     items = items.filter(pl.col("ingested_at") == pl.col("ingested_at").max())
-    validate(items, "raw.items", [stale_item_rule(stopped_items())], key="item")
+    validate(items, "raw.items", item_rules(items, stopped_items()), key="item")
     # A partition from before the fetch wrote the status has no such column.
     items = items.with_columns(pl.lit(None, dtype=pl.Utf8).alias(col) for col in ("status", "lastUpdatedAt") if col not in items.columns)
     last_fetch = items.select("item", "status", "lastUpdatedAt", "ingested_at", stale=stale_item())

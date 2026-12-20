@@ -857,7 +857,7 @@ def test_vale_como_fim_is_the_end_of_the_chain_or_null_when_it_loops(F):
 VALIDATED_SCRIPTS = {
     "raw2cleansed/raw2cleansed.py": ["RAW_TRANSACTIONS_RULES", "CLEANSED_TRANSACTIONS_RULES", "VALE_COMO_RULES",
                                      "LAST_RUN_IDS_RULES", "IDS_KEPT_RULES"],
-    "raw2cleansed/raw2cleansed_accounts.py": ["stale_item_rule", "RAW_ACCOUNTS_RULES", "IDS_KEPT_RULES"],
+    "raw2cleansed/raw2cleansed_accounts.py": ["item_rules", "RAW_ACCOUNTS_RULES", "IDS_KEPT_RULES"],
     "raw2cleansed/raw2cleansed_bills.py": ["RAW_BILLS_RULES", "IDS_KEPT_RULES"],
     "raw2cleansed/raw2cleansed_investments.py": ["RAW_INVESTMENTS_RULES", "IDS_KEPT_RULES"],
     "cleansed2curated/cleansed2curated_accounts.py": ["DIM_ACCOUNT_RULES", "ROWS_CARRIED_RULES"],

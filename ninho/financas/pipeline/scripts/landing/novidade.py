@@ -22,11 +22,11 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)
 args = parser.parse_args()
 
-# An item whose MeuPluggy authorization ran out (it lasts a year; df-favtx) answers LOGIN_ERROR, and its
-# accounts and transactions come back EMPTY with no error: a fetch then would land an empty day for it.
-# So the task fails instead, naming the item's position in its output. coleta has no alert_failure, so no notice
-# is written for it (df-nwxln); the 06:00 finance_daily still fetches and its checks see the empty item.
-LOGIN_ERROR = "LOGIN_ERROR"
+# An item whose MeuPluggy authorization ran out answers LOGIN_ERROR (functions.py::LOGIN_ERROR). The first time
+# the Pluggy says so it is news (df-nwxln): the fetch lands that status and the daily's check
+# (functions.py::expired_item_rule) puts the notice on the Finanças screen within the run. Its lists come back
+# empty, which removes nothing, and the 06:00 finance_daily lands the same every day anyway. Once raw.items holds
+# the status it is no longer news, so a screen that opens every 10 minutes does not run the daily each time.
 
 
 def _instant(text):
@@ -35,41 +35,40 @@ def _instant(text):
 
 
 def last_seen(raw_root):
-    # The newest lastUpdatedAt raw.items holds for each item id, over every fetch of every day; an id seen
-    # only with a null lastUpdatedAt maps to None.
+    # For each item id raw.items holds: the newest lastUpdatedAt over every fetch of every day (None when it was
+    # only ever null) and the status of its latest fetch (ingested_at orders the fetches; a partition written
+    # before df-5exw.1 carries the bare day, which sorts before every instant of it).
     files = sorted(_glob.glob(str(raw_root / "items" / "ingestion_date=*" / "data.parquet")))
     if not files:
         return {}
-    items = read_raw(files).select("id", "lastUpdatedAt")
+    items = read_raw(files).sort("ingested_at").select("id", "lastUpdatedAt", "status")
     seen = {}
-    for item_id, updated in items.iter_rows():
-        newest = seen.get(item_id)
+    for item_id, updated, status in items.iter_rows():
+        newest = seen.get(item_id, (None, None))[0]
         if updated is not None and (newest is None or _instant(updated) > newest):
             newest = _instant(updated)
-        seen[item_id] = newest
+        seen[item_id] = (newest, status)
     return seen
 
 
 items = pluggy_items()
 
 seen = last_seen(_connection_root(args.source))
+# Items are named by their number in the table, never by their id (a real value).
 news = []
-expired = []
 for entry in items:
     item = get_item(entry.item_id)
     updated = item.get("lastUpdatedAt")
-    if item.get("status") == LOGIN_ERROR:
-        expired.append(entry.numero)
-    elif entry.item_id not in seen:
+    if entry.item_id not in seen:
         news.append(f"item {entry.numero}: nunca coletado")
-    elif updated is not None and (seen[entry.item_id] is None or _instant(updated) > seen[entry.item_id]):
+        continue
+    newest, last_status = seen[entry.item_id]
+    if item.get("status") == LOGIN_ERROR:
+        if last_status != LOGIN_ERROR:
+            news.append(f"item {entry.numero}: autorização vencida ({LOGIN_ERROR}), para o aviso")
+    elif updated is not None and (newest is None or _instant(updated) > newest):
         news.append(f"item {entry.numero}: atualizado em {updated}")
 
-# Items are named by their number in the table, never by their id (a real value).
-if expired:
-    print(f"autorização vencida no Pluggy (status {LOGIN_ERROR}) nos itens {', '.join(map(str, expired))}: "
-          f"reconectar antes de coletar; nada foi coletado")
-    sys.exit(1)
 if not news:
     print(f"nada novo no Pluggy desde a última coleta ({len(items)} itens conferidos)")
     sys.exit(SKIP_EXIT_CODE)

@@ -68,7 +68,7 @@ for entry in items:
     # a number is never used again, and the id never leaves the raw.
     item = get_item(item_id)
     all_items.append({"id": item_id, "item": str(entry.numero), "status": item.get("status"),
-                      "lastUpdatedAt": item.get("lastUpdatedAt")})
+                      "lastUpdatedAt": item.get("lastUpdatedAt"), "consentExpiresAt": item.get("consentExpiresAt")})
 
 for rec in all_accounts + all_transactions + all_bills + all_investments + all_items:
     rec["ingested_at"] = ingested_at

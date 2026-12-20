@@ -598,6 +598,44 @@ def stale_item_rule(accepted=(), days=STALE_ITEM_DAYS):
             stale_item(days) & ~pl.col("id").is_in(list(accepted)))
 
 
+# An item whose MeuPluggy authorization ran out (it lasts a year) answers this status, and its accounts and
+# transactions come back EMPTY with no error (df-favtx, df-nwxln): the fetch lands an empty day for it, which
+# removes nothing, and only this status says why. Its lastUpdatedAt stops, so stale_item_rule says it too, but a
+# week later.
+LOGIN_ERROR = "LOGIN_ERROR"
+# How long before its authorization runs out an item warns (df-favtx): time to renew it in the MeuPluggy app.
+CONSENT_WARN_DAYS = 30
+
+
+# These two rules are one per item, named with the item's number (raw.items.item, never its id): a data notice
+# carries the rule's name and never its sample keys (data_notices), and this one must say which bank to renew.
+
+
+def expired_item_rule(item, accepted=()):
+    # The rule "item <item>'s authorization ran out" on raw.items: the same day, where stale_item_rule needs a
+    # week. An item marked stopped (accepted) stays quiet.
+    return (f"item {item} do Pluggy com a autorização vencida ({LOGIN_ERROR}): reconectar no MeuPluggy", SUSPICIOUS,
+            (pl.col("item") == item) & (pl.col("status") == LOGIN_ERROR) & ~pl.col("id").is_in(list(accepted)))
+
+
+def consent_expiring_rule(item, accepted=(), days=CONSENT_WARN_DAYS):
+    # The rule "item <item>'s authorization runs out within <days> days of the fetch" on raw.items (its
+    # consentExpiresAt; an item without one says nothing). One already past counts too, unless the item already
+    # answers LOGIN_ERROR, which expired_item_rule says.
+    left = (_day("consentExpiresAt") - _day("ingestion_date")).dt.total_days()
+    return (f"item {item} do Pluggy com a autorização vencendo em {days} dias ou menos: renovar no MeuPluggy",
+            SUSPICIOUS, (pl.col("item") == item) & (left <= days) & (pl.col("status") != LOGIN_ERROR)
+            & ~pl.col("id").is_in(list(accepted)))
+
+
+def item_rules(latest, accepted=()):
+    # Every check of raw.items' latest fetch (`latest`): the stale one, and the expired and expiring ones of
+    # each item number it holds.
+    numbers = sorted({n for n in latest["item"].to_list() if n is not None}, key=lambda n: (len(n), n))
+    return [stale_item_rule(accepted), *(rule(n, accepted) for n in numbers
+                                         for rule in (expired_item_rule, consent_expiring_rule))]
+
+
 def run_day():
     # Today in UTC: the clock landing2raw names its partitions with (ingestion_date).
     return datetime.now(timezone.utc).date()
