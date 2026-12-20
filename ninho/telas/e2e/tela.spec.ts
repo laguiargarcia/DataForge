@@ -524,13 +524,13 @@ test('em Compras e nas Listas, o campo de novo item fica embaixo, perto do poleg
   expect(ultimo.y + ultimo.height).toBeLessThanOrEqual((await campo.boundingBox())!.y)
   await pertoDoPolegar(campo)
 
-  // Nas Listas: o "+ Nova lista" do índice e o campo de novo desejo, também embaixo.
+  // Nas Listas: o "+ Nova lista" do índice e o campo de novo item, também embaixo.
   await page.getByRole('button', { name: 'Voltar para as listas' }).click()   // a linha dos tipos fica no índice
   await page.getByRole('navigation', { name: 'Tipos de lista' }).getByRole('button', { name: 'Desejos', exact: true }).click()
   await expect(linhaDaLista(page, 'Dos dois')).toBeVisible()
   await pertoDoPolegar(page.getByRole('button', { name: '+ Nova lista' }))
   await abrirLista(page, 'Dos dois')
-  await pertoDoPolegar(page.getByRole('textbox', { name: 'Novo desejo' }))
+  await pertoDoPolegar(page.getByRole('textbox', { name: 'Novo item' }))
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -736,9 +736,9 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   await abrirLista(page, 'Dos dois')
   await expect(page.getByRole('banner').getByText('Nós dois', { exact: true })).toBeVisible()
   const regiao = itensDaLista(page)
-  await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
+  await expect(regiao).toContainText('Nenhum item aqui ainda.')
 
-  const campo = page.getByRole('textbox', { name: 'Novo desejo' })
+  const campo = page.getByRole('textbox', { name: 'Novo item' })
   await campo.fill('bicicleta')
   await campo.press('Enter')
   await expect(campo).toHaveValue('')
@@ -772,7 +772,7 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   for (const alvo of [voltar(page), titulo, link, page.getByRole('button', { name: `Apagar a anotação ${LINK}` }),
     page.getByRole('button', { name: 'Anotar' }), page.getByRole('button', { name: 'Incluir' }), page.getByRole('combobox', { name: /^Mover para/ }),
     page.getByRole('combobox', { name: /^Prioridade/ }), page.getByRole('button', { name: 'Realizado' }),
-    page.getByRole('button', { name: 'Apagar desejo' }), page.getByRole('button', { name: 'Pronto' })]) {
+    page.getByRole('button', { name: 'Apagar item' }), page.getByRole('button', { name: 'Pronto' })]) {
     const caixa = (await alvo.boundingBox())!
     expect(Math.min(caixa.width, caixa.height)).toBeGreaterThanOrEqual(44)
   }
@@ -798,7 +798,7 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
 
   // Mover para a lista da ana (cada destino com o seu dono, as três se chamam "Desejos"): some daqui e aparece lá.
   await page.getByRole('combobox', { name: /^Mover para/ }).selectOption({ label: 'Desejos · ana' })
-  await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
+  await expect(regiao).toContainText('Nenhum item aqui ainda.')
   await abrirLista(page, 'De ana')
   await titulo.click()
   await expect(anotacoes.getByRole('listitem')).toHaveCount(1)
@@ -811,12 +811,12 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   // Realizado: sai dos abertos e fica no arquivo recolhido, de onde é apagado.
   await titulo.click()
   await page.getByRole('button', { name: 'Realizado' }).click()
-  await expect(regiao).toContainText('Nenhum desejo em aberto.')
+  await expect(regiao).toContainText('Nenhum item em aberto.')
   const realizados = page.getByRole('list', { name: 'Realizados' })
   await expect(realizados).toBeHidden()
   await page.reload()
   await abrirLista(page, 'De ana')
-  await expect(regiao).toContainText('Nenhum desejo em aberto.')
+  await expect(regiao).toContainText('Nenhum item em aberto.')
   await page.getByText('Realizados (1)').click()
   const realizado = realizados.getByRole('button', { name: 'bicicleta', exact: true })
   await expect(realizado).toBeVisible()
@@ -824,8 +824,8 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   await expect(page.getByRole('button', { name: 'Desmarcar realizado' })).toBeVisible()
   await page.getByRole('button', { name: 'Editar', exact: true }).click()
   // Apagar não pergunta (df-d0b9v): o desejo some e o aviso oferece Desfazer, que o devolve.
-  await page.getByRole('button', { name: 'Apagar desejo' }).click()
-  await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
+  await page.getByRole('button', { name: 'Apagar item' }).click()
+  await expect(regiao).toContainText('Nenhum item aqui ainda.')
   await expect(page.getByText('Realizados (1)')).toHaveCount(0)
   await page.getByRole('status').filter({ hasText: '“bicicleta” foi apagado' }).getByRole('button', { name: 'Desfazer' }).click()
   await page.getByText('Realizados (1)').click()
@@ -833,7 +833,7 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   // Sem Desfazer, sair da lista leva o apagar ao servidor.
   await realizado.click()
   await page.getByRole('button', { name: 'Editar', exact: true }).click()
-  await page.getByRole('button', { name: 'Apagar desejo' }).click()
+  await page.getByRole('button', { name: 'Apagar item' }).click()
   await expect(page.getByText('Realizados (1)')).toHaveCount(0)
   const apagou = page.waitForResponse(r => r.request().method() === 'DELETE' && new URL(r.url()).pathname.startsWith('/api/desejos/'),
     { timeout: 3000 })   // bem antes do fim do aviso (8 s): é a saída que manda
@@ -841,13 +841,13 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   expect((await apagou).status()).toBe(204)
   await page.reload()
   await abrirLista(page, 'De ana')
-  await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
+  await expect(regiao).toContainText('Nenhum item aqui ainda.')
   await abrirLista(page, 'Dos dois')
-  await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
+  await expect(regiao).toContainText('Nenhum item aqui ainda.')
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
-test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item, volta, arquiva e a acha nas arquivadas; uma escondida do caio não chega a ele e, vazia, se apaga', async ({ page, browser, baseURL }) => {
+test('nas Listas, cria uma lista dos dois, fixa, abre, adiciona um item, volta, arquiva e a acha nas arquivadas; uma escondida do caio não chega a ele e, vazia, se apaga', async ({ page, browser, baseURL }) => {
   // Um nome desta rodada: o CI repete o teste no mesmo banco, e a lista arquivada de uma rodada fica.
   const nome = `Cinema ${Math.random().toString(36).slice(2, 8)}`
   await page.goto('?tela=listas&tipo=desejos')
@@ -859,7 +859,6 @@ test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item,
   await nova.getByRole('textbox', { name: 'Nome da lista' }).fill(nome)
   await nova.getByRole('group', { name: 'Ícone' }).getByRole('button', { name: '🎬' }).click()
   await nova.getByRole('group', { name: 'Cor' }).getByRole('button', { name: 'Verde' }).click()
-  await expect(nova.getByRole('group', { name: 'Tipo' }).getByRole('button', { name: 'Simples' })).toHaveAttribute('aria-pressed', 'true')
   // Numa lista de quem cria, dá para escondê-la de outra pessoa; numa dos dois, não.
   await expect(nova.getByRole('combobox', { name: 'Escondida de' })).toBeVisible()
   await nova.getByRole('combobox', { name: 'De quem' }).selectOption({ label: 'Nós dois' })
@@ -882,7 +881,7 @@ test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item,
   await expect(fixada).toBeVisible()
   await expect(cinema).toHaveCount(0)
 
-  // Abre, adiciona um item (lista simples: "item", sem presente-surpresa) e volta.
+  // Abre, adiciona um item (lista dos dois: sem presente-surpresa) e volta.
   await fixada.click()
   await expect(page.getByRole('heading', { name: nome, exact: true })).toBeVisible()
   const novo = page.getByRole('textbox', { name: 'Novo item' })
@@ -934,44 +933,33 @@ test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item,
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
-test('nas Listas, um desejo marcado "Quero muito" sobe na lista e mostra o rótulo; numa lista simples não há prioridade', async ({ page }) => {
+test('nas Listas, um item de prioridade alta sobe na lista e mostra o rótulo', async ({ page }) => {
   // Títulos desta rodada: o CI repete o teste no mesmo banco.
   const rodada = Math.random().toString(36).slice(2, 8)
-  const [antigo, novo, simples] = ['bicicleta', 'patins', 'Mercado'].map(t => `${t} ${rodada}`)
+  const [antigo, novo] = ['bicicleta', 'patins'].map(t => `${t} ${rodada}`)
   const titulos = async () => abertosDe(page).locator(':scope > li > button').allTextContents()
   const cartaoDe = (titulo: string) =>
     abertosDe(page).getByRole('listitem').filter({ has: page.getByRole('button', { name: titulo, exact: true }) })
   await page.goto('?tela=listas&tipo=desejos')
   await abrirLista(page, 'Dos dois')
   for (const titulo of [antigo, novo]) {
-    await page.getByRole('textbox', { name: 'Novo desejo' }).fill(titulo)
-    await page.getByRole('textbox', { name: 'Novo desejo' }).press('Enter')
+    await page.getByRole('textbox', { name: 'Novo item' }).fill(titulo)
+    await page.getByRole('textbox', { name: 'Novo item' }).press('Enter')
     await expect(abertosDe(page).getByRole('button', { name: titulo, exact: true })).toBeVisible()
   }
-  // O mais novo vem em cima; marcado "Quero muito", o antigo passa à frente e mostra ícone e rótulo.
+  // O mais novo vem em cima; com prioridade alta, o antigo passa à frente e mostra ícone e rótulo.
   expect((await titulos()).map(t => t.trim()).filter(t => t === antigo || t === novo)).toEqual([novo, antigo])
   await abertosDe(page).getByRole('button', { name: antigo, exact: true }).click()
   await page.getByRole('button', { name: 'Editar', exact: true }).click()
   const prioridade = page.getByRole('combobox', { name: 'Prioridade' })
   expect(await menorLado(prioridade)).toBeGreaterThanOrEqual(44)
-  await prioridade.selectOption({ label: '★★★ Quero muito' })
-  await expect(cartaoDe(antigo).getByRole('paragraph').filter({ hasText: 'Quero muito' })).toBeVisible()
+  await prioridade.selectOption({ label: '★★★ Alta' })
+  await expect(cartaoDe(antigo).getByRole('paragraph').filter({ hasText: 'Prioridade alta' })).toBeVisible()
   await expect.poll(async () => (await titulos()).map(t => t.trim()).filter(t => t === antigo || t === novo)).toEqual([antigo, novo])
   await page.reload()
   await abrirLista(page, 'Dos dois')
-  await expect(cartaoDe(antigo).getByRole('paragraph').filter({ hasText: 'Quero muito' })).toBeVisible()
+  await expect(cartaoDe(antigo).getByRole('paragraph').filter({ hasText: 'Prioridade alta' })).toBeVisible()
   await expect(cartaoDe(novo).getByRole('paragraph')).toHaveCount(0)
-
-  // Uma lista simples: o item aberto não tem prioridade.
-  const lista = await (await page.request.post('api/desejos/listas', {
-    data: { nome: simples, icone: '🛍️', cor: '#addcaa', tipo: 'simples', dono: null } })).json() as { id: string }
-  expect((await page.request.post('api/desejos', { data: { titulo: 'pão', lista_id: lista.id } })).status()).toBe(201)
-  await page.reload()
-  await abrirLista(page, 'Dos dois', simples)
-  await abertosDe(page).getByRole('button', { name: 'pão', exact: true }).click()
-  await page.getByRole('button', { name: 'Editar', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Realizado' })).toBeVisible()
-  await expect(page.getByRole('combobox', { name: 'Prioridade' })).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -990,8 +978,8 @@ test('nas Listas, "Meus presentes" no alto junta o que eu marquei, por pessoa, e
   await expect(entrada).toBeVisible()
   const antes = await aDar()
   await abrirLista(page, 'De beto')
-  await page.getByRole('textbox', { name: 'Novo desejo' }).fill(relogio)
-  await page.getByRole('textbox', { name: 'Novo desejo' }).press('Enter')
+  await page.getByRole('textbox', { name: 'Novo item' }).fill(relogio)
+  await page.getByRole('textbox', { name: 'Novo item' }).press('Enter')
   await abertosDe(page).getByRole('button', { name: relogio, exact: true }).click()
   const cartao = abertosDe(page).getByRole('listitem').filter({ has: page.getByRole('button', { name: relogio, exact: true }) })
   await cartao.getByRole('button', { name: 'Vou dar este' }).click()
@@ -1053,8 +1041,8 @@ test('o presente-surpresa: caio marca "Vou dar este" e depois "Dei" num desejo d
     cartaoDe(p, titulo).getByRole('button', { name: /^(Vou dar este|Dei|Ainda não dei|Não vou mais dar)$/ })
   const criar = async (p: Page, grupo: string, titulo: string) => {
     await abrirLista(p, grupo)
-    await p.getByRole('textbox', { name: 'Novo desejo' }).fill(titulo)
-    await p.getByRole('textbox', { name: 'Novo desejo' }).press('Enter')
+    await p.getByRole('textbox', { name: 'Novo item' }).fill(titulo)
+    await p.getByRole('textbox', { name: 'Novo item' }).press('Enter')
     await expect(desejoEm(p, titulo)).toBeVisible()
   }
 
@@ -1165,7 +1153,7 @@ test('nas Listas, o Enter antes de os desejos da lista chegarem já manda o dese
   })
   await page.goto('?tela=listas&tipo=desejos')
   await linhaDaLista(page, 'De ana').click()
-  const novo = page.getByRole('textbox', { name: 'Novo desejo' })
+  const novo = page.getByRole('textbox', { name: 'Novo item' })
   await novo.fill('rede de dormir')
   await novo.press('Enter')
   await expect(itensDaLista(page).getByText('Carregando…')).toBeVisible()
@@ -1182,7 +1170,7 @@ test('nas Listas, um título recusado fica no campo, um título e um endereço l
   await page.goto('?tela=listas&tipo=desejos')
   const abertos = abertosDe(page)
   const realizados = page.getByRole('list', { name: 'Realizados' })
-  const novo = page.getByRole('textbox', { name: 'Novo desejo' })
+  const novo = page.getByRole('textbox', { name: 'Novo item' })
   const criar = async (titulo: string) => {
     await novo.fill(titulo)
     await novo.press('Enter')
@@ -1234,7 +1222,7 @@ test('nas Listas, um título recusado fica no campo, um título e um endereço l
 
   // O aviso de Desfazer de um título longo cabe, com o botão de 44 px; Desfazer devolve o desejo.
   expect(await menorLado(salvar)).toBeGreaterThanOrEqual(44)
-  await page.getByRole('button', { name: 'Apagar desejo' }).click()
+  await page.getByRole('button', { name: 'Apagar item' }).click()
   const desfazer = page.getByRole('status').filter({ hasText: 'foi apagado' }).getByRole('button', { name: 'Desfazer' })
   expect(await menorLado(desfazer)).toBeGreaterThanOrEqual(44)
   expect(await cabeNaLargura(page)).toBe(true)
@@ -1305,7 +1293,7 @@ test('sem rede, apagar falha e a releitura também: a Lista e os Desejos voltam 
   await page.getByRole('button', { name: 'Voltar para as listas' }).click()   // a linha dos tipos fica no índice
   await page.getByRole('navigation', { name: 'Tipos de lista' }).getByRole('button', { name: 'Desejos', exact: true }).click()
   await abrirLista(page, 'De ana')   // os desejos já vieram
-  const novo = page.getByRole('textbox', { name: 'Novo desejo' })
+  const novo = page.getByRole('textbox', { name: 'Novo item' })
   await novo.fill('rede de descanso')
   await novo.press('Enter')
   const rede = abertosDe(page).getByRole('button', { name: 'rede de descanso', exact: true })
@@ -1313,7 +1301,7 @@ test('sem rede, apagar falha e a releitura também: a Lista e os Desejos voltam 
   await page.getByRole('button', { name: 'Editar', exact: true }).click()
   await semRede('**/api/desejos**')
   falhou = releituraFalhou('/api/desejos')
-  await page.getByRole('button', { name: 'Apagar desejo' }).click()
+  await page.getByRole('button', { name: 'Apagar item' }).click()
   await expect(rede).toHaveCount(0)
   await page.clock.fastForward(AVISO_DE_DESFAZER)
   await falhou
@@ -1322,7 +1310,7 @@ test('sem rede, apagar falha e a releitura também: a Lista e os Desejos voltam 
   await page.unrouteAll()
   await rede.click()
   await page.getByRole('button', { name: 'Editar', exact: true }).click()
-  await page.getByRole('button', { name: 'Apagar desejo' }).click()
+  await page.getByRole('button', { name: 'Apagar item' }).click()
   await expect(rede).toHaveCount(0)
   const apagou = page.waitForResponse(r => r.request().method() === 'DELETE' && new URL(r.url()).pathname.startsWith('/api/desejos/'))
   await page.clock.fastForward(AVISO_DE_DESFAZER)

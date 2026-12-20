@@ -21,7 +21,7 @@ const desejo = (titulo: string, lista_id = 'l1', realizado = false): Desejo => (
 })
 
 const lista = (id: string, mudancas: Partial<Lista> = {}): Lista => ({
-  id, nome: id, icone: '🎁', cor: '#99b2d9', tipo: 'desejos', dono: 'id-beto', escondida_de: null, fixada: false,
+  id, nome: id, icone: '🎁', cor: '#99b2d9', dono: 'id-beto', escondida_de: null, fixada: false,
   arquivada: false, ...mudancas,
 })
 
@@ -119,15 +119,15 @@ describe('api dos desejos', () => {
     expect(f.mock.calls[0]).toEqual(['api/desejos/d1/presente', { method: 'DELETE' }])
   })
 
-  it('a marca recusada (de outra pessoa, ou o desejo é seu) traz a mensagem do servidor', async () => {
-    falso(resposta(409, { detail: 'outra pessoa já vai dar' }), resposta(422, { detail: 'o desejo é seu' }))
+  it('a marca recusada (de outra pessoa, ou o item é seu) traz a mensagem do servidor', async () => {
+    falso(resposta(409, { detail: 'outra pessoa já vai dar' }), resposta(422, { detail: 'o item é seu' }))
     await expect(marcarPresente('d1')).rejects.toThrow('outra pessoa já vai dar')
-    await expect(desmarcarPresente('d1')).rejects.toThrow('o desejo é seu')
+    await expect(desmarcarPresente('d1')).rejects.toThrow('o item é seu')
   })
 
   it('a recusa traz a mensagem do servidor', async () => {
-    falso(resposta(404, { detail: 'desejo não encontrado' }))
-    await expect(editar('x', { realizado: true })).rejects.toThrow('desejo não encontrado')
+    falso(resposta(404, { detail: 'item não encontrado' }))
+    await expect(editar('x', { realizado: true })).rejects.toThrow('item não encontrado')
   })
 
   it('sem mensagem do servidor, diz o status', async () => {
@@ -144,7 +144,7 @@ describe('api das listas', () => {
   })
 
   it('cria com os campos dados em JSON', async () => {
-    const nova = { nome: 'Filmes', icone: '🎬', cor: '#addcaa', tipo: 'simples', dono: null } as const
+    const nova = { nome: 'Filmes', icone: '🎬', cor: '#addcaa', dono: null } as const
     const f = falso(resposta(201, lista('l9', nova)))
     expect(await criarLista(nova)).toEqual(lista('l9', nova))
     const [url, opcoes] = f.mock.calls[0]
@@ -192,7 +192,7 @@ describe('destinos', () => {
 describe('passoDoPresente', () => {
   const comMarca = (meu: boolean, dado = false): Desejo => ({ ...desejo('livro'), presente: { de: 'caio', meu, dado } })
   const deBeto = lista('l1')
-  it('numa lista de desejos de outra pessoa, sem marca, livre', () => {
+  it('numa lista de outra pessoa, sem marca, livre', () => {
     expect(passoDoPresente(desejo('livro'), deBeto, 'id-ana')).toBe('livre')
   })
   it('com a marca de quem vê, o passo dela; com a de outra pessoa, nada, tenha dado ou não', () => {
@@ -201,12 +201,11 @@ describe('passoDoPresente', () => {
     expect(passoDoPresente(comMarca(false), deBeto, 'id-ana')).toBeNull()
     expect(passoDoPresente(comMarca(false, true), deBeto, 'id-ana')).toBeNull()
   })
-  it('na própria lista, numa dos dois e numa simples, nada, com ou sem marca', () => {
+  it('na própria lista e numa dos dois, nada, com ou sem marca', () => {
     expect(passoDoPresente(desejo('livro'), deBeto, 'id-beto')).toBeNull()
     expect(passoDoPresente(comMarca(true), deBeto, 'id-beto')).toBeNull()
     expect(passoDoPresente(desejo('livro'), lista('l2', { dono: null }), 'id-ana')).toBeNull()
-    expect(passoDoPresente(desejo('livro'), lista('l3', { tipo: 'simples' }), 'id-ana')).toBeNull()
-    expect(passoDoPresente(comMarca(true), lista('l3', { tipo: 'simples' }), 'id-ana')).toBeNull()
+    expect(passoDoPresente(comMarca(true), lista('l2', { dono: null }), 'id-ana')).toBeNull()
   })
 })
 

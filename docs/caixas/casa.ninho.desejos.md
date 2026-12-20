@@ -27,8 +27,7 @@ live on one list (df-q0f5n.2), seen and edited by everyone but the person a list
 - **The owner never learns of a gift.** Every wish leaves the module through `_vista`, which gives
   the owner `presente: None` whatever the mark (`ninho/desejos/desejos.py::_vista`); the mark's rules refuse the
   owner before reading the mark (`::_marcavel`). The owner of a wish is the owner of its list
-  (`::_LEITURA`). Only a wish of a 'desejos' list of a person has a gift: one of a 'simples' list or of
-  a list of both has none. The contract:
+  (`::_LEITURA`). Only a wish of a list of a person has a gift: one of a list of both has none. The contract:
   `docs/architecture-v2/people-and-visibility.md`, "The first hidden data: the surprise gift".
 - **A list hidden from a person never reaches that person** (df-q0f5n.3): every read by id of a list,
   or of a wish through its list, goes through `desejos.py::_VISIVEIS`, which takes the person asking; to that
@@ -42,22 +41,17 @@ live on one list (df-q0f5n.2), seen and edited by everyone but the person a list
 - The mark of a person who no longer has the module `desejos` counts as no mark: nobody sees it,
   another person marks over it, and it counts again if the person gets the module back first
   (`desejos.py::Casa`, filled by `ninho/desejos/rotas.py::_casa`).
-- Moving a wish (`lista_id`) keeps its mark only on a 'desejos' list of the same owner; to any other
-  list it deletes it: the giver may be the new owner (`desejos.py::_mover`). Turning a list 'simples'
-  deletes the marks of its wishes, which do not come back when it turns 'desejos' again
-  (`::editar_lista`). The mark of a person goes too when the wish's list is hidden from that person,
+- Moving a wish (`lista_id`) keeps its mark only on a list of the same owner; to a list of another owner
+  it deletes it: the giver may be the new owner (`desejos.py::_mover`). The mark of a person goes too when the wish's list is hidden from that person,
   or the wish moves onto such a list (df-q0f5n.8, `::editar_lista`, `::_mover`): that person could
   neither see it nor undo it, while the others kept seeing it.
-- The list order never looks at the marks (`desejos.py::listar`). On a 'desejos' list the open wishes come
-  highest priority first (`desejos_desejos.prioridade`, 1 to 3, none counting as 2; df-j8t5v). A 'simples' list
-  answers `prioridade: None` and refuses one (`::_vista`, `::editar`) but keeps the column, so turning
-  'desejos' again, or moving back to such a list, brings it back (Lucas, 2026-12-14).
-- **The lists** (`desejos_listas`): name, icon, colour, a type ('desejos' or 'simples', it may
-  change both ways), an owner fixed at creation (a person or None for both), `escondida_de` (only on a list of a
+- The list order never looks at the marks (`desejos.py::listar`). On every list the open wishes come
+  highest priority first (`desejos_desejos.prioridade`, 1 baixa to 3 alta, none counting as 2; df-j8t5v).
+- **The lists** (`desejos_listas`): name, icon, colour, an owner fixed at creation (a person or None for both), `escondida_de` (only on a list of a
   person: another person, never the owner nor who hides it; `desejos.py::_escondida`), pinned, archived and a place in the order.
   Only an empty list is deleted (`desejos.py::apagar_lista`).
 - **The migration** (`desejos.py::_migrar`): the first use of a database without `desejos_listas`
-  creates it, adds `desejos_desejos.lista_id` and makes one 'desejos' list named 'Desejos' per person
+  creates it, adds `desejos_desejos.lista_id` and makes one list named 'Desejos' per person
   of the house and one of both, then puts each wish on its owner's (making one for an owner who left
   the house), then drops the column `desejos_desejos.de_quem`. A database whose lists were made
   before the column went (df-q0f5n.1, prod until df-q0f5n.2) only gets the wishes with no list, or on
@@ -65,6 +59,9 @@ live on one list (df-q0f5n.2), seen and edited by everyone but the person a list
   they were before the lists. One write transaction, checked again inside it: it runs once, even
   with two first uses at once, changes no wish, note or mark, and a failure halfway leaves the
   database as it was. It needs SQLite 3.35 (`DROP COLUMN`); prod's Python had 3.53.1 on 2026-12-13.
+- **Every list is of one kind** (decision df-qot9z, df-rlba6): a database from when a list was 'desejos' or
+  'simples' loses the column `desejos_listas.tipo` on first use (`desejos.py::_migrar_tipo`, once, checked
+  inside its write transaction). A 'simples' list had no marks, and its wishes show the priority they kept.
 - A wish is added and moved by `lista_id` only; `de_quem` in a body is 422 (df-q0f5n.6). It is only
   in what a wish answers: the owner of its list.
 - What `de_quem`, a link and the limits of title and notes are: `docs/commands.md`, "The wishlist".
