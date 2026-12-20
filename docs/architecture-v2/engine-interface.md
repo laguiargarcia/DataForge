@@ -197,7 +197,7 @@ after they are chosen they are the contract, and the test pins them.
 - A refused request does not count as a run: it does not stamp the schedule's `last_run_at` (that is
   done when a run with the option starts) and it is not the job's last status.
 - Who asks with `refuse` today, both in `ninho/financas/aplicar.py`: the apply (`::pedir`, job `refazer`), which on a
-  refusal follows the holder when that gives the same or else queues with a second request; and a fetch (`::coletar(workspace, job)`, `::coletar_da_tela`; job `coleta`, for a bank just connected, df-qrc49.8, and for the screens, df-7p0bm.3), which on a
+  refusal follows the holder when that gives the same or else queues with a second request; and a fetch (`::coletar(workspace, job)`, `::coletar_pela_tela`; job `coleta`, for a bank just connected, df-qrc49.8, and for the screens, df-7p0bm.3), which on a
   refusal asks nothing more: what was to be fetched enters the next fetch.
 - `refused` is one of `run_states.RUN_END_STATES`, the one list of the states after which a run is over (the
   run stream, the GUI and the API read it).

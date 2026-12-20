@@ -71,12 +71,14 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
 - Asks for the fetch from a screen (df-7p0bm.3): `POST /api/financas/coleta` with `{"origem": "tela"}` (the Finanças
   screen opening) or `{"origem": "banco"}` (the Atualizar agora of a bank on the Bancos screen) asks for the job `coleta`
   (`aplicar.py::JOB_COLETA`: the daily only when Pluggy has something new, `docs/caixas/casa.pipeline.landing.md`) with
-  `--if-busy refuse`, never queued. 202 with the engine's answer, a run the screen follows by
-  `GET /api/financas/aplicar/{run_id}`; or `run_id` null with `motivo`: `ocupado` (another run holds the workspace;
-  the fetch enters the next one) or, from the screen only, `recente` with `ultima`, when a fetch run started here less
-  than `PISO_DA_TELA` (10 minutes) ago, since each check asks Pluggy and starts the engine. The button has no floor, and
-  its runs and a new bank's count for the screen's. The time lives in the server's memory: a restart costs one check
-  more (`rotas.py::pedir_coleta`, `aplicar.py::coletar_da_tela`, `::coletar`). 422 an unknown `origem`, 502 when the
+  `--if-busy refuse`, never queued. 202 with `run_id`, the run the screen follows by `GET /api/financas/aplicar/{run_id}`
+  (null when there is none), and `motivo`: null, a run started now (the engine's answer); `recente`, from the screen
+  only, when a fetch run started here less than `PISO_DA_TELA` (10 minutes) ago, since each check asks Pluggy and starts
+  the engine: nothing is asked, `run_id` is that run and `ultima` when it started; `ocupado`, another run holds the
+  workspace and nothing is queued (the fetch enters the next one): `run_id` is the holder when it is a fetch
+  (`coleta` or `finance_daily`), else null. The button has no floor, and its runs and a new bank's count for the
+  screen's. The time and the run live in the server's memory: a restart costs one check more
+  (`rotas.py::pedir_coleta`, `aplicar.py::coletar_pela_tela`, `::coletar`). 422 an unknown `origem`, 502 when the
   engine fails.
 - Asks for the job `refazer` (the daily job without the fetch; df-5exw.13) with `dataforge run --detach --if-busy refuse`, and
   without the option when the run that holds the workspace does not give the same (below), and follows it with

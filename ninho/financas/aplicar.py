@@ -1,6 +1,6 @@
 """ "Apply": ask the engine for the job that redoes the categories and the numbers after an edit,
 and follow that run (docs/architecture-v2/engine-interface.md). Also the fetch (``coletar``): what a bank just
-connected, the Bancos screen's button and the Finanças screen opening ask for (``coletar_da_tela``).
+connected, the Bancos screen's button and the Finanças screen opening ask for (``coletar_pela_tela``).
 
 ninho talks to DataForge only through its command line: `run --detach` answers a run id, and
 `run-state --wait` follows the run with one process. Starting the command costs about a second on
@@ -32,15 +32,15 @@ JOB_COLETA = "coleta"   # the fetch, only when Pluggy has something new, and all
 # The Finanças screen asks for the fetch each time it opens: at most once in this time, since each check asks Pluggy and
 # starts the engine (about a second on Windows). The Bancos button and a bank just connected have no floor.
 PISO_DA_TELA = timedelta(minutes=10)
-OCUPADO = {"run_id": None, "motivo": "ocupado"}   # another run holds the workspace: what was to be fetched enters the next fetch
+_JOBS_QUE_COLETAM = (JOB_COLETA, "finance_daily")   # a run of these holding the workspace is a fetch going on
 _SAIDA_PEDIDO_INVALIDO = 2      # the engine's exit code for an invalid request or an unknown run id
 _SAIDA_AINDA_RODANDO = 4        # `run-state --wait --timeout`: the time ran out before the run ended
 _SEGUNDOS_DO_COMANDO = 120      # the command itself answering, beyond any wait asked of it
 _AINDA_NA_FILA = ("pending", "waiting")   # the states of a run that has not started
 _PEDIDA: dict[Path, str] = {}   # per workspace, the run of JOB last asked here
-# Per workspace, when a fetch run last started from here. In this server's memory: a restart forgets it, which costs
-# at most one check more, of seconds.
-_COLETADA: dict[Path, datetime] = {}
+# Per workspace, when a fetch run last started from here, and its id. In this server's memory: a restart forgets it,
+# which costs at most one check more, of seconds.
+_COLETADA: dict[Path, tuple[datetime, str]] = {}
 _FOLGA = timedelta(seconds=1)   # the edits keep whole seconds (``editado_em``): within that second, it may be after
 _TRAVA = threading.Lock()
 
@@ -115,28 +115,31 @@ def coletar(workspace: Path, job: str = JOB_COLETA) -> dict | None:
     when another run holds the workspace. What was to be fetched then enters the next fetch (Lucas, 2026-12-19,
     df-qrc49). ``pedir`` is not this with another job: it queues and follows a run that gives the same."""
     with _TRAVA:
-        return _coletar(workspace, job)
+        resposta = _coletar(workspace, job)
+    return None if resposta["motivo"] else resposta
 
 
-def coletar_da_tela(workspace: Path) -> dict:
-    """The fetch the Finanças screen asks for when it opens: ``coletar`` of JOB_COLETA, unless a fetch run started here
-    less than PISO_DA_TELA ago. The engine's answer; else ``{"run_id": None, "motivo": "recente", "ultima"}`` (when that
-    run started) or, when another run holds the workspace, ``{"run_id": None, "motivo": "ocupado"}``."""
+def coletar_pela_tela(workspace: Path, com_piso: bool) -> dict:
+    """The fetch a screen asks for (df-7p0bm.3): the Finanças screen opening (``com_piso``) or the Bancos screen's
+    button. Always ``run_id``, the run to follow by ``andamento`` or None, and ``motivo``: None for a run started now
+    (the engine's answer); "recente" when, with the floor, a fetch run started here less than PISO_DA_TELA ago (that
+    run, and ``ultima``, when it started); "ocupado" when another run holds the workspace (nothing queued; the
+    holder when it is a fetch, whose end the screen can wait for, else None)."""
     with _TRAVA:
-        ultima = _COLETADA.get(workspace)
-        if ultima and datetime.now(UTC) - ultima < PISO_DA_TELA:
-            return {"run_id": None, "motivo": "recente", "ultima": ultima.isoformat()}
-        return _coletar(workspace, JOB_COLETA) or {**OCUPADO}
+        quando, rodada = _COLETADA.get(workspace, (None, None))
+        if com_piso and quando and datetime.now(UTC) - quando < PISO_DA_TELA:
+            return {"run_id": rodada, "motivo": "recente", "ultima": quando.isoformat()}
+        return _coletar(workspace, JOB_COLETA)
 
 
-
-def _coletar(workspace: Path, job: str) -> dict | None:
-    """``coletar``, under the lock its caller holds."""
+def _coletar(workspace: Path, job: str) -> dict:
+    """``coletar_pela_tela``'s answer for a run asked now, under the lock its caller holds."""
     saida, resposta = _chamar(workspace, ["run", "--detach", "--if-busy", "refuse", "--", _motor(workspace)[1], job])
     if resposta.get("state") == "refused":
-        return None
-    resposta = _aceite(saida, resposta)
-    _COLETADA[workspace] = datetime.now(UTC)
+        dono = resposta.get("held_by") or {}
+        return {"run_id": dono.get("run_id") if dono.get("job") in _JOBS_QUE_COLETAM else None, "motivo": "ocupado"}
+    resposta = {**_aceite(saida, resposta), "motivo": None}
+    _COLETADA[workspace] = (datetime.now(UTC), resposta["run_id"])
     return resposta
 
 

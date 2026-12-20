@@ -488,7 +488,8 @@ def pedir_aplicar(workspace: Workspace, conn: Conexao) -> dict:
 @rotas.get("/aplicar/{run_id}")
 def andamento_aplicar(run_id: uuid.UUID, workspace: Workspace,
                       esperar: Annotated[float, Query(ge=0, le=60)] = 0) -> dict:
-    """The state of an apply run; ``esperar`` (seconds, up to 60) holds the answer until it ends."""
+    """The state of a run this server asked for (the apply, a statement's, a fetch); ``esperar`` (seconds, up to 60)
+    holds the answer until it ends."""
     try:
         return aplicar.andamento(workspace, str(run_id), esperar)
     except aplicar.Desconhecida as erro:
@@ -503,14 +504,10 @@ class PedidoDeColeta(BaseModel):
 
 @rotas.post("/coleta", status_code=status.HTTP_202_ACCEPTED)
 def pedir_coleta(corpo: PedidoDeColeta, workspace: Workspace) -> dict:
-    """Ask for the fetch job, never queued (df-7p0bm): the engine's answer with the run to follow by
-    ``GET /aplicar/{run_id}``, or ``run_id`` null with ``motivo``: ``ocupado`` (another run holds the workspace, the
-    fetch enters the next one) or, from the screen only, ``recente`` with ``ultima`` (a fetch started less than
-    ``aplicar.PISO_DA_TELA`` ago)."""
+    """Ask for the fetch job, never queued (df-7p0bm): ``run_id``, the run to follow by ``GET /aplicar/{run_id}`` or
+    null, and ``motivo`` (``aplicar.coletar_pela_tela``)."""
     try:
-        if corpo.origem == "tela":
-            return aplicar.coletar_da_tela(workspace)
-        return aplicar.coletar(workspace) or {**aplicar.OCUPADO}
+        return aplicar.coletar_pela_tela(workspace, com_piso=corpo.origem == "tela")
     except aplicar.SemMotor as erro:
         raise _sem_motor(erro) from erro
 
@@ -685,7 +682,7 @@ def _coleta(workspace: Path, api: pluggy.Pluggy, item_id: str, numero: int, novo
 
     Only an item kept now asks for a run. One the table already had (the phone hands the id twice, a page is
     reloaded with the id still in its address) answers the run its registration asked for, when this server
-    remembers one, and never starts another: each would be a whole ``finance_daily`` at that hour.
+    remembers one, and never starts another: each would be a whole fetch at that hour.
 
     "depois" because the item did not get its data at Pluggy in time (``bancos.pronto``), another run holds the
     workspace (``aplicar.coletar``) or Pluggy or the engine failed: the bank is kept either way, so none of that
