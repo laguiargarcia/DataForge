@@ -49,7 +49,7 @@ export class Checagem {
     }
   }
 
-  /** A tela foi embora: quem estiver seguindo a rodada para, sem mais pedidos. */
+  /** A tela foi desmontada (a pessoa saiu): quem estiver seguindo a rodada para no próximo passo. */
   parar(): void {
     this.seguidor.parar()
   }

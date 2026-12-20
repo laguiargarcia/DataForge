@@ -88,6 +88,8 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
   const [coletas, setColetas] = useState(0)   // quantas coletas que a tela seguiu terminaram
   const [coleta, setColeta] = useState<EstadoDaColeta>('nada')
   const [checagem] = useState(() => new Checagem({ pedirColeta: pedirColetaDaTela, andamento }, setColeta))
+  useEffect(() => () => checagem.parar(), [checagem])
+  // Trocar de módulo não para a rodada seguida: a tela segue montada, e os dados relidos esperam a volta.
   useEffect(() => {
     if (!escolhida) return undefined
     const checar = () => {
@@ -100,10 +102,7 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
     }
     checar()
     document.addEventListener('visibilitychange', checar)
-    return () => {
-      document.removeEventListener('visibilitychange', checar)
-      checagem.parar()
-    }
+    return () => document.removeEventListener('visibilitychange', checar)
   }, [escolhida, checagem])
   const [gravacoes, setGravacoes] = useState(0)   // quantas gravações das Categorias mudaram a versão das edições
   const aoGravar = useCallback(() => setGravacoes(n => n + 1), [])

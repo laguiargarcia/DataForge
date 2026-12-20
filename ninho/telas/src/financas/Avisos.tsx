@@ -52,10 +52,13 @@ export function Avisos({ aplicados, coleta }: Readonly<{ aplicados: number; cole
       )}
       {/* O alerta é outro parágrafo, que entra inteiro quando o dado passa do limite, para o leitor de tela o anunciar. */}
       {emDia ? null : <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta">{idade.texto}</p>}
-      <div className="order-last px-1 text-[14px] text-secundario flex flex-wrap gap-x-2">
-        {emDia && <p className="m-0">{idade.texto}</p>}
-        {coleta !== 'nada' && <output>{TEXTO_DA_COLETA[coleta]}</output>}
-      </div>
+      {/* A coleta fica ao lado da idade do dado: no fim do conteúdo com o dado em dia, logo abaixo do alerta com ele velho. */}
+      {(emDia || coleta !== 'nada') && (
+        <div className={`${emDia ? 'order-last ' : ''}px-1 text-[14px] text-secundario flex flex-wrap gap-x-2`}>
+          {emDia && <p className="m-0">{idade.texto}</p>}
+          {coleta !== 'nada' && <output>{TEXTO_DA_COLETA[coleta]}</output>}
+        </div>
+      )}
     </>
   )
 }

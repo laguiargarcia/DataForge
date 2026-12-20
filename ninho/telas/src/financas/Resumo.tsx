@@ -92,7 +92,12 @@ export function Resumo({ periodo: { de, ate }, pessoa, aplicados }: Readonly<{ p
       setAberta(null)
     }
     lerResumo(de, ate, pessoa).then(
-      valor => { if (leitura.current === minha) setCarga({ fase: 'ok', valor }) },
+      valor => {
+        if (leitura.current !== minha) return
+        setCarga({ fase: 'ok', valor })
+        // O detalhe aberto de uma categoria que a releitura não trouxe fecha, em vez de ficar aberto sem nada na tela.
+        setAberta(a => (valor.categorias.some(c => chave(c) === a) ? a : null))
+      },
       e => { if (leitura.current === minha) setCarga({ fase: 'erro', mensagem: mensagem(e) }) },
     )
   }, [de, ate, pessoa])

@@ -1534,6 +1534,7 @@ test('corrige a categoria de uma transação, aplica e vê a categoria nova', as
 })
 
 test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendência aparece sem recarregar', async ({ page }) => {
+  await semColeta(page)   // o único status da tela é o do aplicar
   await page.clock.install()   // o apagar espera o fim do aviso de Desfazer: o teste o adianta
   await abrirParte(page, 'Categorias')
   await expect(page.getByRole('heading', { name: 'Categorias', exact: true })).toBeVisible()

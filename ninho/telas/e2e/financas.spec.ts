@@ -48,6 +48,13 @@ test('ao abrir, a tela pede a checagem da coleta, diz que está atualizando ao l
   expect(await atualizando.evaluate(n => n.previousElementSibling?.textContent)).toMatch(/^Atualizado em /)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
+  // Ir a outro módulo e voltar no meio da rodada não a larga nem pede outra.
+  const barra = page.getByRole('navigation', { name: 'Módulos' })
+  await barra.getByRole('button', { name: 'Listas', exact: true }).click()
+  await barra.getByRole('button', { name: 'Finanças', exact: true }).click()
+  await expect(atualizando).toBeVisible()
+  expect(pedidos).toHaveLength(1)
+
   // A rodada acaba: o Resumo relê, e o cartão que estava na tela é o mesmo (nenhum esqueleto no lugar dele).
   const cartao = await totais(page).elementHandle()
   expect(resumos).toHaveLength(1)
@@ -70,6 +77,28 @@ test('dentro do piso de 10 minutos, sem rodada a seguir, a tela não diz que est
   await expect(page.getByText('Atualizando…')).toHaveCount(0)
   expect(pedidos).toEqual([{ origem: 'tela' }])
   expect(andamentos).toEqual([])
+})
+
+test('com o dado velho, o atualizando fica logo abaixo do alerta, no alto', async ({ page }) => {
+  await servirColeta(page, { run_id: 'r1', motivo: null })
+  let acabar!: () => void
+  const rodada = new Promise<void>(r => { acabar = r })
+  await page.route('**/api/financas/aplicar/r1**', async r => {
+    await rodada
+    return r.fulfill({ json: { run_id: 'r1', state: 'success', finished_at: '2026-06-15T12:00:00+00:00' } })
+  })
+  let ultima = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString()
+  await page.route('**/api/financas/avisos', r => r.fulfill({ json: { avisos: [], ultima_rodada_boa: ultima } }))
+  await page.goto('')
+  const velho = page.getByRole('alert').filter({ hasText: 'os dados podem estar velhos' })
+  await expect(velho).toBeVisible()
+  expect(await velho.evaluate(n => n.nextElementSibling?.textContent)).toBe('Atualizando…')
+  // A rodada acaba e traz o dado novo: o alerta e o atualizando somem, fica a hora do dado.
+  ultima = new Date().toISOString()
+  acabar()
+  await expect(velho).toHaveCount(0)
+  await expect(page.getByText('Atualizando…')).toHaveCount(0)
+  await expect(idade(page)).toBeVisible()
 })
 
 test('com o pipeline ocupado com outra rodada, a tela diz que atualiza na próxima coleta', async ({ page }) => {
