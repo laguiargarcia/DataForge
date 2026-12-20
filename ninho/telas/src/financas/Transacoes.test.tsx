@@ -45,7 +45,7 @@ const exec = (state: string, extra: Partial<Execucao> = {}): Execucao => ({ run_
 
 function mostrar(pessoa: string | null = null) {
   const aoAplicar = vi.fn()
-  render(<Transacoes pessoa={pessoa} visivel aoAplicar={aoAplicar} gravacoes={0} />)
+  render(<Transacoes pessoa={pessoa} visivel aoAplicar={aoAplicar} gravacoes={0} coletas={0} />)
   return aoAplicar
 }
 
@@ -97,6 +97,25 @@ describe('Transacoes: o aplicar', () => {
     expect(pendencia()).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(localStorage.getItem('ninho.aplicar.run_id')).toBeNull()
+  })
+
+  it('uma coleta que termina relê as transações e as edições, sem voltar ao esqueleto', async () => {
+    let lista = [transacao]
+    const pedidos = servidor({
+      [LER]: () => Response.json({ transacoes: lista }),
+      [EDICOES]: () => Response.json(edicoes(false)),
+    })
+    const { rerender } = render(<Transacoes pessoa={null} visivel aoAplicar={vi.fn()} gravacoes={0} coletas={0} />)
+    await screen.findByText('Mercado Central')
+    lista = [transacao, { ...transacao, id: 'b', description_normalized: 'Padaria Nova' }]
+    const releitura = adiado()
+    const servidas = pedidos.getMockImplementation()!
+    pedidos.mockImplementation(async (url, opcoes) => (url.endsWith('transacoes') ? (await releitura.promessa, servidas(url, opcoes)) : servidas(url, opcoes)))
+    rerender(<Transacoes pessoa={null} visivel aoAplicar={vi.fn()} gravacoes={0} coletas={1} />)
+    expect(screen.getByText('Mercado Central')).toBeTruthy()   // o que estava na tela fica até a resposta
+    await act(async () => releitura.responder(new Response()))
+    expect(await screen.findByText('Padaria Nova')).toBeTruthy()
+    expect(pedidos.mock.calls.map(([url]) => url)).toEqual(['api/financas/transacoes', 'api/financas/edicoes', 'api/financas/transacoes', 'api/financas/edicoes'])
   })
 
   it('a execução que falha mostra a tarefa e o motivo no lugar da pendência, e tentar de novo pede outra', async () => {

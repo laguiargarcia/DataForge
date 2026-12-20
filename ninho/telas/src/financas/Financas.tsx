@@ -1,8 +1,9 @@
 import { type CSSProperties, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { lerBancos, lerConferencia, lerMeses, type LinhaConferencia } from './api'
+import { andamento, lerBancos, lerConferencia, lerMeses, pedirColetaDaTela, type LinhaConferencia } from './api'
 import { Avisos } from './Avisos'
 import { Bancos } from './Bancos'
 import { Categorias } from './Categorias'
+import { Checagem, type EstadoDaColeta } from './coleta'
 import { Conferencia } from './Conferencia'
 import { temDiferenca } from './conferenciaLogica'
 import { avisoSoLeitura, extratosSoLeitura, VistaDaCasca } from './deQuem'
@@ -29,6 +30,8 @@ import { LinhaDePartes, useTrocaDePartes } from '../partes'
 // Transações ficam montadas o tempo todo: um aplicar em curso
 // e as edições não somem ao olhar o Resumo, e os avisos do aplicar aparecem em qualquer parte. Quando
 // um aplicar termina, o Resumo aberto relê. O aviso do pipeline (Avisos) fica acima de tudo, em qualquer parte.
+// Ao abrir (e ao voltar a ficar visível), a tela pede a checagem da coleta, em segundo plano (src/financas/coleta.ts;
+// df-7p0bm.4): o andamento é uma palavra ao lado da idade do dado, e no fim as partes relêem sem voltar ao esqueleto.
 // De quem são os dados de todas as partes é escolha do admin, nos Ajustes (src/financas/deQuem.ts; df-8x0m.23.6.8.10,
 // df-hncv6). Com outra pessoa (ou as contas sem dono) a tela só lê, diz por quê e oferece voltar às dele; o conteúdo
 // se monta de novo a cada troca, para nada de uma pessoa ficar na tela da outra.
@@ -80,8 +83,28 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
     setParte(PARTE_INICIAL)
   }, [escolhida, voltarAoMesDeHoje])
   const { deQuem, pessoas, escolher } = useContext(VistaDaCasca)
-  const [aplicados, setAplicados] = useState(0)   // quantos aplicar terminaram com esta tela aberta
+  const [aplicados, setAplicados] = useState(0)   // quantos aplicar e coletas terminaram com esta tela aberta
   const aoAplicar = useCallback(() => setAplicados(n => n + 1), [])
+  const [coletas, setColetas] = useState(0)   // quantas coletas que a tela seguiu terminaram
+  const [coleta, setColeta] = useState<EstadoDaColeta>('nada')
+  const [checagem] = useState(() => new Checagem({ pedirColeta: pedirColetaDaTela, andamento }, setColeta))
+  useEffect(() => {
+    if (!escolhida) return undefined
+    const checar = () => {
+      if (document.visibilityState !== 'visible') return
+      void checagem.checar().then(haNovo => {
+        if (!haNovo) return
+        setColetas(n => n + 1)
+        setAplicados(n => n + 1)
+      })
+    }
+    checar()
+    document.addEventListener('visibilitychange', checar)
+    return () => {
+      document.removeEventListener('visibilitychange', checar)
+      checagem.parar()
+    }
+  }, [escolhida, checagem])
   const [gravacoes, setGravacoes] = useState(0)   // quantas gravações das Categorias mudaram a versão das edições
   const aoGravar = useCallback(() => setGravacoes(n => n + 1), [])
   const [meses, setMeses] = useState<string[] | null>(null)   // null: ainda não veio, ou não veio (a troca anda um mês por vez)
@@ -194,8 +217,8 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
       )}
       {esperando ? <div className={`${LARGURA_PADRAO} mx-auto px-4`}><Esqueleto /></div> : (
         <main key={deQuem ?? ''} ref={conteudo} {...gesto} className={`${largura} mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3`}>
-          <Avisos aplicados={aplicados} />
-          <Transacoes pessoa={deQuem} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes} />
+          <Avisos aplicados={aplicados} coleta={coleta} />
+          <Transacoes pessoa={deQuem} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes} coletas={coletas} />
           {parte === 'resumo' && <Resumo periodo={periodo} pessoa={deQuem} aplicados={aplicados} />}
           {parte === 'investimentos' && <Investimentos pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}
           {parte === 'categorias' && <Categorias pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}

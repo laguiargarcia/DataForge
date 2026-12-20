@@ -194,7 +194,7 @@ function Lista({ c, ativo, escolher, escondida, secao }: Readonly<{ c: Montada; 
 export function Conferencia({ pessoa, aplicados, aoGravar, aoLer }: Readonly<{
   /** De quem é a conferência (null: de quem entrou, a única que marca uma explicação). */
   pessoa: DeQuem
-  /** Quantos aplicar terminaram: a conferência publicada pode ter mudado, relê. */
+  /** Quantos aplicar e coletas terminaram: a conferência publicada pode ter mudado, relê sem voltar ao esqueleto. */
   aplicados: number
   /** Uma gravação mudou a versão das edições: quem mostra a faixa de pendência relê. */
   aoGravar: () => void
@@ -217,8 +217,10 @@ export function Conferencia({ pessoa, aplicados, aoGravar, aoLer }: Readonly<{
       e => { if (leitura.current === minha) setCarga({ fase: 'erro', mensagem: mensagem(e) }) },
     )
   }, [pessoa, aoLer])
+  const lidos = useRef(aplicados)
   useEffect(() => {
-    carregar(false)
+    carregar(lidos.current !== aplicados)
+    lidos.current = aplicados
     return () => { leitura.current++ }
   }, [carregar, aplicados])
   // Ao voltar do intervalo (no celular a lista volta no lugar dele), o foco volta ao botão dele na lista.

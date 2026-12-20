@@ -1,6 +1,6 @@
 import { test, expect, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { login, soDesejos, soLista } from '../playwright.config'
-import { abrirNoMes, abrirParte, irParaParte, mes, MES, recarregar } from './financas'
+import { abrirNoMes, abrirParte, irParaParte, mes, MES, recarregar, semColeta } from './financas'
 
 // Abre uma sessão da pessoa no servidor: o cookie fica no contexto, e a página já abre com ele.
 // Estes testes são das telas, então entram direto pela rota; o "Quem é você?" tem os seus em
@@ -1482,6 +1482,7 @@ test('corrige a categoria de uma transação, aplica e vê a categoria nova', as
   })
   // O CI repete este teste no mesmo banco, depois de outros que deixam edições pendentes: começa sem nenhuma.
   await aplicarPendentes(page)
+  await semColeta(page)
   await abrirNoMes(page, 'Transações')
   const linha = linhas(page).first()
   const categoria = linha.locator('[data-campo="categoria"]')

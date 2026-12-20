@@ -82,6 +82,19 @@ status: pronto
   noon. This is the only sign of a run that never started. With no good run recorded it says "Ainda sem registro de
   uma rodada boa do pipeline." without alarm: before the first good run after df-8x0m.23.69, or if `data/avisos/` is
   lost, which no backup holds, a run that never starts still passes with only that grey line (df-8x0m.23.73).
+- The fetch check when the screen opens (df-7p0bm.4; `src/financas/coleta.ts::Checagem`, started by
+  `src/financas/Financas.tsx::Financas`): when Finanças becomes the module on screen, and each time the page becomes
+  visible again, the screen asks `POST /api/financas/coleta` with `{"origem": "tela"}`, in the background, whoever's data
+  the admin is looking at (the fetch is the house's). With a run to follow it follows it by
+  `GET /api/financas/aplicar/{run_id}` with the apply's follower (nothing kept on the device) and shows "Atualizando…",
+  small, on the same line as the age of the data (an `<output>` beside it; under the alert when the data is old).
+  `recente` shows nothing; when it names a run, the screen asks its state once and follows it only if it has not ended
+  (a page reloaded in the middle of it). `ocupado` with a run (a fetch holds the pipeline) follows that one; with none it
+  says "Atualiza na próxima coleta." on that same line. A check that fails shows nothing. When a followed run ends,
+  well or not, every part re-reads keeping what is on screen (no skeleton): the Transações and the edits (`coletas`), and
+  the rest by the same count an apply moves (`aplicados`), which re-reads the same quiet way after an apply too
+  (`src/financas/leitura.ts::useLeitura`, `Resumo.tsx::Resumo`, `Conferencia.tsx::Conferencia`). One check at a time:
+  a second one while the first lives asks nothing. No "Atualizar agora" here: that button is the Bancos part's (df-qrc49.13).
 - Transações: every transaction of the person, of all months, read in one request (`GET /api/financas/transacoes`,
   about 300 bytes a row; df-65be2) (`src/financas/Transacoes.tsx::Transacoes`), in groups by day, newest first:
   each day has a header with the weekday, the day and the sum of its rows that the filters show
@@ -289,7 +302,7 @@ status: pronto
 
 ## How to run and test
 
-`npm test` runs `src/financas/{api,aplicar,avisos,conferencia,deQuem,efeito,extratos,filtro,formato}.test.ts` and the
+`npm test` runs `src/financas/{api,aplicar,avisos,coleta,conferencia,deQuem,efeito,extratos,filtro,formato}.test.ts` and the
 component tests `src/financas/{Linha,Transacoes}.test.tsx` (save, refused save and undo of a row; the three exclusive
 apply notices, the failed run, the apply that never started, resuming the kept run id, the read-only person; the day
 headers and their sums, the held finger, the finger that scrolls, Android's context menu, the batch,
@@ -297,10 +310,10 @@ its undo, the batch and the undo that stop halfway; all months drawn 40 at a tim
 panel with search, period, bank and the count), with
 `src/financas/lote.test.ts` for the rules; browser tests
 `e2e/tela.spec.ts` from "abre sempre no Resumo do mês de hoje…" to "o seletor de mês só oferece…" (all months and the scroll, Resumo and its detail, empty month, share, retry and stale answer, the filters' panel, month switcher) and "corrige a categoria de uma transação…" (correct, apply, see the new category), "nas Transações, cada dia tem a sua soma…" (the first day's sum against the route, a held mouse button turns the selection on, two rows change and the undo leaves the server's corrections as they were) and `e2e/entrar.spec.ts`
-"depois de sair com um aplicar em curso…" (after Sair nothing asks about the run); the notice ones are `e2e/tela.spec.ts` "…aviso do pipeline…", "os avisos do pipeline que não leem…" and "sem rodada boa há mais de um dia…" (the real route after `finance_demo`, which leaves nothing pending, and `page.route` for a pending one); the Extratos ones are `e2e/tela.spec.ts` "nos Extratos…": the first sends a made-up PDF (made in the test, with the agency and account of the demo's bank account) to the real server, sees its row and the job `refazer` finish, and sends it again to see the 409; the others serve a run queued behind another and the 502 with `page.route`. What stays unproven until prod: the real statement layout, the size limit and the system file picker on the phone. The Conferência ones are `e2e/tela.spec.ts` "na Conferência…" and "as três partes de uso diário ficam…" (finance_demo publishes no intervals, so they serve the tables with `page.route`, except the empty-table one, which uses the real routes). "De quem" is `e2e/dequem.spec.ts`: the admin picks another person and the Transações and the Resumo become hers
+"depois de sair com um aplicar em curso…" (after Sair nothing asks about the run); the fetch check is `e2e/financas.spec.ts` (the request and the run served with `page.route`: the run followed and the Resumo re-read with its card still in the page, the floor with no run, the busy pipeline; the other specs hit the real route, where the demo has no bank and the run ends skipped in a second, except the two that count the follow requests, which serve it with `e2e/financas.ts::semColeta`); the notice ones are `e2e/tela.spec.ts` "…aviso do pipeline…", "os avisos do pipeline que não leem…" and "sem rodada boa há mais de um dia…" (the real route after `finance_demo`, which leaves nothing pending, and `page.route` for a pending one); the Extratos ones are `e2e/tela.spec.ts` "nos Extratos…": the first sends a made-up PDF (made in the test, with the agency and account of the demo's bank account) to the real server, sees its row and the job `refazer` finish, and sends it again to see the 409; the others serve a run queued behind another and the 502 with `page.route`. What stays unproven until prod: the real statement layout, the size limit and the system file picker on the phone. The Conferência ones are `e2e/tela.spec.ts` "na Conferência…" and "as três partes de uso diário ficam…" (finance_demo publishes no intervals, so they serve the tables with `page.route`, except the empty-table one, which uses the real routes). "De quem" is `e2e/dequem.spec.ts`: the admin picks another person and the Transações and the Resumo become hers
 (in the skeleton she has no account, so both are empty, and every read carries her id), reloading keeps the choice,
 "Sem dono", an id nobody has, the read-only parts (her reads served with `page.route` so there are rows to show, and
-no request other than a GET; each part shows data only her reads have, and the admin's failed apply kept in
+no request other than a GET and the fetch check; each part shows data only her reads have, and the admin's failed apply kept in
 `localStorage` is not asked about until he goes back to himself), a late month list of a person already left, and
 someone who is not admin (`/api/eu` served without the mark) with `?pessoa=`
 typed in the address. Commands: [commands.md, "The ninho screen"](../commands.md).
