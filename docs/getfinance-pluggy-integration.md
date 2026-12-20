@@ -302,7 +302,8 @@ Stored data is only as fresh as the item's last sync. An item re-syncs two ways:
   (`suspicious`, so a data notice on the finance screen) for an item that brought nothing for more than
   `STALE_ITEM_DAYS` (7) days before the fetch, naming its number in the items table, never its id. An item
   known to be stopped is marked `parado` there and stays quiet
-  (`scripts/functions/functions.py::stale_item_rule`, `::stopped_items`, df-hm2fm).
+  (`scripts/functions/functions.py::stale_item_rule`, `::stopped_items`, df-hm2fm). The same test
+  (`::stale_item`) is published per item as `dim_item.stale`, which the Bancos screen of the ninho reads (df-qrc49.7).
 - **An authorization runs out** (MeuPluggy's lasts about a year): the item answers `LOGIN_ERROR` and its
   accounts and transactions come back **empty, with no error**. Its `lastUpdatedAt` stops, so the stale
   warning would come a week later; `transform_accounts` warns the same day from the status
@@ -370,10 +371,10 @@ changelog) reaches GetFinance through that layer, not through a connector of our
 
 1. The items table of the app database (`ninho/financas/regras/itens.py`) → a new bank is a new row; a
    reconnect replaces the old item by the new one **in one write** (`::trocar`; the old item is deleted at
-   Pluggy). Until the screen that does it exists (df-qrc49.6, df-qrc49.10) nothing writes those rows: editing
-   the `.env` no longer adds or swaps an item (the server moves its list only into an empty table), so a bank
-   that must come in before then is a write by hand to the app database with those two functions, with
-   Lucas's yes (df-qrc49.14). Why one write: a fetch that brings the old and the new item together keeps their accounts apart for
+   Pluggy). **The person does both in the ninho app: Ajustes > Finanças > Bancos > "Conectar um banco"** (df-qrc49.10)
+   opens Pluggy Connect with Meu Pluggy, and the server keeps the item under her name, swaps an old item of the same
+   accounts, and asks for a fetch at once (df-qrc49.6, df-qrc49.8). Editing the `.env` no longer adds or swaps an item
+   (the server moves its list only into an empty table). Why one write: a fetch that brings the old and the new item together keeps their accounts apart for
    good (end of §4, df-plnmm). No other config needs an edit: accounts, bills, balances, transactions
    and holdings continue under the new ids. Corrections made by hand on transactions of the old
    ids have to be made again (end of §4, df-z9tvs).

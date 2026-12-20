@@ -9,7 +9,7 @@ import pytest
 from ninho import banco as banco_de_edicoes
 from ninho.__main__ import main
 from ninho.financas import aplicar, leitura
-from ninho.financas.regras import edicao
+from ninho.financas.regras import edicao, itens
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import pessoas
 from tests.ninho.conftest import ANA, BETO, rodar_job
@@ -59,7 +59,7 @@ def test_o_admin_lista_toda_conta_publicada_sem_dono_e_depois_com(cliente, works
     publicadas = leitura.contas_publicadas(workspace)
     assert len(publicadas) > 1
     assert [{c: conta[c] for c in ("account_uuid", "nome", "instituicao", "tipo")} for conta in contas] == publicadas
-    assert all(set(conta) == {"account_uuid", "nome", "instituicao", "tipo", "pessoa_id"} for conta in contas)
+    assert all(set(conta) == {"account_uuid", "nome", "instituicao", "tipo", "pessoa_id", "pessoa_do_item"} for conta in contas)
     assert [conta["pessoa_id"] for conta in contas] == [None] * len(contas)
 
     marcada = contas[0]["account_uuid"]
@@ -68,6 +68,52 @@ def test_o_admin_lista_toda_conta_publicada_sem_dono_e_depois_com(cliente, works
     assert (r.status_code, r.json()) == (200, {"account_uuid": marcada, "pessoa_id": ids["beto"]})
     assert {c["account_uuid"]: c["pessoa_id"] for c in _contas(cliente)} == {
         marcada: ids["beto"], **{c["account_uuid"]: None for c in contas[1:]}}
+
+
+def test_a_conta_sem_marca_aparece_com_a_pessoa_do_item_e_a_marca_a_mao_vence(cliente, workspace, ids):
+    """df-qrc49.5: the list shows what the next run will stamp: the mark, else who connected the item that
+    brought the account; clearing the mark gives the account back to the item's person."""
+    do_item = leitura.itens_das_contas(workspace)
+    um_item = next(iter(do_item.values()))
+    do_mesmo_item = sorted(conta for conta, item in do_item.items() if item == um_item)
+    with sqlite3.connect(banco_de_edicoes.caminho(workspace)) as conn:
+        itens.guardar(conn, um_item, ids["beto"])
+    conn.close()
+    assert {c["account_uuid"]: c["pessoa_id"] for c in _contas(cliente)} == {
+        conta: ids["beto"] if conta in do_mesmo_item else None for conta in do_item}
+
+    # A mark for another person is an edit of both: beto loses the account his item brought, ana gets it.
+    marcada = do_mesmo_item[0]
+
+    def versoes() -> tuple[int, int]:
+        return _versao(workspace, ids["ana"]), _versao(workspace, ids["beto"])
+
+    da_ana, do_beto = versoes()
+    r = cliente.put(ROTA, json={"account_uuid": marcada, "pessoa_id": ids["ana"]}, auth=ANA)
+    assert r.json() == {"account_uuid": marcada, "pessoa_id": ids["ana"]}
+    assert {c["account_uuid"]: (c["pessoa_id"], c["pessoa_do_item"]) for c in _contas(cliente)}[marcada] == (ids["ana"], ids["beto"])
+    assert versoes() == (da_ana + 1, do_beto + 1)
+    # Taking the mark away gives it back to beto, and the route says so: again an edit of both.
+    r = cliente.put(ROTA, json={"account_uuid": marcada, "pessoa_id": None}, auth=ANA)
+    assert r.json() == {"account_uuid": marcada, "pessoa_id": ids["beto"]}
+    assert {c["account_uuid"]: c["pessoa_id"] for c in _contas(cliente)}[marcada] == ids["beto"]
+    assert versoes() == (da_ana + 2, do_beto + 2)
+    # A mark for the item's own person changes no owner: nobody's edit.
+    cliente.put(ROTA, json={"account_uuid": marcada, "pessoa_id": ids["beto"]}, auth=ANA)
+    cliente.put(ROTA, json={"account_uuid": marcada, "pessoa_id": None}, auth=ANA)
+    assert versoes() == (da_ana + 2, do_beto + 2)
+
+    rodar_job(workspace.parents[1], aplicar.JOB)
+    assert {conta: dono for conta, dono in leitura.donos_publicados(workspace).items() if conta in do_mesmo_item} == dict.fromkeys(
+        do_mesmo_item, ids["beto"])
+    assert cliente.get(ROTA, auth=ANA).json()["pendente"] is False
+
+
+def test_num_lago_de_antes_da_coluna_do_item_nenhuma_conta_ganha_dono_pelo_item(workspace):
+    tabela = workspace / "data" / "curated" / "dim_account"
+    pl.read_delta(str(tabela)).drop("pluggy_item_id").write_delta(
+        str(tabela), mode="overwrite", delta_write_options={"schema_mode": "overwrite"})
+    assert leitura.itens_das_contas(workspace) == {}
 
 
 def test_marcar_o_dono_sobe_a_versao_dele_e_a_pendencia_pede_aplicar(cliente, workspace, ids):
@@ -239,6 +285,20 @@ def test_o_comando_marca_toda_conta_sem_dono_uma_vez_e_nao_mostra_nenhuma(client
     assert main(comando) == 0   # a second run finds nothing to mark and is not an edit
     assert capsys.readouterr().out == "contas que ganharam dono: 0 (de ana)\n"
     assert _versao(workspace, ids["ana"]) == versao + 1
+
+
+def test_o_comando_nao_toma_a_conta_que_ja_e_de_alguem_pelo_item(cliente, workspace, banco, ids, capsys):
+    """df-qrc49.5: an account without a mark whose item a person connected is hers, not "nobody's"."""
+    do_item = leitura.itens_das_contas(workspace)
+    um_item = next(iter(do_item.values()))
+    with sqlite3.connect(banco_de_edicoes.caminho(workspace)) as conn:
+        itens.guardar(conn, um_item, ids["beto"])
+    conn.close()
+    do_beto = {conta for conta, item in do_item.items() if item == um_item}
+    assert main(["financas", "contas-sem-dono", "ana", "--banco", str(banco), "--workspace", str(workspace)]) == 0
+    assert f"contas que ganharam dono: {len(do_item) - len(do_beto)} " in capsys.readouterr().out
+    assert {c["account_uuid"]: c["pessoa_id"] for c in _contas(cliente)} == {
+        conta: ids["beto"] if conta in do_beto else ids["ana"] for conta in do_item}
 
 
 def test_o_comando_recusa_pessoa_workspace_ou_tabela_que_nao_existe(workspace, banco, tmp_path, monkeypatch, capsys):

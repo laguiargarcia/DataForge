@@ -4,6 +4,7 @@ read_when: "When changing how a ninho screen calls the server, reacts to a 401 o
 code:
   - ninho/telas/src/Esqueleto.tsx
   - ninho/telas/src/Canto.tsx
+  - ninho/telas/src/DoisToques.tsx
   - ninho/telas/src/Logo.tsx
   - ninho/telas/src/dados.ts
   - ninho/telas/src/desfazer.tsx
@@ -42,7 +43,7 @@ status: pronto
   The rules are the shell's: [Casca](casa.telasNinho.casca.md), "The phone's back".
 - **The people of the house** (`src/pessoas.ts::lerPessoas`, `GET /api/pessoas`, `{id, nome}` each): read by
   [Desejos](casa.telasNinho.desejosTelas.md) (whose a wish is) and [Finanças](casa.telasNinho.financasTelas.md)
-  (the admin's "De quem", read by the shell). The admin's panel still imports it through `src/desejos/api.ts`, which re-exports it.
+  (the admin's "De quem", read by the shell). The Bancos part of Finanças reads it too, to name whose each bank and account is (df-qrc49.11).
 - **The parts of a screen** (`src/partes.tsx`, df-75a62): the row of pills (`::LinhaDePartes`: it scrolls sideways when
   it does not fit, the open part kept in view) and `::useTrocaDePartes`, used by [Finanças](casa.telasNinho.financasTelas.md)
   and by Listas ([Casca](casa.telasNinho.casca.md)). Sliding the finger sideways on the content (at least 60 px, more
@@ -68,6 +69,9 @@ status: pronto
   `::classeFolgaDoPolegar` at its end so the last row is not under it. Its height changes (Compras' suggestions
   come and go), so it publishes it as `--altura-do-polegar` on the screen, which that padding and the
   Desfazer notice (below) read.
+- **Two taps** (`src/DoisToques.tsx::DoisToques`, df-szrn9, df-qrc49.9), for what has no Desfazer (Trocar de pessoa,
+  disconnecting a bank): the first tap turns the button into its question ("Trocar?") in the alert tone and tells a
+  screen reader what the second does; with no second tap within `::PRAZO_DO_SEGUNDO_TOQUE` (4 s) it goes back.
 - **Desfazer instead of confirming** (`src/desfazer.tsx::useDesfazer`, df-ah1t0): `oferecer(mensagem,
   desfazer, fazer?)` shows a notice above the bottom bar and what is near the thumb with "Desfazer" for `::DURACAO` (8 s); a new one
   replaces it. The time stops while the pointer or the focus is on the notice, and a notice that appears from nothing

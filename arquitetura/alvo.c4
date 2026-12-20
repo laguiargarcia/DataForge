@@ -183,6 +183,10 @@ views {
     include casaAlvo -> agendadorAlvo with {
       color gray
     }
+    // O pipeline (a coleta) e o servidor (conectar um banco, df-qrc49.6) chamam o Pluggy: um título para as duas setas.
+    include casaAlvo -> pluggyAlvo with {
+      title 'Busca contas, transações, faturas e investimentos; o ninho pede o connect token e confere o item ao conectar um banco'
+    }
   }
   view alvo-conteineres of casaAlvo {
     title 'Alvo v2: contêineres'

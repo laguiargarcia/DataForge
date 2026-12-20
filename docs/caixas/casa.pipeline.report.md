@@ -35,7 +35,8 @@ functions the `report` task calls are the package `ninho/financas/relatorio` (df
   person, the edits version it used, never past the one `dim_accounts`, the run's first reader, read and wrote to
   `curated.edicao_lida` (`classify.py::aplicada`, df-cns.8, df-5exw.13), so the screen can say "edits not applied
   yet" to that person only ([edits](../architecture-v2/edits.md), "Edits per person").
-  In the same read it takes the owner of each account (`ninho/financas/regras/edicao.py::ler_donos`) and stamps it on every row as
+  In the same read it takes the owner of each account (`ninho/financas/regras/itens.py::donos_das_contas`: the mark, else the
+  person of the item `dim_account.pluggy_item_id` names, df-qrc49.5) and stamps it on every row as
   `pessoa`, null for an account nobody owns (`classify.py::fact`, df-8x0m.23.6.8.4): the version it records
   covers the owners it stamped, which an "apply" does not get from `fact_transaction`.
 - `report` derives the app's numbers and lists with `ninho/financas/relatorio/report_lib.py`, `ninho/financas/relatorio/cartao_listas.py` and

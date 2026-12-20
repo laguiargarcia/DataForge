@@ -1,6 +1,7 @@
 import { type CSSProperties, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { lerConferencia, lerMeses, type LinhaConferencia } from './api'
+import { lerBancos, lerConferencia, lerMeses, type LinhaConferencia } from './api'
 import { Avisos } from './Avisos'
+import { Bancos } from './Bancos'
 import { Categorias } from './Categorias'
 import { Conferencia } from './Conferencia'
 import { temDiferenca } from './conferenciaLogica'
@@ -14,12 +15,13 @@ import { SeletorDeMes } from './Mes'
 import { Resumo } from './Resumo'
 import { Transacoes } from './Transacoes'
 import { Esqueleto } from '../Esqueleto'
+import type { Eu } from '../eu'
 import { AjustesDaCasca, Canto, CLASSE_TITULO, TituloDosAjustes } from '../Canto'
 import { mudarEndereco, useVoltar } from '../voltar'
 import { LinhaDePartes, useTrocaDePartes } from '../partes'
 
 // A casca do módulo finanças (df-8x0m.23.19.3): o título, a troca entre as partes (na linha, Transações,
-// Resumo e Investimentos; pelos Ajustes, Categorias, Conferência, Extratos e O que mudou) e a troca
+// Resumo e Investimentos; pelos Ajustes, Categorias, Conferência, Extratos, Bancos e O que mudou) e a troca
 // de mês (src/financas/Mes.tsx), só no Resumo, a única parte que lê um mês (df-j54dc): ele soma um período de meses
 // (df-ynlyt), e as Transações mostram todos os meses e filtram o período nos Filtros (df-65be2). Finanças abre sempre
 // no Resumo do mês de hoje (df-ys7ut), e volta a ele ao voltar de outro módulo (df-0pqkt) e ao tocar em Resumo com o
@@ -38,13 +40,14 @@ const PARTES = [
   { id: 'categorias', rotulo: 'Categorias' },
   { id: 'conferencia', rotulo: 'Conferência' },
   { id: 'extratos', rotulo: 'Extratos' },
+  { id: 'bancos', rotulo: 'Bancos' },
   { id: 'historico', rotulo: 'O que mudou' },
 ] as const
 type Parte = (typeof PARTES)[number]['id']
 const PARTE_INICIAL: Parte = 'resumo'
 // As de pouco uso não estão na linha das partes: abrem pelos Ajustes (src/Ajustes.tsx, df-kzeez), com o voltar
 // para os Ajustes no lugar da linha.
-const DOS_AJUSTES: ReadonlySet<Parte> = new Set(['categorias', 'conferencia', 'extratos', 'historico'])
+const DOS_AJUSTES: ReadonlySet<Parte> = new Set(['categorias', 'conferencia', 'extratos', 'bancos', 'historico'])
 const NA_LINHA = PARTES.filter(p => !DOS_AJUSTES.has(p.id))
 const parteValida = (id: string | null | undefined) => PARTES.find(p => p.id === id)?.id
 // Só esta mostra o mês (df-j54dc, df-65be2); as outras leem o que vale agora ou todos os meses, e a troca de mês nelas
@@ -56,7 +59,7 @@ const LARGURA: Partial<Record<Parte, string>> = { conferencia: 'max-w-[1100px]' 
 const LARGURA_PADRAO = 'max-w-[480px]'
 const mesDeHoje = () => umMes(mesDe(new Date()))
 
-export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
+export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: Eu }>) {
   const [periodo, setPeriodo] = useState(mesDeHoje)
   const [voltas, setVoltas] = useState(0)   // quantas vezes o mês voltou ao de hoje: cada uma monta a troca de mês de novo, fechada
   const [parte, setParte] = useState<Parte>(PARTE_INICIAL)
@@ -107,6 +110,15 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
     return () => { atual = false }
   }, [alertar, aplicados, naConferencia])
   const aoLerConferencia = useCallback((linhas: LinhaConferencia[] | null) => alertar?.('conferencia', temDiferenca(linhas)), [alertar])
+  // A bolinha dos Bancos (df-qrc49.9), do mesmo jeito: o servidor diz se uma conexão de quem entrou pede atenção.
+  const nosBancos = parte === 'bancos'
+  useEffect(() => {
+    if (!alertar || nosBancos) return undefined
+    let atual = true
+    lerBancos().then(d => { if (atual) alertar('bancos', d.atencao) }, () => undefined)
+    return () => { atual = false }
+  }, [alertar, aplicados, nosBancos])
+  const aoLerBancos = useCallback((atencao: boolean) => alertar?.('bancos', atencao), [alertar])
   const titulo = PARTES.find(p => p.id === parte)?.rotulo ?? ''
 
   useEffect(() => {
@@ -128,6 +140,8 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
   // A altura do cartão que diz de quem são os dados (só com os de outra pessoa), acima do conteúdo: o detalhe fixo da
   // Conferência a desconta (--de-quem), para caber acima da barra com a página no topo.
   const soLeitura = deQuem !== null
+  // Os Bancos não mudam com a escolha do admin (ele já vê os de todos, e mexe só nos dele): ali o cartão não aparece.
+  const comCartaoDeQuem = soLeitura && parte !== 'bancos'
   const cartaoDeQuem = useRef<HTMLElement>(null)
   const [alturaDeQuem, setAlturaDeQuem] = useState(0)
   useEffect(() => {
@@ -136,7 +150,7 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
     const medir = new ResizeObserver(() => setAlturaDeQuem(cartao.offsetHeight))
     medir.observe(cartao)
     return () => medir.disconnect()
-  }, [soLeitura])
+  }, [comCartaoDeQuem])
   // A altura do cabeçalho fixo, que muda com a parte (o Mês só em algumas, a volta aos Ajustes em outras): o detalhe
   // fixo da Conferência para logo abaixo dele (--cabecalho).
   const cabecalho = useRef<HTMLElement>(null)
@@ -153,7 +167,7 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
   const { conteudo, gesto } = useTrocaDePartes(NA_LINHA, parte, setParte)
   const largura = LARGURA[parte] ?? LARGURA_PADRAO
   return (
-    <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto" style={{ '--de-quem': `${soLeitura ? alturaDeQuem : 0}px`, '--cabecalho': `${alturaCabecalho}px` } as CSSProperties}>
+    <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto" style={{ '--de-quem': `${comCartaoDeQuem ? alturaDeQuem : 0}px`, '--cabecalho': `${alturaCabecalho}px` } as CSSProperties}>
       <header ref={cabecalho} className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-2 px-4">
         <div className="max-w-[480px] mx-auto">
           {dosAjustes ? <TituloDosAjustes titulo={titulo} aoVoltar={voltarAosAjustes} /> : (
@@ -170,7 +184,7 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
 
       {/* Fora do cabeçalho fixo, que fica com a tela toda; o detalhe fixo da Conferência conta com a altura dele.
           Só com os dados de outra pessoa: o cartão diz que é só para ler e volta aos de quem entrou (df-j54dc, df-hncv6). */}
-      {soLeitura && (
+      {comCartaoDeQuem && (
         <section ref={cartaoDeQuem} aria-label="De quem" className={`${LARGURA_PADRAO} mx-auto px-4 pb-3`}>
           <div className="rounded-[20px] px-4 py-3 bg-ativa flex flex-col gap-2 items-start">
             <p className="m-0 break-words">{avisoSoLeitura(deQuem, pessoas ?? null)}</p>
@@ -190,6 +204,7 @@ export function Financas({ escolhida }: Readonly<{ escolhida: boolean }>) {
           {parte === 'extratos' && (soLeitura
             ? <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">{extratosSoLeitura(deQuem)}</p>
             : <Extratos aoTerminar={aoAplicar} />)}
+          {parte === 'bancos' && <Bancos eu={eu} aoLer={aoLerBancos} aoColetar={aoAplicar} />}
           {parte === 'historico' && <Historico pessoa={deQuem} />}
         </main>
       )}

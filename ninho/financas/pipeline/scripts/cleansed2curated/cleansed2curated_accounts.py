@@ -7,7 +7,8 @@ from contextlib import closing
 from pathlib import Path
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
-from ninho.financas.regras.edicao import abrir_leitura, ler_donos, ler_versoes, retrato
+from ninho.financas.regras.edicao import abrir_leitura, ler_versoes, retrato
+from ninho.financas.regras.itens import donos_das_contas
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)   # cleansed
@@ -97,29 +98,34 @@ for a in accounts:
     rows.append({
         "account_uuid": account_uuid,
         "pluggy_account_id": a["id"],
+        "pluggy_item_id": a["itemId"],
         "name": alias,
         "institution": institution,
         "type": account_type,
         "currency": a["currency"],
     })
 
-# Whose each account is: the admin's mark in the edits database (contas_donos, read-only;
-# df-8x0m.23.6.8.4). No database or no table yet: nobody owns any account, and DIM_ACCOUNT_RULES warns.
+# Whose each account is: the admin's mark in the app database (contas_donos, read-only;
+# df-8x0m.23.6.8.4) and, for an account without one, the person who connected the item that brought it
+# (financas_itens; df-qrc49.5). No database or neither table yet: nobody owns any account, and
+# DIM_ACCOUNT_RULES warns.
 # In the same snapshot, each person's version of the edits: this is the first task of the run that reads
 # them, so every reader after it saw at least this version, and classify records as applied no more than
 # it (df-5exw.13): an edit saved while the run goes would otherwise show as applied without being.
 with closing(abrir_leitura(_connection_root("banco_app"))) as conn, retrato(conn):
-    owners = ler_donos(conn)
+    owners = donos_das_contas(conn, {row["account_uuid"]: row["pluggy_item_id"] for row in rows})
     versions = ler_versoes(conn)
 
-# dim_account: account_uuid, pluggy_account_id, name=alias, institution, type, currency, and the
-# owner (pessoa, null for an account nobody marked). NO filter — every account flows (D3), an
+# dim_account: account_uuid, pluggy_account_id, pluggy_item_id (the item that brought the account),
+# name=alias, institution, type, currency, and the owner (pessoa, null for an account with no mark
+# whose item nobody connected through the house). NO filter — every account flows (D3), an
 # account without an owner too. Safe to drop/rebuild from the accumulating cleansed layer each run.
 dim = with_owner(pl.DataFrame(
     rows,
     schema={
         "account_uuid": pl.Utf8,
         "pluggy_account_id": pl.Utf8,
+        "pluggy_item_id": pl.Utf8,
         "name": pl.Utf8,
         "institution": pl.Utf8,
         "type": pl.Utf8,
@@ -134,6 +140,18 @@ validate(layer_totals(cleansed_accounts.select(pl.col("id").alias("pluggy_accoun
                       ["pluggy_account_id"]),
          "curated.dim_account vs cleansed", ROWS_CARRIED_RULES, "pluggy_account_id")
 write_delta_overwrite(args.target, "dim_account", dim)
+# dim_item: each bank connection of the latest fetch, by its number in the app's items table (never its
+# Pluggy id): the status Pluggy gave, when it last brought data, when it was fetched, and whether it is
+# stale (stale_item, the rule of the warning). The Bancos screen reads it (df-qrc49.7). Empty in a lake
+# whose cleansed has no items yet.
+items = (read_delta_table(args.source, "items") if delta_table_exists(args.source, "items")
+         else pl.DataFrame(schema={"item": pl.Utf8, "status": pl.Utf8, "lastUpdatedAt": pl.Utf8, "ingested_at": pl.Utf8, "stale": pl.Boolean}))
+dim_item = items.select(
+    pl.col("item").cast(pl.Int64, strict=False), "status",
+    pl.col("lastUpdatedAt").str.to_datetime(time_unit="us", time_zone="UTC", strict=False).alias("last_updated_at"),
+    pl.col("ingested_at").str.to_datetime(time_unit="us", time_zone="UTC", strict=False).alias("fetched_at"),
+    "stale").filter(pl.col("item").is_not_null())
+write_delta_overwrite(args.target, "dim_item", dim_item)
 write_delta_overwrite(args.target, "edicao_lida", pl.DataFrame(
     {"pessoa": list(versions), "versao": list(versions.values())}, schema={"pessoa": pl.String, "versao": pl.Int64}))
 

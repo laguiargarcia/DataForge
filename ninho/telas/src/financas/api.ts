@@ -217,6 +217,47 @@ export const pedirJobExtrato = () => pedir<Execucao>('POST', 'extratos/job')
 export const andamentoExtrato = (runId: string, esperar: number) =>
   pedir<Execucao>('GET', `extratos/${segmento(runId)}?esperar=${esperar}`)
 
+/** Uma conexão de banco da casa (GET /api/financas/bancos, ninho/financas/bancos.py::listar; df-qrc49.7). `numero` é
+ * como a tela a conhece: nenhum id do Pluggy chega aqui. `banco` é null enquanto nenhuma coleta trouxe as contas;
+ * `atualizado_em`, o instante (UTC) em que o banco trouxe dado pela última vez. */
+export type EstadoDoBanco = 'atualizado' | 'parado' | 'sem_atualizar' | 'reconectar' | 'esperando'
+export type ContaDoBanco = { account_uuid: string; nome: string; pessoa_id: string | null }
+export type Banco = {
+  numero: number
+  /** Quem conectou: só ela marca como parado ou desconecta. */
+  pessoa_id: string
+  banco: string | null
+  estado: EstadoDoBanco
+  parado_aceito: boolean
+  atualizado_em: string | null
+  contas: ContaDoBanco[]
+}
+/** As conexões de quem entrou (as de todos para o admin, só para ler); `atencao`: uma das dela pede atenção. */
+export type Bancos = { bancos: Banco[]; atencao: boolean }
+export const lerBancos = () => pedir<Bancos>('GET', 'bancos')
+export const marcarParado = (numero: number, parado: boolean) => pedir<void>('PUT', `bancos/${numero}/parado`, { parado })
+export const desconectarBanco = (numero: number) => pedir<void>('DELETE', `bancos/${numero}`)
+
+/** Uma conta publicada, com o dono (GET /api/admin/contas, só o admin; docs/architecture-v2/edits.md, "The owner of each
+ * account"). `pessoa_do_item`: para quem a conta volta sem a marca, quem conectou o banco dela, ainda que já
+ * desconectado; null quando ninguém conectou. `pendente`: algum dono ainda difere do que a última rodada publicou. */
+export type ContaDaCasa = ContaDoBanco & { instituicao: string; tipo: string; pessoa_do_item: string | null }
+export type Donos = { contas: ContaDaCasa[]; pendente: boolean }
+const CONTAS = 'api/admin/contas'
+export const lerDonos = () => pedirAoServidor<Donos>('GET', CONTAS)
+/** Diz de quem é a conta; `null` tira a marca, e a conta volta a quem conectou o banco dela (sem dono, se ninguém
+ * conectou). O account_uuid leva dígitos reais: vai no corpo, nunca no caminho, que o log de acesso da prod guarda. */
+export const marcarDono = (account_uuid: string, pessoa_id: string | null) =>
+  pedirAoServidor<Pick<ContaDaCasa, 'account_uuid' | 'pessoa_id'>>('PUT', CONTAS, { account_uuid, pessoa_id })
+/** O banco que o servidor guardou: `trocou` quando ele entrou no lugar de uma conexão das mesmas contas (uma
+ * reconexão); `coleta`, a rodada que busca os dados dele agora, ou 'depois' quando ele entra na próxima coleta. */
+export type BancoRegistrado = { numero: number; trocou: boolean; coleta: { run_id: string } | 'depois' }
+/** O token com que a tela abre o Pluggy Connect. `retorno`: o endereço HTTPS desta tela, para onde o login do banco
+ * volta no celular. */
+export const pedirTokenDoConnect = (retorno: string | null) =>
+  pedir<{ connect_token: string }>('POST', 'bancos/token', retorno === null ? {} : { retorno }).then(c => c.connect_token)
+export const registrarBanco = (itemId: string) => pedir<BancoRegistrado>('POST', 'bancos', { item_id: itemId })
+
 /** Marca (PUT) ou tira a marca (DELETE) 'revisado' de vários lançamentos de quem entrou (df-8ghce.1); os ids vão no corpo. */
 export const marcarRevisados = (ids: string[]) => pedir<void>('PUT', 'revisoes', { transacao_ids: ids })
 export const desmarcarRevisados = (ids: string[]) => pedir<void>('DELETE', 'revisoes', { transacao_ids: ids })

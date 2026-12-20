@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from ninho.financas import aplicar, avisos, divisoes, donos, edicoes, extratos, investimentos, leitura, pastas, revisoes
+from ninho.financas import aplicar, avisos, bancos, divisoes, donos, edicoes, extratos, investimentos, leitura, pastas, pluggy, revisoes
 from ninho.servidor import banco, pessoas
 from ninho.servidor.dependencias import Pessoa, conexao
 
@@ -603,9 +603,139 @@ def tirar_apelido_do_investimento(corpo: Investimento, pessoa: Propria,
         raise _recusada(recusa) from recusa
 
 
+class Retorno(BaseModel):
+    retorno: str | None = None   # the address of the screen, where the bank's login comes back to on a phone
+
+
+class ItemConectado(BaseModel):
+    # In the body, never in the path: the access log keeps every path, and this is the aggregator's id. A UUID, as
+    # Pluggy's are: the id goes into the address of the calls to Pluggy, where a "#" or a "/" would name another one.
+    item_id: uuid.UUID
+
+
+_STATUS_BANCO = {**_STATUS, "cedo": 425}
+_RODADA_DO_BANCO: dict[tuple[Path, int], str] = {}   # the run each bank's registration asked for, while this server lives
+
+
+def _pluggy_falhou(erro: Exception) -> HTTPException:
+    """502 when Pluggy failed (the route and the status, never a body); 503 when the house has no Pluggy keys or
+    no app database yet."""
+    codigo = status.HTTP_502_BAD_GATEWAY if isinstance(erro, pluggy.ErroPluggy) else status.HTTP_503_SERVICE_UNAVAILABLE
+    return HTTPException(codigo, str(erro))
+
+
+@rotas.post("/bancos/token")
+def token_para_conectar(corpo: Retorno, request: Request, pessoa: Propria, workspace: Workspace) -> dict:
+    """The token the screen opens Pluggy Connect with, tagged with the person logged in. ``retorno`` is sent
+    by a screen served over HTTPS, and must be an address of the screen itself (the request's ``Origin``):
+    Pluggy sends the person there with the item's id, so it is never an address someone else chose. 422 otherwise."""
+    retorno = corpo.retorno
+    if retorno is not None:
+        origem = request.headers.get("origin", "")
+        if not origem.startswith("https://") or not (retorno == origem or retorno.startswith(origem + "/")):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "o retorno precisa ser um endereço HTTPS desta tela")
+    try:
+        with pluggy.aberto(workspace) as api:
+            return {"connect_token": api.connect_token(pessoa["id"], retorno)}
+    except (pluggy.SemChaves, pluggy.ErroPluggy) as erro:
+        raise _pluggy_falhou(erro) from erro
+
+
+@rotas.post("/bancos")
+def registrar_banco(corpo: ItemConectado, pessoa: Propria, workspace: Workspace) -> dict:
+    """Keep the item Pluggy Connect created as a bank of the person logged in (``bancos.registrar``) and ask for
+    the fetch at once (``_coleta``): ``{numero, trocou, coleta}``, ``trocou`` true when it took the place of an
+    item with the same accounts, ``coleta`` the run to follow (``{run_id}``, by ``GET /aplicar/{run_id}``) or
+    ``"depois"`` when the bank enters the next fetch. 404 for an item Pluggy does not have as hers, 422 for one
+    that is not of Meu Pluggy, 409 for an account another person of the house already connected, 425 while the
+    item lists no account yet (ask again). A refusal asks for no fetch."""
+    item_id = str(corpo.item_id)
+    try:
+        with pluggy.aberto(workspace) as api:
+            with bancos.aberto(workspace) as conn:
+                guardado = bancos.registrar(conn, api, item_id, pessoa["id"])
+            novo = guardado.pop("novo")
+            return {**guardado, "coleta": _coleta(workspace, api, item_id, guardado["numero"], novo)}
+    except bancos.Recusa as recusa:
+        raise HTTPException(_STATUS_BANCO[recusa.motivo], str(recusa)) from recusa
+    except (bancos.SemBanco, pluggy.SemChaves, pluggy.ErroPluggy) as erro:
+        raise _pluggy_falhou(erro) from erro
+
+
+def _coleta(workspace: Path, api: pluggy.Pluggy, item_id: str, numero: int, novo: bool) -> dict | str:
+    """The fetch of a bank just kept: ``{run_id}`` of the run, or ``"depois"`` when it enters the next one.
+
+    Only an item kept now asks for a run. One the table already had (the phone hands the id twice, a page is
+    reloaded with the id still in its address) answers the run its registration asked for, when this server
+    remembers one, and never starts another: each would be a whole ``finance_daily`` at that hour.
+
+    "depois" because the item did not get its data at Pluggy in time (``bancos.pronto``), another run holds the
+    workspace (``aplicar.coletar``) or Pluggy or the engine failed: the bank is kept either way, so none of that
+    fails the request."""
+    if not novo:
+        rodada = _RODADA_DO_BANCO.get((workspace, numero))
+        return {"run_id": rodada} if rodada else "depois"
+    try:
+        rodada = aplicar.coletar(workspace) if bancos.pronto(api, item_id) else None
+    except pluggy.ErroPluggy as erro:
+        # A warning, with no traceback: the bank is kept, and the chain of a Pluggy error holds the address with the item's id.
+        _log.warning("o banco %s fica para a próxima coleta: %s", numero, erro)
+        return "depois"
+    except aplicar.SemMotor as erro:
+        _log.warning("o banco %s fica para a próxima coleta, o DataForge não respondeu: %s", numero, erro)
+        return "depois"
+    if rodada is None:
+        return "depois"
+    _RODADA_DO_BANCO[(workspace, numero)] = rodada["run_id"]
+    return {"run_id": rodada["run_id"]}
+
+
+@rotas.get("/bancos")
+def listar_bancos(pessoa: Propria, workspace: Workspace) -> dict:
+    """The bank connections of the person logged in, every person's for the admin to read (``bancos.listar``), with no
+    id of Pluggy. None while the house has no app database."""
+    try:
+        with bancos.aberto(workspace) as conn:
+            return bancos.listar(conn, workspace, pessoa)
+    except bancos.SemBanco:
+        return {"bancos": [], "atencao": False}
+
+
+class Parado(BaseModel):
+    parado: bool
+
+
+@rotas.put("/bancos/{numero}/parado", status_code=status.HTTP_204_NO_CONTENT)
+def marcar_banco_parado(numero: int, corpo: Parado, pessoa: Propria, workspace: Workspace) -> None:
+    """The person says she knows this connection stopped updating, or takes it back. 404 for one that is
+    not hers, the admin's too."""
+    try:
+        with bancos.aberto(workspace) as conn:
+            bancos.parar(conn, numero, corpo.parado, pessoa)
+    except bancos.Recusa as recusa:
+        raise HTTPException(_STATUS_BANCO[recusa.motivo], str(recusa)) from recusa
+    except bancos.SemBanco as erro:
+        raise _pluggy_falhou(erro) from erro
+
+
+@rotas.delete("/bancos/{numero}", status_code=status.HTTP_204_NO_CONTENT)
+def desconectar_banco(numero: int, pessoa: Propria, workspace: Workspace) -> None:
+    """Disconnect a bank: its item is deleted at Pluggy and leaves the fetch (``bancos.desconectar``). 404 for
+    one that is not hers, before anything is asked of Pluggy; 502 when Pluggy failed (the connection stays)."""
+    try:
+        with bancos.aberto(workspace) as conn:
+            item = bancos.da_pessoa(conn, numero, pessoa)
+            with pluggy.aberto(workspace) as api:
+                bancos.desconectar(conn, api, item)
+    except bancos.Recusa as recusa:
+        raise HTTPException(_STATUS_BANCO[recusa.motivo], str(recusa)) from recusa
+    except (bancos.SemBanco, pluggy.SemChaves, pluggy.ErroPluggy) as erro:
+        raise _pluggy_falhou(erro) from erro
+
+
 class Dono(BaseModel):
     account_uuid: str       # in the body, never in the path: the access log keeps every path, and this id carries real digits
-    pessoa_id: str | None   # required: null says "nobody's", a missing field is a mistake
+    pessoa_id: str | None   # required: null says "no mark", a missing field is a mistake
 
 
 _CONTAS_AUSENTES = HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.CONTAS}")
@@ -614,8 +744,9 @@ _CONTAS_AUSENTES = HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela p
 @rotas_admin.get(CONTAS)
 def contas_e_donos(financistas: Financistas, workspace: Workspace) -> dict:
     """Every account the pipeline published (``account_uuid``, ``nome``, ``instituicao``, ``tipo``)
-    with ``pessoa_id``, its owner's id, or null when nobody was marked; and ``pendente``, true while
-    some mark is not yet in the published tables (the next run applies it). Admin only."""
+    with ``pessoa_id``, its owner's id (the mark, else who connected the item that brought it), or null
+    when it has neither; and ``pendente``, true while some owner is not yet in the published tables (the
+    next run applies it). Admin only."""
     try:
         return donos.listar(workspace, financistas)
     except leitura.TabelaAusente as erro:
@@ -627,16 +758,18 @@ def contas_e_donos(financistas: Financistas, workspace: Workspace) -> dict:
 @rotas_admin.put(CONTAS)
 def marcar_dono(corpo: Dono, admin: Pessoa, financistas: Financistas, conn: Conexao,
                 workspace: Workspace) -> Dono:
-    """Say whose an account is (``{"account_uuid": ..., "pessoa_id": <id>}``) or that it is nobody's
-    (``"pessoa_id": null``). Admin only. An account that was not published or a person who does not
-    exist is 404. It is an edit: the published tables change at the next "apply"."""
+    """Mark whose an account is (``{"account_uuid": ..., "pessoa_id": <id>}``) or take the mark away
+    (``"pessoa_id": null``): the account goes back to who connected the item that brought it, and is
+    nobody's when no one did. Answers the owner the account has now. Admin only. An account that was not
+    published or a person who does not exist is 404. It is an edit: the published tables change at the
+    next "apply"."""
     if corpo.pessoa_id is not None and pessoas.por_id(conn, corpo.pessoa_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "essa pessoa não existe")
     try:
-        donos.marcar(workspace, financistas, corpo.account_uuid, corpo.pessoa_id, admin["id"])
+        dono = donos.marcar(workspace, financistas, corpo.account_uuid, corpo.pessoa_id, admin["id"])
     except leitura.TabelaAusente as erro:
         raise _CONTAS_AUSENTES from erro
     except edicoes.Recusa as recusa:
         raise _recusada(recusa) from recusa
-    return corpo
+    return Dono(account_uuid=corpo.account_uuid, pessoa_id=dono)
 

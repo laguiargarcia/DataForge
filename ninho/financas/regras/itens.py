@@ -13,7 +13,7 @@ import sqlite3
 from datetime import UTC, datetime
 from typing import NamedTuple
 
-from ninho.financas.regras.edicao import Recusa
+from ninho.financas.regras.edicao import Recusa, ler_donos
 
 T_ITENS = "financas_itens"
 # ativo: coletado; parado: coletado, e a pessoa sabe que ele não atualiza (o aviso de item sem atualizar
@@ -77,6 +77,20 @@ def ler(conn: sqlite3.Connection) -> list[Item]:
             conn.execute(f"SELECT numero, item_id, pessoa, estado, conexao FROM {T_ITENS} ORDER BY numero")]  # noqa: S608 -- tabela é constante do módulo
 
 
+def donos_das_contas(conn: sqlite3.Connection, item_da_conta: dict[str, str | None]) -> dict[str, str]:
+    """account_uuid -> pessoa, de toda conta que tem dono (df-qrc49.5): a marca do admin (`contas_donos`) e,
+    para a conta sem marca, a pessoa do item que a trouxe. `item_da_conta` dá o item_id de cada conta. Vale
+    o item removido também: a conta de um item trocado ou desconectado não perde de quem era. Tirar a marca
+    devolve a conta à pessoa do item; a conta de um item que a tabela não tem segue sem dono."""
+    return pelos_itens(conn, item_da_conta) | ler_donos(conn)
+
+
+def pelos_itens(conn: sqlite3.Connection, item_da_conta: dict[str, str | None]) -> dict[str, str]:
+    """account_uuid -> a pessoa que conectou o item que trouxe a conta: o dono dela enquanto não tem marca."""
+    do_item = {item.item_id: item.pessoa for item in ler(conn)}
+    return {conta: do_item[item] for conta, item in item_da_conta.items() if item in do_item}
+
+
 def guardar(conn: sqlite3.Connection, item_id: str, pessoa: str) -> int:
     """Um item novo, ativo, da pessoa que o conectou. Devolve o `numero` dele."""
     with conn:
@@ -85,16 +99,19 @@ def guardar(conn: sqlite3.Connection, item_id: str, pessoa: str) -> int:
         return _inserir(conn, item_id, pessoa, ATIVO)
 
 
-def trocar(conn: sqlite3.Connection, numero_velho: int, item_id_novo: str) -> int:
+def trocar(conn: sqlite3.Connection, numero_velho: int, item_id_novo: str, outros: tuple[int, ...] = ()) -> int:
     """A reconexão: o item novo nasce ativo, da mesma pessoa, e o velho sai da coleta, numa transação só.
-    Os dois numa mesma coleta seriam lidos como contas diferentes para sempre (df-plnmm). Devolve o
-    `numero` do novo."""
+    Os dois numa mesma coleta seriam lidos como contas diferentes para sempre (df-plnmm). `outros`: mais
+    itens que trazem as mesmas contas e saem junto. Devolve o `numero` do novo."""
     with conn:
         conn.execute(_ESCRITA)
         conn.execute(_TABELA)
         pessoa, _ = _vivo(conn, numero_velho)
+        for outro in outros:
+            _vivo(conn, outro)
         novo = _inserir(conn, item_id_novo, pessoa, ATIVO)
-        _mudar_estado(conn, numero_velho, REMOVIDO)
+        for numero in (numero_velho, *outros):
+            _mudar_estado(conn, numero, REMOVIDO)
         return novo
 
 

@@ -30,6 +30,46 @@ def test_ler_num_banco_sem_a_tabela_responde_vazio_e_nao_a_cria(conn):
     assert conn.execute("SELECT name FROM sqlite_master").fetchall() == []
 
 
+def test_o_dono_de_cada_conta_e_a_marca_e_sem_ela_a_pessoa_do_item(tmp_path):
+    """df-qrc49.5: a marca do admin vence; sem marca vale quem conectou o item, removido também; tirar a marca
+    devolve a conta à pessoa do item; a conta de um item que a tabela não tem, ou sem item, não tem dono."""
+    item_da_conta = {"conta-a": "item-a", "conta-b": "item-a", "conta-c": "item-velho", "conta-d": "item-de-fora",
+                     "conta-e": None}
+    with closing(edicao.abrir(tmp_path / "ninho.db")) as conn:
+        itens.guardar(conn, "item-a", "ana")
+        itens.remover(conn, itens.guardar(conn, "item-velho", "beto"))
+        edicao.marcar_dono(conn, "conta-b", "beto")
+        edicao.marcar_dono(conn, "conta-f", "ana")   # a mark for an account the lake no longer has stays
+        assert itens.donos_das_contas(conn, item_da_conta) == {
+            "conta-a": "ana", "conta-b": "beto", "conta-c": "beto", "conta-f": "ana"}
+        edicao.marcar_dono(conn, "conta-b", None)
+        assert itens.donos_das_contas(conn, item_da_conta)["conta-b"] == "ana"
+        assert itens.pelos_itens(conn, item_da_conta) == {"conta-a": "ana", "conta-b": "ana", "conta-c": "beto"}
+
+    vazio = tmp_path / "vazio.db"
+    sqlite3.connect(vazio).close()
+    with closing(edicao.abrir_leitura(vazio)) as conn:   # neither table yet: nobody owns anything, nothing is created
+        assert itens.donos_das_contas(conn, item_da_conta) == {}
+        assert conn.execute("SELECT name FROM sqlite_master").fetchall() == []
+
+
+def test_a_marca_numa_conta_que_e_de_alguem_pelo_item_e_edicao_de_quem_perde_e_de_quem_ganha(tmp_path):
+    """df-qrc49.5: quem conectou o item perde a conta que ganha marca para outra pessoa e a recebe de volta
+    quando a marca sai; a versão e o histórico são dos dois, e a marca da própria pessoa do item não é de ninguém."""
+    with closing(edicao.abrir(tmp_path / "ninho.db")) as conn:
+        assert edicao.marcar_dono(conn, "conta-x", "beto", "admin", do_item="ana") is True
+        assert edicao.ler_versoes(conn) == {"ana": 1, "beto": 1}
+        assert edicao.marcar_dono(conn, "conta-x", None, "admin", do_item="ana") is True
+        assert edicao.ler_versoes(conn) == {"ana": 2, "beto": 2}
+        historico = conn.execute(
+            f"SELECT pessoa, antes, depois FROM {edicao.T_HISTORICO} WHERE o_que = 'dono' ORDER BY id").fetchall()  # noqa: S608 -- tabela é constante do módulo
+        assert [(pessoa, "ana" in antes, "beto" in depois) for pessoa, antes, depois in historico] == [
+            ("ana", True, True), ("beto", True, True), ("beto", False, False), ("ana", False, False)]
+        assert edicao.marcar_dono(conn, "conta-x", "ana", "admin", do_item="ana") is True
+        assert edicao.marcar_dono(conn, "conta-x", None, "admin", do_item="ana") is True
+        assert edicao.ler_versoes(conn) == {"ana": 2, "beto": 2}
+
+
 def test_o_etl_le_os_itens_pela_abertura_de_leitura(tmp_path):
     arquivo = tmp_path / "app.db"
     with closing(sqlite3.connect(arquivo)) as escrita:
@@ -62,6 +102,18 @@ def test_trocar_poe_o_novo_no_lugar_do_velho_com_a_mesma_pessoa(conn):
     itens.marcar_parado(conn, 1, True)
     assert itens.trocar(conn, 1, "item-b") == 2
     assert _resumo(conn) == [(1, "item-a", "p-1", itens.REMOVIDO), (2, "item-b", "p-1", itens.ATIVO)]
+
+
+def test_trocar_tira_junto_os_outros_velhos_e_sem_um_deles_nao_muda_nada(conn):
+    for item_id in ("item-a", "item-b", "item-c"):
+        itens.guardar(conn, item_id, "p-1")
+    antes = _resumo(conn)
+    with pytest.raises(edicao.Recusa) as ausente:
+        itens.trocar(conn, 1, "item-d", (2, 9))
+    assert ausente.value.motivo == "ausente"
+    assert _resumo(conn) == antes
+    assert itens.trocar(conn, 1, "item-d", (2,)) == 4
+    assert [linha[3] for linha in _resumo(conn)] == [itens.REMOVIDO, itens.REMOVIDO, itens.ATIVO, itens.ATIVO]
 
 
 def test_trocar_recusado_nao_muda_nada(conn):

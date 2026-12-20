@@ -45,6 +45,8 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
   one admin's (`ninho/servidor/app.py::importar_itens_do_env`, `::_subida`; df-qrc49.2). While the finance
   routes would answer 503, or the app database of the finance connection does not exist yet, nothing is moved; any
   failure is logged by its kind only and the server starts anyway.
+- The access log never keeps a Pluggy item id (`ninho/servidor/app.py::SemItemNoLog`, put on `uvicorn.access` at the start;
+  df-qrc49.10): on a phone the bank's login comes back to the screen as `GET /?itemId=<id>`, and the line is logged with the id cut.
 
 The session: `docs/architecture-v2/people-and-visibility.md`, "The session" (the 401 without one and
 its missing `WWW-Authenticate`, the person read again on every request, the token kept as its

@@ -149,6 +149,44 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   judge the age: the screen does.
   Beside it, the backup job's `backup.json` (`avisos.py::backup`, df-fghwr): read here for the admin's
   `GET /api/admin/saude` ([Núcleo do servidor](casa.ninho.servidor.md)), not for a finance route.
+- Connects a bank of the logged person (df-qrc49.6; `ninho/financas/pluggy.py`, the server's own client of Pluggy, and
+  `ninho/financas/bancos.py::registrar`). `POST /api/financas/bancos/token` (body `{"retorno"}`, optional) answers
+  `{"connect_token"}`, the token the screen opens Pluggy Connect with: tagged with her id (`clientUserId`), never with
+  `avoidDuplicates` (Pluggy then refuses every new Meu Pluggy item while the app has one). `retorno` is where the bank's
+  login comes back to on a phone (`oauthRedirectUri`): an HTTPS address of the screen itself, checked against the
+  request's `Origin`, 422 otherwise. `POST /api/financas/bancos` (body `{"item_id"}`, a UUID, never in the path) keeps the item
+  Connect created and answers `{"numero", "trocou", "coleta"}`; on a phone the id comes in the address of the return
+  (`?itemId=`) and, with the first tab still open, again from the widget, so the same item of the same person
+  answers its number again. What the server checks at Pluggy before keeping it, and the reconnection: `edits.md`, "The Pluggy
+  items of the house". The item may still be updating. Refusals: 404 an item Pluggy does not have as hers (another
+  person's answers the same, kept here or not), 422 one that is not of Meu Pluggy or an id that is not a UUID, 409 an account
+  another person of the house connected (the new item is deleted at Pluggy) or an item she disconnected, 425 while the item
+  lists no account yet (the screen asks again). 502 when Pluggy fails (the answer says
+  the call and the status, never a key, an id or a body), 503 without `CLIENT_ID` and `CLIENT_SECRET` in the `.env` of
+  the state folder or without the app database. Not an edit and no "apply".
+- Fetches a bank right after it is connected (df-qrc49.8; `rotas.py::_coleta`, `bancos.py::pronto`, `aplicar.py::coletar`). Once an
+  item is kept, the server waits for it to have its data at Pluggy (status `UPDATED`; right after the login it is
+  `UPDATING` for some seconds, asked again every 2 s for up to 20 s, outside the lock of the apply) and asks the engine
+  for `finance_daily` with `--if-busy refuse` (`coletar(workspace, job)` asks any fetch job that way). `coleta` in the
+  answer is `{"run_id"}`, a run the screen follows by `GET /api/financas/aplicar/{run_id}`, or `"depois"`: another run
+  holds the workspace (nothing is queued; Lucas, 2026-12-19), the item did not get ready in time or its login failed, or
+  Pluggy or the engine failed (logged with the bank's number). The bank is kept in every case and enters the next fetch.
+  Only an item kept now asks for a run: one the table already had (the phone hands the id twice; a page reloaded with
+  the id in its address) answers the run of its registration, which the server remembers until it restarts, else
+  `"depois"`, and never starts another.
+- Lists the bank connections and lets the person stop or disconnect one (df-qrc49.7; `ninho/financas/bancos.py::listar`,
+  `::parar`, `::desconectar`). `GET /api/financas/bancos` answers `{"bancos", "atencao"}`: her connections in the fetch
+  (every person's for the admin), each with `numero`, `pessoa_id`, `banco` (the institution of its accounts), `estado`,
+  `parado_aceito`, `atualizado_em` and `contas` (`account_uuid`, `nome`, the owner now as `pessoa_id`), never an id of
+  Pluggy. The state comes from the published `dim_item` and the accounts from `dim_account`
+  (`leitura.py::itens_coletados`, `::contas_por_item`), so it is the latest run's and Pluggy is not asked: `esperando`
+  (no fetch saw it yet, or it had brought no data when one did), `reconectar` (Pluggy says the login failed), `sem_atualizar` (nothing for more than 7 days),
+  `parado` (the same, and the person said she knows), `atualizado`. `atencao` is true when one of her own is
+  `sem_atualizar` or `reconectar`. `PUT /api/financas/bancos/{numero}/parado` (body `{"parado"}`) marks or unmarks it;
+  the item stays in the fetch and the pipeline's notice goes quiet. `DELETE /api/financas/bancos/{numero}` deletes the
+  item at Pluggy and only then marks it `removido` (one Pluggy no longer has is removed the same way; 502 leaves it as
+  it was); what the raw holds stays. Both answer 204, and 404 for a connection that is not hers, checked before
+  anything is asked of Pluggy, the admin's too: he reads every connection and changes only his own.
 - Lists the person's active holdings the pipeline published (`report_investimentos_holdings`) and keeps the alias the logged person
   gives one (`GET /api/financas/investimentos`, `PUT` and `DELETE /api/financas/investimentos/apelido`;
   `ninho/financas/investimentos.py::listar`, `::apelidar`, `::tirar_apelido`, `leitura.py::holdings_ativos`; df-jppv.5).
@@ -162,10 +200,15 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   503 while the table is not published.
 - Lists every published account (`dim_account`) with its owner and sets, changes or clears the owner, for the admin
   only (`GET /api/admin/contas`, `PUT /api/admin/contas` with `{"account_uuid": ..., "pessoa_id": <id> | null}`, the account in the body so it never reaches the access log;
-  `ninho/financas/donos.py::listar`, `::marcar`, `leitura.py::contas_publicadas`; the list says `pendente` while a mark
-  differs from the owner published in `dim_account`, `leitura.py::donos_publicados`). A mark is an edit of the person who
-  gets the account and of the one who loses it: their versions go up and an apply publishes it. The one-time
-  `python -m ninho financas contas-sem-dono <nome>` gives her every account nobody owns (`donos.py::marcar_sem_dono`).
+  `ninho/financas/donos.py::listar`, `::marcar`, `leitura.py::contas_publicadas`; the owner listed is the mark, else the
+  person who connected the item that brought the account, `leitura.py::itens_das_contas`, df-qrc49.5, also given by itself
+  as `pessoa_do_item`, df-qrc49.11; the list says
+  `pendente` while that owner differs from the one published in `dim_account`, `leitura.py::donos_publicados`). A mark is an edit of the person who
+  gets the account and of the one who loses it (the item's person, when the account had or is left with no mark):
+  their versions go up and an apply publishes it. `pessoa_id: null` takes the mark away, and the `PUT` answers the
+  owner the account has now. The one-time
+  `python -m ninho financas contas-sem-dono <nome>` gives her every account nobody owns, never one that is someone's
+  by its item (`donos.py::marcar_sem_dono`).
   After the apply the account's rows are in the new owner's answers, not the old one's (df-8x0m.23.6.8.8).
 
 ## Rules and invariants
@@ -241,7 +284,7 @@ the demo, the apply's job `refazer`, so every row is hers (`tests/ninho/conftest
 | --- | --- |
 | [Núcleo](casa.ninho.servidor.md) → here: answers `/api/financas` for module `financas` | `docs/architecture-v2/server-modules.md` |
 | Here → DataForge CLI: `run --detach [--if-busy refuse]`, `run-state --wait` | `docs/architecture-v2/engine-interface.md` |
-| Here → lake: reads `fact_transaction_classified`, the `report_*` of the summary, `report_investimentos_holdings`, `edicao_aplicada`, `dim_account` | `docs/architecture-v2/published-tables.md` |
+| Here → lake: reads `fact_transaction_classified`, the `report_*` of the summary, `report_investimentos_holdings`, `edicao_aplicada`, `dim_account`, `dim_item` | `docs/architecture-v2/published-tables.md` |
 | Here → the edits tables of the app database: reads and writes corrections and the owner of each account | `docs/architecture-v2/edits.md` |
 | Here → its own tables of the app database: `financas_extratos_enviados`, `financas_divisoes`, `financas_itens` (the Pluggy items, `ninho/financas/bancos.py`; `edits.md`, "The Pluggy items of the house") | `docs/architecture-v2/server-modules.md` |
 | Here → the rules and checks the pipeline also imports (`ninho/financas/regras`, `ninho/financas/conferencias`) | `docs/architecture-v2/edits.md`; [regras](casa.pipeline.regras.md) |

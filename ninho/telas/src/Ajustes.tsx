@@ -1,24 +1,23 @@
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { BotaoVoltar, Bolinha, CLASSE_TITULO } from './Canto'
+import { DoisToques } from './DoisToques'
 import { LIMITE_NOME, trocarNome, type Eu } from './eu'
 import { Logo } from './Logo'
 
 // Os Ajustes (df-kzeez, aprovado por Lucas em 2026-12-14): o que não é de uso diário sai da barra e das
 // partes de Finanças e fica aqui, atrás da engrenagem do cabeçalho de cada tela (src/Canto.tsx). Finanças:
-// Categorias, Conferência e Extratos, para quem tem o módulo, e "Ver as finanças de", só para o admin (df-hncv6); Casa: o Painel, só para o admin; Conta: o nome
+// Categorias, Conferência, Extratos, Bancos e O que mudou, para quem tem o módulo, e "Ver as finanças de", só para o admin (df-hncv6); Casa: o Painel, só para o admin; Conta: o nome
 // de quem entrou, que a própria pessoa troca, e o "Trocar de pessoa" (df-szrn9), com os dois toques, que leva
 // ao "Quem é você?". Os Ajustes cobrem a tela, sem a barra, e fecham pelo Voltar ou pelo
-// voltar do celular (src/voltar.ts). Uma parte que pede atenção (a Conferência com diferença; df-fjyxz) tem a
-// bolinha ao lado do nome, a mesma da engrenagem.
-
-/** Quanto (ms) o "Trocar?" espera pelo segundo toque antes de voltar a "Trocar de pessoa". */
-export const PRAZO_SAIR = 4000
+// voltar do celular (src/voltar.ts). Uma parte que pede atenção (a Conferência com diferença, df-fjyxz; um banco que
+// parou de atualizar, df-qrc49.9) tem a bolinha ao lado do nome, a mesma da engrenagem.
 
 /** As partes de Finanças que ficam nos Ajustes, na ordem em que aparecem; `alerta`: o que a bolinha quer dizer. */
 export const PARTES_DOS_AJUSTES = [
   { id: 'categorias', rotulo: 'Categorias', sub: 'O dicionário e as regras' },
   { id: 'conferencia', rotulo: 'Conferência', sub: 'Os saldos entre coletas', alerta: 'A diferença acumulada não fecha.' },
   { id: 'extratos', rotulo: 'Extratos', sub: 'Os PDFs dos bancos' },
+  { id: 'bancos', rotulo: 'Bancos', sub: 'As conexões com os bancos', alerta: 'Um banco parou de atualizar.' },
   { id: 'historico', rotulo: 'O que mudou', sub: 'As mudanças de categorias e correções' },
 ] as const
 
@@ -52,26 +51,6 @@ function Item({ rotulo, sub, alerta, aoTocar }: Readonly<{ rotulo: string; sub: 
         <span className="shrink-0 text-secundario"><Seta /></span>
       </button>
     </li>
-  )
-}
-
-/** O Trocar de pessoa: o primeiro toque pede a confirmação no próprio botão, que volta ao normal sozinho; o segundo encerra a sessão. */
-function Sair({ aoSair }: Readonly<{ aoSair: () => void }>) {
-  const [saindo, setSaindo] = useState(false)
-  useEffect(() => {
-    if (!saindo) return
-    const prazo = setTimeout(() => setSaindo(false), PRAZO_SAIR)
-    return () => clearTimeout(prazo)
-  }, [saindo])
-  return (
-    <>
-      <button type="button" onClick={() => (saindo ? aoSair() : setSaindo(true))}
-        className={`h-11 px-5 rounded-[999px] font-semibold shrink-0 ${saindo ? 'bg-alerta-fundo text-alerta' : 'bg-fundo text-texto'}`}>
-        {saindo ? 'Trocar?' : 'Trocar de pessoa'}
-      </button>
-      {/* Para quem ouve a tela: o que o "Trocar?" quer dizer. */}
-      <span aria-live="polite" className="sr-only">{saindo ? 'Toque em Trocar de novo para confirmar.' : ''}</span>
-    </>
   )
 }
 
@@ -160,7 +139,7 @@ export function Ajustes({ nome, financas, painel, alertas, verComo, fechar, abri
         )}
         {painel && (
           <Secao titulo="Casa">
-            <Item rotulo="Painel" sub="De quem é cada conta, backup e deploy" aoTocar={abrirPainel} />
+            <Item rotulo="Painel" sub="Backup e deploy" aoTocar={abrirPainel} />
           </Secao>
         )}
         <section aria-label="Conta" className="flex flex-col gap-1">
@@ -169,7 +148,8 @@ export function Ajustes({ nome, financas, painel, alertas, verComo, fechar, abri
             <Nome nome={nome} aoRenomear={aoRenomear} />
             <div className="flex items-center justify-between gap-3 border-t border-linha pt-3">
               <span className="min-w-0 text-[14px] text-secundario">Outra pessoa vai usar este aparelho?</span>
-              <Sair aoSair={sair} />
+              {/* O segundo toque encerra a sessão. */}
+              <DoisToques rotulo="Trocar de pessoa" confirmar="Trocar?" aviso="Toque em Trocar de novo para confirmar." aoConfirmar={sair} />
             </div>
           </div>
         </section>

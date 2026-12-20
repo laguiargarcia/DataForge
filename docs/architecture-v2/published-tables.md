@@ -28,14 +28,14 @@ the raw daily `investments` partitions hold it (df-0xtw).
 ## The owner of each row (`pessoa`)
 
 Since df-8x0m.23.6.8.4 the tables per account or per transaction carry a column `pessoa` (text): the id
-of the ninho person who owns the row's account, or null for an account nobody marked yet. Rows without
+of the ninho person who owns the row's account, or null for an account without an owner. Rows without
 an owner are written like the others: nothing is dropped. The decision is in
 [people-and-visibility.md](people-and-visibility.md), "Finances per person".
 
 | Table | Where its `pessoa` comes from |
 | --- | --- |
-| `dim_account` | `contas_donos` of the edits database (`cleansed2curated_accounts.py`, through `ninho/financas/regras/edicao.py::ler_donos`) |
-| `fact_transaction_classified` | `contas_donos`, read with the edits version it records as applied (`classify.py`); each row is classified with its owner's edits (df-8x0m.23.6.8.5) |
+| `dim_account` | the admin's mark in `contas_donos` of the app database; without one, the person who connected the item that brought the account (`financas_itens`, by the row's `pluggy_item_id`; df-qrc49.5). `cleansed2curated_accounts.py`, through `ninho/financas/regras/itens.py::donos_das_contas` |
+| `fact_transaction_classified` | the same rule as `dim_account`, read with the edits version it records as applied (`classify.py`); each row is classified with its owner's edits (df-8x0m.23.6.8.5) |
 | `edicao_aplicada` | one row per person who owns an account or has an edits version, never past the version the run's first reader of the edits read (`curated.edicao_lida`, internal; `classify.py::aplicada`; df-8x0m.23.6.8.5, df-5exw.13) |
 | `conferencia_saldo`, `lancamentos_suspeitos`, `extrato`, `extrato_saldos`, `extrato_arquivos` | `dim_account`, by `account_uuid` |
 | `dim_investment`, `fact_investment_position`, `report_investimentos_holdings` | the holding's bank connection (item): the one owner of all the item's accounts in `dim_account`, null when an account of the item has no owner, the item has accounts of two people, or none at all (df-8x0m.23.6.8.13) |
@@ -88,7 +88,14 @@ the lists are of each person's own last card month. With one owner every table i
   missing, a column more or less, a type changed); column order does not count. The list:
   `fact_transaction`, `fact_transaction_classified`, `dim_account`, `edicao_aplicada`, `report_saude`,
   `report_saude_categoria`, `report_cartao`, `report_investimentos`, `report_investimentos_holdings`,
-  `report_liquidity`, `conferencia_saldo`, `lancamentos_suspeitos`.
+  `report_liquidity`, `conferencia_saldo`, `lancamentos_suspeitos`, `dim_item`.
+- **`dim_item`** (df-qrc49.7): each bank connection (Pluggy item) as the latest fetch saw it, for the Bancos
+  screen. Its key is `item`, the item's number in the app's items table, never its Pluggy id; `status` is what Pluggy
+  said, `last_updated_at` when it last brought data, `fetched_at` the fetch's instant, and `stale` the pipeline's
+  own rule for "brought nothing for more than 7 days" (`scripts/functions/functions.py::stale_item`, the one the
+  data notice uses). It has no `pessoa`: whose a connection is lives in the app database. `transform_accounts` keeps
+  the latest fetch of `raw/items` as `cleansed.items` and `dim_accounts` publishes it; a connection made after
+  the latest fetch is not in it.
 - **Domain routes.** The server reads the published tables, read-only, and answers the screens
   through routes that say what they mean ("transactions of this month"), not by handing over a
   whole table by name.
@@ -108,6 +115,9 @@ the lists are of each person's own last card month. With one owner every table i
   another person's transaction is 404 (`leitura.py::existe`), explaining an interval of another
   person's account 422 "intervalo não encontrado" (`::intervalo`), naming another person's holding
   404 (`::holdings_ativos`), splitting another person's expense 404 (`::valor`), and a rule's effect counts only her `fact_transaction` (`::fatos`).
+  The bank connections (`GET /api/financas/bancos`) are hers by the app database's items table, not by `pessoa`: the
+  route reads `dim_item` and the accounts of `dim_account` whole (`leitura.py::itens_coletados`, `::contas_por_item`) and keeps those of
+  her items, every item for the admin; stopping or disconnecting another person's is 404, the admin's too (df-qrc49.7).
   A write (and `GET /api/financas/extratos`, her list of uploads) carrying `?pessoa=` of anyone else is 403,
   the admin's too (`rotas.py::_propria`): it never lands on the person logged in in silence.
   The statement upload (`POST /api/financas/extratos`) is per person too: the PDF's account must be one of hers

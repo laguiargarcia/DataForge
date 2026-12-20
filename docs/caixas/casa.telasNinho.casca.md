@@ -40,7 +40,7 @@ status: pronto
   parts of Finanças for one page: a gear (`aria-label` "Ajustes") in the corner of every module's header,
   beside the logo, opens it (`src/Canto.tsx::Canto`, given `abrir` by the shell through
   `::AjustesDaCasca`). It covers the screen and the bar and has three sections
-  (`src/Ajustes.tsx::Ajustes`): **Finanças** (Categorias, Conferência, Extratos, O que mudou, for whoever has the
+  (`src/Ajustes.tsx::Ajustes`): **Finanças** (Categorias, Conferência, Extratos, Bancos, O que mudou, for whoever has the
   module; `::PARTES_DOS_AJUSTES`; and, for the admin only, "Ver as finanças de", the selector of whose finances
   the Finanças screen shows, df-hncv6: [Finanças](casa.telasNinho.financasTelas.md), "De quem"), **Casa** (the Painel, admin only) and **Conta** (the name of who is in, in a field they change themselves, `src/Ajustes.tsx::Nome`: Salvar lights up with a different name, the server's refusal stays under the field, and the new name is the shell's at once, `src/eu.ts::trocarNome`; and Trocar de pessoa).
   An entry opens its page with "‹ Ajustes" above its title instead of the parts' row, and with the logo but
@@ -51,21 +51,15 @@ status: pronto
   A screen can flag an entry that needs attention (df-fjyxz): `alertar(parte, sim)` of `src/Canto.tsx::AjustesDaCasca` keeps the
   set `alertas` in the shell (emptied at each login and Sair); while it is not empty the gear has a small red dot
   (`src/Canto.tsx::Bolinha`) and the description "Há o que conferir nos Ajustes.", and the flagged entry has the same
-  dot beside its name and its own description (`src/Ajustes.tsx::PARTES_DOS_AJUSTES`, `alerta`). Today only the
-  Conferência flags, from Finanças ([Finanças](casa.telasNinho.financasTelas.md), the accumulated difference).
+  dot beside its name and its own description (`src/Ajustes.tsx::PARTES_DOS_AJUSTES`, `alerta`). Two entries flag, both
+  from Finanças ([Finanças](casa.telasNinho.financasTelas.md)): the Conferência (the accumulated difference) and the
+  Bancos (a bank connection of the person that stopped updating, df-qrc49.9).
 - **Admin's control panel** (df-8x0m.23.6.8.9). The `Painel` (`?tela=admin`) is `soAdmin` in
   `MODULOS`: it mounts for whoever `/api/eu` says has the admin mark, with or without modules, never
   for anyone else (`src/eu.ts::permitidos`). It is not on the bar: it opens from the Casa section of the
-  Ajustes, or from the address. `src/admin/Painel.tsx::Painel` lists
-  every published account (`GET /api/admin/contas`) with a select of the people of the house
-  (`/api/pessoas`, through `src/desejos/api.ts::lerPessoas`) plus "Sem dono"; changing it sends
-  `PUT /api/admin/contas` with the account in the body, never in the path
-  (`src/admin/api.ts::marcarDono`). A mark is an edit: while the route says `pendente` (some mark
-  differs from the owner the last run published), the panel says marks are not in effect yet and that
-  they take effect on the next pipeline run (the daily one, or an Aplicar by whoever gained or lost
-  the account). The notice comes from the route, so it survives a reload or another device
-  (df-8x0m.23.6.8.12).
-  Contract: [edits](../architecture-v2/edits.md), "The owner of each account".
+  Ajustes, or from the address. `src/admin/Painel.tsx::Painel` shows the last backup and the last deploy
+  (below). Whose each account is left the panel for the Bancos part of Finanças (df-qrc49.11:
+  [Finanças](casa.telasNinho.financasTelas.md), "Bancos").
 - **Backup and deploy, at the top of the panel** (df-fghwr). `src/admin/Saude.tsx` reads
   `GET /api/admin/saude` and shows the last backup and the last deploy that went through, by day and time
   ("Último backup em 13/12 às 10:02, 12,3 MB."; prod behind main: "desde 14/12 às 08:10"; df-xca50).
@@ -74,7 +68,7 @@ status: pronto
   (8) days old (weekly on Sunday, plus a day); a deploy that failed and is not tried again, or prod behind
   main for more than `HORAS_SEM_DEPLOY` (2) hours, the limit of `scripts/prod/deploy_status.py`. Without
   `deploy.json` (a dev clone) nothing is asked of the deploy. Nothing is sent outside the house.
-- **Trocar de pessoa**, in the Conta section of the Ajustes: it ends this device's session and leads to "Quem é você?". Two taps (the second within 4 s, `src/Ajustes.tsx::PRAZO_SAIR`),
+- **Trocar de pessoa**, in the Conta section of the Ajustes: it ends this device's session and leads to "Quem é você?". Two taps (the second within 4 s, `src/DoisToques.tsx::DoisToques`, [Comum às telas](casa.telasNinho.comumTelas.md)),
   then the page leaves at once, with or without the server's answer, and drops the screen, the month and
   the open Ajustes of who left (`src/App.tsx::App`, `encerrar`).
 - It does not read any module's data; each screen does.
@@ -85,7 +79,9 @@ status: pronto
   the Ajustes on top; Finanças goes back to the Resumo of today when it stops being, df-0pqkt) and `eu`
   (`src/App.tsx::Modulo`, `::App`).
 - `?tela=` is the shell's only part of the address, written through `src/voltar.ts::mudarEndereco`; a module the person lacks falls to the first
-  one they have (`src/App.tsx::App`, `src/eu.ts::telaAberta`).
+  one they have (`src/App.tsx::App`, `src/eu.ts::telaAberta`). One address is read once and removed: `?itemId=`, with which a bank's login
+  comes back on a phone (df-qrc49.10). The shell then opens Finanças on its Bancos part, which registers the connection
+  ([Tela de finanças](casa.telasNinho.financasTelas.md), Bancos).
 - Each session opened or ended calls `sessaoMudou`, so a late 401 of the old session does not log out the
   new one ([Comum às telas](casa.telasNinho.comumTelas.md)).
 - A new module is one entry in `MODULOS` (`src/App.tsx::MODULOS`). An entry may join several server modules (`de`):
@@ -150,8 +146,7 @@ the app (built in df-ezrzv, `src/voltar.ts`).
 ## How to run and test
 
 Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test.ts`,
-`src/admin/api.test.ts` and `src/admin/saudeLogica.test.ts` (unit), `e2e/painel.spec.ts` (the admin marks an owner, the large screen,
-nobody else sees the panel, the backup and deploy lines),
+`src/admin/saudeLogica.test.ts` (unit), `e2e/painel.spec.ts` (nobody else sees the panel, the admin with no module, the backup and deploy lines),
 `e2e/entrar.spec.ts` ("Quem é você?", Trocar de pessoa through the Ajustes, session ended on the server, the sliding bar at the iPhone widths), `e2e/voltar.spec.ts` (the phone's back with `page.goBack()`, the Ajustes and what they open), the bar tests of
 `e2e/tela.spec.ts` ("a barra embaixo abre a Lista…", "quem só tem a lista vê a barra…" and "deslizar o dedo de lado…") and the logo
 and icons test "a página servida mostra o logo do ninho e tem os ícones da identidade".
@@ -169,10 +164,9 @@ and icons test "a página servida mostra o logo do ninho e tem os ícones da ide
 | Arrow | Contract |
 | --- | --- |
 | Casca → ninho server (`/`, `/api/entrar`, `/api/sair`, `/api/eu`) | [people-and-visibility](../architecture-v2/people-and-visibility.md), "The session" |
-| Casca (the panel) → ninho finances (`/api/admin/contas`) | [edits](../architecture-v2/edits.md), "The owner of each account" |
 | Casca (the panel) → ninho server (`/api/admin/saude`) | none; `ninho/servidor/saude.py` |
 | Casca → Comum às telas (request, 401, Logo, the gear's context) | none; TS import |
-| Casca → Compras, Desejos (both inside Listas), Agenda, Finanças (mounts them; the panel reads the people through the Desejos client) | none; TS import |
+| Casca → Compras, Desejos (both inside Listas), Agenda, Finanças (mounts them) | none; TS import |
 | Desejos → Casca (the `Eu` type) | none; TS import |
 | The owner and the other person → Casca: open the page on the phone (`arquitetura/componentes-telas.c4::donoHoje->cascaHoje`, `::outraHoje->cascaHoje`) | [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 

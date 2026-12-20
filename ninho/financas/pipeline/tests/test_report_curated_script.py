@@ -52,8 +52,8 @@ _HOLD = {"holding_uuid": pl.String, "pluggy_holding_id": pl.String, "name": pl.S
          "pessoa": pl.String}
 # A conferência pelo saldo sem nenhum saldo contraditório: o caixa é o do banco (df-27rx1).
 SEM_CONFERENCIA = pl.DataFrame(schema=PUBLICADAS["conferencia_saldo"])
-_CONTA = {"account_uuid": pl.String, "pluggy_account_id": pl.String, "name": pl.String, "institution": pl.String,
-          "type": pl.String, "currency": pl.String, "pessoa": pl.String}
+_CONTA = {"account_uuid": pl.String, "pluggy_account_id": pl.String, "pluggy_item_id": pl.String, "name": pl.String,
+          "institution": pl.String, "type": pl.String, "currency": pl.String, "pessoa": pl.String}
 
 
 def _lanc(id_, conta, tipo, desc, valor, **campos):
@@ -70,7 +70,7 @@ def _lanc(id_, conta, tipo, desc, valor, **campos):
 
 
 def _dim_account(donos):
-    return pl.DataFrame([(conta, f"pluggy-{conta}", conta, "Banco Fictício", "CREDIT" if conta.startswith("cartao")
+    return pl.DataFrame([(conta, f"pluggy-{conta}", f"item-{conta}", conta, "Banco Fictício", "CREDIT" if conta.startswith("cartao")
                           else "BANK", "BRL", dono) for conta, dono in donos.items()], schema=_CONTA, orient="row")
 
 

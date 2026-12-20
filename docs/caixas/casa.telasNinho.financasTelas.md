@@ -11,13 +11,13 @@ status: pronto
 ## What it does, and what not
 
 - The module shell (`src/financas/Financas.tsx::Financas`) holds the title, the switch between the parts
-  (`::PARTES`: Resumo, Transações, Investimentos, Categorias, Conferência, Extratos and O que mudou)
+  (`::PARTES`: Resumo, Transações, Investimentos, Categorias, Conferência, Extratos, Bancos and O que mudou)
   and the month switcher, which shows only where the month changes what is seen: the Resumo (`::DO_MES`, df-j54dc;
   the Transações show every month since df-65be2), where it holds a period of months, which the Resumo adds up
   (df-ynlyt). The row of parts has only the daily ones,
   Resumo, Transações and Investimentos (`::NA_LINHA`), which fit without scrolling from the 375 px
   iPhone up; sliding the finger sideways on the content moves between them ([Comum às telas](casa.telasNinho.comumTelas.md),
-  "The parts of a screen"); Categorias, Conferência, Extratos and O que mudou (`::DOS_AJUSTES`) open from the shell's Ajustes
+  "The parts of a screen"); Categorias, Conferência, Extratos, Bancos and O que mudou (`::DOS_AJUSTES`) open from the shell's Ajustes
   (df-kzeez, [Casca](casa.telasNinho.casca.md), "Ajustes"), and show "‹ Ajustes" above
   the title in place of the row; that button and the phone's back return to the Ajustes. Finanças always opens on the
   Resumo (`::PARTE_INICIAL`) of today's month (Lucas, 2026-12-14; df-ys7ut): neither the part nor the month is in the
@@ -40,7 +40,7 @@ status: pronto
   ("<name> (você)", the default), every person of `GET /api/pessoas` (`src/pessoas.ts::lerPessoas`) and "Sem dono"; the choice holds for every
   part and stays in the address as `?pessoa=<id>` or `?pessoa=sem-dono` (himself: no parameter). The list offers
   everyone of the house, not only who has the finance module: no route says who has it, and an account can be
-  marked to anyone in the control panel. The six reads send it (`src/financas/api.ts::comPessoa`: `transacoes`,
+  marked to anyone in the Bancos part. The six reads send it (`src/financas/api.ts::comPessoa`: `transacoes`,
   `meses`, `resumo`, `edicoes`, `investimentos`, `conferencia`); no write ever does. A `?pessoa=` of someone who
   is not admin is dropped from the address and never sent (`src/financas/deQuem.ts::deQuemInicial`); one the house does not have falls
   back to himself once `/api/pessoas` answers, and nothing is read before (`src/financas/deQuem.ts::deQuemValido`). Each change mounts the
@@ -145,6 +145,47 @@ status: pronto
   changes the edits' version, so `Categorias` calls `aoGravar` and `Transacoes` re-reads
   the edits (`gravacoes`): "Há edições não aplicadas" shows without reloading. The lists re-read after
   each write and when an apply ends (`src/financas/Categorias.tsx::Categorias`, `::Secao`).
+- Bancos: the bank connections of who is in (`src/financas/Bancos.tsx::Bancos`, df-qrc49.9; the routes are
+  `GET /api/financas/bancos`, `PUT …/{numero}/parado` and `DELETE …/{numero}`, `docs/architecture-v2/published-tables.md`).
+  One card per connection: the bank (or "Banco novo" while no fetch brought its accounts), the state in words
+  (`src/financas/bancosLogica.ts::rotuloDoEstado`: "Atualizado", "Parado há N dias", "Precisa reconectar", "Esperando a
+  primeira coleta"), when it last brought data and its accounts. Who connected it has "Sei que está parado" on a
+  stopped one (`::ofereceParado`; the mark silences the notice and the dot) and "Desconectar", two taps
+  ([Comum às telas](casa.telasNinho.comumTelas.md), "Two taps"): the server deletes the connection at Pluggy and it leaves the
+  fetch. The admin sees everybody's, each with whose it is, and says whose each account is (df-qrc49.11, only he:
+  `GET` and `PUT /api/admin/contas`, `src/financas/api.ts::lerDonos`, `::marcarDono`, the account in the body, never in
+  the path): a select of the people of the house on each account of a bank, where choosing who connected the bank takes
+  the mark away, and a card "Contas sem banco" with the published accounts no connection brought
+  (`src/financas/bancosLogica.ts::semBanco`): the select of one whose bank somebody connected and then disconnected works the
+  same way (`pessoa_do_item`), and only an account nobody connected also has "Sem dono". When that read fails (503 while
+  `dim_account` is not published) the part stays up without the selects and says so: Conectar um banco does not depend on it. The change is an edit: while the route says
+  `pendente`, the part says "Há trocas de dono não aplicadas." (the notice comes from the route, so it survives a
+  reload or another device; contract: [edits](../architecture-v2/edits.md), "The owner of each account"). Anyone else reads "De <name>" on an account of
+  theirs that the admin gave to another person, and never asks that route. Each write re-reads the list; a
+  refusal stays on the bank's card. No connection: one sentence. Nothing here goes through the Aplicar, and the
+  "Ver as finanças de" choice does not change it, so the card that says whose data is on screen is not shown there
+  (`Financas.tsx::Financas`, `comCartaoDeQuem`). A write the server refuses re-reads the list too: a bank disconnected on another device leaves it. The dot of the Ajustes is the server's `atencao`, read by the
+  module shell on mount, after an apply and on leaving the part, and by the part itself while open
+  (`Financas.tsx::Financas`, like the Conferência's). Tests: `src/financas/Bancos.test.tsx`, `bancosLogica.test.ts`
+  and `e2e/bancos.spec.ts` (a fake route: the `finance_demo` has no connection).
+  Under the list, "Conectar um banco" (`src/financas/ConectarBanco.tsx::ConectarBanco`, rules in `src/financas/conectar.ts`, df-qrc49.10):
+  the tap asks `POST /api/financas/bancos/token` and opens Pluggy Connect with the Meu Pluggy connector alone
+  (`::abrirConnect`; the package `pluggy-connect-sdk` is its own chunk, fetched at the first tap). The id of the connection
+  Connect created goes to `POST /api/financas/bancos` (`::registrar`: a 425 waits and asks again, up to `TENTATIVAS`), the
+  list is re-read, and the run the server asked for is followed by the apply's follower (`aplicar.ts::Aplicador`, nothing kept on the
+  device) until it ends, when the list is re-read again and the other parts are told (`aoColetar`). The words: "Guardando o
+  banco…", "Banco conectado. Buscando os dados…", "Banco conectado." ("reconectado" when the server swapped an old
+  connection of the same accounts: reconnecting is this same button), "Os dados entram na próxima coleta." when no run
+  was asked or it failed; a refusal of the server in its own words. A bank the server still does not take after every try (425) keeps its id in memory
+  and the button becomes "Tentar de novo", so no second connection is made at Pluggy. Closing Connect without connecting changes
+  nothing, and leaving the part while the bank is being kept follows no run.
+  **On a phone the bank's login leaves the page and comes back to it reloaded, with `?itemId=` in the address**, and Connect
+  says nothing (seen live, df-qrc49.1): the token carries the address to come back to (`conectar.ts::enderecoDeRetorno`, HTTPS only), the
+  shell sees the return on load (`conectar.ts::voltouDoBanco`), opens Finanças on Bancos and takes the id out of the address
+  (`src/App.tsx::App`), and the part registers it once (`conectar.ts::tomarItemDaVolta`). What is not a UUID there is ignored. The id
+  lives only in memory until the request: never shown, never kept by the screen. That address is asked to the server, which cuts
+  the id out of its access log ([Núcleo do servidor](casa.ninho.servidor.md)); whether the browser's own history keeps it was not checked. Not checked: an Android WebView, where the
+  return may open the browser, and a PC over HTTPS, where the token also carries the address to come back to. Tests: `ConectarBanco.test.tsx` (a fake Connect), `conectar.test.ts`, and the return in `e2e/bancos.spec.ts`.
 - Conferência: the balance check (`src/financas/Conferencia.tsx::Conferencia`, rules in
   `src/financas/conferenciaLogica.ts::montarConferencia`, ported from the PC app's, deleted in df-8x0m.23.61). The summary (each account's accumulated difference, the suspects
   outside any interval) sits beside the list of intervals between collections, the ones that do not close

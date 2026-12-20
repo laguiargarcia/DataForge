@@ -49,8 +49,9 @@ COLUNAS_SUSPEITOS = (
     "ultima_coleta", "n_coletas", "intervalo_de", "intervalo_ate", "intervalo_estado",
 )
 
-# The accounts the admin's control panel lists: the published column and the name the route gives it.
+# The accounts the admin lists to say whose each one is: the published column and the name the route gives it.
 CONTAS = "dim_account"
+ITENS = "dim_item"   # each bank connection as the latest fetch saw it, by its number (df-qrc49.7)
 COLUNAS_CONTAS = {"account_uuid": "account_uuid", "name": "nome", "institution": "instituicao", "type": "tipo"}
 
 # The holdings the Investimentos screen lists: the published column and the name the route gives it.
@@ -280,6 +281,41 @@ def donos_publicados(workspace: Path) -> dict[str, str | None]:
     """The owner the pipeline last stamped on each account of the published ``dim_account`` (its
     ``pessoa``, None when nobody's), by ``account_uuid``: what the marks looked like at the last run."""
     return dict(_ler(workspace, CONTAS, lambda t: t.select("account_uuid", "pessoa")).iter_rows())
+
+
+def itens_das_contas(workspace: Path) -> dict[str, str | None]:
+    """The item that brought each account of the published ``dim_account`` (its ``pluggy_item_id``), by
+    ``account_uuid``. Empty while the table still has no such column (a lake from before df-qrc49.5, until
+    the next run): no account is then given to the person of its item."""
+    try:
+        return dict(_ler(workspace, CONTAS, lambda t: t.select("account_uuid", "pluggy_item_id")).iter_rows())
+    except pl.exceptions.ColumnNotFoundError:
+        return {}
+
+
+def contas_por_item(workspace: Path) -> dict[str, list[dict]]:
+    """The accounts each item brought, by the item's id (``pluggy_item_id`` of the published ``dim_account``):
+    each one's ``account_uuid``, ``name`` and ``institution``. Empty while the table is not published or has
+    no such column yet."""
+    try:
+        contas = _ler(workspace, CONTAS, lambda t: t.select("pluggy_item_id", "account_uuid", "name", "institution").sort("account_uuid"))
+    except (TabelaAusente, pl.exceptions.ColumnNotFoundError):
+        return {}
+    por_item: dict[str, list[dict]] = {}
+    for conta in contas.to_dicts():
+        por_item.setdefault(conta.pop("pluggy_item_id"), []).append(conta)
+    return por_item
+
+
+def itens_coletados(workspace: Path) -> dict[int, dict]:
+    """What the latest fetch saw of each bank connection, by its number in the app's items table (the
+    published ``dim_item``): ``status``, ``last_updated_at`` and ``stale``. Empty before the first run that
+    publishes it; an item connected after the latest fetch is not in it."""
+    try:
+        itens = _ler(workspace, ITENS, lambda t: t.select("item", "status", "last_updated_at", "stale"))
+    except TabelaAusente:
+        return {}
+    return {item.pop("item"): item for item in itens.to_dicts()}
 
 
 def donos_pelo_id_pluggy(workspace: Path) -> dict[str, str | None] | None:

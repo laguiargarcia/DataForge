@@ -128,6 +128,10 @@ views {
     include donoHoje -> casaHoje with {
       title 'Administra o DataForge, o pipeline e o ninho no PC; usa o ninho no celular'
     }
+    // O pipeline (a coleta) e o ninho (conectar um banco, df-qrc49.6) chamam o Pluggy: um título para as duas setas.
+    include casaHoje -> pluggyHoje with {
+      title 'Busca contas, transações, faturas e investimentos; o ninho pede o connect token e confere o item ao conectar um banco'
+    }
   }
   view hoje-conteineres of casaHoje {
     title 'Hoje: contêineres'
