@@ -4,9 +4,12 @@
 #
 #   scripts/prod/ninho-com-login.sh /api/eu /api/financas/transacoes ...
 #   scripts/prod/ninho-com-login.sh POST=202:/api/financas/aplicar
+#   scripts/prod/ninho-com-login.sh 'POST=202:/api/financas/coleta#origem=tela'
 #
 # A route is "/api/rota" (a GET that must answer 200) or "METODO[=STATUS]:/api/rota": another method
-# (sent with no body) and the status it must answer (200 when left out). A POST on prod does what the
+# and the status it must answer (200 when left out). It goes with no body, unless "#campo=valor&outro=valor"
+# follows the path: then the body is the JSON object of those fields, each a string (df-qa063). A fragment never
+# reaches a server, so "#" cannot be part of a route; no field may hold a space, "&" or "=". A POST on prod does what the
 # route does: /api/financas/aplicar runs the job (df-898a3).
 # Reads NINHO_LOGIN_NOME from ~/.config/dataforge/ninho-login.env (outside the repository, mode 600,
 # written by Lucas; NINHO_LOGIN_ENV overrides the path; any other line of it is ignored), opens a
@@ -22,12 +25,12 @@ set -euo pipefail
 
 arquivo="${NINHO_LOGIN_ENV:-$HOME/.config/dataforge/ninho-login.env}"
 if [[ $# -eq 0 ]]; then
-    echo "uso: $0 [METODO[=STATUS]:]/api/rota ..." >&2
+    echo "uso: $0 [METODO[=STATUS]:]/api/rota[#campo=valor&...] ..." >&2
     exit 2
 fi
 for rota in "$@"; do
     if [[ ! "$rota" =~ ^((GET|POST|PUT|PATCH|DELETE)(=[0-9]{3})?:)?/[^[:space:]]*$ ]]; then
-        echo "rota inválida: $rota (uso: [METODO[=STATUS]:]/api/rota)" >&2
+        echo "rota inválida: $rota (uso: [METODO[=STATUS]:]/api/rota[#campo=valor&...])" >&2
         exit 2
     fi
 done
@@ -73,7 +76,13 @@ foreach ($rota in $env:NINHO_ROTAS -split " ") {
         $metodo = $Matches[1]; $caminho = $Matches[3]
         if ($Matches[2]) { $esperado = [int]$Matches[2] }
     }
-    $codigo = Status { Invoke-WebRequest -UseBasicParsing -Method $metodo -WebSession $sessao "$base$caminho" }
+    $extra = @{}
+    if ($caminho -match "^([^#]*)#(.+)$") {
+        $caminho = $Matches[1]; $campos = @{}
+        foreach ($par in $Matches[2] -split "&") { $nome, $valor = $par -split "=", 2; $campos[$nome] = $valor }
+        $extra = @{ ContentType = "application/json; charset=utf-8"; Body = [Text.Encoding]::UTF8.GetBytes(($campos | ConvertTo-Json -Compress)) }
+    }
+    $codigo = Status { Invoke-WebRequest -UseBasicParsing -Method $metodo -WebSession $sessao @extra "$base$caminho" }
     Write-Output "$rota $codigo"
     if ($codigo -ne $esperado) { $falhou = $true }
 }
