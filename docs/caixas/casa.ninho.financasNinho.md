@@ -247,7 +247,7 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
 - An apply or an upload never runs what the run going already gives (df-8x0m.23.57, df-6p3iu): when the run that
   holds the workspace is a `refazer` asked at least a second after the last edit (`edicoes.py::editado_em`, whole
   seconds) and the last statement (`extratos.py::enviado_em`), it reads them all, and the request answers that run.
-  Else (a `refazer` asked before the change, or the daily job, whose tasks stop at a failed fetch) the request waits
+  Else (a `refazer` asked before the change, or a job that fetches, `coleta` or the daily, whose tasks stop at a failed fetch) the request waits
   in the engine's queue and starts when that run ends. While the run asked last has not started (`pending`,
   `waiting`), the next request answers it: a lost answer or a second tab never makes a queue of its own
   (`ninho/financas/aplicar.py::pedir`, `::_em_curso_que_basta`, `ninho/financas/rotas.py::_pedido`).

@@ -286,7 +286,9 @@ status: pronto
   show (`src/financas/filtro.ts::filtrar`, `::categoriasDe`, `::bancosDe`, `::contasDe`).
 - "Há edições não aplicadas" shows while the edits are pending, nothing is applying and no apply error
   shows (`src/financas/Transacoes.tsx::Transacoes`).
-- "Aplicar" asks the server for the job and follows it until it ends (`src/financas/aplicar.ts::Aplicador`).
+- "Aplicar" asks the server for the job and follows it until it ends (`src/financas/aplicar.ts::Aplicador`). Behind
+  another run (a fetch), it waits in the engine's queue and the notice says it starts by itself when that run ends
+  (`::textoAndamento`, df-1ngo6).
 - Client of `/api/financas`: `src/financas/api.ts`, `::lerTransacoes`, `::lerMeses`, `::lerResumo` to `::andamento`. Money arrives in reais as a JSON number
   and is rounded only on screen (`src/financas/api.ts::Transacao`, `::Resumo`, `src/financas/formato.ts`).
 - It has its own loading, not `useDados`; it uses `pedir`, `Logo` and `Esqueleto` from
