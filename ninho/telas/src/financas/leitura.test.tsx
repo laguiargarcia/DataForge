@@ -58,6 +58,23 @@ describe('useLeitura', () => {
     expect(result.current.carga).toEqual(FALHA)
   })
 
+  it('quem espera uma leitura que perdeu o lugar espera pela que vale; fora da tela, não espera mais', async () => {
+    const { result, rerender, unmount, pedidos } = await lida()
+    let voltou = 0
+    act(() => { void result.current.carregar(true).then(() => { voltou++ }) })
+    rerender({ aplicados: 1 })
+    await act(async () => pedidos[1].responder('perdeu o lugar'))
+    expect(voltou).toBe(0)
+    await act(async () => pedidos[2].responder('a que vale'))
+    expect(voltou).toBe(1)
+    expect(result.current.carga).toEqual({ fase: 'ok', valor: 'a que vale' })
+
+    act(() => { void result.current.carregar(true).then(() => { voltou++ }) })
+    unmount()
+    await act(async () => pedidos[3].falhar(new Error('sem rede')))
+    expect(voltou).toBe(2)
+  })
+
   it('a primeira leitura que falha mostra o erro, mesmo se um aplicar terminou enquanto ela estava no ar', async () => {
     const pedidos: ((e: Error) => void)[] = []
     const ler = () => new Promise<string>((_, falhar) => { pedidos.push(falhar) })

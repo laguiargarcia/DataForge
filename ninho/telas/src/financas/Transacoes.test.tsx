@@ -99,6 +99,22 @@ describe('Transacoes: o aplicar', () => {
     expect(localStorage.getItem('ninho.aplicar.run_id')).toBeNull()
   })
 
+  it('a releitura de depois do aplicar que falha mostra o erro no lugar da lista de antes', async () => {
+    let semRede = false
+    const ler = (corpo: object) => () => (semRede ? Promise.reject(new TypeError('Failed to fetch')) : Response.json(corpo))
+    servidor({
+      [LER]: ler({ transacoes: [transacao] }),
+      [EDICOES]: ler(edicoes(true)),
+      [APLICAR]: () => { semRede = true; return Response.json(exec('pending')) },
+      [ANDAMENTO]: () => Response.json(exec('success', { finished_at: FIM })),
+    })
+    mostrar()
+    fireEvent.click(await screen.findByRole('button', { name: 'Aplicar' }))
+    expect(await screen.findByText(/Não foi possível carregar as transações/)).toBeTruthy()
+    expect(screen.getByText(/Não foi possível ler as edições/)).toBeTruthy()
+    expect(screen.queryByText('Mercado Central')).toBeNull()
+  })
+
   it('uma coleta que termina relê as transações e as edições, sem voltar ao esqueleto', async () => {
     let lista = [transacao]
     const pedidos = servidor({

@@ -83,6 +83,9 @@ export function Resumo({ periodo: { de, ate }, pessoa, aplicados }: Readonly<{ p
   const escolhida = carga.fase === 'ok' && aberta?.ler === ler
     ? carga.valor.categorias.find(c => chave(c) === aberta.categoria) : undefined
   useVoltar(escolhida !== undefined, () => setAberta(null))
+  // Fecha de vez: a categoria que voltar numa leitura seguinte não reabre o detalhe sozinha.
+  const sumiu = carga.fase === 'ok' && aberta !== null && escolhida === undefined
+  useEffect(() => { if (sumiu) setAberta(null) }, [sumiu])
 
   if (carga.fase === 'carregando') return <Esqueleto destaque />
   if (carga.fase === 'erro') {
