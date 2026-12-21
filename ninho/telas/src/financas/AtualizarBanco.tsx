@@ -26,6 +26,7 @@ export function AtualizarBanco({ banco, aoMudar, aoColetar }: Props) {
   const [colando, setColando] = useState(false)
   const [link, setLink] = useState('')
   const [gravando, setGravando] = useState(false)
+  const [recusa, setRecusa] = useState<string | null>(null)
   const espera = useMemo(() => new Espera({
     pedirColeta: pedirColetaDoBanco, andamento,
     atualizadoEm: async () => (await lerBancos()).bancos.find(b => b.numero === numero)?.atualizado_em ?? null,
@@ -39,7 +40,7 @@ export function AtualizarBanco({ banco, aoMudar, aoColetar }: Props) {
     if (estado.fase === 'esperando') return
     setEstado({ fase: 'esperando' })
     try {
-      const fim = await espera.esperar(banco.atualizado_em)
+      const fim = await espera.esperar()
       if (fim === 'parada') return
       avisos.current.aoMudar()
       if (fim === 'chegou') avisos.current.aoColetar?.()
@@ -49,16 +50,17 @@ export function AtualizarBanco({ banco, aoMudar, aoColetar }: Props) {
     }
   }
 
+  // O link tem a sua própria recusa: guardar não mexe na espera, que pode estar em curso.
   const gravar = async (novo: string | null) => {
     setGravando(true)
+    setRecusa(null)
     try {
       await ligarBanco(numero, novo)
       setColando(false)
       setLink('')
-      setEstado({ fase: 'parado' })
       avisos.current.aoMudar()
     } catch (error) {
-      setEstado({ fase: 'falha', mensagem: mensagem(error) })
+      setRecusa(mensagem(error))
     } finally {
       setGravando(false)
     }
@@ -85,10 +87,11 @@ export function AtualizarBanco({ banco, aoMudar, aoColetar }: Props) {
           <input type="url" required value={link} onChange={e => setLink(e.target.value)} maxLength={300} autoComplete="off"
             aria-label="Link deste banco no Meu Pluggy" placeholder="https://passport.pluggy.ai/connections/…"
             className="w-full h-11 rounded-[10px] bg-faixa px-3 text-[16px] text-texto" />
+          {recusa !== null && <p role="alert" className="m-0 text-[14px] text-alerta break-words">{recusa}</p>}
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={gravando} className="h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold disabled:opacity-40">Guardar</button>
             {banco.link && <button type="button" disabled={gravando} className={SECUNDARIO} onClick={() => void gravar(null)}>Tirar o link</button>}
-            <button type="button" disabled={gravando} className={SECUNDARIO} onClick={() => { setColando(false); setLink('') }}>Cancelar</button>
+            <button type="button" disabled={gravando} className={SECUNDARIO} onClick={() => { setColando(false); setLink(''); setRecusa(null) }}>Cancelar</button>
           </div>
         </form>
       )}

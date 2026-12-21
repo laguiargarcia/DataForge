@@ -734,11 +734,15 @@ def marcar_banco_parado(numero: int, corpo: Parado, pessoa: Propria, workspace: 
         raise _pluggy_falhou(erro) from erro
 
 
+_LINK_DO_BANCO = "/bancos/{numero}/conexao"
+LINK_DO_BANCO = rotas.prefix + _LINK_DO_BANCO
+
+
 class LinkDaConexao(BaseModel):
     link: str | None = Field(max_length=300)
 
 
-@rotas.put("/bancos/{numero}/conexao", status_code=status.HTTP_204_NO_CONTENT)
+@rotas.put(_LINK_DO_BANCO, status_code=status.HTTP_204_NO_CONTENT)
 def ligar_banco(numero: int, corpo: LinkDaConexao, pessoa: Propria, workspace: Workspace) -> None:
     """Keep the link of this connection's page at Meu Pluggy (``bancos.ligar``), null to forget it. 404 for one that
     is not hers, 422 for a link that is not such a page."""

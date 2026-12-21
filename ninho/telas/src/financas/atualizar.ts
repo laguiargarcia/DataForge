@@ -2,7 +2,7 @@
 // API: a pessoa atualiza na página dele lá, aberta em outra aba, e o dado chega ao nosso lado em menos de um minuto.
 // Enquanto isso a tela pede a coleta condicional (POST /api/financas/coleta, origem banco) de tempos em tempos: sem
 // dado novo a rodada acaba em segundos sem coletar; com dado novo ela coleta, e a espera acaba quando o banco diz
-// uma atualização que não é a de antes do toque.
+// uma atualização que não é a de antes do toque, lida do servidor no toque: a lista da tela pode ser de ontem.
 import { type Execucao, type PedidoDeColeta } from './api'
 import { Aplicador, type Guarda } from './aplicar'
 
@@ -45,14 +45,14 @@ export class Espera {
     this.seguidor = new Aplicador({ pedirAplicar, andamento: motor.andamento }, SEM_GUARDA, { aoMudar: () => undefined, aoPerderContato: () => undefined }, dormir)
   }
 
-  /** Espera o banco dizer uma atualização diferente de `antes`. Com uma espera em curso, não começa outra. Um
-   * pedido recusado pelo servidor sai como erro. */
-  async esperar(antes: string | null): Promise<FimDaEspera> {
+  /** Espera o banco dizer uma atualização diferente da que o servidor diz agora. Com uma espera em curso, não
+   * começa outra. Um pedido recusado pelo servidor sai como erro. */
+  async esperar(): Promise<FimDaEspera> {
     if (this.esperando) return 'parada'
     this.esperando = true
     const vida = this.vida
     try {
-      return await this.ateChegar(antes, vida)
+      return await this.ateChegar(vida)
     } finally {
       if (vida === this.vida) this.esperando = false
     }
@@ -65,8 +65,9 @@ export class Espera {
     this.seguidor.parar()
   }
 
-  private async ateChegar(antes: string | null, vida: number): Promise<FimDaEspera> {
+  private async ateChegar(vida: number): Promise<FimDaEspera> {
     const limite = this.agora() + PRAZO
+    const antes = await this.motor.atualizadoEm()
     let ocupado = false
     while (this.agora() < limite) {
       await this.dormir(PAUSA)

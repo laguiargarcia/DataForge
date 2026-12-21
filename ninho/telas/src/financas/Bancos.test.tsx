@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { PAUSA } from './atualizar'
 import type { Banco, Bancos as Dados, ContaDaCasa, Donos } from './api'
 import { Bancos } from './Bancos'
 
@@ -42,7 +43,7 @@ function servidor(lista: () => Dados, escrita = () => resposta(204), donos: () =
   return pedidos
 }
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
 describe('Bancos', () => {
   it('mostra o banco, o estado, a última atualização e as contas, e diz ao que montou se algum pede atenção', async () => {
@@ -210,14 +211,77 @@ describe('atualizar agora', () => {
     expect(atalhos.map(a => [a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')])).toEqual([['api/financas/bancos/1/pluggy', '_blank', 'noreferrer']])
   })
 
-  it('o toque começa a espera pelo dado novo, e um segundo toque não começa outra', async () => {
-    servidor(() => dados(banco({})))
-    render(<Bancos eu={ANA} />)
+  /** O servidor de uma espera: lista `listas` em ordem (a última se repete), responde `coleta` ao pedido da coleta e
+   * diz que a rodada pedida acabou bem; guarda os pedidos de coleta. */
+  function servidorDaEspera(listas: Dados[], coleta: () => Response = () => resposta(202, { run_id: 'r', motivo: null })) {
+    const coletas: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (caminho: string, opcoes?: RequestInit) => {
+      if (caminho === 'api/pessoas') return resposta(200, { pessoas: PESSOAS })
+      if (caminho === 'api/admin/contas') return resposta(200, { contas: [], pendente: false })
+      if (caminho.startsWith('api/financas/aplicar/')) return resposta(200, { run_id: 'r', state: 'success', finished_at: '2026-12-10T15:00:00' })
+      if ((opcoes?.method ?? 'GET') === 'GET') return resposta(200, listas.length > 1 ? listas.shift()! : listas[0])
+      coletas.push(`${opcoes?.method} ${caminho} ${opcoes?.body}`)
+      return coleta()
+    }))
+    return coletas
+  }
+  /** Monta a tela com o relógio falso e toca no Atualizar agora `toques` vezes. */
+  async function tocar(aoColetar = vi.fn(), toques = 1) {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const tela = render(<Bancos eu={ANA} aoColetar={aoColetar} />)
     const atalho = await screen.findByRole('link', { name: 'Atualizar agora' })
     atalho.addEventListener('click', e => e.preventDefault())   // o jsdom não navega
-    fireEvent.click(atalho)
-    fireEvent.click(atalho)
-    expect(screen.getAllByText('Esperando o banco atualizar…')).toHaveLength(1)
+    for (let i = 0; i < toques; i++) fireEvent.click(atalho)
+    await screen.findByText('Esperando o banco atualizar…')
+    return tela
+  }
+  const NOVO = '2026-12-10T15:00:00'
+
+  it('o toque espera o dado novo: quando ele chega a tela diz Atualizado, relê a lista e avisa as outras partes', async () => {
+    const coletas = servidorDaEspera([dados(banco({})), dados(banco({})), dados(banco({ atualizado_em: NOVO }))])
+    const aoColetar = vi.fn()
+    await tocar(aoColetar)
+    expect(coletas).toEqual([])   // a primeira pausa ainda não passou
+    await vi.advanceTimersByTimeAsync(PAUSA)
+    expect(await screen.findByText('Atualizado.')).toBeTruthy()
+    expect(coletas).toEqual(['POST api/financas/coleta {"origem":"banco"}'])
+    expect(aoColetar).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.getAllByRole('listitem')[0].textContent).toContain('Atualizado em 10/12 às 15:00'))
+  })
+
+  it('um segundo toque não começa outra espera', async () => {
+    const coletas = servidorDaEspera([dados(banco({})), dados(banco({})), dados(banco({ atualizado_em: NOVO }))])
+    await tocar(vi.fn(), 2)
+    await vi.advanceTimersByTimeAsync(PAUSA)
+    await screen.findByText('Atualizado.')
+    expect(coletas).toHaveLength(1)
+  })
+
+  it('o pedido que o servidor recusa acaba a espera com o que ele disse, sem avisar as outras partes', async () => {
+    servidorDaEspera([dados(banco({}))], () => resposta(503, { detail: 'o DataForge não respondeu' }))
+    const aoColetar = vi.fn()
+    await tocar(aoColetar)
+    await vi.advanceTimersByTimeAsync(PAUSA)
+    expect((await screen.findByRole('alert')).textContent).toBe('o DataForge não respondeu')
+    expect(aoColetar).not.toHaveBeenCalled()
+  })
+
+  it('ao sair da tela a espera para, sem pedir a coleta', async () => {
+    const coletas = servidorDaEspera([dados(banco({}))])
+    const tela = await tocar()
+    tela.unmount()
+    await vi.advanceTimersByTimeAsync(3 * PAUSA)
+    expect(coletas).toEqual([])
+  })
+
+  it('guardar o link com a espera em curso não a esconde', async () => {
+    servidorDaEspera([dados(banco({}))], () => resposta(204))
+    await tocar()
+    fireEvent.click(screen.getByRole('button', { name: 'Colar o link do Meu Pluggy' }))
+    fireEvent.change(screen.getByLabelText('Link deste banco no Meu Pluggy'), { target: { value: 'https://passport.pluggy.ai/connections/falsa-0001' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(screen.queryByLabelText('Link deste banco no Meu Pluggy')).toBeNull())
+    expect(screen.getByText('Esperando o banco atualizar…')).toBeTruthy()
   })
 
   it('colar o link grava no servidor e relê a lista; com link, dá para trocar ou tirar', async () => {

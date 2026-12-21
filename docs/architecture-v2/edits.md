@@ -352,7 +352,7 @@ ninho, in her own name, and the list lives in the app database.
 
 - One row per Pluggy item, with the person who connected it. `numero` is how the rest of the system knows
   the item (the screen, `raw.items`): never reused (`AUTOINCREMENT`). `item_id` and `conexao` (the id of the
-  item's connection at Pluggy, which the person gives by pasting the link of its page, `itens.py::ligar`, df-qrc49.13) are real values: no message, log or route answer holds one.
+  item's connection at Pluggy, which the person gives by pasting the link of its page, `itens.py::ligar`, df-qrc49.13) are real values: no message, log or answer a screen reads holds one (the one place `conexao` goes out is the redirect of `GET /api/financas/bancos/{numero}/pluggy`, to Pluggy's own page).
   The leak guard reads both from every row, whatever its state, and blocks them in a commit or a push
   (`scripts/leakguard_values.py::_item_ids`, df-qrc49.4).
 - `estado`: `ativo` (fetched), `parado` (fetched, and the person knows it stopped updating) or `removido` (out of the fetch; the row stays, so the accounts it brought keep whose

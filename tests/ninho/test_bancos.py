@@ -653,6 +653,15 @@ def test_um_link_que_nao_e_a_pagina_de_uma_conexao_do_meu_pluggy_e_recusado_sem_
     assert _conexoes(workspace) == [None]
 
 
+@pytest.mark.parametrize("corpo", [{"link": f"{LINK}?{'a' * 300}"}, {"link": {"aqui": LINK}}, {"link": [LINK]}, {"outro": LINK}])
+def test_o_corpo_fora_da_forma_nao_e_dito_de_volta(cliente, workspace, corpo):
+    """FastAPI's own 422 repeats what was sent, and here that is the connection's id."""
+    _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+    r = cliente.put(LIGAR.format(1), json=corpo, auth=ANA)
+    assert (r.status_code, r.json()) == (422, {"detail": "link fora da forma esperada"})
+    assert _conexoes(workspace) == [None]
+
+
 def test_o_link_e_o_atalho_sao_so_de_quem_conectou_o_banco(cliente, workspace, beto_com_financas, ana_admin):
     _ja_na_coleta(workspace, NOVO, IDS[BETO])
     assert cliente.put(LIGAR.format(1), json={"link": LINK}, auth=ANA).status_code == 404   # the admin too
