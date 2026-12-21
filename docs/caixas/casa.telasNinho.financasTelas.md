@@ -161,7 +161,7 @@ status: pronto
   the edits (`gravacoes`): "Há edições não aplicadas" shows without reloading. The lists re-read after
   each write and when an apply ends (`src/financas/Categorias.tsx::Categorias`, `::Secao`).
 - Bancos: the bank connections of who is in (`src/financas/Bancos.tsx::Bancos`, df-qrc49.9; the routes are
-  `GET /api/financas/bancos`, `PUT …/{numero}/parado` and `DELETE …/{numero}`, `docs/architecture-v2/published-tables.md`).
+  `GET /api/financas/bancos`, `PUT …/{numero}/parado`, `PUT …/{numero}/conexao`, `GET …/{numero}/pluggy` and `DELETE …/{numero}`, `docs/architecture-v2/published-tables.md`).
   One card per connection: the bank (or "Banco novo" while no fetch brought its accounts), the state in words
   (`src/financas/bancosLogica.ts::rotuloDoEstado`: "Atualizado", "Parado há N dias", "Precisa reconectar", "Esperando a
   primeira coleta"), when it last brought data and its accounts. Who connected it has "Sei que está parado" on a
