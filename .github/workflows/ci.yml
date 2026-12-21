@@ -893,7 +893,7 @@ jobs:
       - name: SonarQube Cloud scan
         # No token on fork PRs: skip instead of failing.
         if: env.SONAR_TOKEN != '' && steps.tip.outputs.stale != 'true'
-        uses: SonarSource/sonarqube-scan-action@v8
+        uses: SonarSource/sonarqube-scan-action@v9
         with:
           # qualitygate.wait: the scan waits for the server, so a failed gate fails this check.
           args: >
