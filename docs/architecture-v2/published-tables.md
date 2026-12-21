@@ -91,7 +91,7 @@ the lists are of each person's own last card month. With one owner every table i
   `report_liquidity`, `conferencia_saldo`, `lancamentos_suspeitos`, `dim_item`.
 - **`dim_item`** (df-qrc49.7): each bank connection (Pluggy item) as the latest fetch saw it, for the Bancos
   screen. Its key is `item`, the item's number in the app's items table, never its Pluggy id; `status` is what Pluggy
-  said, `last_updated_at` when it last brought data, `fetched_at` the fetch's instant, and `stale` the pipeline's
+  said (`NOT_FOUND`, ours, when it no longer has the item), `last_updated_at` when it last brought data, `fetched_at` the fetch's instant, and `stale` the pipeline's
   own rule for "brought nothing for more than 7 days" (`scripts/functions/functions.py::stale_item`, the one the
   data notice uses). It has no `pessoa`: whose a connection is lives in the app database. `transform_accounts` keeps
   the latest fetch of `raw/items` as `cleansed.items` and `dim_accounts` publishes it; a connection made after

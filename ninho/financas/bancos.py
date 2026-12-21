@@ -181,16 +181,17 @@ def _com_as_mesmas_contas(api: Pluggy, item_id: str, pessoa: str, na_coleta: lis
 
 
 # How a connection is, for the screen. "esperando": no fetch saw it yet, or it had brought no data when one
-# did (a bank just connected is still loading). "reconectar": Pluggy says the login failed. "sem_atualizar": it brought nothing for more than a week (the pipeline's ``stale_item``).
+# did (a bank just connected is still loading). "reconectar": Pluggy says the login failed, or no longer has the item
+# (the pipeline's ITEM_GONE). "sem_atualizar": it brought nothing for more than a week (the pipeline's ``stale_item``).
 # "parado": the same, and the person said she knows. "atualizado": none of those.
 _PEDE_ATENCAO = {"sem_atualizar", "reconectar"}
-_LOGIN_FALHOU = "LOGIN_ERROR"
+_PEDE_RECONECTAR = {"LOGIN_ERROR", "NOT_FOUND"}
 
 
 def _estado(item: itens.Item, coletado: dict | None) -> str:
     if coletado is None:
         return "esperando"
-    if coletado["status"] == _LOGIN_FALHOU:
+    if coletado["status"] in _PEDE_RECONECTAR:
         return "reconectar"
     if coletado["last_updated_at"] is None:
         return "esperando"

@@ -408,6 +408,22 @@ def _rules_hit(tmp_path: Path) -> dict[str, list[str]]:
     return {f["rule"]: f["keys"] for f in _item_findings(tmp_path)}
 
 
+def test_an_item_gone_from_the_pluggy_has_one_warning_naming_its_number_and_a_stopped_one_is_quiet(tmp_path):
+    """df-6kpd8: NOT_FOUND, which has no lastUpdatedAt: its own notice, not the stale one too."""
+    _write_item_rows(tmp_path / "raw", "2026-06-20", [
+        {"id": "item-ok", "item": "1"},
+        {"id": "item-apagado", "item": "2", "status": "NOT_FOUND", "lastUpdatedAt": None},
+    ])
+    (finding,) = _item_findings(tmp_path)
+    assert finding["rule"] == ("item 2 não existe mais no Pluggy: conectar o banco de novo e desconectar o antigo "
+                               "na tela Bancos")
+    assert (finding["severity"], finding["keys"]) == ("suspicious", ["2"])
+    with closing(sqlite3.connect(tmp_path / "banco_app")) as conn:
+        itens.guardar(conn, "item-ok", "pessoa-de-teste")
+        itens.marcar_parado(conn, itens.guardar(conn, "item-apagado", "pessoa-de-teste"), True)
+    assert _item_findings(tmp_path) == []
+
+
 def test_an_expired_authorization_warns_the_same_day_naming_the_number_and_a_stopped_item_is_quiet(tmp_path):
     """df-nwxln: LOGIN_ERROR, with lastUpdatedAt still fresh (stale_item_rule would need a week)."""
     _write_item_rows(tmp_path / "raw", "2026-06-20", [

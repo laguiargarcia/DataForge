@@ -40,6 +40,24 @@ all_items: list = []
 # fails anywhere in this loop writes nothing, so the task's retry starts from the same disk.
 for entry in items:
     item_id = entry.item_id
+    # When the item last brought data, keyed by its number in the items table for the warning (df-hm2fm):
+    # a number is never used again, and the id never leaves the raw.
+    # And how its last sync went (df-gfr7f): executionStatus, whether that sync brought the transactions, and
+    # when the next one runs. statusDetail and each product in it can be null.
+    item = get_item(item_id)
+    synced = (item.get("statusDetail") or {}).get("transactions") or {}
+    all_items.append({"id": item_id, "item": str(entry.numero), "status": item.get("status"),
+                      "lastUpdatedAt": item.get("lastUpdatedAt"), "consentExpiresAt": item.get("consentExpiresAt"),
+                      "executionStatus": item.get("executionStatus"),
+                      "transactionsIsUpdated": synced.get("isUpdated"),
+                      "transactionsLastUpdatedAt": synced.get("lastUpdatedAt"),
+                      "nextAutoSyncAt": item.get("nextAutoSyncAt")})
+    # An item Pluggy no longer has does not stop the other banks (df-6kpd8): its row lands with that status, which
+    # the daily's check turns into a notice (functions.py::gone_item_rule), and there is nothing else to ask of it.
+    if item.get("status") == ITEM_GONE:
+        print(f"item {entry.numero}: não existe mais no Pluggy; a coleta segue sem ele")
+        continue
+
     accounts = list_accounts(item_id).get("results", [])
     all_accounts.extend(accounts)
     for account in accounts:
@@ -63,19 +81,6 @@ for entry in items:
     for inv in inv_resp.get("results", []):
         inv["itemId"] = item_id
         all_investments.append(inv)
-
-    # When the item last brought data, keyed by its number in the items table for the warning (df-hm2fm):
-    # a number is never used again, and the id never leaves the raw.
-    # And how its last sync went (df-gfr7f): executionStatus, whether that sync brought the transactions, and
-    # when the next one runs. statusDetail and each product in it can be null.
-    item = get_item(item_id)
-    synced = (item.get("statusDetail") or {}).get("transactions") or {}
-    all_items.append({"id": item_id, "item": str(entry.numero), "status": item.get("status"),
-                      "lastUpdatedAt": item.get("lastUpdatedAt"), "consentExpiresAt": item.get("consentExpiresAt"),
-                      "executionStatus": item.get("executionStatus"),
-                      "transactionsIsUpdated": synced.get("isUpdated"),
-                      "transactionsLastUpdatedAt": synced.get("lastUpdatedAt"),
-                      "nextAutoSyncAt": item.get("nextAutoSyncAt")})
 
 for rec in all_accounts + all_transactions + all_bills + all_investments + all_items:
     rec["ingested_at"] = ingested_at

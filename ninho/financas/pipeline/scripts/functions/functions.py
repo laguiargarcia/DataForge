@@ -80,14 +80,21 @@ def list_accounts(item_id):
     return response.json()
 
 
+# The status get_item gives an item Pluggy no longer has (df-6kpd8). It is ours: Pluggy answers a 404, not a status.
+ITEM_GONE = "NOT_FOUND"
+
+
 def get_item(item_id):
-    # The item itself: its lastUpdatedAt says when the bank connection last brought data (df-hm2fm).
+    # The item itself: its lastUpdatedAt says when the bank connection last brought data (df-hm2fm). A 404 is an
+    # answer about this one item (deleted at Pluggy), so it comes back as the status ITEM_GONE, not as a failed call.
     token = get_api_token()
     if token is None:
         raise RuntimeError("get_item: Pluggy POST /auth answered 200 without an apiKey")
     url = f"https://api.pluggy.ai/items/{item_id}"
     headers = {"accept": JSON_MEDIA_TYPE, "X-API-KEY": token}
     response = requests.get(url, headers=headers, timeout=PLUGGY_TIMEOUT_SECONDS)
+    if response.status_code == HTTPStatus.NOT_FOUND:
+        return {"id": item_id, "status": ITEM_GONE}
     _require_ok(response, "GET /items")
     return response.json()
 
@@ -593,9 +600,10 @@ def stale_item(days=STALE_ITEM_DAYS):
 
 
 def stale_item_rule(accepted=(), days=STALE_ITEM_DAYS):
-    # The rule on raw.items, whose key is the item's number in the items table (never its id).
+    # The rule on raw.items, whose key is the item's number in the items table (never its id). An item Pluggy no
+    # longer has carries no lastUpdatedAt and has its own rule (gone_item_rule).
     return (f"item do Pluggy sem atualizar há mais de {days} dias", SUSPICIOUS,
-            stale_item(days) & ~pl.col("id").is_in(list(accepted)))
+            stale_item(days) & pl.col("status").ne_missing(ITEM_GONE) & ~pl.col("id").is_in(list(accepted)))
 
 
 # An item whose MeuPluggy authorization ran out (it lasts a year) answers this status, and its accounts and
@@ -607,7 +615,7 @@ LOGIN_ERROR = "LOGIN_ERROR"
 CONSENT_WARN_DAYS = 30
 
 
-# These two rules are one per item, named with the item's number (raw.items.item, never its id): a data notice
+# These three rules are one per item, named with the item's number (raw.items.item, never its id): a data notice
 # carries the rule's name and never its sample keys (data_notices), and this one must say which bank to renew.
 
 
@@ -616,6 +624,13 @@ def expired_item_rule(item, accepted=()):
     # week. An item marked stopped (accepted) stays quiet.
     return (f"item {item} do Pluggy com a autorização vencida ({LOGIN_ERROR}): reconectar no MeuPluggy", SUSPICIOUS,
             (pl.col("item") == item) & (pl.col("status") == LOGIN_ERROR) & ~pl.col("id").is_in(list(accepted)))
+
+
+def gone_item_rule(item, accepted=()):
+    # The rule "Pluggy no longer has item <item>" on raw.items (df-6kpd8): deleted there while the items table still
+    # holds it. The bank comes back as another item, so the old one has to be disconnected too.
+    return (f"item {item} não existe mais no Pluggy: conectar o banco de novo e desconectar o antigo na tela Bancos",
+            SUSPICIOUS, (pl.col("item") == item) & (pl.col("status") == ITEM_GONE) & ~pl.col("id").is_in(list(accepted)))
 
 
 def consent_expiring_rule(item, accepted=(), days=CONSENT_WARN_DAYS):
@@ -629,11 +644,11 @@ def consent_expiring_rule(item, accepted=(), days=CONSENT_WARN_DAYS):
 
 
 def item_rules(latest, accepted=()):
-    # Every check of raw.items' latest fetch (`latest`): the stale one, and the expired and expiring ones of
-    # each item number it holds.
+    # Every check of raw.items' latest fetch (`latest`): the stale one, and the expired, gone and
+    # expiring ones of each item number it holds.
     numbers = sorted({n for n in latest["item"].to_list() if n is not None}, key=lambda n: (len(n), n))
     return [stale_item_rule(accepted), *(rule(n, accepted) for n in numbers
-                                         for rule in (expired_item_rule, consent_expiring_rule))]
+                                         for rule in (expired_item_rule, gone_item_rule, consent_expiring_rule))]
 
 
 def run_day():

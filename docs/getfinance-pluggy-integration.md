@@ -311,6 +311,11 @@ Stored data is only as fresh as the item's last sync. An item re-syncs two ways:
   lands in `raw/items` too (`::consent_expiring_rule`, `CONSENT_WARN_DAYS`, df-favtx). Both are one rule per item, whose
   name says the item's number (a notice on the screen carries the rule, never the keys), and stay quiet for an
   item marked `parado`.
+- **An item is gone** (deleted in Pluggy's dashboard, say, while the items table still holds it): `GET /items/{id}`
+  answers 404. The fetch goes on with the other banks and lands it with our own status `NOT_FOUND`
+  (`functions.py::ITEM_GONE`, df-6kpd8); `transform_accounts` warns the same day by its number
+  (`::gone_item_rule`), quiet for an item marked `parado`, and the Bancos screen says it needs reconnecting. The bank
+  comes back as another item, so the old one is disconnected on that screen.
 - **A Meu Pluggy item is refreshed by hand, on its page there** (`https://passport.pluggy.ai/connections/<connection id>`;
   the API refuses it, `MEU_PLUGGY_ITEM_UPDATE_NOT_ALLOWED`). The refresh reaches our item in under a minute and moves
   its daily sync to that hour (df-7p0bm). The connection id is not the item id and no endpoint gives it: the person

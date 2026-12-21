@@ -18,13 +18,16 @@ below are under `ninho/financas/pipeline/`.
 
 ## What it does, and what not
 
-- For each Pluggy item of the items table of the app database that is not removed (`scripts/functions/functions.py::pluggy_items`, df-qrc49.3), in the order of its number, it lists accounts, their transactions, the bills of CREDIT
-  accounts and the item's investments, then the item itself (`GET /items/{id}`: its `status`,
+- For each Pluggy item of the items table of the app database that is not removed (`scripts/functions/functions.py::pluggy_items`, df-qrc49.3), in the order of its number, it reads the item itself, then lists its accounts, their transactions, the bills of CREDIT
+  accounts and the item's investments (the item: `GET /items/{id}`, its `status`,
   `lastUpdatedAt` and `consentExpiresAt`, with `item`, its number in that table; df-hm2fm, df-favtx; and how its
   last sync went: `executionStatus`, `nextAutoSyncAt` and, from `statusDetail.transactions`, `transactionsIsUpdated`
   (`True`/`False`) and `transactionsLastUpdatedAt`, null when the Pluggy gives none; df-gfr7f, which nothing reads yet), stamps every record with `ingested_at`, the fetch's UTC instant
   (`YYYY-MM-DDTHH:MM:SS.ffffffZ`, df-5exw.1), and writes one parquet partition per entity and UTC day, `raw/<entity>/ingestion_date=<day>/data.parquet`
   (`scripts/landing/landing2raw.py`).
+- An item Pluggy no longer has (`GET /items/{id}` answers 404, df-6kpd8) does not stop the others: its row lands with the
+  status `NOT_FOUND` (`functions.py::ITEM_GONE`), nothing else is asked of it, and `transform_accounts` warns by its
+  number (`::gone_item_rule`). A 404 of any other route is a failed call.
 - Every value is written as text (`scripts/functions/functions.py::write_parquet_partition`); typing is raw2cleansed's job
   ([raw2cleansed](casa.pipeline.raw2cleansed.md)).
 - It does not clean, dedupe a fetch or validate: no `validate()` call in `landing2raw.py`.
@@ -46,7 +49,11 @@ with the newest one `raw/items` holds for the same id, over every fetch:
 - an item with status `LOGIN_ERROR` (its MeuPluggy authorization ran out) whose latest fetch in `raw/items` did not
   have it: exit 0 too, so the fetch lands the status and the daily's check puts the notice on the Finanças screen in
   the same run (df-nwxln; its lists come back empty, which removes nothing, as in every 06:00 run until it is
-  reconnected). Once `raw/items` has the status it is no longer news.
+  reconnected). Once `raw/items` has the status it is no longer news;
+- an item Pluggy no longer has (`NOT_FOUND`, df-6kpd8): the same, news once; nothing is asked of its lists, and the notice
+  stays until the item is disconnected on the Bancos screen;
+- an item whose latest fetch had either status and that is back, even with the same `lastUpdatedAt`: exit 0, so the
+  notice clears.
 
 The key is the item's id (`raw.items.id`), never `raw.items.item` (its position, later the row of the app's item
 table, df-qrc49.3); the output names items by position only. Tests: `tests/test_novidade.py`, and how the job

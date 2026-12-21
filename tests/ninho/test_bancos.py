@@ -550,10 +550,11 @@ def test_uma_conexao_marcada_como_parada_que_voltou_a_atualizar_sai_como_atualiz
     assert (banco["estado"], banco["parado_aceito"]) == ("atualizado", True)
 
 
-def test_o_login_que_falhou_no_pluggy_pede_para_reconectar_mesmo_marcado_como_parado(cliente, workspace):
+@pytest.mark.parametrize("status", ["LOGIN_ERROR", "NOT_FOUND"])
+def test_o_login_que_falhou_ou_o_item_que_sumiu_do_pluggy_pede_para_reconectar_mesmo_marcado_como_parado(cliente, workspace, status):
     numero = _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
     _na_tabela(workspace, itens.marcar_parado, numero, True)
-    _coletado(workspace, (1, "LOGIN_ERROR", True))
+    _coletado(workspace, (1, status, True))
     assert (_bancos(cliente)["bancos"][0]["estado"], _bancos(cliente)["atencao"]) == ("reconectar", True)
 
 

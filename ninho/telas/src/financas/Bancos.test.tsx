@@ -86,7 +86,8 @@ describe('Bancos', () => {
     fireEvent.click(interruptor)
     await waitFor(() => expect((screen.getByRole('switch') as HTMLInputElement).checked).toBe(true))
     expect(pedidos).toEqual(['PUT api/financas/bancos/1/parado {"parado":true}'])
-    expect(aoLer).toHaveBeenLastCalledWith(false)
+    await waitFor(() => expect(aoLer).toHaveBeenLastCalledWith(false))   // sai num efeito, depois de a lista aparecer
+    await waitFor(() => expect((screen.getByRole('switch') as HTMLInputElement).disabled).toBe(false))
     fireEvent.click(screen.getByRole('switch'))
     await waitFor(() => expect(pedidos).toHaveLength(2))
     expect(pedidos[1]).toBe('PUT api/financas/bancos/1/parado {"parado":false}')

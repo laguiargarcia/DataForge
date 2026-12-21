@@ -70,7 +70,7 @@ def test_landing2raw_writes_accounts_transactions_investments(tmp_path):
         mock_post.return_value.status_code = 200
         mock_post.return_value.json.return_value = {"apiKey": "test-token"}
         mock_get.return_value.status_code = 200
-        mock_get.return_value.json.side_effect = [mock_accounts, mock_transactions, mock_investments, MOCK_ITEM]
+        mock_get.return_value.json.side_effect = [MOCK_ITEM, mock_accounts, mock_transactions, mock_investments]
 
         run_script("landing2raw", ["--target", "raw"], overrides={
             "pluggy_items": lambda: [Item(1, "item-111", "pessoa", "ativo", None)],
@@ -94,7 +94,7 @@ def test_landing2raw_partition_stamped_with_ingestion_date(tmp_path):
         mock_post.return_value.status_code = 200
         mock_post.return_value.json.return_value = {"apiKey": "test-token"}
         mock_get.return_value.status_code = 200
-        mock_get.return_value.json.side_effect = [mock_accounts, mock_transactions, mock_investments, MOCK_ITEM]
+        mock_get.return_value.json.side_effect = [MOCK_ITEM, mock_accounts, mock_transactions, mock_investments]
 
         run_script("landing2raw", ["--target", "raw"], overrides={
             "pluggy_items": lambda: [Item(1, "item-111", "pessoa", "ativo", None)],
@@ -122,7 +122,7 @@ def test_landing2raw_stamps_ingested_at_as_the_fetch_instant(tmp_path):
         mock_post.return_value.status_code = 200
         mock_post.return_value.json.return_value = {"apiKey": "test-token"}
         mock_get.return_value.status_code = 200
-        mock_get.return_value.json.side_effect = [mock_accounts, mock_transactions, mock_investments, MOCK_ITEM]
+        mock_get.return_value.json.side_effect = [MOCK_ITEM, mock_accounts, mock_transactions, mock_investments]
 
         run_script("landing2raw", ["--target", "raw"], overrides={
             "pluggy_items": lambda: [Item(1, "item-111", "pessoa", "ativo", None)],
@@ -146,7 +146,7 @@ def test_landing2raw_fails_on_a_failed_item(tmp_path):
         mock_get.return_value.status_code = 500
         mock_get.return_value.text = "Server Error"
 
-        with pytest.raises(RuntimeError, match="GET /accounts answered HTTP 500"):
+        with pytest.raises(RuntimeError, match="GET /items answered HTTP 500"):
             run_script("landing2raw", ["--target", "raw"], overrides=overrides)
 
     # nothing fetched -> no partitions written at all
