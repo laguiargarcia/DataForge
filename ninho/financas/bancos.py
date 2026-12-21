@@ -9,9 +9,13 @@ The connections of a person (df-qrc49.7): ``listar`` says how each one is from w
 published, never by asking Pluggy; ``parar`` is the person saying she knows one stopped; ``desconectar``
 deletes the item at Pluggy and takes it out of the fetch.
 
+Refreshing one by hand (df-qrc49.13): Pluggy refuses the refresh of a Meu Pluggy item through the API, so the
+person does it on the connection's page there (``pagina``), whose link she gives once (``ligar``).
+
 An item id is a real value: no message, log or answer of this module holds one.
 """
 import logging
+import re
 import sqlite3
 import time
 from collections.abc import Iterator
@@ -28,6 +32,8 @@ _log = logging.getLogger("ninho")
 _NAO_E_SEU = "o Pluggy não tem um item seu com esse id"
 _ATUALIZANDO, _ATUALIZADO = "UPDATING", "UPDATED"   # the status of an item at Pluggy while it loads and once it has its data
 _ESPERA_DO_ITEM = 20.0     # seconds ``pronto`` waits for an item still updating
+MEU_PLUGGY_PAGINAS = "https://passport.pluggy.ai"   # where a person sees and refreshes her connections of Meu Pluggy
+_LINK_DA_CONEXAO = re.compile(r"https://passport\.pluggy\.ai/connections/([0-9A-Za-z-]{8,64})/?(?:[?#]\S*)?")
 _PASSO_DA_ESPERA = 2.0     # seconds between two questions to Pluggy meanwhile
 
 
@@ -176,7 +182,8 @@ def _estado(item: itens.Item, coletado: dict | None) -> str:
 def listar(conn: sqlite3.Connection, workspace: Path, pessoa: dict) -> dict:
     """``{bancos, atencao}``: the connections of ``pessoa`` in the fetch (every person's for the admin, to read),
     each with its number, whose it is, the bank's name, how it is (``_estado``), whether the person
-    marked it as stopped, when it last brought data and its accounts with the owner of each. ``atencao``:
+    marked it as stopped, when it last brought data, whether its page at Meu Pluggy is known (``link``) and its accounts
+    with the owner of each. ``atencao``:
     one of her own asks for her (``_PEDE_ATENCAO``). The state and the accounts are the latest run's."""
     coletados, contas = leitura.itens_coletados(workspace), leitura.contas_por_item(workspace)
     donos = itens.donos_das_contas(conn, {conta["account_uuid"]: item_id for item_id, do_item in contas.items() for conta in do_item})
@@ -188,7 +195,7 @@ def listar(conn: sqlite3.Connection, workspace: Path, pessoa: dict) -> dict:
         bancos.append({
             "numero": item.numero, "pessoa_id": item.pessoa, "banco": do_item[0]["institution"] if do_item else None,
             "estado": _estado(item, coletado), "parado_aceito": item.estado == itens.PARADO,
-            "atualizado_em": coletado and coletado["last_updated_at"],
+            "atualizado_em": coletado and coletado["last_updated_at"], "link": item.conexao is not None,
             "contas": [{"account_uuid": c["account_uuid"], "nome": c["name"], "pessoa_id": donos.get(c["account_uuid"])} for c in do_item],
         })
     return {"bancos": bancos,
@@ -211,6 +218,30 @@ def parar(conn: sqlite3.Connection, numero: int, parado: bool, pessoa: dict) -> 
         itens.marcar_parado(conn, numero, parado)
     except edicao.Recusa as recusa:   # disconnected meanwhile
         raise Recusa(recusa.motivo, str(recusa)) from recusa
+
+
+def ligar(conn: sqlite3.Connection, numero: int, link: str | None, pessoa: dict) -> None:
+    """Keep the page of this connection at Meu Pluggy, which the person pasted once (df-qrc49.13): only the id of the
+    link is kept (a real value, never in an answer or a log). None, or blank, forgets it. Refused when the link is not
+    a connection's page there."""
+    da_pessoa(conn, numero, pessoa)
+    conexao = None
+    if link and link.strip():
+        achado = _LINK_DA_CONEXAO.fullmatch(link.strip())
+        if achado is None:
+            raise Recusa("invalido", "esse não é o link de uma conexão do Meu Pluggy")
+        conexao = achado.group(1)
+    try:
+        itens.ligar(conn, numero, conexao)
+    except edicao.Recusa as recusa:   # disconnected meanwhile
+        raise Recusa(recusa.motivo, str(recusa)) from recusa
+
+
+def pagina(conn: sqlite3.Connection, numero: int, pessoa: dict) -> str:
+    """Where the person refreshes this connection by hand at Meu Pluggy: its own page when she gave the link, else the
+    page that lists her connections."""
+    conexao = da_pessoa(conn, numero, pessoa).conexao
+    return f"{MEU_PLUGGY_PAGINAS}/connections/{conexao}" if conexao else f"{MEU_PLUGGY_PAGINAS}/"
 
 
 def desconectar(conn: sqlite3.Connection, api: Pluggy, item: itens.Item) -> None:

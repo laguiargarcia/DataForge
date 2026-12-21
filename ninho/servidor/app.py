@@ -40,7 +40,7 @@ from pydantic import BaseModel, Field
 
 from ninho.agenda.rotas import rotas as rotas_agenda
 from ninho.desejos.rotas import rotas as rotas_desejos
-from ninho.financas.rotas import APELIDO, CONTAS_E_DONOS, CORRECOES, DECISOES, DIVISOES, EXPLICACOES, REVISOES, rotas as rotas_financas, rotas_admin as rotas_contas
+from ninho.financas.rotas import APELIDO, CONTAS_E_DONOS, CORRECOES, DECISOES, DIVISOES, EXPLICACOES, LINK_DO_BANCO, REVISOES, rotas as rotas_financas, rotas_admin as rotas_contas
 from ninho.lista.rotas import rotas as rotas_lista
 from ninho.servidor import dependencias, pessoas, sessoes
 from ninho.servidor.saude import rotas as rotas_saude
@@ -87,7 +87,7 @@ async def renovar_cookie(request: Request, call_next: Callable[[Request], Awaita
     return response
 
 
-# The fixed 422 of each route whose body carries what must not be said back.
+# The fixed 422 of each route whose body carries what must not be said back, by the route's path as declared.
 _FORA_DA_FORMA = {
     CONTAS_E_DONOS: "conta e dono fora da forma esperada",
     APELIDO: "investimento e apelido fora da forma esperada",
@@ -96,13 +96,14 @@ _FORA_DA_FORMA = {
     DIVISOES: "transação, divisão e outra pessoa fora da forma esperada",
     EXPLICACOES: "conta, fim do intervalo e motivo fora da forma esperada",
     REVISOES: "lançamentos fora da forma esperada",
+    LINK_DO_BANCO: "link fora da forma esperada",
 }
 
 
 @app.exception_handler(RequestValidationError)
 async def corpo_invalido(request: Request, erro: RequestValidationError) -> Response:
     """FastAPI's 422 says back what was sent: at the owners' route that would be an account's id."""
-    mensagem = _FORA_DA_FORMA.get(request.url.path)
+    mensagem = _FORA_DA_FORMA.get(getattr(request.scope.get("route"), "path", request.url.path))
     if mensagem is not None:
         return JSONResponse({"detail": mensagem}, status.HTTP_422_UNPROCESSABLE_CONTENT)
     return await request_validation_exception_handler(request, erro)

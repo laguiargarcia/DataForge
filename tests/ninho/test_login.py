@@ -64,6 +64,8 @@ FINANCAS = [("GET", "/api/financas/transacoes", None, 200),
             ("POST", "/api/financas/bancos", {"item_id": RUN}, 200),
             ("GET", "/api/financas/bancos", None, 200),
             ("PUT", "/api/financas/bancos/1/parado", {"parado": True}, 204),
+            ("PUT", "/api/financas/bancos/1/conexao", {"link": None}, 204),
+            ("GET", "/api/financas/bancos/1/pluggy", None, 303),
             ("DELETE", "/api/financas/bancos/1", None, 204)]
 LISTA = [("GET", "/api/lista/itens", None, 200),
          ("POST", "/api/lista/itens", {"texto": "pão"}, 201),
@@ -148,6 +150,8 @@ def servidor(banco, tmp_path, monkeypatch):
     monkeypatch.setattr(bancos, "parar", lambda *_: None)
     monkeypatch.setattr(bancos, "da_pessoa", lambda *_: None)   # the item, which the stubbed desconectar ignores
     monkeypatch.setattr(bancos, "desconectar", lambda *_: None)
+    monkeypatch.setattr(bancos, "ligar", lambda *_: None)
+    monkeypatch.setattr(bancos, "pagina", lambda *_: "https://exemplo.invalid/")
     return Cliente()
 
 
@@ -169,7 +173,7 @@ def _pedir(servidor, banco, rota, auth):
     if caminho.startswith("/api/financas/extratos?"):   # the upload: the raw PDF, not JSON
         return servidor.request(metodo, caminho, content=b"%PDF-1.4\n%%EOF\n", headers={"Content-Type": "application/pdf"},
                                 auth=auth)
-    return servidor.request(metodo, caminho, json=corpo, auth=auth)
+    return servidor.request(metodo, caminho, json=corpo, auth=auth, follow_redirects=False)   # the shortcut to Meu Pluggy answers a redirect
 
 
 def test_a_lista_de_rotas_do_teste_e_a_do_servidor():

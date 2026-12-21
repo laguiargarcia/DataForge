@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { PAUSA } from './atualizar'
 import type { Banco, Bancos as Dados, ContaDaCasa, Donos } from './api'
 import { Bancos } from './Bancos'
 
 // A parte Bancos contra um servidor falso: o que cada conexão mostra, de quem é o interruptor e o Desconectar, a
-// casa vazia, o erro e a recusa de uma mudança; e de quem é cada conta, que só o admin troca (df-qrc49.11).
+// casa vazia, o erro e a recusa de uma mudança; de quem é cada conta, que só o admin troca (df-qrc49.11); e o
+// Atualizar agora de um banco, com o link dele no Meu Pluggy (df-qrc49.13).
 
 const ANA = { id: 'p-ana', nome: 'Ana', modulos: ['financas'], admin: true }
 const BETO = { id: 'p-beto', nome: 'Beto', modulos: ['financas'], admin: false }
@@ -13,7 +15,7 @@ const PESSOAS = [{ id: 'p-ana', nome: 'Ana' }, { id: 'p-beto', nome: 'Beto' }]
 const solta = (p: Partial<ContaDaCasa> = {}): ContaDaCasa =>
   ({ account_uuid: 'c-9', nome: 'Conta Solta', instituicao: 'Banco Antigo', tipo: 'BANK', pessoa_id: null, pessoa_do_item: null, ...p })
 const banco = (p: Partial<Banco>): Banco => ({
-  numero: 1, pessoa_id: 'p-ana', banco: 'Banco Falso', estado: 'atualizado', parado_aceito: false, atualizado_em: '2026-12-10T14:32:00',
+  numero: 1, pessoa_id: 'p-ana', banco: 'Banco Falso', estado: 'atualizado', parado_aceito: false, atualizado_em: '2026-12-10T14:32:00', link: false,
   contas: [{ account_uuid: 'c-1', nome: 'Conta Falsa', pessoa_id: 'p-ana' }], ...p,
 })
 const dados = (...bancos: Banco[]): Dados => ({ bancos, atencao: bancos.some(b => b.pessoa_id === ANA.id && b.estado === 'sem_atualizar') })
@@ -41,7 +43,7 @@ function servidor(lista: () => Dados, escrita = () => resposta(204), donos: () =
   return pedidos
 }
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
 describe('Bancos', () => {
   it('mostra o banco, o estado, a última atualização e as contas, e diz ao que montou se algum pede atenção', async () => {
@@ -69,7 +71,7 @@ describe('Bancos', () => {
     servidor(() => dados(banco({ banco: null, estado: 'esperando', atualizado_em: null, contas: [] })))
     render(<Bancos eu={ANA} />)
     const cartao = await screen.findByRole('listitem')
-    expect(cartao.textContent).toBe('Banco novoEsperando a primeira coletaDesconectar')
+    expect(cartao.textContent).toBe('Banco novoEsperando a primeira coletaAtualizar agoraColar o link do Meu PluggyDesconectar')
     expect(screen.queryByRole('switch')).toBeNull()
   })
 
@@ -198,5 +200,114 @@ describe('de quem é cada conta', () => {
     expect(linhas.map(l => l.textContent)).toEqual(['Conta Falsa', 'Cartão FalsoDe Ana'])
     expect(screen.queryByRole('combobox')).toBeNull()
     expect(vi.mocked(fetch).mock.calls.map(([caminho]) => caminho).sort()).toEqual(['api/financas/bancos', 'api/pessoas'])
+  })
+})
+
+describe('atualizar agora', () => {
+  it('o banco de quem entrou tem o Atualizar agora, que abre em outra aba o endereço do servidor; o de outra pessoa não', async () => {
+    servidor(() => dados(banco({}), banco({ numero: 2, pessoa_id: 'p-beto' })))
+    render(<Bancos eu={ANA} />)
+    const atalhos = await screen.findAllByRole('link', { name: 'Atualizar agora' })
+    expect(atalhos.map(a => [a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')])).toEqual([['api/financas/bancos/1/pluggy', '_blank', 'noreferrer']])
+  })
+
+  /** O servidor de uma espera: lista `listas` em ordem (a última se repete), responde `coleta` ao pedido da coleta e
+   * diz que a rodada pedida acabou bem; guarda os pedidos de coleta. */
+  function servidorDaEspera(listas: Dados[], coleta: () => Response = () => resposta(202, { run_id: 'r', motivo: null })) {
+    const coletas: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (caminho: string, opcoes?: RequestInit) => {
+      if (caminho === 'api/pessoas') return resposta(200, { pessoas: PESSOAS })
+      if (caminho === 'api/admin/contas') return resposta(200, { contas: [], pendente: false })
+      if (caminho.startsWith('api/financas/aplicar/')) return resposta(200, { run_id: 'r', state: 'success', finished_at: '2026-12-10T15:00:00' })
+      if ((opcoes?.method ?? 'GET') === 'GET') return resposta(200, listas.length > 1 ? listas.shift()! : listas[0])
+      coletas.push(`${opcoes?.method} ${caminho} ${opcoes?.body}`)
+      return coleta()
+    }))
+    return coletas
+  }
+  /** Monta a tela com o relógio falso e toca no Atualizar agora `toques` vezes. */
+  async function tocar(aoColetar = vi.fn(), toques = 1) {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const tela = render(<Bancos eu={ANA} aoColetar={aoColetar} />)
+    const atalho = await screen.findByRole('link', { name: 'Atualizar agora' })
+    atalho.addEventListener('click', e => e.preventDefault())   // o jsdom não navega
+    for (let i = 0; i < toques; i++) fireEvent.click(atalho)
+    await screen.findByText('Esperando o banco atualizar…')
+    return tela
+  }
+  const NOVO = '2026-12-10T15:00:00'
+
+  it('o toque espera o dado novo: quando ele chega a tela diz Atualizado, relê a lista e avisa as outras partes', async () => {
+    const coletas = servidorDaEspera([dados(banco({})), dados(banco({})), dados(banco({ atualizado_em: NOVO }))])
+    const aoColetar = vi.fn()
+    await tocar(aoColetar)
+    expect(coletas).toEqual([])   // a primeira pausa ainda não passou
+    await vi.advanceTimersByTimeAsync(PAUSA)
+    expect(await screen.findByText('Atualizado.')).toBeTruthy()
+    expect(coletas).toEqual(['POST api/financas/coleta {"origem":"banco"}'])
+    expect(aoColetar).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.getAllByRole('listitem')[0].textContent).toContain('Atualizado em 10/12 às 15:00'))
+  })
+
+  it('um segundo toque não começa outra espera', async () => {
+    const coletas = servidorDaEspera([dados(banco({})), dados(banco({})), dados(banco({ atualizado_em: NOVO }))])
+    await tocar(vi.fn(), 2)
+    await vi.advanceTimersByTimeAsync(PAUSA)
+    await screen.findByText('Atualizado.')
+    expect(coletas).toHaveLength(1)
+  })
+
+  it('o pedido que o servidor recusa acaba a espera com o que ele disse, sem avisar as outras partes', async () => {
+    servidorDaEspera([dados(banco({}))], () => resposta(503, { detail: 'o DataForge não respondeu' }))
+    const aoColetar = vi.fn()
+    await tocar(aoColetar)
+    await vi.advanceTimersByTimeAsync(PAUSA)
+    expect((await screen.findByRole('alert')).textContent).toBe('o DataForge não respondeu')
+    expect(aoColetar).not.toHaveBeenCalled()
+  })
+
+  it('ao sair da tela a espera para, sem pedir a coleta', async () => {
+    const coletas = servidorDaEspera([dados(banco({}))])
+    const tela = await tocar()
+    tela.unmount()
+    await vi.advanceTimersByTimeAsync(3 * PAUSA)
+    expect(coletas).toEqual([])
+  })
+
+  it('guardar o link com a espera em curso não a esconde', async () => {
+    servidorDaEspera([dados(banco({}))], () => resposta(204))
+    await tocar()
+    fireEvent.click(screen.getByRole('button', { name: 'Colar o link do Meu Pluggy' }))
+    fireEvent.change(screen.getByLabelText('Link deste banco no Meu Pluggy'), { target: { value: 'https://passport.pluggy.ai/connections/falsa-0001' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(screen.queryByLabelText('Link deste banco no Meu Pluggy')).toBeNull())
+    expect(screen.getByText('Esperando o banco atualizar…')).toBeTruthy()
+  })
+
+  it('colar o link grava no servidor e relê a lista; com link, dá para trocar ou tirar', async () => {
+    let lista = dados(banco({}))
+    const pedidos = servidor(() => lista)
+    render(<Bancos eu={ANA} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Colar o link do Meu Pluggy' }))
+    fireEvent.change(screen.getByLabelText('Link deste banco no Meu Pluggy'), { target: { value: ' https://passport.pluggy.ai/connections/falsa-0001 ' } })
+    expect(screen.queryByRole('button', { name: 'Tirar o link' })).toBeNull()
+    lista = dados(banco({ link: true }))
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Trocar o link do Meu Pluggy' }))
+    expect(pedidos).toEqual(['PUT api/financas/bancos/1/conexao {"link":"https://passport.pluggy.ai/connections/falsa-0001"}'])
+    lista = dados(banco({}))
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar o link' }))
+    await screen.findByRole('button', { name: 'Colar o link do Meu Pluggy' })
+    expect(pedidos[1]).toBe('PUT api/financas/bancos/1/conexao {"link":null}')
+  })
+
+  it('o link que o servidor recusa fica dito no cartão, com o campo ainda aberto', async () => {
+    servidor(() => dados(banco({})), () => resposta(422, { detail: 'esse não é o link de uma conexão do Meu Pluggy' }))
+    render(<Bancos eu={ANA} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Colar o link do Meu Pluggy' }))
+    fireEvent.change(screen.getByLabelText('Link deste banco no Meu Pluggy'), { target: { value: 'https://exemplo.invalid/x' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('esse não é o link de uma conexão do Meu Pluggy')
+    expect(screen.getByLabelText('Link deste banco no Meu Pluggy')).toBeTruthy()
   })
 })

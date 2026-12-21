@@ -22,7 +22,7 @@ ATIVO, PARADO, REMOVIDO = "ativo", "parado", "removido"
 _ESCRITA = "BEGIN IMMEDIATE"  # a trava de escrita vem antes de ler, para ninguém gravar no meio
 
 # AUTOINCREMENT, e não só a chave inteira: sem ele o SQLite reusa o número da última linha apagada.
-# conexao: o id da conexão do item no Pluggy (outro id, não o item_id), que a df-qrc49.13 preenche.
+# conexao: o id da conexão do item no Pluggy (outro id, não o item_id), que a pessoa dá pela tela (`ligar`).
 _TABELA = f"""CREATE TABLE IF NOT EXISTS {T_ITENS} (
     numero    INTEGER PRIMARY KEY AUTOINCREMENT,
     item_id   TEXT NOT NULL UNIQUE,
@@ -122,6 +122,15 @@ def marcar_parado(conn: sqlite3.Connection, numero: int, parado: bool) -> None:
         conn.execute(_TABELA)
         _vivo(conn, numero)
         _mudar_estado(conn, numero, PARADO if parado else ATIVO)
+
+
+def ligar(conn: sqlite3.Connection, numero: int, conexao: str | None) -> None:
+    """Guarda o id da conexão do item no Pluggy (df-qrc49.13), ou o tira com None."""
+    with conn:
+        conn.execute(_ESCRITA)
+        conn.execute(_TABELA)
+        _vivo(conn, numero)
+        conn.execute(f"UPDATE {T_ITENS} SET conexao = ? WHERE numero = ?", (conexao, numero))  # noqa: S608 -- tabela é constante do módulo
 
 
 def remover(conn: sqlite3.Connection, numero: int) -> None:

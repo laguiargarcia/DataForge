@@ -5,13 +5,15 @@ import { lerPessoas, type Pessoa } from '../pessoas'
 import { diaEHora } from '../quando'
 import { desconectarBanco, lerBancos, lerDonos, marcarDono, marcarParado, type Banco, type Bancos as Conexoes, type ContaDoBanco, type Donos } from './api'
 import { mensagem } from './aplicar'
+import { AtualizarBanco } from './AtualizarBanco'
 import { ofereceParado, pedeAtencao, rotuloDoEstado, semBanco } from './bancosLogica'
 import { ConectarBanco } from './ConectarBanco'
 import { useLeitura } from './leitura'
 
 // A parte Bancos do módulo finanças (df-qrc49.9): as conexões de banco de quem entrou, cada uma com as contas, a
 // última atualização e o estado em palavras. Quem conectou diz que sabe que o banco parou (o aviso some) e
-// desconecta, com dois toques: o servidor apaga a conexão no Pluggy e ela sai da coleta. O admin vê as de todos,
+// desconecta, com dois toques: o servidor apaga a conexão no Pluggy e ela sai da coleta; e atualiza o banco agora
+// (src/financas/AtualizarBanco.tsx). O admin vê as de todos,
 // com o nome de quem conectou, só para ler, e diz de quem é cada conta (df-qrc49.11): a de um banco, entre as pessoas
 // da casa (escolher quem conectou tira a marca); a que nenhuma conexão de hoje trouxe, num cartão à parte, com "Sem
 // dono" quando ninguém conectou o banco dela. A troca é uma edição das finanças, e o aviso fica até a rodada. Sem a
@@ -22,7 +24,7 @@ type Props = Readonly<{
   eu: Eu
   /** A cada leitura: se uma conexão de quem entrou pede atenção (a bolinha dos Ajustes). */
   aoLer?: (atencao: boolean) => void
-  /** A coleta de um banco recém-conectado acabou: as outras partes têm dados novos. */
+  /** A coleta de um banco recém-conectado, ou de um atualizado agora, acabou: as outras partes têm dados novos. */
   aoColetar?: () => void
 }>
 
@@ -135,6 +137,7 @@ export function Bancos({ eu, aoLer, aoColetar }: Props) {
                   onChange={e => mudar(b.numero, marcarParado(b.numero, e.target.checked))} />
               </label>
             )}
+            {meu && <AtualizarBanco banco={b} aoMudar={relerCalado} aoColetar={aoColetar} />}
             {meu && (
               <div className="flex justify-end">
                 <DoisToques rotulo="Desconectar" confirmar="Desconectar?" aviso="Toque em Desconectar de novo para confirmar."

@@ -311,6 +311,11 @@ Stored data is only as fresh as the item's last sync. An item re-syncs two ways:
   lands in `raw/items` too (`::consent_expiring_rule`, `CONSENT_WARN_DAYS`, df-favtx). Both are one rule per item, whose
   name says the item's number (a notice on the screen carries the rule, never the keys), and stay quiet for an
   item marked `parado`.
+- **A Meu Pluggy item is refreshed by hand, on its page there** (`https://passport.pluggy.ai/connections/<connection id>`;
+  the API refuses it, `MEU_PLUGGY_ITEM_UPDATE_NOT_ALLOWED`). The refresh reaches our item in under a minute and moves
+  its daily sync to that hour (df-7p0bm). The connection id is not the item id and no endpoint gives it: the person
+  pastes the link once on the Bancos screen, whose "Atualizar agora" opens it and waits for the new data (df-qrc49.13,
+  `ninho/financas/bancos.py::ligar`, `::pagina`).
 - **Manual** `PATCH /items/{id}`: triggers a fresh sync (optionally updating credentials).
   Rate-limited (20/min). Pluggy explicitly says **don't** build a batch `PATCH` loop for
   daily refresh — use auto-sync instead.

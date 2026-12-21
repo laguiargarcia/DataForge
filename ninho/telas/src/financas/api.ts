@@ -225,7 +225,8 @@ export const andamentoExtrato = (runId: string, esperar: number) =>
 
 /** Uma conexão de banco da casa (GET /api/financas/bancos, ninho/financas/bancos.py::listar; df-qrc49.7). `numero` é
  * como a tela a conhece: nenhum id do Pluggy chega aqui. `banco` é null enquanto nenhuma coleta trouxe as contas;
- * `atualizado_em`, o instante (UTC) em que o banco trouxe dado pela última vez. */
+ * `atualizado_em`, o instante (UTC) em que o banco trouxe dado pela última vez; `link`, se a pessoa já deu o link da
+ * página dele no Meu Pluggy (df-qrc49.13). */
 export type EstadoDoBanco = 'atualizado' | 'parado' | 'sem_atualizar' | 'reconectar' | 'esperando'
 export type ContaDoBanco = { account_uuid: string; nome: string; pessoa_id: string | null }
 export type Banco = {
@@ -236,6 +237,7 @@ export type Banco = {
   estado: EstadoDoBanco
   parado_aceito: boolean
   atualizado_em: string | null
+  link: boolean
   contas: ContaDoBanco[]
 }
 /** As conexões de quem entrou (as de todos para o admin, só para ler); `atencao`: uma das dela pede atenção. */
@@ -243,6 +245,12 @@ export type Bancos = { bancos: Banco[]; atencao: boolean }
 export const lerBancos = () => pedir<Bancos>('GET', 'bancos')
 export const marcarParado = (numero: number, parado: boolean) => pedir<void>('PUT', `bancos/${numero}/parado`, { parado })
 export const desconectarBanco = (numero: number) => pedir<void>('DELETE', `bancos/${numero}`)
+/** Guarda o link da página do banco no Meu Pluggy, que a pessoa colou; `null` esquece. */
+export const ligarBanco = (numero: number, link: string | null) => pedir<void>('PUT', `bancos/${numero}/conexao`, { link })
+/** O endereço que leva à página do banco no Meu Pluggy (o servidor redireciona): para abrir em outra aba, nunca para ler. */
+export const paginaNoPluggy = (numero: number) => `api/financas/bancos/${numero}/pluggy`
+/** A coleta condicional pedida pelo Atualizar agora de um banco: sem o piso da tela de Finanças. */
+export const pedirColetaDoBanco = () => pedir<PedidoDeColeta>('POST', 'coleta', { origem: 'banco' })
 
 /** Uma conta publicada, com o dono (GET /api/admin/contas, só o admin; docs/architecture-v2/edits.md, "The owner of each
  * account"). `pessoa_do_item`: para quem a conta volta sem a marca, quem conectou o banco dela, ainda que já

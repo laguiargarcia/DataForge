@@ -465,7 +465,7 @@ def test_a_lista_e_so_das_conexoes_da_pessoa_com_banco_contas_e_estado_e_sem_id_
     assert not [valor for valor in (DO_DEMO, NOVO, "pluggy") if valor in r.text.lower()]
     # Beto's was connected after the latest fetch: no fetch saw it, and it has no account yet.
     assert _bancos(cliente, BETO) == {"atencao": False, "bancos": [
-        {"numero": 2, "pessoa_id": IDS[BETO], "banco": None, "estado": "esperando", "parado_aceito": False, "atualizado_em": None, "contas": []}]}
+        {"numero": 2, "pessoa_id": IDS[BETO], "banco": None, "estado": "esperando", "parado_aceito": False, "atualizado_em": None, "link": False, "contas": []}]}
 
 
 def test_o_admin_ve_as_conexoes_de_todos_com_a_pessoa_de_cada_uma_e_a_atencao_e_so_das_dele(cliente, workspace, beto_com_financas, ana_admin):
@@ -585,9 +585,102 @@ def test_uma_conexao_desconectada_no_meio_do_pedido_responde_404_ao_marcar_e_204
 
 
 @pytest.mark.parametrize("pedido", [
-    ("GET", BANCOS, None), ("PUT", PARADO.format(1), {"parado": True}), ("DELETE", BANCOS + "/1", None)])
+    ("GET", BANCOS, None), ("PUT", PARADO.format(1), {"parado": True}), ("DELETE", BANCOS + "/1", None),
+    ("PUT", BANCOS + "/1/conexao", {"link": None}), ("GET", BANCOS + "/1/pluggy", None)])
 def test_as_conexoes_sao_so_de_quem_tem_o_modulo_financas(cliente, falso, workspace, pedido):
     metodo, rota, corpo = pedido
     _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
-    assert cliente.request(metodo, rota, json=corpo, auth=BETO).status_code == 403
+    assert cliente.request(metodo, rota, json=corpo, auth=BETO, follow_redirects=False).status_code == 403
     assert (falso.pedidos, _guardados(workspace)) == ([], [(1, DO_DEMO, IDS[ANA], itens.ATIVO)])
+
+
+# --- refreshing a connection by hand at Meu Pluggy (df-qrc49.13) --------------------------------
+
+CONEXAO = "bbbbbbbb-0000-4000-8000-000000000001"   # an invented connection id
+LINK = f"https://passport.pluggy.ai/connections/{CONEXAO}"
+LIGAR, ABRIR = BANCOS + "/{}/conexao", BANCOS + "/{}/pluggy"
+
+
+def _abrir(cliente, numero=1, quem=ANA):
+    return cliente.get(ABRIR.format(numero), auth=quem, follow_redirects=False)
+
+
+def _conexoes(workspace) -> list[str | None]:
+    return [item.conexao for item in _na_tabela(workspace, itens.ler)]
+
+
+def test_sem_link_o_atalho_leva_a_pagina_das_conexoes_do_meu_pluggy(cliente, workspace):
+    _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+    assert _bancos(cliente)["bancos"][0]["link"] is False
+    r = _abrir(cliente)
+    assert (r.status_code, r.headers["location"]) == (303, "https://passport.pluggy.ai/")
+
+
+@pytest.mark.parametrize("colado", [LINK, f"  {LINK}/  ", f"{LINK}?aba=1"])
+def test_com_o_link_colado_o_atalho_leva_a_pagina_da_conexao_e_so_ele_leva_o_id(cliente, workspace, colado, caplog):
+    _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+    with caplog.at_level("DEBUG"):
+        r = cliente.put(LIGAR.format(1), json={"link": colado}, auth=ANA)
+        lista = cliente.get(BANCOS, auth=ANA)
+        aberto = _abrir(cliente)
+    assert (r.status_code, r.text) == (204, "")
+    assert lista.json()["bancos"][0]["link"] is True
+    assert (aberto.status_code, aberto.headers["location"]) == (303, LINK)
+    assert (aberto.headers["cache-control"], aberto.headers["referrer-policy"]) == ("no-store", "no-referrer")
+    assert _conexoes(workspace) == [CONEXAO]
+    assert CONEXAO not in lista.text + aberto.text + caplog.text
+
+
+@pytest.mark.parametrize("vazio", [None, "", "   "])
+def test_um_link_vazio_esquece_a_conexao(cliente, workspace, vazio):
+    _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+    assert cliente.put(LIGAR.format(1), json={"link": LINK}, auth=ANA).status_code == 204
+    assert cliente.put(LIGAR.format(1), json={"link": vazio}, auth=ANA).status_code == 204
+    assert _conexoes(workspace) == [None]
+    assert _abrir(cliente).headers["location"] == "https://passport.pluggy.ai/"
+
+
+@pytest.mark.parametrize("link", [
+    "https://exemplo.invalid/connections/" + CONEXAO, "http://passport.pluggy.ai/connections/" + CONEXAO,
+    "https://passport.pluggy.ai.exemplo.invalid/connections/" + CONEXAO, "https://passport.pluggy.ai/connections/",
+    "https://passport.pluggy.ai/connections/a/../b", "https://passport.pluggy.ai/outra/" + CONEXAO, CONEXAO,
+    LINK + " https://exemplo.invalid", "x" * 301])
+def test_um_link_que_nao_e_a_pagina_de_uma_conexao_do_meu_pluggy_e_recusado_sem_guardar(cliente, workspace, link):
+    _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+    r = cliente.put(LIGAR.format(1), json={"link": link}, auth=ANA)
+    assert r.status_code == 422
+    assert CONEXAO not in r.text
+    assert _conexoes(workspace) == [None]
+
+
+@pytest.mark.parametrize("corpo", [{"link": f"{LINK}?{'a' * 300}"}, {"link": {"aqui": LINK}}, {"link": [LINK]}, {"outro": LINK}])
+def test_o_corpo_fora_da_forma_nao_e_dito_de_volta(cliente, workspace, corpo):
+    """FastAPI's own 422 repeats what was sent, and here that is the connection's id."""
+    _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+    r = cliente.put(LIGAR.format(1), json=corpo, auth=ANA)
+    assert (r.status_code, r.json()) == (422, {"detail": "link fora da forma esperada"})
+    assert _conexoes(workspace) == [None]
+
+
+def test_o_link_e_o_atalho_sao_so_de_quem_conectou_o_banco(cliente, workspace, beto_com_financas, ana_admin):
+    _ja_na_coleta(workspace, NOVO, IDS[BETO])
+    assert cliente.put(LIGAR.format(1), json={"link": LINK}, auth=ANA).status_code == 404   # the admin too
+    assert _abrir(cliente, quem=ANA).status_code == 404
+    assert _abrir(cliente, numero=99, quem=BETO).status_code == 404
+    assert _conexoes(workspace) == [None]
+    assert cliente.put(LIGAR.format(1), json={"link": LINK}, auth=BETO).status_code == 204
+    assert _abrir(cliente, quem=BETO).headers["location"] == LINK
+
+
+def test_um_banco_desconectado_nao_tem_link_nem_atalho(cliente, falso, workspace):
+    _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+    falso.por(DO_DEMO, IDS[ANA], ["conta-1"])
+    assert cliente.delete(f"{BANCOS}/1", auth=ANA).status_code == 204
+    assert cliente.put(LIGAR.format(1), json={"link": LINK}, auth=ANA).status_code == 404
+    assert _abrir(cliente).status_code == 404
+
+
+def test_sem_o_banco_do_app_o_link_e_o_atalho_respondem_503(cliente, workspace):
+    banco_de_edicoes.caminho(workspace).unlink()
+    assert cliente.put(LIGAR.format(1), json={"link": LINK}, auth=ANA).status_code == 503
+    assert _abrir(cliente).status_code == 503
