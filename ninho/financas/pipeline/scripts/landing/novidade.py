@@ -22,11 +22,14 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)
 args = parser.parse_args()
 
-# An item whose MeuPluggy authorization ran out answers LOGIN_ERROR (functions.py::LOGIN_ERROR). The first time
-# the Pluggy says so it is news (df-nwxln): the fetch lands that status and the daily's check
-# (functions.py::expired_item_rule) puts the notice on the Finanças screen within the run. Its lists come back
-# empty, which removes nothing, and the 06:00 finance_daily lands the same every day anyway. Once raw.items holds
-# the status it is no longer news, so a screen that opens every 10 minutes does not run the daily each time.
+# An item whose MeuPluggy authorization ran out answers LOGIN_ERROR (functions.py::LOGIN_ERROR), and one deleted at
+# the Pluggy a 404 (::ITEM_GONE, df-6kpd8). The first time the Pluggy says so it is news (df-nwxln): the fetch lands
+# that status and the daily's check (functions.py::item_rules) puts the notice on the Finanças screen within the run.
+# Its lists bring nothing, which removes nothing, and the 06:00 finance_daily lands the same every day anyway. Once
+# raw.items holds the status it is no longer news, so a screen that opens every 10 minutes does not run the daily
+# each time.
+LOST = {LOGIN_ERROR: f"autorização vencida ({LOGIN_ERROR}), para o aviso",
+        ITEM_GONE: "não existe mais no Pluggy, para o aviso"}
 
 
 def _instant(text):
@@ -63,9 +66,10 @@ for entry in items:
         news.append(f"item {entry.numero}: nunca coletado")
         continue
     newest, last_status = seen[entry.item_id]
-    if item.get("status") == LOGIN_ERROR:
-        if last_status != LOGIN_ERROR:
-            news.append(f"item {entry.numero}: autorização vencida ({LOGIN_ERROR}), para o aviso")
+    status = item.get("status")
+    if status in LOST:
+        if last_status != status:
+            news.append(f"item {entry.numero}: {LOST[status]}")
     elif updated is not None and (newest is None or _instant(updated) > newest):
         news.append(f"item {entry.numero}: atualizado em {updated}")
 

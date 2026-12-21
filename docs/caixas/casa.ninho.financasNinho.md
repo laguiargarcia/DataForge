@@ -193,7 +193,7 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   `parado_aceito`, `atualizado_em` and `contas` (`account_uuid`, `nome`, the owner now as `pessoa_id`), never an id of
   Pluggy. The state comes from the published `dim_item` and the accounts from `dim_account`
   (`leitura.py::itens_coletados`, `::contas_por_item`), so it is the latest run's and Pluggy is not asked: `esperando`
-  (no fetch saw it yet, or it had brought no data when one did), `reconectar` (Pluggy says the login failed), `sem_atualizar` (nothing for more than 7 days),
+  (no fetch saw it yet, or it had brought no data when one did), `reconectar` (Pluggy says the login failed, or no longer has the item), `sem_atualizar` (nothing for more than 7 days),
   `parado` (the same, and the person said she knows), `atualizado`. `atencao` is true when one of her own is
   `sem_atualizar` or `reconectar`. `PUT /api/financas/bancos/{numero}/parado` (body `{"parado"}`) marks or unmarks it;
   the item stays in the fetch and the pipeline's notice goes quiet. `DELETE /api/financas/bancos/{numero}` deletes the

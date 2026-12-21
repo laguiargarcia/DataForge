@@ -177,6 +177,21 @@ def test_the_status_of_the_latest_fetch_is_the_one_compared(pluggy, ws, raw, cap
     assert exit_code(ws, capsys)[0] == 0
 
 
+def test_an_item_the_pluggy_no_longer_has_is_news_once(pluggy, ws, raw, capsys):
+    """df-6kpd8: a 404 is news the first time, so the fetch lands it for the notice, and not after raw.items has it."""
+    seen(raw, "2030-01-13", item_a=NOON, item_b=NOON)
+    pluggy.items = {"item-a": fp.item("item-a", NOON), "item-b": Reply(404, None)}
+
+    code, out = exit_code(ws, capsys)
+
+    assert code == 0
+    assert "item 2: não existe mais no Pluggy" in out
+    assert "item-b" not in out
+
+    seen(raw, "2030-01-14", status="NOT_FOUND", item_b=None)
+    assert exit_code(ws, capsys)[0] == SKIP_EXIT_CODE
+
+
 def test_a_pluggy_error_fails_the_task(pluggy, ws, raw):
     seen(raw, item_a=NOON, item_b=NOON)
     pluggy.items = {"item-a": Reply(500, None)}

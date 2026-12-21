@@ -424,7 +424,8 @@ def test_a_failed_accounts_call_fails_the_run_before_the_next_item(pluggy, ws, r
     pluggy.investments["item-b"] = offset_pages([investment("i-b")], 500)
     with pytest.raises(RuntimeError, match=r"GET /accounts answered HTTP 500"):
         fp.run_landing(ws)
-    assert pluggy.urls() == ["https://api.pluggy.ai/auth", "https://api.pluggy.ai/accounts?itemId=item-a"]
+    assert pluggy.urls() == ["https://api.pluggy.ai/auth", "https://api.pluggy.ai/items/item-a",
+                             "https://api.pluggy.ai/accounts?itemId=item-a"]
     assert written(raw) == []
 
 
@@ -643,6 +644,31 @@ def test_a_removed_item_is_not_asked_and_the_others_keep_their_numbers(pluggy, w
     assert not [url for url in pluggy.urls() if "item-b" in url]
     assert ids(raw, "accounts") == ["acc-item-a", "acc-item-c"]
     assert today(raw, "items").select("item", "id").rows() == [("1", "item-a"), ("3", "item-c")]
+
+
+def test_an_item_the_pluggy_no_longer_has_lands_as_not_found_and_the_others_land_whole(pluggy, ws, raw, capsys):
+    """df-6kpd8: an item deleted at Pluggy answers 404 while the table still holds it: the run ends well with the other
+    bank's data, and the item's row says so, for the daily's notice. Its lists are not asked. Never its id in the log."""
+    fp.set_items(ws, "item-a", "item-b")
+    pluggy.items["item-a"] = pluggy.accounts["item-a"] = Reply(404, {"message": "item not found"})
+    _one_account_each(pluggy, "item-b")
+    assert outcome(ws) is None
+    assert ids(raw, "accounts") == ["acc-item-b"]
+    assert ids(raw, "transactions") == ["t-item-b"]
+    assert today(raw, "items").select("item", "id", "status", "lastUpdatedAt").rows() == [
+        ("1", "item-a", "NOT_FOUND", None), ("2", "item-b", "UPDATED", fp.item("item-b")["lastUpdatedAt"])]
+    assert pluggy.urls("/accounts") == ["https://api.pluggy.ai/accounts?itemId=item-b"]
+    out = capsys.readouterr().out
+    assert "item 1" in out
+    assert "item-a" not in out
+
+
+def test_a_404_of_the_lists_of_an_item_the_pluggy_still_has_fails_the_run(pluggy, ws, raw):
+    """Only GET /items says an item is gone: a 404 elsewhere is a failed call, as any other (df-ahua.10.1)."""
+    pluggy.accounts["item-a"] = Reply(404, None)
+    with pytest.raises(RuntimeError, match="GET /accounts answered HTTP 404"):
+        fp.run_landing(ws)
+    assert written(raw) == []
 
 
 def test_every_item_removed_is_no_bank(pluggy, ws, raw):
