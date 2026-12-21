@@ -616,6 +616,71 @@ describe('Transacoes: revisar (df-8ghce.6, df-uyqru)', () => {
     await vi.waitFor(() => expect(pedidos).toEqual(['PUT c', 'DELETE c']))
   })
 
+  it('o "Revisado" tocado com uma releitura no ar fica: a resposta lida antes dele não o desfaz', async () => {
+    comRevisoes()
+    const base = vi.mocked(fetch).getMockImplementation()!
+    const leituras: ((r: Response) => void)[] = []
+    const { rerender } = render(<Transacoes pessoa={null} visivel aoAplicar={vi.fn()} gravacoes={0} coletas={0} />)
+    await screen.findByText('Padaria')
+    soNaoRevisadas()
+    vi.stubGlobal('fetch', vi.fn((url: string, opcoes?: RequestInit) => (url.endsWith('transacoes')
+      ? new Promise<Response>(r => { leituras.push(r) }) : base(url, opcoes))))
+    rerender(<Transacoes pessoa={null} visivel aoAplicar={vi.fn()} gravacoes={0} coletas={1} />)
+    fireEvent.click(linha('Padaria'))
+    fireEvent.click(screen.getByRole('button', { name: 'Revisado' }))
+    await screen.findByRole('region', { name: 'Lote' })
+
+    await act(async () => leituras[0](Response.json({ transacoes: [a, b, c] })))   // lida antes da marca
+    expect(screen.queryByText('Padaria')).toBeNull()
+    // A coleta não se perde: a lista é pedida de novo, já com a marca e com o que chegou.
+    const nova: Transacao = { ...a, id: 'd', description_normalized: 'Livraria' }
+    await act(async () => leituras[1](Response.json({ transacoes: [a, b, { ...c, revisado: true }, nova] })))
+    expect(screen.getByText('Livraria')).toBeTruthy()
+    expect(screen.queryByText('Padaria')).toBeNull()
+  })
+
+  it('a categoria corrigida com uma releitura no ar fica: a resposta lida antes dela não a desfaz', async () => {
+    const categorias = [{ subcategoria: 'Saúde', categoria: 'Essencial', tipo: 'saida' }]
+    const lidas = (correcoes: Correcao[]) => Response.json({ ...edicoes(false), categorias, correcoes })
+    const leituras: ((r: Response) => void)[] = []
+    let segurarLeituras = false
+    servidor({
+      [LER]: () => Response.json({ transacoes: [a] }),
+      [EDICOES]: () => (segurarLeituras ? new Promise<Response>(r => { leituras.push(r) }) : lidas([])),
+      'PUT api/financas/correcoes': () => Response.json({ transacao_id: 'a', subcategoria: 'Saúde' }),
+    })
+    const { rerender } = render(<Transacoes pessoa={null} visivel aoAplicar={vi.fn()} gravacoes={0} coletas={0} />)
+    await screen.findByText('Mercado Central')
+    fireEvent.click(linha('Mercado Central'))
+    segurarLeituras = true
+    rerender(<Transacoes pessoa={null} visivel aoAplicar={vi.fn()} gravacoes={0} coletas={1} />)
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Saúde' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    await vi.waitFor(() => expect(leituras).toHaveLength(2))   // a da coleta e a de depois de gravar
+
+    await act(async () => leituras[1](lidas([{ transacao_id: 'a', subcategoria: 'Saúde' }])))
+    await act(async () => leituras[0](lidas([])))
+    expect(screen.getByText('→ Saúde (falta aplicar)')).toBeTruthy()
+  })
+
+  it('a releitura do fim de uma coleta que falha deixa a lista e as edições na tela', async () => {
+    comRevisoes()
+    const { rerender } = render(<Transacoes pessoa={null} visivel aoAplicar={vi.fn()} gravacoes={0} coletas={0} />)
+    await screen.findByText('Padaria')
+    const semRede = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')))
+    vi.stubGlobal('fetch', semRede)
+    rerender(<Transacoes pessoa={null} visivel aoAplicar={vi.fn()} gravacoes={0} coletas={1} />)
+    await vi.waitFor(() => expect(semRede).toHaveBeenCalledTimes(2))
+    await act(async () => undefined)
+    expect(screen.getByText('Padaria')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    // Depois de uma gravação de outra parte, a falha das edições aparece: a pendência pode ter mudado.
+    rerender(<Transacoes pessoa={null} visivel aoAplicar={vi.fn()} gravacoes={1} coletas={1} />)
+    expect((await screen.findByRole('alert')).textContent).toContain('Não foi possível ler as edições')
+    expect(screen.getByText('Padaria')).toBeTruthy()
+  })
+
   it('as contas sem dono não oferecem o filtro "Só não revisadas"', async () => {
     servidor({
       'GET api/financas/transacoes?pessoa=sem-dono': () => Response.json({ transacoes: [a] }),

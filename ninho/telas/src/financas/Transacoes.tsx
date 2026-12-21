@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { andamento, corrigir, desfazer, lerEdicoes, lerTransacoes, pedirAplicar, type DeQuem, type Edicoes, type Execucao, type Transacao } from './api'
+import { andamento, corrigir, desfazer, lerEdicoes, lerTransacoes, pedirAplicar, type DeQuem, type Execucao } from './api'
 import { Aplicador, guardaLocal, mensagem, textoAndamento, textoFim, textoSemContato, type Fim } from './aplicar'
 import { SEM_DONO } from './deQuem'
 import { bancosDe, categoriasDe, contasDe, escolhidosEm, filtrar, haFiltro, maisDeUmAno, SEM_FILTRO, type Filtro } from './filtro'
 import { brl, rotuloDia, tipoConta } from './formato'
 import { Linha, OpcoesDeCategoria } from './Linha'
-import { useRevisao, type Carga, type Lote } from './revisao'
+import { useLeitura } from './leitura'
+import { useRevisao, type Lote } from './revisao'
 import { gravarLote, passosPara, porDia, primeirosDias, textoDoLote, type Passo } from './lote'
 import { Esqueleto } from '../Esqueleto'
 import { useVoltar } from '../voltar'
@@ -59,9 +60,17 @@ function BotaoFiltros({ escolhidos, aberto, aoTocar }: Readonly<{ escolhidos: nu
 
 export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, coletas }: Props) {
   const soLeitura = pessoa !== null
-  const [transacoes, setTransacoes] = useState<Carga<Transacao[]>>({ fase: 'carregando' })
+  const lerAsTransacoes = useCallback(() => lerTransacoes(pessoa), [pessoa])
+  const { carga: transacoes, carregar: carregarTransacoes, alterar: alterarTransacoes } = useLeitura(lerAsTransacoes, coletas)
   // null: as linhas sem dono, que não têm edições.
-  const [edicoes, setEdicoes] = useState<Carga<Edicoes | null>>({ fase: 'carregando' })
+  const lerAsEdicoes = useCallback(() => (pessoa === SEM_DONO ? Promise.resolve(null) : lerEdicoes(pessoa)), [pessoa])
+  const { carga: edicoes, carregar: carregarEdicoes } = useLeitura(lerAsEdicoes, coletas)
+  const gravacoesLidas = useRef(gravacoes)
+  useEffect(() => {
+    if (gravacoesLidas.current === gravacoes) return
+    gravacoesLidas.current = gravacoes
+    void carregarEdicoes(true)
+  }, [carregarEdicoes, gravacoes])
   const [filtro, setFiltro] = useState<Filtro>(SEM_FILTRO)
   // A busca e os filtros ficam atrás do botão Filtros, que conta os escolhidos (df-j54dc, df-65be2).
   const [filtrosAbertos, setFiltrosAbertos] = useState(false)
@@ -88,15 +97,6 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, coletas }: P
     aoPerderContato: e => setSemContato(textoSemContato(e)),
   }))
 
-  const carregarTransacoes = useCallback(() =>
-    lerTransacoes(pessoa).then(valor => setTransacoes({ fase: 'ok', valor }), e => setTransacoes({ fase: 'erro', mensagem: mensagem(e) })), [pessoa])
-  const carregarEdicoes = useCallback(() =>
-    (pessoa === SEM_DONO ? Promise.resolve(null) : lerEdicoes(pessoa))
-      .then(valor => setEdicoes({ fase: 'ok', valor }), e => setEdicoes({ fase: 'erro', mensagem: mensagem(e) })), [pessoa])
-
-  useEffect(() => { carregarTransacoes() }, [carregarTransacoes, coletas])
-  useEffect(() => { carregarEdicoes() }, [carregarEdicoes, gravacoes, coletas])
-
   const acompanhar = useCallback((execucaoInteira: Promise<Fim> | null) => {
     if (!execucaoInteira) return   // um aplicar já está em curso: o toque não pede outro
     setAplicando(true)
@@ -112,7 +112,7 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, coletas }: P
       // A faixa de andamento fica até as duas leituras voltarem, para o aviso não piscar. Parada (a
       // tela saiu ou a sessão acabou), não há o que reler.
       .then<Fim>(fim => (fim.tipo === 'parada' ? fim
-        : Promise.all([carregarTransacoes(), carregarEdicoes()]).then(() => { aoAplicar(); return fim })))
+        : Promise.all([carregarTransacoes(true), carregarEdicoes(true)]).then(() => { aoAplicar(); return fim })))
       .then(fim => encerrar(textoFim(fim)),
         (e: unknown) => encerrar(`Erro na tela ao acompanhar o aplicar: ${mensagem(e)}`))
   }, [carregarTransacoes, carregarEdicoes, aoAplicar])
@@ -148,7 +148,7 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, coletas }: P
     if (sumiu && document.activeElement === document.body) regiaoLista.current?.focus({ preventScroll: true })
     else if (flutuante !== null && flutuante !== 'selecao') regiaoLote.current?.focus()
   }, [flutuante, lote])
-  const { revisando, revisarUma, revisarVarias } = useRevisao({ setTransacoes, setLote, setAberta, setMarcadas })
+  const { revisando, revisarUma, revisarVarias } = useRevisao({ alterarTransacoes, setLote, setAberta, setMarcadas })
   const ocupado = gravandoLote || revisando
   const escolhidas = marcadas ? visiveis.filter(t => marcadas.has(t.id)) : []
 
@@ -180,7 +180,7 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, coletas }: P
   const gravar = (passos: Passo[], aviso: (volta: Passo[], erro: string | null) => Lote | null) => {
     setGravandoLote(true)
     void gravarLote(passos, valorEdicoes?.correcoes ?? [], { corrigir, desfazer })
-      .then(gravado => carregarEdicoes().then(() => {
+      .then(gravado => carregarEdicoes(true).then(() => {
         setGravandoLote(false)
         setMarcadas(null)
         setLote(aviso(gravado.volta, gravado.erro))
@@ -283,7 +283,7 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, coletas }: P
           {transacoes.fase === 'erro' && (
             <div className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
               <p className="m-0">Não foi possível carregar as transações: {transacoes.mensagem}</p>
-              <button type="button" className={classeBotao} onClick={carregarTransacoes}>Tentar de novo</button>
+              <button type="button" className={classeBotao} onClick={() => carregarTransacoes(false)}>Tentar de novo</button>
             </div>
           )}
           {transacoes.fase === 'ok' && lista.length === 0 && (
@@ -305,7 +305,7 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, coletas }: P
                     alternar={() => tocar(t.id)}
                     segurar={soLeitura || marcadas || ocupado ? undefined : () => ligarSelecao([t.id])}
                     revisar={revisarUma}
-                    gravado={() => { setAberta(null); setLote(null); carregarEdicoes() }} />
+                    gravado={() => { setAberta(null); setLote(null); void carregarEdicoes(true) }} />
                 ))}
               </ul>
             </div>

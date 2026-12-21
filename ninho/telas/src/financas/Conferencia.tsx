@@ -2,6 +2,7 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { desfazerExplicacao, explicar, lerConferencia, type DeQuem, type LinhaConferencia } from './api'
 import { Esqueleto } from '../Esqueleto'
 import { mensagem } from './aplicar'
+import { useLeitura } from './leitura'
 import { montarConferencia, type Conferencia as Montada, type Intervalo, type Suspeito } from './conferenciaLogica'
 import { useVoltar } from '../voltar'
 
@@ -13,8 +14,6 @@ import { useVoltar } from '../voltar'
 // celular uma coluna só: a lista e o resumo; ao abrir um intervalo ele toma o lugar da lista.
 // Gravar ou apagar uma explicação muda a versão das edições (`aoGravar`): a faixa de pendência aparece.
 // Com os dados de outra pessoa a explicação só se lê: nada se marca nem se desfaz.
-
-type Carga = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; valor: Montada }
 
 const botao = 'min-h-11 px-4 rounded-[999px] font-semibold flex items-center disabled:opacity-40'
 const cartao = 'rounded-[20px] bg-cartao px-4 py-4 flex flex-col gap-4 min-w-0'
@@ -201,28 +200,11 @@ export function Conferencia({ pessoa, aplicados, aoGravar, aoLer }: Readonly<{
   /** Cada leitura que chega, com os intervalos: a bolinha dos Ajustes (df-fjyxz), só com os dados de quem entrou. */
   aoLer?: (linhas: LinhaConferencia[] | null) => void
 }>) {
-  const [carga, setCarga] = useState<Carga>({ fase: 'carregando' })
+  const ler = useCallback(() => lerConferencia(pessoa).then(d =>
+    ({ linhas: d.intervalos, montada: montarConferencia(d.intervalos, d.suspeitos, d.explicacoes) })), [pessoa])
+  const { carga, carregar } = useLeitura(ler, aplicados)
+  useEffect(() => { if (carga.fase === 'ok') aoLer?.(carga.valor.linhas) }, [carga, aoLer])
   const [ativo, setAtivo] = useState<string | null>(null)
-  // Cada leitura tem o seu número: só a última vale, e sair da tela invalida a que estiver no ar.
-  const leitura = useRef(0)
-  const carregar = useCallback((silencioso: boolean) => {
-    const minha = ++leitura.current
-    if (!silencioso) setCarga({ fase: 'carregando' })
-    return lerConferencia(pessoa).then(
-      d => {
-        if (leitura.current !== minha) return
-        setCarga({ fase: 'ok', valor: montarConferencia(d.intervalos, d.suspeitos, d.explicacoes) })
-        aoLer?.(d.intervalos)
-      },
-      e => { if (leitura.current === minha) setCarga({ fase: 'erro', mensagem: mensagem(e) }) },
-    )
-  }, [pessoa, aoLer])
-  const lidos = useRef(aplicados)
-  useEffect(() => {
-    carregar(lidos.current !== aplicados)
-    lidos.current = aplicados
-    return () => { leitura.current++ }
-  }, [carregar, aplicados])
   // Ao voltar do intervalo (no celular a lista volta no lugar dele), o foco volta ao botão dele na lista.
   const lista = useRef<HTMLElement>(null)
   const voltarPara = useRef<string | null>(null)
@@ -250,7 +232,7 @@ export function Conferencia({ pessoa, aplicados, aoGravar, aoLer }: Readonly<{
     )
   }
 
-  const c = carga.valor
+  const c = carga.valor.montada
   const intervalo = c.intervalos.find(i => i.id === ativo) ?? null
   return (
     <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5">

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { lerResumo, type CategoriaDoResumo, type DeQuem, type Resumo as DoMes } from './api'
 import { Esqueleto } from '../Esqueleto'
-import { mensagem } from './aplicar'
+import { useLeitura } from './leitura'
 import type { Periodo } from './filtro'
 import { brl, diaMes, larguraDaBarra, percentual, tipoConta } from './formato'
 import { useVoltar } from '../voltar'
@@ -10,8 +10,6 @@ import { useVoltar } from '../voltar'
 // mês ou no período de meses escolhido (df-ynlyt; as faixas são os saldos do último mês dele), o que entrou e saiu, as três faixas (na conta, investido, próxima fatura) e "Para onde foi",
 // a lista por categoria, que ao tocar abre o detalhe com as transações dela. As contas vêm prontas
 // do servidor (ninho/financas/leitura.py::resumo); aqui só se mostra, e um número null é "—".
-
-type Carga = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; valor: DoMes }
 
 const dinheiro = (valor: number | null) => (valor === null ? '—' : brl(valor))
 const chave = (c: CategoriaDoResumo) => `${c.grupo}/${c.categoria}`
@@ -77,37 +75,14 @@ function Detalhe({ categoria: c, voltar, rotuloVoltar }: Readonly<{ categoria: C
 }
 
 export function Resumo({ periodo: { de, ate }, pessoa, aplicados }: Readonly<{ periodo: Periodo; pessoa: DeQuem; aplicados: number }>) {
-  const [carga, setCarga] = useState<Carga>({ fase: 'carregando' })
-  const [aberta, setAberta] = useState<string | null>(null)
-  useVoltar(aberta !== null, () => setAberta(null))
-
-  // Cada leitura (a primeira, a de outro mês ou período, a de "Tentar de novo", a de depois de um aplicar ou de uma
-  // coleta) tem o seu número: só a última vale, e sair da tela invalida a que estiver no ar. A `silenciosa` mantém
-  // na tela o que já está, até a resposta chegar.
-  const leitura = useRef(0)
-  const carregar = useCallback((silenciosa: boolean) => {
-    const minha = ++leitura.current
-    if (!silenciosa) {
-      setCarga({ fase: 'carregando' })
-      setAberta(null)
-    }
-    lerResumo(de, ate, pessoa).then(
-      valor => {
-        if (leitura.current !== minha) return
-        setCarga({ fase: 'ok', valor })
-        // O detalhe aberto de uma categoria que a releitura não trouxe fecha, em vez de ficar aberto sem nada na tela.
-        setAberta(a => (valor.categorias.some(c => chave(c) === a) ? a : null))
-      },
-      e => { if (leitura.current === minha) setCarga({ fase: 'erro', mensagem: mensagem(e) }) },
-    )
-  }, [de, ate, pessoa])
-  // Um aplicar ou uma coleta que termina muda as tabelas publicadas: relê, sem voltar ao esqueleto.
-  const lidos = useRef(aplicados)
-  useEffect(() => {
-    carregar(lidos.current !== aplicados)
-    lidos.current = aplicados
-    return () => { leitura.current++ }
-  }, [carregar, aplicados])
+  const ler = useCallback(() => lerResumo(de, ate, pessoa), [de, ate, pessoa])
+  const { carga, carregar } = useLeitura(ler, aplicados)
+  // O detalhe aberto, com a leitura (o período e a pessoa) em que abriu: noutro período ele não está aberto, e o de uma
+  // categoria que a releitura não trouxe fecha, em vez de ficar aberto sem nada na tela.
+  const [aberta, setAberta] = useState<{ ler: typeof ler; categoria: string } | null>(null)
+  const escolhida = carga.fase === 'ok' && aberta?.ler === ler
+    ? carga.valor.categorias.find(c => chave(c) === aberta.categoria) : undefined
+  useVoltar(escolhida !== undefined, () => setAberta(null))
 
   if (carga.fase === 'carregando') return <Esqueleto destaque />
   if (carga.fase === 'erro') {
@@ -123,7 +98,6 @@ export function Resumo({ periodo: { de, ate }, pessoa, aplicados }: Readonly<{ p
 
   const r = carga.valor
   const doQue = de === ate ? 'mês' : 'período'
-  const escolhida = r.categorias.find(c => chave(c) === aberta)
   if (escolhida) return <Detalhe categoria={escolhida} voltar={() => setAberta(null)} rotuloVoltar={`Resumo do ${doQue}`} />
 
   return (
@@ -148,7 +122,7 @@ export function Resumo({ periodo: { de, ate }, pessoa, aplicados }: Readonly<{ p
         <h2 className="m-0 mx-2 mb-2 text-[16px] font-semibold">Para onde foi</h2>
         {r.categorias.length === 0 && <p className="m-0 px-2 py-3 text-secundario">Nada saiu neste {doQue}.</p>}
         {r.categorias.map(c => (
-          <button key={chave(c)} type="button" onClick={() => setAberta(chave(c))}
+          <button key={chave(c)} type="button" onClick={() => setAberta({ ler, categoria: chave(c) })}
             className="w-full min-h-14 py-2.5 px-2 rounded-[16px] flex flex-col justify-center gap-2">
             <span className="flex justify-between gap-4 items-baseline">
               <span className="font-medium break-words min-w-0">{c.categoria}</span>

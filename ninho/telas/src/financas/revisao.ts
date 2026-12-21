@@ -1,4 +1,4 @@
-import { useState, type Dispatch, type SetStateAction } from 'react'
+import { useState } from 'react'
 import { desmarcarRevisados, marcarRevisados, type Transacao } from './api'
 import { mensagem } from './aplicar'
 
@@ -8,10 +8,9 @@ import { mensagem } from './aplicar'
 /** O que o último lote fez e o que o desfaz. */
 export type Lote = { texto: string; desfazer: (() => void) | null; falhou: boolean }
 
-export type Carga<T> = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; valor: T }
-
 type Entradas = {
-  setTransacoes: Dispatch<SetStateAction<Carga<Transacao[]>>>
+  /** Muda a lista na tela; a releitura que estiver no ar não a desfaz (leitura.ts). */
+  alterarTransacoes: (mudar: (atuais: Transacao[]) => Transacao[]) => void
   setLote: (lote: Lote | null) => void
   setAberta: (id: string | null) => void
   setMarcadas: (marcadas: null) => void
@@ -20,15 +19,14 @@ type Entradas = {
 const aviso = (ids: string[], desfazer: () => void): Lote =>
   ({ texto: ids.length === 1 ? '1 transação revisada.' : `${ids.length} transações revisadas.`, falhou: false, desfazer })
 
-export function useRevisao({ setTransacoes, setLote, setAberta, setMarcadas }: Entradas) {
+export function useRevisao({ alterarTransacoes, setLote, setAberta, setMarcadas }: Entradas) {
   // Um "Revisado" (ou o desfazer dele) grava: o botão da categoria não diz "Mudando…".
   const [revisando, setRevisando] = useState(false)
 
   const gravar = (ids: string[], revisado: boolean) =>
     (revisado ? marcarRevisados(ids) : desmarcarRevisados(ids)).then(() => {
       const mudadas = new Set(ids)
-      setTransacoes(atual => (atual.fase === 'ok'
-        ? { fase: 'ok', valor: atual.valor.map(t => (mudadas.has(t.id) ? { ...t, revisado } : t)) } : atual))
+      alterarTransacoes(atuais => atuais.map(t => (mudadas.has(t.id) ? { ...t, revisado } : t)))
     })
 
   const desfazer = (ids: string[]) => {
