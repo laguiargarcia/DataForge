@@ -3,9 +3,12 @@
 pytest and diff-cover are replaced by canned results; tests/test_testloop.py runs the real ones.
 """
 
+import errno
+import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -37,6 +40,28 @@ def fake(tmp_path, monkeypatch):
 
 def test_every_changed_line_covered_exits_0(fake):
     assert diffcover_cmd.main(fake["config"], "origin/main") == 0
+
+
+@pytest.fixture
+def busy_temp_folder(tmp_path, monkeypatch):
+    """The temporary folder cannot be removed: a process a test left running wrote its coverage data in it meanwhile."""
+    rmdir = os.rmdir
+
+    def busy(path, **kwargs):
+        if Path(path).name.startswith("testloop-"):
+            raise OSError(errno.ENOTEMPTY, os.strerror(errno.ENOTEMPTY), str(path))
+        rmdir(path, **kwargs)
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setattr(os, "rmdir", busy)
+
+
+@pytest.mark.usefixtures("busy_temp_folder")
+def test_a_temporary_folder_that_cannot_be_removed_changes_no_answer(fake):
+    """df-lk5xw: the branch is judged all the same, and a real failure is told as itself."""
+    assert diffcover_cmd.main(fake["config"], "main") == 0
+    fake["pytest"] = 1
+    with pytest.raises(ToolError, match="engine tests failed"):
+        diffcover_cmd.main(fake["config"], "main")
 
 
 def test_uncovered_changed_lines_exit_1_and_are_printed(fake, capsys):
