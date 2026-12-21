@@ -185,18 +185,18 @@ def test_uma_edicao_feita_com_o_refazer_rodando_poe_um_na_fila_e_os_seguintes_se
     assert _execucoes(workspace)[len(antes):] == [("refazer", "success"), ("refazer", "success")]
 
 
-def test_aplicar_com_outro_job_rodando_entra_na_fila_e_roda_quando_ele_acaba(cliente, workspace):
-    """Another job (the daily, which stops at a failed fetch) may apply nothing: the apply waits behind it."""
+def test_aplicar_durante_uma_coleta_entra_na_fila_e_a_edicao_vale_sem_novo_toque(cliente, workspace):
+    """df-1ngo6, against the real engine: a fetch may stop before it applies anything, so the apply waits behind
+    it and runs by itself; the edit is then in the published tables."""
     script, sinal = _espera_o_sinal(workspace)
-    _trocar_job(workspace, "print('aplicado')\n")
     antes = _execucoes(workspace)
-    (workspace / "scripts" / "t_outro.py").write_text(script, encoding="utf-8")
-    (workspace / "jobs" / "outro").mkdir()
-    (workspace / "jobs" / "outro" / "job.yaml").write_text(
-        "name: outro\ntasks:\n  - name: t\n    script: t_outro.py\n", encoding="utf-8")
-    saida, outro = aplicar._chamar(workspace, ["run", "--detach", "--", workspace.name, "outro"])
-    assert saida == 0, outro
-    _espera_rodar(workspace, outro["run_id"])
+    (workspace / "scripts" / "t_coleta.py").write_text(script, encoding="utf-8")
+    (workspace / "jobs" / aplicar.JOB_COLETA / "job.yaml").write_text(
+        "name: coleta\ntasks:\n  - name: t\n    script: t_coleta.py\n", encoding="utf-8")
+    coleta = aplicar.coletar(workspace)
+    assert coleta is not None
+    _espera_rodar(workspace, coleta["run_id"])
+    _corrigir_uma(cliente, workspace)
 
     pedido = cliente.post(ROTA, auth=AUTH)
     assert pedido.status_code == 202, pedido.text
@@ -204,7 +204,8 @@ def test_aplicar_com_outro_job_rodando_entra_na_fila_e_roda_quando_ele_acaba(cli
     sinal.touch()
     fim = cliente.get(f"{ROTA}/{pedido.json()['run_id']}", params={"esperar": 60}, auth=AUTH)
     assert fim.json()["state"] == "success"
-    assert _execucoes(workspace)[len(antes):] == [("outro", "success"), ("refazer", "success")]
+    assert _execucoes(workspace)[len(antes):] == [("coleta", "success"), ("refazer", "success")]
+    assert cliente.get("/api/financas/edicoes", auth=AUTH).json()["pendente"] is False
 
 
 MUDOU = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)

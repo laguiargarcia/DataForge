@@ -167,7 +167,8 @@ export function textoAndamento(e: Execucao): string {
     return `O aplicar falhou${onde}${motivo}`
   }
   if (e.state === 'running') return 'Aplicando: recalculando as categorias…'
-  return 'Aplicando: na fila…'
+  // Sem começar: quase sempre porque outra rodada, em geral a coleta, segura o workspace (df-1ngo6).
+  return 'Aplicando: esperando a atualização em curso terminar…'
 }
 
 /** A faixa enquanto o acompanhar está sem contato: o aplicar não parou. */

@@ -324,7 +324,9 @@ describe('textos', () => {
   })
 
   it('textoAndamento diz se está na fila ou rodando', () => {
-    expect(textoAndamento(exec('pending'))).toMatch(/fila/)
+    for (const estado of ['pending', 'waiting']) {
+      expect(textoAndamento(exec(estado))).toBe('Aplicando: esperando a atualização em curso terminar…')
+    }
     expect(textoAndamento(exec('running'))).toMatch(/recalculando/)
     expect(textoAndamento(exec('success', 'x'))).toBe('Aplicado.')
   })
