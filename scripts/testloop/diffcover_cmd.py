@@ -137,7 +137,8 @@ def main(config: Config, compare_branch: str, changed: bool = False) -> int:
     if not chosen:
         print(untested or "diff-cover: no Python file the suites measure changed: nothing to run.")
         return 1 if untested else 0
-    with tempfile.TemporaryDirectory(prefix="testloop-") as tmp:
+    # A process a test left running still writes its coverage data here while the folder is removed (df-lk5xw).
+    with tempfile.TemporaryDirectory(prefix="testloop-", ignore_cleanup_errors=True) as tmp:
         reports = []
         for i, (name, args, sources) in enumerate(chosen):
             xml = Path(tmp) / f"coverage-{i}.xml"

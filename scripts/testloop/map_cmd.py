@@ -31,7 +31,8 @@ def run(config: Config, module: str) -> dict:
         raise ToolError(f"module not found: {module}")
     tests = resolve_tests(config, module)
 
-    with tempfile.TemporaryDirectory(prefix="testloop-") as tmp:
+    # As in diffcover_cmd: a process a test left running may still write its coverage data here (df-lk5xw).
+    with tempfile.TemporaryDirectory(prefix="testloop-", ignore_cleanup_errors=True) as tmp:
         env = test_env(config, COVERAGE_FILE=str(Path(tmp) / ".coverage"))
         report = Path(tmp) / "coverage.json"
         pytest_cmd = [
