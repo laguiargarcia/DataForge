@@ -79,10 +79,10 @@ for a in accounts:
             print(f"dim_account: CREDIT account {a['id']} (item {a['itemId']}) has no BANK "
                   f"account to inherit an institution from — using placeholder 'unknown'.")
 
-    kind = _kind(account_type, a.get("subtype"))
+    kind = tipo(account_type, a.get("subtype"))
     # Prefer the account's `number`; fall back to the transferNumber account segment for a BANK
     # account that arrives without a `number` (keeps the uuid stable instead of degenerate).
-    last4 = _last4(a.get("number") or _account_segment(a.get("transfer_number")))
+    last4 = ultimos4(a.get("number") or segmento_da_conta(a.get("transfer_number")))
     slug = slugify(institution)
     account_uuid = f"{slug}-{kind}-{last4}"
 

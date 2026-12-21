@@ -99,7 +99,7 @@ real-world account); **Churns** = a fresh Pluggy UUID is minted on re-create.
 | `id` | `11111111-…` | **Churns** | Pluggy account UUID |
 | `itemId` | `22222222-…` | **Churns** | Pluggy connection UUID |
 | `type` | `BANK` / `CREDIT` | Stable | top-level kind |
-| `subtype` | `CHECKING_ACCOUNT` / `CREDIT_CARD` | Stable | carried to cleansed (`raw2cleansed_accounts.py::OUTPUT_SCHEMA`, `::latest`); sets the `kind` of `account_uuid` (`functions.py::_kind`, `cleansed2curated_accounts.py::kind`) |
+| `subtype` | `CHECKING_ACCOUNT` / `CREDIT_CARD` | Stable | carried to cleansed (`raw2cleansed_accounts.py::OUTPUT_SCHEMA`, `::latest`); sets the `kind` of `account_uuid` (`ninho/financas/regras/contas.py::tipo`, `cleansed2curated_accounts.py::kind`) |
 | `number` | `00012345-6` (bank) / `1234` (card last-4) | **Stable** | account / card number |
 | `name` | `itau` | semi | connector-supplied label |
 | `marketingName` | `null` | semi | product name |
@@ -186,7 +186,7 @@ than trusting the per-account fields.
   a BANK account of the same item.
 - `account_uuid` is `<institution slug>-<kind>-<last4>`: `kind` from `type`/`subtype`, last 4
   from `number`, or from the account segment of `transferNumber`
-  (`functions.py::_last4`, `::_account_segment`, `cleansed2curated_accounts.py::account_uuid`). A new
+  (`ninho/financas/regras/contas.py::ultimos4`, `::segmento_da_conta`, `cleansed2curated_accounts.py::account_uuid`). A new
   `account.id` after a churn gets the same `account_uuid` as the old one, and the two are read as one
   account (below).
 - No account is filtered out: every account flows to `dim_account` (the comment over
@@ -315,7 +315,8 @@ Stored data is only as fresh as the item's last sync. An item re-syncs two ways:
   answers 404. The fetch goes on with the other banks and lands it with our own status `NOT_FOUND`
   (`functions.py::ITEM_GONE`, df-6kpd8); `transform_accounts` warns the same day by its number
   (`::gone_item_rule`), quiet for an item marked `parado`, and the Bancos screen says it needs reconnecting. The bank
-  comes back as another item, so the old one is disconnected on that screen.
+  comes back as another item, and connecting it takes the old one out by itself when an account of both has the same
+  kind and last 4 digits (`ninho/financas/bancos.py::registrar`, df-26imq); else the old one is disconnected on that screen.
 - **A Meu Pluggy item is refreshed by hand, on its page there** (`https://passport.pluggy.ai/connections/<connection id>`;
   the API refuses it, `MEU_PLUGGY_ITEM_UPDATE_NOT_ALLOWED`). The refresh reaches our item in under a minute and moves
   its daily sync to that hour (df-7p0bm). The connection id is not the item id and no endpoint gives it: the person

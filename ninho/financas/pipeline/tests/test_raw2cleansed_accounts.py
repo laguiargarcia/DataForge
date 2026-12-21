@@ -415,8 +415,8 @@ def test_an_item_gone_from_the_pluggy_has_one_warning_naming_its_number_and_a_st
         {"id": "item-apagado", "item": "2", "status": "NOT_FOUND", "lastUpdatedAt": None},
     ])
     (finding,) = _item_findings(tmp_path)
-    assert finding["rule"] == ("item 2 não existe mais no Pluggy: conectar o banco de novo e desconectar o antigo "
-                               "na tela Bancos")
+    assert finding["rule"] == ("item 2 não existe mais no Pluggy: conectar o banco de novo na tela Bancos e desconectar "
+                               "o antigo se ele continuar lá")
     assert (finding["severity"], finding["keys"]) == ("suspicious", ["2"])
     with closing(sqlite3.connect(tmp_path / "banco_app")) as conn:
         itens.guardar(conn, "item-ok", "pessoa-de-teste")

@@ -669,7 +669,7 @@ def registrar_banco(corpo: ItemConectado, pessoa: Propria, workspace: Workspace)
     try:
         with pluggy.aberto(workspace) as api:
             with bancos.aberto(workspace) as conn:
-                guardado = bancos.registrar(conn, api, item_id, pessoa["id"])
+                guardado = bancos.registrar(conn, workspace, api, item_id, pessoa["id"])
             novo = guardado.pop("novo")
             return {**guardado, "coleta": _coleta(workspace, api, item_id, guardado["numero"], novo)}
     except bancos.Recusa as recusa:
