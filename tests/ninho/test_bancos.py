@@ -47,7 +47,7 @@ class PluggyFalso:
             return 3, {"run_id": "recusada", "state": "refused", "held_by": {"run_id": "outra", "job": "refazer"}}
         return 0, {**COLETA, "state": "pending"}
 
-    def por(self, item_id: str, pessoa: str | None, contas: list[str], conector: int = pluggy.MEU_PLUGGY, status: str = "UPDATED"):
+    def por(self, item_id: str, pessoa: str | None, contas: list[str | dict], conector: int = pluggy.MEU_PLUGGY, status: str = "UPDATED"):
         self.itens[item_id] = {"id": item_id, "connector": {"id": conector}, "clientUserId": pessoa, "status": status, "contas": contas}
 
     def tratar(self, pedido: httpx.Request) -> httpx.Response:   # noqa: PLR0911 -- one return per route of the fake
@@ -66,7 +66,7 @@ class PluggyFalso:
                 agora, self.ao_pedir_contas = self.ao_pedir_contas, None
                 agora()
             item = self.itens.get(pedido.url.params["itemId"])
-            return httpx.Response(200, json={"results": [{"id": c} for c in item["contas"]]}) if item else httpx.Response(404, json={})
+            return httpx.Response(200, json={"results": [c if isinstance(c, dict) else {"id": c} for c in item["contas"]]}) if item else httpx.Response(404, json={})
         item_id = caminho.removeprefix("/items/")
         if item_id not in self.itens:
             return httpx.Response(404, json={})
@@ -494,6 +494,40 @@ def _coletado(workspace, *linhas: tuple) -> None:
     """dim_item as a fetch that saw these (item, status, stale) would publish it."""
     pl.DataFrame([(item, status, None if status == "UPDATING" else ATUALIZADO_EM, COLETADO_EM, stale) for item, status, stale in linhas], schema=PUBLICADAS["dim_item"], orient="row"
                  ).write_delta(str(pastas.estado(workspace) / "data" / "curated" / "dim_item"), mode="overwrite")
+
+
+# The demo's checking account as a bank connected again brings it: a new id, the same number.
+RECONECTADA = {"id": "conta-nova", "type": "BANK", "subtype": "CHECKING_ACCOUNT", "number": "00012345-2",
+               "bankData": {"transferNumber": "001/1620/00012345-2"}}
+
+
+@pytest.mark.parametrize("conta", [RECONECTADA, {**RECONECTADA, "number": None}], ids=["pelo-number", "pelo-transferNumber"])
+def test_reconectar_um_banco_que_sumiu_do_pluggy_troca_o_antigo_pelo_novo(cliente, falso, workspace, conta):
+    """df-26imq: the old item is 404 at Pluggy, so it lists no account: it is known by the ones it had published."""
+    _ja_na_coleta(workspace, DO_DEMO, IDS[ANA])
+    falso.por(NOVO, IDS[ANA], [conta])
+    r = cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA)
+    assert (r.status_code, r.json()["trocou"]) == (200, True), r.text
+    assert _guardados(workspace) == [(1, DO_DEMO, IDS[ANA], itens.REMOVIDO), (2, NOVO, IDS[ANA], itens.ATIVO)]
+
+
+@pytest.mark.parametrize(("dono", "vivo", "conta"), [
+    (ANA, False, {**RECONECTADA, "number": "00099999-9"}),
+    (ANA, False, {**RECONECTADA, "subtype": "SAVINGS_ACCOUNT"}),
+    (ANA, False, {**RECONECTADA, "number": None, "bankData": None}),
+    (ANA, False, {**RECONECTADA, "number": None, "bankData": "fora do formato", "subtype": 7}),
+    (ANA, True, RECONECTADA),
+    (BETO, False, RECONECTADA),
+], ids=["outro-numero", "outro-tipo", "sem-numero", "fora-do-formato", "antigo-ainda-no-pluggy", "de-outra-pessoa"])
+def test_so_troca_pelas_contas_publicadas_o_item_da_pessoa_que_sumiu(cliente, falso, workspace, beto_com_financas, dono, vivo, conta):  # noqa: PLR0913 -- fixtures and the three things that vary
+    _ja_na_coleta(workspace, DO_DEMO, IDS[dono])
+    if vivo:
+        falso.por(DO_DEMO, IDS[dono], [])
+    falso.por(NOVO, IDS[ANA], [conta])
+    r = cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA)
+    assert (r.status_code, r.json()["trocou"]) == (200, False), r.text
+    assert [estado for *_, estado in _guardados(workspace)] == [itens.ATIVO, itens.ATIVO]
+    assert falso.apagados == []
 
 
 def _bancos(cliente, quem=ANA) -> dict:

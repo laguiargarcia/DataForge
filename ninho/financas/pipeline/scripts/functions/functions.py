@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 from dotenv import load_dotenv
 
 from ninho.financas.regras import edicao as _edicao, itens as _itens
+from ninho.financas.regras.contas import segmento_da_conta, tipo, ultimos4
 
 load_dotenv()
 
@@ -311,30 +312,6 @@ def _parse_transfer_number(bank_data):
         return None
 
 
-def _last4(number):
-    """last4: last 4 digits of `number` after stripping non-digits ('00012345-6' -> '3456')."""
-    digits = re.sub(r"\D", "", str(number or ""))
-    return digits[-4:] if digits else ""
-
-
-def _account_segment(transfer_number):
-    """Account-number segment of transferNumber (its last '/'-part) — used as the last4 source
-    when a BANK account has no `number` ('001/0001/00012345-6' -> '00012345-6')."""
-    if not transfer_number:
-        return None
-    return str(transfer_number).split("/")[-1].strip()
-
-
-def _kind(account_type, subtype):
-    """checking / savings (from subtype) for BANK; credit for CREDIT."""
-    if account_type == "CREDIT":
-        return "credit"
-    sub = (subtype or "").upper()
-    if "SAVING" in sub:
-        return "savings"
-    return "checking"
-
-
 def _bank_code(transfer_number):
     """bank (COMPE) code = first '/'-segment of transferNumber ('001/0001/00012345-6' -> '001').
     COMPE codes are always exactly 3 digits; some connectors instead return only 'agency/account'
@@ -393,9 +370,9 @@ def _accounts_by_natural_key(accounts):
     by_key = {}
     for a in accounts:
         bank = _bank_code(a["transfer_number"]) if a["type"] == "BANK" else item_bank.get(a["itemId"])
-        last4 = _last4(a["number"] or _account_segment(a["transfer_number"]))
+        last4 = ultimos4(a["number"] or segmento_da_conta(a["transfer_number"]))
         if bank and last4:
-            by_key.setdefault((bank, _kind(a["type"], a["subtype"]), last4), []).append(a)
+            by_key.setdefault((bank, tipo(a["type"], a["subtype"]), last4), []).append(a)
     return by_key
 
 
@@ -628,8 +605,9 @@ def expired_item_rule(item, accepted=()):
 
 def gone_item_rule(item, accepted=()):
     # The rule "Pluggy no longer has item <item>" on raw.items (df-6kpd8): deleted there while the items table still
-    # holds it. The bank comes back as another item, so the old one has to be disconnected too.
-    return (f"item {item} não existe mais no Pluggy: conectar o banco de novo e desconectar o antigo na tela Bancos",
+    # holds it. The bank comes back as another item, and connecting it takes the old one out by itself (bancos.py::registrar)
+    # when the old one's accounts were published; else the old one is disconnected by hand.
+    return (f"item {item} não existe mais no Pluggy: conectar o banco de novo na tela Bancos e desconectar o antigo se ele continuar lá",
             SUSPICIOUS, (pl.col("item") == item) & (pl.col("status") == ITEM_GONE) & ~pl.col("id").is_in(list(accepted)))
 
 

@@ -979,6 +979,7 @@
         "codigo": [
           "ninho/financas/regras/__init__.py",
           "ninho/financas/regras/classificacao.py",
+          "ninho/financas/regras/contas.py",
           "ninho/financas/regras/edicao.py",
           "ninho/financas/regras/itens.py"
         ]
@@ -1889,6 +1890,7 @@
         "codigo": [
           "ninho/financas/regras/__init__.py",
           "ninho/financas/regras/classificacao.py",
+          "ninho/financas/regras/contas.py",
           "ninho/financas/regras/edicao.py",
           "ninho/financas/regras/itens.py"
         ]

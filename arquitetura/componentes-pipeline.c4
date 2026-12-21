@@ -76,7 +76,7 @@ model {
       description 'edicao (abre as edições no banco do app e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra): o pacote ninho.financas.regras, que as tasks do pipeline e o servidor importam'
       technology 'Python, SQLite'
       metadata {
-        codigo ['ninho/financas/regras/__init__.py', 'ninho/financas/regras/classificacao.py', 'ninho/financas/regras/edicao.py', 'ninho/financas/regras/itens.py']
+        codigo ['ninho/financas/regras/__init__.py', 'ninho/financas/regras/classificacao.py', 'ninho/financas/regras/contas.py', 'ninho/financas/regras/edicao.py', 'ninho/financas/regras/itens.py']
       }
     }
     publicadasHoje = componente 'Tabelas publicadas' {

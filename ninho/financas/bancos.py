@@ -26,8 +26,8 @@ from pathlib import Path
 from ninho import banco
 from ninho.financas import leitura
 from ninho.financas.pluggy import MEU_PLUGGY, ErroPluggy, Pluggy
-from ninho.financas.regras import itens
-from ninho.financas.regras import edicao
+from ninho.financas.regras import contas as regras_contas
+from ninho.financas.regras import edicao, itens
 
 _log = logging.getLogger("ninho")
 _NAO_E_SEU = "o Pluggy não tem um item seu com esse id"
@@ -104,7 +104,7 @@ def _ja_guardado(conn: sqlite3.Connection, item_id: str, pessoa: str) -> dict | 
     return {"numero": ja.numero, "trocou": False, "novo": False}
 
 
-def registrar(conn: sqlite3.Connection, api: Pluggy, item_id: str, pessoa: str) -> dict:
+def registrar(conn: sqlite3.Connection, workspace: Path, api: Pluggy, item_id: str, pessoa: str) -> dict:
     """Keep the item Pluggy Connect created for ``pessoa``: ``{numero, trocou, novo}``, ``novo`` false when the
     table already had it and nothing was written.
 
@@ -119,7 +119,8 @@ def registrar(conn: sqlite3.Connection, api: Pluggy, item_id: str, pessoa: str) 
     forever, df-plnmm). Authorizing a bank again creates a new item with the same accounts while the old
     one lives on, so: an account of an item of the same person makes it a reconnection (the new takes
     the old one's place, ``trocou``, and the old is deleted at Pluggy); an account of another person's
-    item is refused and the new item deleted at Pluggy.
+    item is refused and the new item deleted at Pluggy. An old item of hers that Pluggy no longer
+    has lists no account to compare, and is recognized by the accounts it had published (``_do_mesmo_banco``).
 
     The same item of the same person again answers its number, ``trocou`` false: the phone hands the id
     twice (the address of the return and the widget of the tab that stayed open), one after the other or
@@ -129,7 +130,8 @@ def registrar(conn: sqlite3.Connection, api: Pluggy, item_id: str, pessoa: str) 
         return ja
     _conferir(api, item_id, pessoa)
     apagar_pendentes(conn, api)   # Pluggy has just answered
-    velhos = _com_as_mesmas_contas(api, item_id, pessoa, [item for item in itens.ler(conn) if item.estado != itens.REMOVIDO])
+    velhos = _com_as_mesmas_contas(api, item_id, pessoa, leitura.contas_por_item(workspace),
+                                   [item for item in itens.ler(conn) if item.estado != itens.REMOVIDO])
     try:
         if not velhos:
             return {"numero": itens.guardar(conn, item_id, pessoa), "trocou": False, "novo": True}
@@ -167,13 +169,29 @@ def _conferir(api: Pluggy, item_id: str, pessoa: str) -> None:
         raise Recusa("invalido", "o item não é do Meu Pluggy")
 
 
-def _com_as_mesmas_contas(api: Pluggy, item_id: str, pessoa: str, na_coleta: list[itens.Item]) -> list[itens.Item]:
+def _do_mesmo_banco(novas: list[dict], publicadas: list[dict]) -> bool:
+    """Whether an account of the new item is one of ``publicadas``, by kind and last 4 digits: a bank connected again
+    after its item was deleted brings its accounts under new ids (df-26imq). The bank itself is not compared: another
+    bank of hers with the same kind and digits (1 in 10,000) would take the gone item out of the fetch, which brought
+    nothing any more; what it had published stays."""
+    finais = {regras_contas.final(conta) for conta in novas} - {None}
+    return any(regras_contas.final_do_uuid(conta["account_uuid"]) in finais for conta in publicadas)
+
+
+def _com_as_mesmas_contas(api: Pluggy, item_id: str, pessoa: str, publicadas: dict[str, list[dict]],
+                          na_coleta: list[itens.Item]) -> list[itens.Item]:
     """The items of the fetch that hold an account of the new item, all of ``pessoa``; one of another
-    person refuses the new item and deletes it at Pluggy."""
+    person refuses the new item and deletes it at Pluggy. An item of hers that Pluggy no longer has is
+    compared by the accounts it had ``publicadas``; another person's is not, since 4 digits are too little to refuse
+    a bank on, nor one still alive there, since they are too little to delete it on."""
     contas = api.contas(item_id)
     if not contas:
         raise Recusa("cedo", "o banco ainda está carregando as contas: tente de novo em instantes")
-    velhos = [outro for outro in na_coleta if contas & api.contas(outro.item_id)]
+    ids = {conta["id"] for conta in contas}
+    velhos = [outro for outro in na_coleta
+              if ids & {conta["id"] for conta in api.contas(outro.item_id)}
+              or (outro.pessoa == pessoa and _do_mesmo_banco(contas, publicadas.get(outro.item_id, []))
+                  and api.item(outro.item_id) is None)]
     if any(velho.pessoa != pessoa for velho in velhos):
         _apagar_no_pluggy(api, item_id, "um item recusado, com conta de outra pessoa")
         raise Recusa("conflito", "uma conta desse banco já está conectada por outra pessoa da casa")

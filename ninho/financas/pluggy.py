@@ -71,16 +71,16 @@ class Pluggy:
         """The item as Pluggy has it, or None when it knows no such item."""
         return self._pedir("GET", f"/items/{item_id}", "GET /items/{id}", aceita_ausente=True)
 
-    def contas(self, item_id: str) -> set[str]:
-        """The ids of the accounts of an item; none for an item Pluggy no longer has."""
+    def contas(self, item_id: str) -> list[dict]:
+        """The accounts of an item, as Pluggy has them, each with its ``id``; none for an item Pluggy no longer has."""
         rota = "GET /accounts"
         corpo = self._pedir("GET", "/accounts", rota, aceita_ausente=True, params={"itemId": item_id})
         if corpo is None:
-            return set()
+            return []
         linhas = corpo.get("results")
         if not isinstance(linhas, list):
             raise ErroPluggy(rota, 200)
-        return {linha["id"] for linha in linhas if isinstance(linha, dict) and isinstance(linha.get("id"), str)}
+        return [linha for linha in linhas if isinstance(linha, dict) and isinstance(linha.get("id"), str)]
 
     def apagar(self, item_id: str) -> None:
         """Delete the item at Pluggy; one it no longer has is already deleted. Any success counts, whatever

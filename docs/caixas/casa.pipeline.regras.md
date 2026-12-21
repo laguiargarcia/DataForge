@@ -17,6 +17,8 @@ and by the ninho server (df-8x0m.23.14.4):
   to the live id of each transaction's group (`curated.vivo_do_id`, df-5exw.6).
 - `ninho/financas/regras/edicao.py`: the edited tables in SQLite (categories, rules, corrections, explanations) and their
   version (its docstring; `ninho/financas/regras/edicao.py::T_CATEGORIAS` and the table names after it, each with the module's prefix `financas_`: `::PREFIXO`, df-oh8va).
+- `ninho/financas/regras/contas.py`: what identifies a Pluggy account besides its id, the kind and the last 4 digits that end
+  its `account_uuid`: the pipeline builds the id with it, and the server recognizes a bank connected again (df-26imq).
 
 ## What it does, and what not
 
