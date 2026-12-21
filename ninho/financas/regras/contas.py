@@ -31,7 +31,11 @@ def final(conta: dict) -> str | None:
     banco, subtype = conta.get("bankData"), conta.get("subtype")
     transfer_number = banco.get("transferNumber") if isinstance(banco, dict) else None
     digitos = ultimos4(conta.get("number") or segmento_da_conta(transfer_number))
-    return f"{tipo(conta.get('type'), subtype if isinstance(subtype, str) else None)}-{digitos}" if digitos else None
+    if not digitos:
+        return None
+    if not isinstance(subtype, str):
+        subtype = None
+    return f"{tipo(conta.get('type'), subtype)}-{digitos}"
 
 
 def final_do_uuid(account_uuid: str) -> str | None:
