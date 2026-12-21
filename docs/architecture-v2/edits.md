@@ -371,7 +371,8 @@ ninho, in her own name, and the list lives in the app database.
   reconnection (`itens.py::trocar`, and the old item is deleted at Pluggy). An item of the same person that Pluggy
   no longer has lists nothing to compare: it is recognized by the accounts it had in the published `dim_account`, by
   kind and last 4 digits (`ninho/financas/regras/contas.py`, df-26imq), and swapped the same way; never one still
-  alive at Pluggy nor another person's, since 4 digits are too little to delete or refuse on. Accounts of another person's item:
+  alive at Pluggy nor another person's, since 4 digits are too little to delete or refuse on. The bank is not compared: another bank of hers with the same
+  kind and digits would only take out an item that brought nothing any more, and what it had published stays. Accounts of another person's item:
   refused, and the new item deleted at Pluggy. The same item of the same person again answers its number,
   also when the two requests come at once (the second to write reads what the first kept). An old item
   Pluggy failed to delete stays `removido` here and alive there, logged by its number and marked in its row

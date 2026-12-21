@@ -171,7 +171,9 @@ def _conferir(api: Pluggy, item_id: str, pessoa: str) -> None:
 
 def _do_mesmo_banco(novas: list[dict], publicadas: list[dict]) -> bool:
     """Whether an account of the new item is one of ``publicadas``, by kind and last 4 digits: a bank connected again
-    after its item was deleted brings its accounts under new ids (df-26imq)."""
+    after its item was deleted brings its accounts under new ids (df-26imq). The bank itself is not compared: another
+    bank of hers with the same kind and digits (1 in 10,000) would take the gone item out of the fetch, which brought
+    nothing any more; what it had published stays."""
     finais = {regras_contas.final(conta) for conta in novas} - {None}
     return any(regras_contas.final_do_uuid(conta["account_uuid"]) in finais for conta in publicadas)
 

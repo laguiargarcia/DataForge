@@ -26,9 +26,12 @@ def tipo(account_type: str | None, subtype: str | None) -> str:
 
 
 def final(conta: dict) -> str | None:
-    """'<tipo>-<4 dígitos>' de uma conta como o Pluggy a responde; None sem dígitos."""
-    digitos = ultimos4(conta.get("number") or segmento_da_conta((conta.get("bankData") or {}).get("transferNumber")))
-    return f"{tipo(conta.get('type'), conta.get('subtype'))}-{digitos}" if digitos else None
+    """'<tipo>-<4 dígitos>' de uma conta como o Pluggy a responde; None sem dígitos. Um campo fora do formato conta
+    como ausente."""
+    banco, subtype = conta.get("bankData"), conta.get("subtype")
+    transfer_number = banco.get("transferNumber") if isinstance(banco, dict) else None
+    digitos = ultimos4(conta.get("number") or segmento_da_conta(transfer_number))
+    return f"{tipo(conta.get('type'), subtype if isinstance(subtype, str) else None)}-{digitos}" if digitos else None
 
 
 def final_do_uuid(account_uuid: str) -> str | None:

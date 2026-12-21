@@ -515,9 +515,10 @@ def test_reconectar_um_banco_que_sumiu_do_pluggy_troca_o_antigo_pelo_novo(client
     (ANA, False, {**RECONECTADA, "number": "00099999-9"}),
     (ANA, False, {**RECONECTADA, "subtype": "SAVINGS_ACCOUNT"}),
     (ANA, False, {**RECONECTADA, "number": None, "bankData": None}),
+    (ANA, False, {**RECONECTADA, "number": None, "bankData": "fora do formato", "subtype": 7}),
     (ANA, True, RECONECTADA),
     (BETO, False, RECONECTADA),
-], ids=["outro-numero", "outro-tipo", "sem-numero", "antigo-ainda-no-pluggy", "de-outra-pessoa"])
+], ids=["outro-numero", "outro-tipo", "sem-numero", "fora-do-formato", "antigo-ainda-no-pluggy", "de-outra-pessoa"])
 def test_so_troca_pelas_contas_publicadas_o_item_da_pessoa_que_sumiu(cliente, falso, workspace, beto_com_financas, dono, vivo, conta):  # noqa: PLR0913 -- fixtures and the three things that vary
     _ja_na_coleta(workspace, DO_DEMO, IDS[dono])
     if vivo:
