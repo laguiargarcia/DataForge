@@ -652,11 +652,14 @@ def test_an_item_the_pluggy_no_longer_has_lands_as_not_found_and_the_others_land
     fp.set_items(ws, "item-a", "item-b")
     pluggy.items["item-a"] = pluggy.accounts["item-a"] = Reply(404, {"message": "item not found"})
     _one_account_each(pluggy, "item-b")
-    assert outcome(ws) is None
+    ns = fp.run_landing(ws)
     assert ids(raw, "accounts") == ["acc-item-b"]
     assert ids(raw, "transactions") == ["t-item-b"]
     assert today(raw, "items").select("item", "id", "status", "lastUpdatedAt").rows() == [
         ("1", "item-a", "NOT_FOUND", None), ("2", "item-b", "UPDATED", fp.item("item-b")["lastUpdatedAt"])]
+    landed = today(raw, "items").with_columns(ingestion_date=pl.lit(TODAY))
+    (notice,) = [name for name, _, check in ns["item_rules"](landed) if landed.filter(check).height]
+    assert notice.startswith("item 1 não existe mais no Pluggy")
     assert pluggy.urls("/accounts") == ["https://api.pluggy.ai/accounts?itemId=item-b"]
     out = capsys.readouterr().out
     assert "item 1" in out

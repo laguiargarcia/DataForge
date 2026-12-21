@@ -70,6 +70,9 @@ for entry in items:
     if status in LOST:
         if last_status != status:
             news.append(f"item {entry.numero}: {LOST[status]}")
+    elif last_status in LOST:
+        # It is back (a passing 404, say), maybe with the same lastUpdatedAt: the fetch clears the notice.
+        news.append(f"item {entry.numero}: voltou ao Pluggy")
     elif updated is not None and (newest is None or _instant(updated) > newest):
         news.append(f"item {entry.numero}: atualizado em {updated}")
 

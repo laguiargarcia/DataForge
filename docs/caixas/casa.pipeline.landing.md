@@ -46,10 +46,14 @@ with the newest one `raw/items` holds for the same id, over every fetch:
   writes nothing;
 - a newer `lastUpdatedAt`, or an id `raw/items` never had (a reconnect gives a new id): exit 0, and the task
   `diario` runs `finance_daily` whole as a sub-job, with the same run id;
-- an item with status `LOGIN_ERROR` (its MeuPluggy authorization ran out), or that Pluggy no longer has (`NOT_FOUND`), whose latest fetch in `raw/items` did not
+- an item with status `LOGIN_ERROR` (its MeuPluggy authorization ran out) whose latest fetch in `raw/items` did not
   have it: exit 0 too, so the fetch lands the status and the daily's check puts the notice on the Finanças screen in
   the same run (df-nwxln; its lists come back empty, which removes nothing, as in every 06:00 run until it is
-  reconnected). Once `raw/items` has the status it is no longer news.
+  reconnected). Once `raw/items` has the status it is no longer news;
+- an item Pluggy no longer has (`NOT_FOUND`, df-6kpd8): the same, news once; nothing is asked of its lists, and the notice
+  stays until the item is disconnected on the Bancos screen;
+- an item whose latest fetch had either status and that is back, even with the same `lastUpdatedAt`: exit 0, so the
+  notice clears.
 
 The key is the item's id (`raw.items.id`), never `raw.items.item` (its position, later the row of the app's item
 table, df-qrc49.3); the output names items by position only. Tests: `tests/test_novidade.py`, and how the job

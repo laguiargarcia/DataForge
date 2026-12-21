@@ -192,6 +192,19 @@ def test_an_item_the_pluggy_no_longer_has_is_news_once(pluggy, ws, raw, capsys):
     assert exit_code(ws, capsys)[0] == SKIP_EXIT_CODE
 
 
+@pytest.mark.parametrize("status", ["NOT_FOUND", "LOGIN_ERROR"])
+def test_an_item_that_came_back_with_the_same_last_update_is_news_so_the_notice_clears(pluggy, ws, raw, capsys, status):
+    """df-6kpd8: after a passing 404 the notice tells the person to disconnect a bank that is there."""
+    seen(raw, "2030-01-13", item_a=NOON, item_b=NOON)
+    seen(raw, "2030-01-14", status=status, item_b=None)
+    pluggy.items = {"item-a": fp.item("item-a", NOON), "item-b": fp.item("item-b", NOON)}
+
+    code, out = exit_code(ws, capsys)
+
+    assert code == 0
+    assert "item 2: voltou ao Pluggy" in out
+
+
 def test_a_pluggy_error_fails_the_task(pluggy, ws, raw):
     seen(raw, item_a=NOON, item_b=NOON)
     pluggy.items = {"item-a": Reply(500, None)}
