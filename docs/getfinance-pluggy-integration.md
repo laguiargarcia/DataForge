@@ -49,7 +49,7 @@ rows of the items table of the app database, which the fetch reads (`scripts/fun
 | Endpoint | Wrapper | Notes |
 |----------|---------|-------|
 | `POST /auth` | `functions.py::get_api_token` | 2 h cache |
-| `GET /items/{id}` | `raw/items` (`status`, `lastUpdatedAt`, `consentExpiresAt`, the item's number in the items table) | item status + `connector` block; the stale, expired and expiring item warnings read it (df-hm2fm, df-nwxln, df-favtx) |
+| `GET /items/{id}` | `raw/items` (`status`, `lastUpdatedAt`, `consentExpiresAt`, `executionStatus`, `nextAutoSyncAt`, `statusDetail.transactions` as `transactionsIsUpdated` and `transactionsLastUpdatedAt`, the item's number in the items table) | item status + `connector` block; the stale, expired and expiring item warnings read it (df-hm2fm, df-nwxln, df-favtx) |
 | `GET /accounts?itemId={id}` | `functions.py::list_accounts` | all accounts for one connection |
 | `GET /v2/transactions?accountId={id}` | `functions.py::list_transactions` | cursor: follows `next` until `null` |
 | `GET /bills?accountId={id}&pageSize=500&page=N` | `functions.py::list_bills` | CREDIT accounts only; page-based |
@@ -270,7 +270,7 @@ enable listing them.
 | status | executionStatus | meaning / action |
 |--------|-----------------|------------------|
 | `UPDATED` | `SUCCESS` | all products fetched |
-| `UPDATED` | `PARTIAL_SUCCESS` | some products failed — see `executionReport` |
+| `UPDATED` | `PARTIAL_SUCCESS` | some products failed — see `statusDetail` (`isUpdated: false` on each one not collected; `raw/items` keeps the transactions' one, df-gfr7f) |
 | `OUTDATED` | `ERROR` | fatal; nothing retrieved |
 | `LOGIN_ERROR` | — | bad/expired creds → must `PATCH /items/{id}` with new creds |
 | `WAITING_USER_INPUT` | — | MFA / device challenge pending |

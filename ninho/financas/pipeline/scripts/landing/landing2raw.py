@@ -66,9 +66,16 @@ for entry in items:
 
     # When the item last brought data, keyed by its number in the items table for the warning (df-hm2fm):
     # a number is never used again, and the id never leaves the raw.
+    # And how its last sync went (df-gfr7f): executionStatus, whether that sync brought the transactions, and
+    # when the next one runs. statusDetail and each product in it can be null.
     item = get_item(item_id)
+    synced = (item.get("statusDetail") or {}).get("transactions") or {}
     all_items.append({"id": item_id, "item": str(entry.numero), "status": item.get("status"),
-                      "lastUpdatedAt": item.get("lastUpdatedAt"), "consentExpiresAt": item.get("consentExpiresAt")})
+                      "lastUpdatedAt": item.get("lastUpdatedAt"), "consentExpiresAt": item.get("consentExpiresAt"),
+                      "executionStatus": item.get("executionStatus"),
+                      "transactionsIsUpdated": synced.get("isUpdated"),
+                      "transactionsLastUpdatedAt": synced.get("lastUpdatedAt"),
+                      "nextAutoSyncAt": item.get("nextAutoSyncAt")})
 
 for rec in all_accounts + all_transactions + all_bills + all_investments + all_items:
     rec["ingested_at"] = ingested_at

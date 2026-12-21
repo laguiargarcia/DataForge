@@ -20,7 +20,9 @@ below are under `ninho/financas/pipeline/`.
 
 - For each Pluggy item of the items table of the app database that is not removed (`scripts/functions/functions.py::pluggy_items`, df-qrc49.3), in the order of its number, it lists accounts, their transactions, the bills of CREDIT
   accounts and the item's investments, then the item itself (`GET /items/{id}`: its `status`,
-  `lastUpdatedAt` and `consentExpiresAt`, with `item`, its number in that table; df-hm2fm, df-favtx), stamps every record with `ingested_at`, the fetch's UTC instant
+  `lastUpdatedAt` and `consentExpiresAt`, with `item`, its number in that table; df-hm2fm, df-favtx; and how its
+  last sync went: `executionStatus`, `nextAutoSyncAt` and, from `statusDetail.transactions`, `transactionsIsUpdated`
+  (`True`/`False`) and `transactionsLastUpdatedAt`, null when the Pluggy gives none; df-gfr7f, which nothing reads yet), stamps every record with `ingested_at`, the fetch's UTC instant
   (`YYYY-MM-DDTHH:MM:SS.ffffffZ`, df-5exw.1), and writes one parquet partition per entity and UTC day, `raw/<entity>/ingestion_date=<day>/data.parquet`
   (`scripts/landing/landing2raw.py`).
 - Every value is written as text (`scripts/functions/functions.py::write_parquet_partition`); typing is raw2cleansed's job

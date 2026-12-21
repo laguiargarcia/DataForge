@@ -251,8 +251,12 @@ for k in range(3):
 # --- stamp lineage + write partitions (same helper landing2raw.py uses) ---
 # The item, as landing2raw lands it: updated on the day of the fetch, so the demo has no stale item, and its
 # authorization running out a year after it, so the demo reads consentExpiresAt and has no expiring item (df-favtx).
+# Its last sync brought everything and the next one is a day later (df-gfr7f).
 items = [{"id": "item-show-0001", "item": "1", "status": "UPDATED", "lastUpdatedAt": f"{ingestion_date.isoformat()}T05:00:00.000Z",
-          "consentExpiresAt": f"{(ingestion_date + timedelta(days=365)).isoformat()}T00:00:00.000Z"}]
+          "consentExpiresAt": f"{(ingestion_date + timedelta(days=365)).isoformat()}T00:00:00.000Z",
+          "executionStatus": "SUCCESS", "transactionsIsUpdated": True,
+          "transactionsLastUpdatedAt": f"{ingestion_date.isoformat()}T05:00:00.000Z",
+          "nextAutoSyncAt": f"{(ingestion_date + timedelta(days=1)).isoformat()}T05:00:00.000Z"}]
 
 for rec in accounts + transactions + bills + investments + items:
     rec["ingested_at"] = ingested_at

@@ -107,13 +107,15 @@ def investment(inv_id, **extra):
     return row
 
 
-def item(item_id, last_updated=None, status="UPDATED", consent_expires=None):
+def item(item_id, last_updated=None, status="UPDATED", consent_expires=None, **extra):
     """An item as GET /items/{id} answers it; updated at DEFAULT_NOW unless told otherwise. consentExpiresAt: when
-    its authorization runs out (df-favtx), absent unless given."""
+    its authorization runs out (df-favtx), absent unless given. `extra`: any other field of the answer, as Pluggy
+    names it (executionStatus, statusDetail, nextAutoSyncAt)."""
     answer = {"id": item_id, "status": status,
               "lastUpdatedAt": last_updated or DEFAULT_NOW.isoformat().replace("+00:00", "Z")}
     if consent_expires:
         answer["consentExpiresAt"] = consent_expires
+    answer.update(extra)
     return answer
 
 
