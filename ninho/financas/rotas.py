@@ -18,6 +18,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
 from ninho.financas import aplicar, avisos, bancos, divisoes, donos, edicoes, extratos, investimentos, leitura, pastas, pluggy, revisoes
@@ -727,6 +728,37 @@ def marcar_banco_parado(numero: int, corpo: Parado, pessoa: Propria, workspace: 
     try:
         with bancos.aberto(workspace) as conn:
             bancos.parar(conn, numero, corpo.parado, pessoa)
+    except bancos.Recusa as recusa:
+        raise HTTPException(_STATUS_BANCO[recusa.motivo], str(recusa)) from recusa
+    except bancos.SemBanco as erro:
+        raise _pluggy_falhou(erro) from erro
+
+
+class LinkDaConexao(BaseModel):
+    link: str | None = Field(max_length=300)
+
+
+@rotas.put("/bancos/{numero}/conexao", status_code=status.HTTP_204_NO_CONTENT)
+def ligar_banco(numero: int, corpo: LinkDaConexao, pessoa: Propria, workspace: Workspace) -> None:
+    """Keep the link of this connection's page at Meu Pluggy (``bancos.ligar``), null to forget it. 404 for one that
+    is not hers, 422 for a link that is not such a page."""
+    try:
+        with bancos.aberto(workspace) as conn:
+            bancos.ligar(conn, numero, corpo.link, pessoa)
+    except bancos.Recusa as recusa:
+        raise HTTPException(_STATUS_BANCO[recusa.motivo], str(recusa)) from recusa
+    except bancos.SemBanco as erro:
+        raise _pluggy_falhou(erro) from erro
+
+
+@rotas.get("/bancos/{numero}/pluggy", status_code=status.HTTP_303_SEE_OTHER)
+def abrir_no_pluggy(numero: int, pessoa: Propria, workspace: Workspace) -> RedirectResponse:
+    """Send the browser to where this connection is refreshed by hand (``bancos.pagina``): the screen opens this
+    address in a new tab, so the connection's id is never in an answer the screen reads. 404 for one that is not hers."""
+    try:
+        with bancos.aberto(workspace) as conn:
+            return RedirectResponse(bancos.pagina(conn, numero, pessoa), status.HTTP_303_SEE_OTHER,
+                                    headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
     except bancos.Recusa as recusa:
         raise HTTPException(_STATUS_BANCO[recusa.motivo], str(recusa)) from recusa
     except bancos.SemBanco as erro:

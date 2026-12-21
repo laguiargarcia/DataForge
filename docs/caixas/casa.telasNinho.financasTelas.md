@@ -96,7 +96,7 @@ status: pronto
   (`src/financas/leitura.ts::useLeitura`, `Resumo.tsx::Resumo`, `Conferencia.tsx::Conferencia`). One check at a time:
   a second one while the first lives asks nothing, and leaving Finanças for another module does not stop the follow (the
   screen stays mounted; only leaving the app's session does). A detail of the Resumo open on a category the re-read no longer
-  brings closes. No "Atualizar agora" here: that button is the Bancos part's (df-qrc49.13).
+  brings closes. No "Atualizar agora" here: that button is the Bancos part's (`src/financas/AtualizarBanco.tsx`, df-qrc49.13).
 - Transações: every transaction of the person, of all months, read in one request (`GET /api/financas/transacoes`,
   about 300 bytes a row; df-65be2) (`src/financas/Transacoes.tsx::Transacoes`), in groups by day, newest first:
   each day has a header with the weekday, the day and the sum of its rows that the filters show
@@ -201,6 +201,13 @@ status: pronto
   lives only in memory until the request: never shown, never kept by the screen. That address is asked to the server, which cuts
   the id out of its access log ([Núcleo do servidor](casa.ninho.servidor.md)); whether the browser's own history keeps it was not checked. Not checked: an Android WebView, where the
   return may open the browser, and a PC over HTTPS, where the token also carries the address to come back to. Tests: `ConectarBanco.test.tsx` (a fake Connect), `conectar.test.ts`, and the return in `e2e/bancos.spec.ts`.
+  Each bank of the person has "Atualizar agora" (`src/financas/AtualizarBanco.tsx::AtualizarBanco`, df-qrc49.13): a link that opens, in
+  another tab, the server's address for the bank's page at Meu Pluggy, where she refreshes it. Meanwhile the screen asks for the
+  conditional fetch every 20 s for up to 5 minutes (`src/financas/atualizar.ts::Espera`, `PAUSA`, `PRAZO`) and ends when the bank says an
+  update that is not the one from before the tap: "Atualizado.", "Nada novo chegou.", "Atualiza na próxima coleta." (the pipeline
+  was busy to the end) or "A coleta falhou.". Under it, "Colar o link do Meu Pluggy": the link of this bank's page there, pasted
+  once and kept by the server (the screen only knows whether there is one); without it the button opens Meu Pluggy's start.
+  Tests: `atualizar.test.ts`, `Bancos.test.tsx`, `e2e/bancos.spec.ts`. Not checked: the real page of Meu Pluggy opened from prod.
 - Conferência: the balance check (`src/financas/Conferencia.tsx::Conferencia`, rules in
   `src/financas/conferenciaLogica.ts::montarConferencia`, ported from the PC app's, deleted in df-8x0m.23.61). The summary (each account's accumulated difference, the suspects
   outside any interval) sits beside the list of intervals between collections, the ones that do not close

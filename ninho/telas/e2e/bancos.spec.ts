@@ -18,9 +18,9 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(() => { expect(problemas).toEqual([]) })
 
 const DIA = 86_400_000
-type Banco = { numero: number; pessoa_id: string; banco: string | null; estado: string; parado_aceito: boolean; atualizado_em: string | null; contas: unknown[] }
+type Banco = { numero: number; pessoa_id: string; banco: string | null; estado: string; parado_aceito: boolean; atualizado_em: string | null; link?: boolean; contas: unknown[] }
 
-/** Um servidor de bancos que marca e desconecta como o de verdade; devolve os pedidos de escrita que recebeu. */
+/** Um servidor de bancos que marca, desconecta e guarda o link como o de verdade; devolve os pedidos de escrita que recebeu. */
 async function servidorDeBancos(page: Page, bancos: Banco[], eu: string) {
   const pedidos: string[] = []
   await page.route('**/api/financas/bancos', r => r.fulfill({
@@ -32,6 +32,7 @@ async function servidorDeBancos(page: Page, bancos: Banco[], eu: string) {
     pedidos.push(`${pedido.method()} ${caminho} ${pedido.postData() ?? ''}`.trim())
     const banco = bancos.find(b => b.numero === Number(caminho.split('/')[1]))!
     if (pedido.method() === 'DELETE') bancos.splice(bancos.indexOf(banco), 1)
+    else if (caminho.endsWith('/conexao')) banco.link = pedido.postDataJSON().link !== null
     else {
       banco.parado_aceito = pedido.postDataJSON().parado
       banco.estado = banco.parado_aceito ? 'parado' : 'sem_atualizar'
@@ -93,6 +94,34 @@ test('nos Bancos, a conexão parada acende a bolinha, o Sei que está parado a a
   await expect(cartoes).toHaveCount(1)
   await expect(cartoes.nth(0)).toContainText('Banco de Mentira')
   expect(pedidos[1]).toBe('DELETE bancos/1')
+})
+
+test('nos Bancos, o link do Meu Pluggy é colado uma vez, e o Atualizar agora abre o banco em outra aba e espera o dado novo', async ({ page }) => {
+  const eu = (await (await page.request.get('api/eu')).json()).id as string
+  const pedidos = await servidorDeBancos(page, [
+    { numero: 1, pessoa_id: eu, banco: 'Banco Fictício', estado: 'atualizado', parado_aceito: false, link: false,
+      atualizado_em: new Date(Date.now() - 3_600_000).toISOString(), contas: [] },
+  ], eu)
+  await page.route('**/api/financas/coleta', r => r.fulfill({ status: 202, json: { run_id: null, motivo: 'ocupado' } }))
+  // O atalho abre outra aba, que as rotas da página não alcançam: a de mentira é do contexto, para a aba não sair para a internet.
+  await page.context().route('**/api/financas/bancos/*/pluggy', r => r.fulfill({ contentType: 'text/html', body: '<title>Meu Pluggy de mentira</title>' }))
+  await abrirParte(page, 'Bancos')
+  const cartao = page.getByRole('list', { name: 'Bancos conectados' }).locator('> li')
+
+  const LINK = 'https://passport.pluggy.ai/connections/bbbbbbbb-0000-4000-8000-000000000001'   // inventado
+  await cartao.getByRole('button', { name: 'Colar o link do Meu Pluggy' }).click()
+  await cartao.getByLabel('Link deste banco no Meu Pluggy').fill(LINK)
+  await cartao.getByRole('button', { name: 'Guardar' }).click()
+  await expect(cartao.getByRole('button', { name: 'Trocar o link do Meu Pluggy' })).toBeVisible()
+  expect(pedidos).toEqual([`PUT bancos/1/conexao {"link":"${LINK}"}`])
+
+  const outraAba = page.waitForEvent('popup')
+  await cartao.getByRole('link', { name: 'Atualizar agora' }).click()
+  const aba = await outraAba
+  await expect(aba).toHaveTitle('Meu Pluggy de mentira')
+  expect(new URL(aba.url()).pathname).toMatch(/\/api\/financas\/bancos\/1\/pluggy$/)
+  await expect(cartao.getByText('Esperando o banco atualizar…', { exact: true })).toBeVisible()
+  await aba.close()
 })
 
 test('nos Bancos, sem nenhuma conexão a parte diz só isso e nada pede atenção', async ({ page }) => {

@@ -4,7 +4,7 @@ import { ofereceParado, pedeAtencao, rotuloDoEstado, semBanco } from './bancosLo
 
 const AGORA = new Date('2026-06-20T12:00:00Z')
 const banco = (p: Partial<Banco>): Banco => ({
-  numero: 1, pessoa_id: 'p-ana', banco: 'Banco Falso', estado: 'atualizado', parado_aceito: false, atualizado_em: '2026-06-20T05:00:00Z', contas: [], ...p,
+  numero: 1, pessoa_id: 'p-ana', banco: 'Banco Falso', estado: 'atualizado', parado_aceito: false, atualizado_em: '2026-06-20T05:00:00Z', link: false, contas: [], ...p,
 })
 
 describe('rotuloDoEstado', () => {

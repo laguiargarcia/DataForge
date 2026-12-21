@@ -5,7 +5,8 @@ import type { Banco, Bancos as Dados, ContaDaCasa, Donos } from './api'
 import { Bancos } from './Bancos'
 
 // A parte Bancos contra um servidor falso: o que cada conexão mostra, de quem é o interruptor e o Desconectar, a
-// casa vazia, o erro e a recusa de uma mudança; e de quem é cada conta, que só o admin troca (df-qrc49.11).
+// casa vazia, o erro e a recusa de uma mudança; de quem é cada conta, que só o admin troca (df-qrc49.11); e o
+// Atualizar agora de um banco, com o link dele no Meu Pluggy (df-qrc49.13).
 
 const ANA = { id: 'p-ana', nome: 'Ana', modulos: ['financas'], admin: true }
 const BETO = { id: 'p-beto', nome: 'Beto', modulos: ['financas'], admin: false }
@@ -13,7 +14,7 @@ const PESSOAS = [{ id: 'p-ana', nome: 'Ana' }, { id: 'p-beto', nome: 'Beto' }]
 const solta = (p: Partial<ContaDaCasa> = {}): ContaDaCasa =>
   ({ account_uuid: 'c-9', nome: 'Conta Solta', instituicao: 'Banco Antigo', tipo: 'BANK', pessoa_id: null, pessoa_do_item: null, ...p })
 const banco = (p: Partial<Banco>): Banco => ({
-  numero: 1, pessoa_id: 'p-ana', banco: 'Banco Falso', estado: 'atualizado', parado_aceito: false, atualizado_em: '2026-12-10T14:32:00',
+  numero: 1, pessoa_id: 'p-ana', banco: 'Banco Falso', estado: 'atualizado', parado_aceito: false, atualizado_em: '2026-12-10T14:32:00', link: false,
   contas: [{ account_uuid: 'c-1', nome: 'Conta Falsa', pessoa_id: 'p-ana' }], ...p,
 })
 const dados = (...bancos: Banco[]): Dados => ({ bancos, atencao: bancos.some(b => b.pessoa_id === ANA.id && b.estado === 'sem_atualizar') })
@@ -69,7 +70,7 @@ describe('Bancos', () => {
     servidor(() => dados(banco({ banco: null, estado: 'esperando', atualizado_em: null, contas: [] })))
     render(<Bancos eu={ANA} />)
     const cartao = await screen.findByRole('listitem')
-    expect(cartao.textContent).toBe('Banco novoEsperando a primeira coletaDesconectar')
+    expect(cartao.textContent).toBe('Banco novoEsperando a primeira coletaAtualizar agoraColar o link do Meu PluggyDesconectar')
     expect(screen.queryByRole('switch')).toBeNull()
   })
 
@@ -198,5 +199,51 @@ describe('de quem é cada conta', () => {
     expect(linhas.map(l => l.textContent)).toEqual(['Conta Falsa', 'Cartão FalsoDe Ana'])
     expect(screen.queryByRole('combobox')).toBeNull()
     expect(vi.mocked(fetch).mock.calls.map(([caminho]) => caminho).sort()).toEqual(['api/financas/bancos', 'api/pessoas'])
+  })
+})
+
+describe('atualizar agora', () => {
+  it('o banco de quem entrou tem o Atualizar agora, que abre em outra aba o endereço do servidor; o de outra pessoa não', async () => {
+    servidor(() => dados(banco({}), banco({ numero: 2, pessoa_id: 'p-beto' })))
+    render(<Bancos eu={ANA} />)
+    const atalhos = await screen.findAllByRole('link', { name: 'Atualizar agora' })
+    expect(atalhos.map(a => [a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')])).toEqual([['api/financas/bancos/1/pluggy', '_blank', 'noreferrer']])
+  })
+
+  it('o toque começa a espera pelo dado novo, e um segundo toque não começa outra', async () => {
+    servidor(() => dados(banco({})))
+    render(<Bancos eu={ANA} />)
+    const atalho = await screen.findByRole('link', { name: 'Atualizar agora' })
+    atalho.addEventListener('click', e => e.preventDefault())   // o jsdom não navega
+    fireEvent.click(atalho)
+    fireEvent.click(atalho)
+    expect(screen.getAllByText('Esperando o banco atualizar…')).toHaveLength(1)
+  })
+
+  it('colar o link grava no servidor e relê a lista; com link, dá para trocar ou tirar', async () => {
+    let lista = dados(banco({}))
+    const pedidos = servidor(() => lista)
+    render(<Bancos eu={ANA} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Colar o link do Meu Pluggy' }))
+    fireEvent.change(screen.getByLabelText('Link deste banco no Meu Pluggy'), { target: { value: ' https://passport.pluggy.ai/connections/falsa-0001 ' } })
+    expect(screen.queryByRole('button', { name: 'Tirar o link' })).toBeNull()
+    lista = dados(banco({ link: true }))
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Trocar o link do Meu Pluggy' }))
+    expect(pedidos).toEqual(['PUT api/financas/bancos/1/conexao {"link":"https://passport.pluggy.ai/connections/falsa-0001"}'])
+    lista = dados(banco({}))
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar o link' }))
+    await screen.findByRole('button', { name: 'Colar o link do Meu Pluggy' })
+    expect(pedidos[1]).toBe('PUT api/financas/bancos/1/conexao {"link":null}')
+  })
+
+  it('o link que o servidor recusa fica dito no cartão, com o campo ainda aberto', async () => {
+    servidor(() => dados(banco({})), () => resposta(422, { detail: 'esse não é o link de uma conexão do Meu Pluggy' }))
+    render(<Bancos eu={ANA} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Colar o link do Meu Pluggy' }))
+    fireEvent.change(screen.getByLabelText('Link deste banco no Meu Pluggy'), { target: { value: 'https://exemplo.invalid/x' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('esse não é o link de uma conexão do Meu Pluggy')
+    expect(screen.getByLabelText('Link deste banco no Meu Pluggy')).toBeTruthy()
   })
 })

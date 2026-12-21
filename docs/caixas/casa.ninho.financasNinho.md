@@ -200,6 +200,15 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   item at Pluggy and only then marks it `removido` (one Pluggy no longer has is removed the same way; 502 leaves it as
   it was); what the raw holds stays. Both answer 204, and 404 for a connection that is not hers, checked before
   anything is asked of Pluggy, the admin's too: he reads every connection and changes only his own.
+- Takes the person to where she refreshes a bank by hand (df-qrc49.13; `ninho/financas/bancos.py::ligar`, `::pagina`):
+  Pluggy refuses the refresh of a Meu Pluggy item through the API, so it is done on the connection's page at Meu
+  Pluggy. `PUT /api/financas/bancos/{numero}/conexao` (body `{"link"}`) keeps the link of that page, which the person
+  pastes once: only its id is kept, in `financas_itens.conexao`, and `null` or blank forgets it (204; 422 for what is
+  not `https://passport.pluggy.ai/connections/<id>`). `GET /api/financas/bancos/{numero}/pluggy` answers 303 to that
+  page, or to Meu Pluggy's own start while no link was given; the screen opens it in another tab and never reads it, so
+  the id is in no answer the screen reads, and in no log. Each connection of the list says `link` (whether one is
+  kept). Both are of who connected the bank only (404 otherwise). The data comes in through
+  `POST /api/financas/coleta` with `"origem": "banco"`, which the screen asks while it waits.
 - Lists the person's active holdings the pipeline published (`report_investimentos_holdings`) and keeps the alias the logged person
   gives one (`GET /api/financas/investimentos`, `PUT` and `DELETE /api/financas/investimentos/apelido`;
   `ninho/financas/investimentos.py::listar`, `::apelidar`, `::tirar_apelido`, `leitura.py::holdings_ativos`; df-jppv.5).
