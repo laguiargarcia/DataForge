@@ -215,6 +215,57 @@ def test_a_troca_vale_mesmo_quando_o_pluggy_falha_ao_apagar_o_velho(cliente, fal
     r = cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA)
     assert (r.status_code, r.json()["trocou"]) == (200, True)
     assert [linha[3] for linha in _guardados(workspace)] == [itens.REMOVIDO, itens.ATIVO]
+    assert [i.numero for i in _na_tabela(workspace, itens.a_apagar)] == [1]   # owed, to be tried again
+
+
+def _removido_vivo_no_pluggy(cliente, falso, workspace) -> None:
+    """VELHO taken out of the fetch by a swap whose delete Pluggy failed: removed here, alive there."""
+    falso.por(VELHO, None, ["conta-1"])
+    _ja_na_coleta(workspace, VELHO, IDS[ANA])
+    falso.por(NOVO, IDS[ANA], ["conta-1"])
+    falso.falha = ("DELETE", "/items/")
+    assert cliente.post(BANCOS, json={"item_id": NOVO}, auth=ANA).status_code == 200
+    assert VELHO in falso.itens
+
+
+def _removidos_vivos(falso, workspace) -> list[str]:
+    return [item_id for _, item_id, _, estado in _guardados(workspace) if estado == itens.REMOVIDO and item_id in falso.itens]
+
+
+def test_o_removido_que_o_pluggy_nao_apagou_e_apagado_no_proximo_registro(cliente, falso, workspace):
+    _removido_vivo_no_pluggy(cliente, falso, workspace)
+    falso.falha = None
+    falso.por(OUTRO, IDS[ANA], ["conta-2"])
+    assert cliente.post(BANCOS, json={"item_id": OUTRO}, auth=ANA).status_code == 200
+    assert falso.apagados == [VELHO]
+    assert _removidos_vivos(falso, workspace) == []
+    assert _na_tabela(workspace, itens.a_apagar) == []
+
+
+def test_o_removido_que_o_pluggy_nao_apagou_e_apagado_na_proxima_desconexao(cliente, falso, workspace):
+    _removido_vivo_no_pluggy(cliente, falso, workspace)
+    falso.falha = None
+    assert cliente.delete(f"{BANCOS}/2", auth=ANA).status_code == 204
+    assert falso.apagados == [NOVO, VELHO]
+    assert _removidos_vivos(falso, workspace) == []
+    assert _na_tabela(workspace, itens.a_apagar) == []
+
+
+def test_enquanto_o_pluggy_falha_o_removido_segue_devido_e_o_registro_seguinte_vale(cliente, falso, workspace):
+    _removido_vivo_no_pluggy(cliente, falso, workspace)
+    falso.por(OUTRO, IDS[ANA], ["conta-2"])
+    assert cliente.post(BANCOS, json={"item_id": OUTRO}, auth=ANA).status_code == 200   # the delete still fails
+    assert [i.numero for i in _na_tabela(workspace, itens.a_apagar)] == [1]
+    assert [linha[3] for linha in _guardados(workspace)] == [itens.REMOVIDO, itens.ATIVO, itens.ATIVO]
+
+
+def test_o_removido_que_o_pluggy_ja_nao_tem_deixa_de_ser_devido(cliente, falso, workspace):
+    _removido_vivo_no_pluggy(cliente, falso, workspace)
+    falso.falha = None
+    del falso.itens[VELHO]   # deleted there by hand meanwhile: Pluggy answers 404
+    falso.por(OUTRO, IDS[ANA], ["conta-2"])
+    assert cliente.post(BANCOS, json={"item_id": OUTRO}, auth=ANA).status_code == 200
+    assert _na_tabela(workspace, itens.a_apagar) == []
 
 
 def test_um_item_removido_nao_conta_como_as_mesmas_contas(cliente, falso, workspace):

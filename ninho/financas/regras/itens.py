@@ -7,7 +7,8 @@ nunca numa leitura. Não é uma edição: não sobe a versão de ninguém nem pe
 
 O `numero` é como o resto do sistema conhece o item (a tela, o `raw.items`): nunca é reusado, nem depois de
 uma remoção. O `item_id` e a `conexao` são valores reais do Pluggy: nunca vão para mensagem de erro nem
-para log. Um item removido fica na tabela, para a conta que ele trouxe não perder de quem era.
+para log. Um item removido fica na tabela, para a conta que ele trouxe não perder de quem era. O removido
+que o Pluggy não conseguiu apagar fica marcado (`a_apagar`), para ser apagado numa tentativa seguinte (df-qrc49.15).
 """
 import sqlite3
 from datetime import UTC, datetime
@@ -23,14 +24,17 @@ _ESCRITA = "BEGIN IMMEDIATE"  # a trava de escrita vem antes de ler, para ningu�
 
 # AUTOINCREMENT, e não só a chave inteira: sem ele o SQLite reusa o número da última linha apagada.
 # conexao: o id da conexão do item no Pluggy (outro id, não o item_id), que a pessoa dá pela tela (`ligar`).
+# a_apagar: 1 no item removido que segue vivo no Pluggy, porque o pedido de apagar falhou (`dever_apagar`).
 _TABELA = f"""CREATE TABLE IF NOT EXISTS {T_ITENS} (
     numero    INTEGER PRIMARY KEY AUTOINCREMENT,
     item_id   TEXT NOT NULL UNIQUE,
     pessoa    TEXT NOT NULL,
     estado    TEXT NOT NULL CHECK (estado IN ('{ATIVO}', '{PARADO}', '{REMOVIDO}')),
     criado_em TEXT NOT NULL,
-    conexao   TEXT
+    conexao   TEXT,
+    a_apagar  INTEGER NOT NULL DEFAULT 0
 )"""
+_COLUNA_A_APAGAR = f"ALTER TABLE {T_ITENS} ADD COLUMN a_apagar INTEGER NOT NULL DEFAULT 0"
 
 
 class Item(NamedTuple):
@@ -43,6 +47,17 @@ class Item(NamedTuple):
 
 def _existe(conn: sqlite3.Connection) -> bool:
     return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (T_ITENS,)).fetchone() is not None
+
+
+def _tem_a_apagar(conn: sqlite3.Connection) -> bool:
+    return any(coluna[1] == "a_apagar" for coluna in conn.execute(f"PRAGMA table_info({T_ITENS})"))
+
+
+def _preparar(conn: sqlite3.Connection) -> None:
+    """A tabela, e nela a coluna que a de antes da df-qrc49.15 não tem. Dentro da transação de quem grava."""
+    conn.execute(_TABELA)
+    if not _tem_a_apagar(conn):
+        conn.execute(_COLUNA_A_APAGAR)
 
 
 def _inserir(conn: sqlite3.Connection, item_id: str, pessoa: str, estado: str) -> int:
@@ -95,7 +110,7 @@ def guardar(conn: sqlite3.Connection, item_id: str, pessoa: str) -> int:
     """Um item novo, ativo, da pessoa que o conectou. Devolve o `numero` dele."""
     with conn:
         conn.execute(_ESCRITA)
-        conn.execute(_TABELA)
+        _preparar(conn)
         return _inserir(conn, item_id, pessoa, ATIVO)
 
 
@@ -105,7 +120,7 @@ def trocar(conn: sqlite3.Connection, numero_velho: int, item_id_novo: str, outro
     itens que trazem as mesmas contas e saem junto. Devolve o `numero` do novo."""
     with conn:
         conn.execute(_ESCRITA)
-        conn.execute(_TABELA)
+        _preparar(conn)
         pessoa, _ = _vivo(conn, numero_velho)
         for outro in outros:
             _vivo(conn, outro)
@@ -119,7 +134,7 @@ def marcar_parado(conn: sqlite3.Connection, numero: int, parado: bool) -> None:
     """A pessoa diz que sabe que o item parou de atualizar (ou que voltou): ele segue na coleta."""
     with conn:
         conn.execute(_ESCRITA)
-        conn.execute(_TABELA)
+        _preparar(conn)
         _vivo(conn, numero)
         _mudar_estado(conn, numero, PARADO if parado else ATIVO)
 
@@ -128,7 +143,7 @@ def ligar(conn: sqlite3.Connection, numero: int, conexao: str | None) -> None:
     """Guarda o id da conexão do item no Pluggy (df-qrc49.13), ou o tira com None."""
     with conn:
         conn.execute(_ESCRITA)
-        conn.execute(_TABELA)
+        _preparar(conn)
         _vivo(conn, numero)
         conn.execute(f"UPDATE {T_ITENS} SET conexao = ? WHERE numero = ?", (conexao, numero))  # noqa: S608 -- tabela é constante do módulo
 
@@ -137,7 +152,24 @@ def remover(conn: sqlite3.Connection, numero: int) -> None:
     """Tira o item da coleta. A linha fica, como removida."""
     with conn:
         conn.execute(_ESCRITA)
-        conn.execute(_TABELA)
+        _preparar(conn)
         _vivo(conn, numero)
         _mudar_estado(conn, numero, REMOVIDO)
 
+
+
+def dever_apagar(conn: sqlite3.Connection, numero: int, deve: bool) -> None:
+    """Marca o item removido que o Pluggy não apagou (ou tira a marca, quando apagou)."""
+    with conn:
+        conn.execute(_ESCRITA)
+        _preparar(conn)
+        conn.execute(f"UPDATE {T_ITENS} SET a_apagar = ? WHERE numero = ? AND estado = ?", (int(deve), numero, REMOVIDO))  # noqa: S608 -- tabela é constante do módulo
+
+
+def a_apagar(conn: sqlite3.Connection) -> list[Item]:
+    """Os itens removidos que seguem vivos no Pluggy. Vazio enquanto nada foi marcado: uma leitura não cria a
+    tabela nem a coluna."""
+    if not _existe(conn) or not _tem_a_apagar(conn):
+        return []
+    return [Item(*linha) for linha in conn.execute(
+        f"SELECT numero, item_id, pessoa, estado, conexao FROM {T_ITENS} WHERE a_apagar = 1 AND estado = ? ORDER BY numero", (REMOVIDO,))]  # noqa: S608 -- tabela é constante do módulo

@@ -356,7 +356,7 @@ ninho, in her own name, and the list lives in the app database.
   The leak guard reads both from every row, whatever its state, and blocks them in a commit or a push
   (`scripts/leakguard_values.py::_item_ids`, df-qrc49.4).
 - `estado`: `ativo` (fetched), `parado` (fetched, and the person knows it stopped updating) or `removido` (out of the fetch; the row stays, so the accounts it brought keep whose
-  they were).
+  they were). `a_apagar`: 1 on a removed item still alive at Pluggy (below); the column is added by the first write to a table made before it.
 - `itens.py::guardar`, `::trocar` (a reconnection: the new item in and the old one out in one transaction,
   since both in one fetch would be read as two accounts for good, df-plnmm), `::marcar_parado`, `::remover`,
   `::ler`. The server alone writes; the pipeline reads through `edicao.py::abrir_leitura`. The table is made
@@ -371,8 +371,11 @@ ninho, in her own name, and the list lives in the app database.
   reconnection (`itens.py::trocar`, and the old item is deleted at Pluggy). Accounts of another person's item:
   refused, and the new item deleted at Pluggy. The same item of the same person again answers its number,
   also when the two requests come at once (the second to write reads what the first kept). An old item
-  Pluggy failed to delete stays `removido` here and alive there, logged by its number; nothing tries again
-  (df-qrc49.15).
+  Pluggy failed to delete stays `removido` here and alive there, logged by its number and marked in its row
+  (`a_apagar`, `itens.py::dever_apagar`); the next connection or disconnection of anyone tries it again
+  (`bancos.py::apagar_pendentes`, df-qrc49.15), and the mark leaves when Pluggy deleted it or no longer has it.
+  Nothing tries on its own between those. The refused item of another person's accounts is never a row: a failed
+  delete of it is only logged.
 - The person who connected an item marks it as stopped or disconnects it (df-qrc49.7, `bancos.py::parar`,
   `::desconectar`), nobody else, the admin included. Disconnecting deletes the item at Pluggy first and marks the
   row `removido` after: a failure of Pluggy leaves the row as it was. How each connection is comes from the published

@@ -7,7 +7,8 @@ screen said: it asks Pluggy what the item is and whose.
 
 The connections of a person (df-qrc49.7): ``listar`` says how each one is from what the latest fetch
 published, never by asking Pluggy; ``parar`` is the person saying she knows one stopped; ``desconectar``
-deletes the item at Pluggy and takes it out of the fetch.
+deletes the item at Pluggy and takes it out of the fetch. An item taken out that Pluggy failed to delete stays
+marked in the table and is tried again at the next connection or disconnection (``apagar_pendentes``, df-qrc49.15).
 
 Refreshing one by hand (df-qrc49.13): Pluggy refuses the refresh of a Meu Pluggy item through the API, so the
 person does it on the connection's page there (``pagina``), whose link she gives once (``ligar``).
@@ -62,13 +63,31 @@ def aberto(workspace: Path) -> Iterator[sqlite3.Connection]:
         yield conn
 
 
-def _apagar_no_pluggy(api: Pluggy, item_id: str, quem: str) -> None:
-    """Delete an item the house does not keep. A failure does not undo what was decided: it is logged
-    (``quem`` names the item by its number, never its id), and the item stays at Pluggy, out of the fetch."""
+def _apagar_no_pluggy(api: Pluggy, item_id: str, quem: str) -> bool:
+    """Delete an item the house does not keep, and say whether Pluggy did. A failure does not undo what was
+    decided: it is logged (``quem`` names the item by its number, never its id), and the item stays at Pluggy,
+    out of the fetch."""
     try:
         api.apagar(item_id)
     except ErroPluggy as erro:
         _log.warning("bancos: %s ficou no Pluggy, fora da coleta (%s)", quem, erro)
+        return False
+    return True
+
+
+def _apagar_removido(conn: sqlite3.Connection, api: Pluggy, item: itens.Item, quem: str) -> bool:
+    """Delete at Pluggy an item the table holds as removed, and keep in its row whether that is still owed."""
+    apagou = _apagar_no_pluggy(api, item.item_id, quem)
+    itens.dever_apagar(conn, item.numero, not apagou)
+    return apagou
+
+
+def apagar_pendentes(conn: sqlite3.Connection, api: Pluggy) -> None:
+    """Try again the removed items Pluggy failed to delete (df-qrc49.15): they hold real data there, out of the
+    fetch, and nothing else lists them. Stops at the first that fails again: Pluggy is not answering."""
+    for item in itens.a_apagar(conn):
+        if not _apagar_removido(conn, api, item, f"o item {item.numero}, removido antes"):
+            return
 
 
 def _ja_guardado(conn: sqlite3.Connection, item_id: str, pessoa: str) -> dict | None:
@@ -109,6 +128,7 @@ def registrar(conn: sqlite3.Connection, api: Pluggy, item_id: str, pessoa: str) 
     if ja is not None:
         return ja
     _conferir(api, item_id, pessoa)
+    apagar_pendentes(conn, api)   # Pluggy has just answered
     velhos = _com_as_mesmas_contas(api, item_id, pessoa, [item for item in itens.ler(conn) if item.estado != itens.REMOVIDO])
     try:
         if not velhos:
@@ -121,7 +141,7 @@ def registrar(conn: sqlite3.Connection, api: Pluggy, item_id: str, pessoa: str) 
             return ja
         raise Recusa(recusa.motivo, str(recusa)) from recusa
     for velho in velhos:
-        _apagar_no_pluggy(api, velho.item_id, f"o item {velho.numero}, trocado por outro")
+        _apagar_removido(conn, api, velho, f"o item {velho.numero}, trocado por outro")
     return {"numero": numero, "trocou": True, "novo": True}
 
 
@@ -252,3 +272,4 @@ def desconectar(conn: sqlite3.Connection, api: Pluggy, item: itens.Item) -> None
         itens.remover(conn, item.numero)
     except edicao.Recusa:   # disconnected meanwhile: it is out, as asked
         return
+    apagar_pendentes(conn, api)
