@@ -578,6 +578,32 @@ def test_the_items_status_and_consent_expiry_land_as_the_pluggy_sends_them(plugg
         ("1", "LOGIN_ERROR", "2031-01-01T00:00:00.000Z"), ("2", "UPDATED", None)]
 
 
+SYNC_COLS = ["executionStatus", "transactionsIsUpdated", "transactionsLastUpdatedAt", "nextAutoSyncAt"]
+
+
+def test_what_the_pluggy_says_of_its_last_sync_lands_with_the_item(pluggy, ws, raw):
+    """df-gfr7f: a sync that left the transactions behind (PARTIAL_SUCCESS) is told by the Pluggy itself, per fetch."""
+    transactions = {"isUpdated": False, "lastUpdatedAt": "2030-01-13T05:00:00.000Z", "warnings": []}
+    pluggy.items = {"item-a": fp.item(
+        "item-a", executionStatus="PARTIAL_SUCCESS", nextAutoSyncAt="2030-01-16T05:00:00.000Z",
+        statusDetail={"accounts": {"isUpdated": True, "lastUpdatedAt": "2030-01-15T05:00:00.000Z"},
+                      "transactions": transactions})}
+    _full_item(pluggy)
+    fp.run_landing(ws)
+    assert today(raw, "items").select(SYNC_COLS).rows() == [
+        ("PARTIAL_SUCCESS", "False", "2030-01-13T05:00:00.000Z", "2030-01-16T05:00:00.000Z")]
+
+
+@pytest.mark.parametrize("detail", [{}, {"statusDetail": None}, {"statusDetail": {"transactions": None}}],
+                         ids=["absent", "null", "null-transactions"])
+def test_an_item_without_the_detail_of_its_sync_lands_nulls(pluggy, ws, raw, detail):
+    """The detail is null or absent when the Pluggy has none to give: null in the raw, never a guess or a failed run."""
+    pluggy.items = {"item-a": fp.item("item-a", executionStatus="SUCCESS", **detail)}
+    _full_item(pluggy)
+    fp.run_landing(ws)
+    assert today(raw, "items").select(SYNC_COLS).rows() == [("SUCCESS", None, None, None)]
+
+
 def test_no_item_calls_nothing(pluggy, ws, raw):
     """Pins: no item in the table and none in the environment means no Pluggy call and no partition (and no error)."""
     fp.set_items(ws)
