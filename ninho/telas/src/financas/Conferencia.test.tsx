@@ -21,5 +21,12 @@ describe('Conferencia', () => {
     expect(container.innerHTML).toBe(lida)
     await act(async () => soltar[1]())
     expect(container.innerHTML).toBe(lida)
+
+    // A rede que cai bem no fim da rodada: os números que estavam na tela ficam.
+    f.mockImplementation(() => Promise.reject(new TypeError('Failed to fetch')))
+    rerender(<Conferencia pessoa={null} aplicados={2} aoGravar={vi.fn()} />)
+    await waitFor(() => expect(f).toHaveBeenCalledTimes(3))
+    await act(async () => undefined)
+    expect(container.innerHTML).toBe(lida)
   })
 })

@@ -63,7 +63,8 @@ status: pronto
   `src/financas/filtro.ts::maisDeUmAno`.) An open not-reviewed row offers
   "Revisado", and the selection bar (df-66255) offers "Revisado" for the selected ones that are not yet (`PUT
   /api/financas/revisoes`, ids in the body). The list changes as soon as the server answers, with no re-read (with the
-  filter on, the marked row leaves the list), and the
+  filter on, the marked row leaves the list); an answer the server read before the mark, still on its way, does not undo
+  it: the list is asked for again (`src/financas/leitura.ts::useLeitura`, `alterar`; df-1xv0d); and the
   "Lote" notice (the same one of the category batch, which also moves the focus to it each time) says "N transações
   revisadas." with "Desfazer" (`DELETE /revisoes`). A refused mark stays on the row (alert) or in the notice. It is not
   `src/desfazer.tsx::useDesfazer`: that notice is an always-mounted `<output>`, a `role="status"` the part must not
@@ -93,7 +94,9 @@ status: pronto
   says "Atualiza na próxima coleta." on that same line. A check that fails shows nothing. When a followed run ends,
   well or not, every part re-reads keeping what is on screen (no skeleton): the Transações and the edits (`coletas`), and
   the rest by the same count an apply moves (`aplicados`), which re-reads the same quiet way after an apply too
-  (`src/financas/leitura.ts::useLeitura`, `Resumo.tsx::Resumo`, `Conferencia.tsx::Conferencia`). One check at a time:
+  (`src/financas/leitura.ts::useLeitura`). That background re-read, which nobody asked
+  for, fails in silence and leaves what was on screen (df-f3rxy); the one after a write, and the Transações' own after
+  the Aplicar, shows the error. One check at a time:
   a second one while the first lives asks nothing, and leaving Finanças for another module does not stop the follow (the
   screen stays mounted; only leaving the app's session does). A detail of the Resumo open on a category the re-read no longer
   brings closes. No "Atualizar agora" here: that button is the Bancos part's (df-qrc49.13).
@@ -305,7 +308,7 @@ status: pronto
 ## How to run and test
 
 `npm test` runs `src/financas/{api,aplicar,avisos,coleta,conferencia,deQuem,efeito,extratos,filtro,formato}.test.ts` and the
-component tests `src/financas/{Linha,Transacoes,Conferencia,leitura}.test.tsx` (save, refused save and undo of a row; the three exclusive
+component tests `src/financas/{Linha,Transacoes,Resumo,Conferencia,leitura}.test.tsx` (save, refused save and undo of a row; the three exclusive
 apply notices, the failed run, the apply that never started, resuming the kept run id, the read-only person; the day
 headers and their sums, the held finger, the finger that scrolls, Android's context menu, the batch,
 its undo, the batch and the undo that stop halfway; all months drawn 40 at a time as the list nears the end, and the
