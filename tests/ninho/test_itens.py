@@ -142,6 +142,30 @@ def test_removido_fica_na_tabela_e_nao_aceita_mais_nada(conn):
     assert _resumo(conn) == [(1, "item-a", "p-1", itens.REMOVIDO)]
 
 
+def test_so_o_removido_fica_marcado_para_apagar_e_a_marca_sai(conn):
+    itens.guardar(conn, "item-a", "p-1")
+    itens.guardar(conn, "item-b", "p-1")
+    itens.remover(conn, 1)
+    itens.dever_apagar(conn, 1, True)
+    itens.dever_apagar(conn, 2, True)   # ativo: segue na coleta, nada a apagar
+    assert [(i.numero, i.item_id) for i in itens.a_apagar(conn)] == [(1, "item-a")]
+    itens.dever_apagar(conn, 1, False)
+    assert itens.a_apagar(conn) == []
+
+
+def test_a_tabela_de_antes_ganha_a_coluna_na_primeira_gravacao_e_a_leitura_nao_a_cria(conn):
+    conn.execute("""CREATE TABLE financas_itens (numero INTEGER PRIMARY KEY AUTOINCREMENT, item_id TEXT NOT NULL UNIQUE,
+        pessoa TEXT NOT NULL, estado TEXT NOT NULL, criado_em TEXT NOT NULL, conexao TEXT)""")
+    conn.execute("INSERT INTO financas_itens (item_id, pessoa, estado, criado_em) VALUES ('item-a', 'p-1', 'removido', 'x')")
+    conn.commit()
+    assert itens.a_apagar(conn) == []
+    assert _resumo(conn) == [(1, "item-a", "p-1", itens.REMOVIDO)]
+    assert "a_apagar" not in [c[1] for c in conn.execute("PRAGMA table_info(financas_itens)")]
+    itens.dever_apagar(conn, 1, True)
+    assert [i.numero for i in itens.a_apagar(conn)] == [1]
+    assert itens.guardar(conn, "item-b", "p-1") == 2
+
+
 def test_um_numero_nunca_e_reusado_nem_com_a_linha_apagada_a_mao(conn):
     itens.guardar(conn, "item-a", "p-1")
     itens.guardar(conn, "item-b", "p-1")
