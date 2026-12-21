@@ -86,7 +86,7 @@ describe('Transacoes: o aplicar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }))
 
     // Em curso: só a faixa de andamento, com o id guardado para a página recarregada retomar.
-    await vi.waitFor(() => expect(andamento()?.textContent).toBe('Aplicando: na fila, começa sozinho quando a atualização em curso acabar…'))
+    await vi.waitFor(() => expect(andamento()?.textContent).toBe('Aplicando: esperando a atualização em curso terminar…'))
     expect(pendencia()).toBeNull()
     expect(localStorage.getItem('ninho.aplicar.run_id')).toBe('r1')
 
