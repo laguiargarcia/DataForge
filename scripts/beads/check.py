@@ -1326,7 +1326,8 @@ def mark_problems(model: dict | None, bead: str) -> list[str]:
     if not where:
         return []
     return [f"o alvo da arquitetura no origin/main ainda marca este bead em {'; '.join(where)}. Num PR, "
-            "tire a marca de arquitetura/alvo.c4 (ou passe-a para o bead que continua a mudança) e rode "
+            "tire a marca de arquitetura/alvo.c4 ou componentes-alvo.c4 (ou passe-a para o bead que continua a "
+            "mudança), reveja a descrição (o que ficou pronto sai do 'Muda:' e entra no texto, igual ao de hoje) e rode "
             "`python3 scripts/arquitetura/modelo.py gerar`; depois do merge, `git fetch` e feche "
             "(df-8x0m.23.37)."]
 

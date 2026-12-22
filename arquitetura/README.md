@@ -99,6 +99,10 @@ vai sumir leva `#sai`. O que um par sem marca pode ter de diferente:
   componente (o título, o `codigo` e ela existir). Uma diferença dessas sem marca é o alvo atrasado: quem
   muda a caixa ou a seta de hoje muda a do alvo na mesma mudança.
 
+O `marcas.py` cobra as duas coisas, o par e o que não pode diferir (df-rnomq), no pre-commit e no CI: o
+commit que muda só o hoje falha, e a mensagem diz a caixa ou a seta, o arquivo do alvo, o que difere e o
+texto de hoje para colar. O hook não escreve no `.c4`: quem cola é quem muda.
+
 Num componente `#muda`, a descrição é a de hoje seguida de `Muda: ...`, só com o que falta fazer; o que o código já faz não fica
 ali. A tag vem primeiro no corpo do elemento ou da seta.
 Quando o bead fecha, a marca sai, ou passa para o bead que continua a mudança (um bead de decisão a
@@ -122,9 +126,13 @@ bd:
   com o mesmo título e o mesmo `codigo` (df-8x0m.23.47.20). Assim um rebase sobre uma mudança no
   hoje não desencontra o espelho sem ninguém ver. As setas de contêiner ficam fora: pela regra 5 o
   hoje só tem a de um par de várias setas de componente, como resumo, e o alvo guarda as suas como
-  o plano, com títulos que dizem o alvo.
+  o plano, com títulos que dizem o alvo. No outro sentido (df-rnomq), falha em toda caixa e toda seta do
+  hoje sem par no alvo, também as de contêiner, com ou sem marca. O par de uma seta é a que liga os
+  gêmeos das pontas: com ponta em componente, a de mesmo título ou uma `#muda` de título próprio; sem, a
+  de qualquer título. Uma `#novo` não é par: diz que a seta ainda não existe. Uma caixa `#novo` com
+  gêmeo no hoje falha pelo mesmo motivo. E falha num componente `#muda` cuja descrição não é a de hoje seguida de `Muda: ...`.
 - `bd close <id>` (hook `scripts/beads/check.py`): recusa fechar um bead que o
-  `arquitetura/modelo.json` do origin/main ainda marca. Para conferir tudo de uma vez, com bd:
+  `arquitetura/modelo.json` do origin/main ainda marca, e pede para rever o `Muda:` junto com a marca. Para conferir tudo de uma vez, com bd:
   `python3 scripts/arquitetura/marcas.py --bd`.
 - pre-commit (hook `marcas-bd`, `scripts/arquitetura/marcas-bd.sh`, df-iy12): um commit que
   muda um `.c4` ou `.json` de `arquitetura/` roda `marcas.py --bd`, que pergunta ao bd por todos os
@@ -157,12 +165,13 @@ Convenções:
   sai ser um componente inteiro: `dataforge/api/routers/tables.py` vai para `rotaTabelasAlvo`, que no
   hoje é do `apiHoje` (o gêmeo de `rotaTabelasAlvo` é o `apiHoje`). Os contêineres e o
   banco que o alvo renomeia têm o gêmeo de hoje pelo nome antigo: `historicoAlvo` é
-  `dbDataforgeHoje`, `bancoAppAlvo`, `bancoNinhoHoje`, e `appCelularAlvo`, `telasNinhoHoje`. O
+  `dbDataforgeHoje`, `bancoAppAlvo`, `bancoNinhoHoje`, `appCelularAlvo`, `telasNinhoHoje`, e `servidorAlvo`,
+  `ninhoHoje`. O
   `marcas.py` confere (df-35s5): um componente do alvo que não é `#novo` tem gêmeo no hoje (sem
   marca, `#muda` e `#sai` dizem que ele existe hoje) e o mesmo `codigo` dele, salvo o
   re-corte da API (`RECORTES`: `rotaTabelasAlvo`, gêmeo do próprio `apiHoje`), cujo `codigo` é só a
-  parte do `codigo` do `apiHoje` que sai; os renomeados guardam o `codigo` de hoje; sem marca, também o mesmo título e a mesma
-  descrição, porque sem marca quer dizer que roda em prod como está. Um componente `#novo` não tem
+  parte do `codigo` do `apiHoje` que sai; os renomeados guardam o `codigo` de hoje; sem marca, também o mesmo título, a mesma
+  descrição e a mesma tecnologia, porque sem marca quer dizer que roda em prod como está. Um componente `#novo` não tem
   `codigo` nem gêmeo no hoje (df-kvtn).
 - Nas vistas do alvo, uma aresta que junta setas de marcas diferentes pegaria a cor da regra de tag
   de uma delas: a vista dá, depois das regras de tag, a cor da seta daquele nível (`with { color }`)
@@ -367,7 +376,7 @@ obrigatório `tests` depende dele: um `.c4` quebrado barra o merge.
 npx likec4@1.61.1 validate --max-warnings 0 arquitetura   # sintaxe e semântica
 uv run --no-project python scripts/arquitetura/conferir.py [--gerar]
 #   modelo       modelo.py conferir: modelo.json é o export dos .c4; arestas das vistas
-#   marcas       marcas.py: marcas do alvo
+#   marcas       marcas.py: marcas do alvo, e o alvo em dia com o hoje
 #   docs         docs.py conferir: doc de cada elemento
 #   indice       indice_docs.py conferir: docs/INDEX.md é o gerado
 #   componentes  componentes.py: componentes contra o código

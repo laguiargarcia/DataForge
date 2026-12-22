@@ -1038,4 +1038,5 @@ is installed in the repo. Every command, and every step of the CI job `arquitetu
 only: read them there. The page of the deployed commit is `<win>\arquitetura.html`, written by each
 deploy ("Updating prod").
 
-When prod changes shape, change `hoje.c4` in the same change.
+When prod changes shape, change `hoje.c4` and its twin in the target in the same change; the check
+refuses one without the other ("Marcas do alvo").

@@ -135,14 +135,16 @@ lists candidates: the beads cited by the last commits on `origin/main` of the fi
 from today carries `#novo`, `#muda` or `#sai` and the open bead of that change
 (`arquitetura/README.md`, "Marcas do alvo"). At `bd close` the hook reads
 `origin/main:arquitetura/modelo.json` (`model_on_main`) and refuses the close while a mark still
-names the bead, listing what it marks. Fix: in a PR, remove the mark from `alvo.c4` or move it to
-the bead that carries the change on, run `python3 scripts/arquitetura/modelo.py gerar`, merge, then
+names the bead, listing what it marks. Fix: in a PR, remove the mark from `alvo.c4` or
+`componentes-alvo.c4`, or move it to the bead that carries the change on, take what is done out of the
+description's `Muda:`, run `python3 scripts/arquitetura/modelo.py gerar`, merge, then
 `git fetch` and close. A dropped bead (`descartado:`) is checked too: its mark would point at a
 closed bead. With no `modelo.json` on `origin/main`, or one that is not a JSON object, nothing is
 checked (fail open). CI has no bd, so this hook and the pre-commit hook `marcas-bd` (df-iy12:
 `marcas.py --bd` on a commit that touches a `.c4` or `.json` file under `arquitetura/`, skipped
 when bd is missing or fails) are the halves of the rule that know open from closed; the CI job
-`arquitetura` checks only the marks' format (`scripts/arquitetura/marcas.py`).
+`arquitetura` checks the marks' format and that the target mirrors today
+(`scripts/arquitetura/marcas.py`).
 
 **Served by prod (df-8x0m.23.42):** what a screen or the API reads is done only after the prod
 server on Windows served it (CLAUDE.md, df-p0pu): dev, CI and reviewers run on Linux, and prod's

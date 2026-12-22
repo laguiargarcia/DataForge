@@ -2,7 +2,9 @@
 the pre-commit hook `arquitetura` run (df-ktv7a)."""
 
 import importlib.util
+import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -91,3 +93,19 @@ def test_gerar_stops_at_a_model_it_cannot_export(monkeypatch):
                         lambda cmd, **_: chamadas.append(cmd) or subprocess.CompletedProcess(cmd, 1))
     assert conferir.main(["--gerar"]) == 1
     assert len(chamadas) == 1
+
+
+@pytest.mark.parametrize("atrasado", [False, True])
+def test_the_marcas_step_fails_when_only_today_changed(tmp_path, monkeypatch, capfd, atrasado):
+    """df-rnomq: the versioned model passes; with a box more in today's model alone, the command fails
+    and names it."""
+    shutil.copytree(ROOT / "scripts" / "arquitetura", tmp_path / "scripts" / "arquitetura",
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    modelo = json.loads((ROOT / "arquitetura" / "modelo.json").read_text(encoding="utf-8"))
+    if atrasado:
+        modelo["elements"].append({"id": "caixaHoje", "kind": "sistemaExterno", "title": "Caixa"})
+    (tmp_path / "arquitetura").mkdir()
+    (tmp_path / "arquitetura" / "modelo.json").write_text(json.dumps(modelo), encoding="utf-8")
+    monkeypatch.setattr(conferir, "REPO", tmp_path)
+    assert conferir.conferir([], [p for p in conferir.PASSOS if p[0] == "marcas"]) == atrasado
+    assert ("caixaHoje: sistemaExterno de hoje sem par no alvo" in capfd.readouterr().out) == atrasado
