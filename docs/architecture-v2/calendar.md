@@ -30,7 +30,7 @@ One record with a type. Two questions give the type: does it take up time, and d
 
 | Type (`ninho/calendario/itens.py::TIPOS`) | Takes up time | Has a done box | When |
 | --- | --- | --- | --- |
-| `compromisso` | yes | no, it passes by itself | a day with a start and an end time, or whole days with neither |
+| `compromisso` | yes | no, it passes by itself | a start and an end time, the end on the same day or a later one, or whole days with neither |
 | `afazer` | no | yes | a day, a period, or no date at all |
 | `lembrete` | no | no, it only informs | a day or a period |
 
@@ -58,7 +58,7 @@ One record with a type. Two questions give the type: does it take up time, and d
   from 28 to it and takes the last: `BYMONTHDAY=28,29,30;BYSETPOS=-1` for the 30th, one more for the 31st, and
   `BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1` for a yearly 29 February.
 - Weeks start on Sunday (`WKST=SU`), which matters for "every 2 weeks".
-- An occurrence is named by the day the rule gives it. Done marks, steps and exceptions hang on that day.
+- An occurrence is named by the day the rule gives it, the day it starts. Done marks, steps and exceptions hang on that day.
 - Changing or deleting an occurrence asks for the reach. **Só este**: the occurrence leaves the series and,
   when changed, becomes an item of its own. **Este e os próximos**: the series ends the day before and a new one starts there.
   **Todos**: the series itself changes. No reach deletes a done mark; one on a day the changed rule no longer gives stops showing.
@@ -69,7 +69,11 @@ One record with a type. Two questions give the type: does it take up time, and d
 ### Time
 
 Days are plain dates and times are local times of the item's zone (`America/Sao_Paulo` unless
-Google says another). The server says what "today" is; the phone never does the time-zone arithmetic.
+Google says another). A compromisso with hours starts on its first day at the start time and ends on its last day at the
+end time, which must come after: a dinner from 20:00 to 00:30 ends the day after. With no last day sent it ends on the
+day it starts. It shows on every day it touches; one that ends at 00:00 does not touch that last day.
+
+The server says what "today" is; the phone never does the time-zone arithmetic.
 
 ### Tables
 

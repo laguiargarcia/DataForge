@@ -109,6 +109,31 @@ def test_a_ordem_do_dia(calendario):
     assert _titulos(calendario) == {DIA: ["aniversário", "pagar a luz", "viagem", "dentista", "jantar"]}
 
 
+@pytest.mark.parametrize(("ate", "fim", "em"), [
+    ("2026-03-11", "00:30", [DIA, "2026-03-11"]),
+    ("2026-03-11", "20:00", [DIA, "2026-03-11"]),
+    ("2026-03-11", "00:00", [DIA]),   # it ends as the day begins: that day is not one of its own
+    ("2026-03-12", "00:00", [DIA, "2026-03-11"]),
+    ("2026-03-12", "08:00", [DIA, "2026-03-11", "2026-03-12"]),
+])
+def test_um_compromisso_que_passa_da_meia_noite_vem_em_cada_dia_que_toca(calendario, ate, fim, em):
+    criado = _criar(calendario, tipo="compromisso", titulo="jantar", de=DIA, ate=ate, inicio="20:00", fim=fim)
+    assert (criado["de"], criado["ate"], criado["inicio"], criado["fim"]) == (DIA, ate, "20:00", fim)
+    lidos = _dias(calendario, "2026-03-09", "2026-03-13")
+    assert [dia["dia"] for dia in lidos if dia["itens"]] == em
+    assert all(dia["itens"] == [criado | {"ocorrencia": DIA}] for dia in lidos if dia["itens"])
+    assert [dia["dia"] for dia in _dias(calendario, ate, ate) if dia["itens"]] == [dia for dia in em if dia == ate]
+
+
+def test_o_que_comecou_num_dia_anterior_vem_antes_dos_que_comecam_no_dia(calendario):
+    """After the whole days, and by when each began, not by the hour alone."""
+    _criar(calendario, tipo="compromisso", titulo="café", de="2026-03-11", inicio="07:00", fim="08:00")
+    _criar(calendario, tipo="compromisso", titulo="voo", de=DIA, ate="2026-03-11", inicio="23:00", fim="06:00")
+    _criar(calendario, tipo="compromisso", titulo="plantão", de="2026-03-09", ate="2026-03-11", inicio="23:30", fim="09:00")
+    _criar(calendario, tipo="compromisso", titulo="feriado", de="2026-03-11")
+    assert _titulos(calendario, DIA, "2026-03-11") == {DIA: ["plantão", "voo"], "2026-03-11": ["feriado", "plantão", "voo", "café"]}
+
+
 @pytest.mark.parametrize("pedido", [
     {"tipo": "compromisso", "de": DIA, "inicio": "09:00"},
     {"tipo": "compromisso", "de": DIA, "fim": "10:00"},
@@ -116,7 +141,9 @@ def test_a_ordem_do_dia(calendario):
     {"tipo": "compromisso", "de": DIA, "inicio": "10:00", "fim": "09:00"},
     {"tipo": "compromisso", "de": DIA, "inicio": "9:00", "fim": "10:00"},
     {"tipo": "compromisso", "de": DIA, "inicio": "09:00", "fim": "24:00"},
-    {"tipo": "compromisso", "de": DIA, "ate": "2026-03-11", "inicio": "09:00", "fim": "10:00"},
+    {"tipo": "compromisso", "de": DIA, "inicio": "20:00", "fim": "00:00"},   # midnight of which day? without ate, the same one
+    {"tipo": "compromisso", "de": DIA, "ate": "2026-03-11", "inicio": "20:00"},
+    {"tipo": "compromisso", "de": DIA, "ate": "2026-03-09", "inicio": "09:00", "fim": "10:00"},
     {"tipo": "compromisso"}, {"tipo": "lembrete"},
     {"tipo": "afazer", "de": DIA, "inicio": "09:00", "fim": "10:00"},
     {"tipo": "lembrete", "de": DIA, "inicio": "09:00", "fim": "10:00"},

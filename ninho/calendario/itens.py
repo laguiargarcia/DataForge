@@ -2,10 +2,10 @@
 tables ``calendario_itens`` and ``calendario_feitos`` of the app database, created on first use. No FastAPI
 here: the routes only translate.
 
-An item is one record with a type: a compromisso takes up time (two hours of one day, or whole days with no
-hours), an afazer is something to do (a day, a period or no date) and a lembrete only informs (a day or a
-period). It belongs to a person (``dono``, an id) or, with None, to both. The module never reads the people
-itself: the caller hands it the person calling (``eu``) and who has the module.
+An item is one record with a type: a compromisso takes up time (from an hour to another, which may be of a later
+day, or whole days with no hours), an afazer is something to do (a day, a period or no date) and a lembrete
+only informs (a day or a period). It belongs to a person (``dono``, an id) or, with None, to both. The module
+never reads the people itself: the caller hands it the person calling (``eu``) and who has the module.
 
 A hidden item (``escondido_por``) exists only for who hid it: every read goes through ``_VISIVEIS``, which
 takes the person asking as its first parameter. The one read outside it is the check of a new item's id
@@ -56,8 +56,9 @@ CREATE TABLE IF NOT EXISTS calendario_feitos (
 _CAMPOS = ("id", "tipo", "titulo", "de", "ate", "inicio", "fim", "dono", "escondido_por")
 _COLUNAS = ", ".join(_CAMPOS)
 _VISIVEIS = "(SELECT rowid, * FROM calendario_itens WHERE escondido_por IS NULL OR escondido_por = ?)"   # the items <eu> sees
-# Reminders, to-dos, then the compromissos: whole days first (NULL sorts before any hour), then by the hour.
-_ORDEM = "CASE tipo WHEN 'lembrete' THEN 0 WHEN 'afazer' THEN 1 ELSE 2 END, inicio, fim, criado_em, rowid"
+# Reminders, to-dos, then the compromissos: whole days first (without hours the text is NULL, which sorts before
+# any other), then by when each starts, so one that began on an earlier day comes before those of the day.
+_ORDEM = "CASE tipo WHEN 'lembrete' THEN 0 WHEN 'afazer' THEN 1 ELSE 2 END, de || inicio, ate || fim, criado_em, rowid"
 
 
 class Repetido(ValueError):
@@ -142,19 +143,17 @@ def _dias(pedido: Mapping[str, object], tipo: str) -> tuple[str | None, str | No
     return primeiro.isoformat(), ultimo.isoformat()
 
 
-def _horas(pedido: Mapping[str, object], tipo: str, um_dia_so: bool) -> tuple[str | None, str | None]:
-    """The start and the end of a compromisso of one day, or neither: whole days."""
+def _horas(pedido: Mapping[str, object], tipo: str, de: str | None, ate: str | None) -> tuple[str | None, str | None]:
+    """The hour a compromisso starts on <de> and the one it ends on <ate>, or neither: whole days."""
     if pedido.get("inicio") is None and pedido.get("fim") is None:
         return None, None
     if tipo != "compromisso":
         raise Invalido("só um compromisso tem horas")
     if pedido.get("inicio") is None or pedido.get("fim") is None:
         raise Invalido("um compromisso tem as duas horas, inicio e fim, ou nenhuma (dia inteiro)")
-    if not um_dia_so:
-        raise Invalido("um compromisso de mais de um dia é de dia inteiro, sem horas")
     inicio, fim = _hora(pedido["inicio"], "inicio"), _hora(pedido["fim"], "fim")
-    if fim <= inicio:
-        raise Invalido("o fim tem de vir depois do inicio")
+    if (ate, fim) <= (de, inicio):
+        raise Invalido("o fim tem de vir depois do inicio: se for em outro dia, diga qual (ate)")
     return inicio, fim
 
 
@@ -163,7 +162,7 @@ def _novo(pedido: Mapping[str, object], eu: str, com_modulo: Collection[str]) ->
     tipo = _tipo(pedido.get("tipo"))
     titulo = _titulo(pedido.get("titulo"))
     de, ate = _dias(pedido, tipo)
-    inicio, fim = _horas(pedido, tipo, de == ate)
+    inicio, fim = _horas(pedido, tipo, de, ate)
     dono = pedido.get("dono", eu)
     if dono is not None and dono not in com_modulo:
         raise Invalido("dono tem de ser uma pessoa da casa que tem o calendário, ou nulo (dos dois)")
@@ -177,6 +176,13 @@ def _novo(pedido: Mapping[str, object], eu: str, com_modulo: Collection[str]) ->
 def _vista(item: Mapping[str, object]) -> dict:
     """An item as the person who sees it gets it: hidden only ever means hidden by themselves."""
     return {campo: item[campo] for campo in _CAMPOS if campo != "escondido_por"} | {"escondido": item["escondido_por"] is not None}
+
+
+def _ultimo_dia(item: Mapping[str, str]) -> str:
+    """The last day <item> is on: the one before ``ate`` when it ends at 00:00, as that day begins."""
+    if item["fim"] != "00:00":
+        return item["ate"]
+    return (date.fromisoformat(item["ate"]) - timedelta(days=1)).isoformat()
 
 
 def criar(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, com_modulo: Collection[str]) -> dict:
@@ -197,7 +203,7 @@ def criar(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, com_m
 
 def dias(conn: sqlite3.Connection, de: str, ate: str, eu: str) -> dict:
     """Each day from <de> to <ate> with the items <eu> sees on it, in order, and what day today is. An item of
-    several days is on each of them, with the day that names its occurrence (``ocorrencia``)."""
+    several days is on each one it touches, with the day that names its occurrence (``ocorrencia``)."""
     primeiro, ultimo = _dia(de, "de"), _dia(ate, "ate")
     quantos = (ultimo - primeiro).days + 1
     if not 1 <= quantos <= LIMITE_DIAS:
@@ -206,9 +212,10 @@ def dias(conn: sqlite3.Connection, de: str, ate: str, eu: str) -> dict:
     linhas = conn.execute(f"SELECT {_COLUNAS} FROM {_VISIVEIS} WHERE de <= ? AND ate >= ? ORDER BY {_ORDEM}",  # noqa: S608 -- constants
                           (eu, ate, de)).fetchall()
     itens = [_vista(dict(zip(_CAMPOS, linha, strict=True))) for linha in linhas]
+    com_o_ultimo = [(item | {"ocorrencia": item["de"]}, _ultimo_dia(item)) for item in itens]
     do_intervalo = [(primeiro + timedelta(days=n)).isoformat() for n in range(quantos)]
     return {"hoje": hoje(),
-            "dias": [{"dia": dia, "itens": [item | {"ocorrencia": item["de"]} for item in itens if item["de"] <= dia <= item["ate"]]}
+            "dias": [{"dia": dia, "itens": [item for item, fica_ate in com_o_ultimo if item["de"] <= dia <= fica_ate]}
                      for dia in do_intervalo]}
 
 

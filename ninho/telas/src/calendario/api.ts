@@ -11,10 +11,11 @@ export type Item = {
   id: string
   tipo: Tipo
   titulo: string
-  /** O primeiro e o último dia; sem eles, um afazer sem data. */
+  /** O primeiro e o último dia; sem eles, um afazer sem data. Um compromisso com horas começa em
+   * `de` às `inicio` e termina em `ate` às `fim`: um jantar até 00:30 tem `ate` no dia seguinte. */
   de: string | null
   ate: string | null
-  /** As horas de um compromisso; sem elas, ele é de dia inteiro. */
+  /** As horas de um compromisso, cada uma no seu dia; sem elas, ele é de dia inteiro. */
   inicio: string | null
   fim: string | null
   /** O id de uma pessoa, ou null: dos dois. */
@@ -23,7 +24,8 @@ export type Item = {
   escondido: boolean
 }
 
-/** Um item num dia: `ocorrencia` é o dia que dá nome à vez dele, o primeiro quando ele dura vários. */
+/** Um item num dia: `ocorrencia` é o dia que dá nome à vez dele, o primeiro quando ele dura vários.
+ * Ele vem em cada dia que toca; terminando às 00:00, o dia de `ate` não é um deles. */
 export type ItemDoDia = Item & { ocorrencia: string }
 
 export type Dia = { dia: string; itens: ItemDoDia[] }

@@ -850,14 +850,14 @@ curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/listas/<id>   
 of each person or of both, in the table `calendario_itens` of `NINHO_BANCO` (`calendario_feitos`, what was done,
 is created with it and not written yet). An item is `{id, tipo, titulo, de, ate, inicio, fim, dono, escondido}`:
 `tipo` is `compromisso`, `afazer` or `lembrete`; `de` and `ate` are its first and last days (`2026-12-25`), both
-`null` only on an afazer without a date; `inicio` and `fim` (`09:30`) are the hours of a compromisso of one day,
-both or neither (neither: whole days); `dono` is the id of a person who has the module, or `null` for both. Title up to 200 characters, in
+`null` only on an afazer without a date; `inicio` and `fim` (`09:30`) are the hours of a compromisso,
+which starts on `de` at `inicio` and ends, later, on `ate` at `fim`: both or neither (neither: whole days); `dono` is the id of a person who has the module, or `null` for both. Title up to 200 characters, in
 one line. An item with `escondido` true, only on one's own, never reaches the other person, in no route, and does
 not move their stamp. Every route needs a person with the module `calendario`; 422 with the reason for a value
 that does not hold; 503 without `NINHO_BANCO`.
 
 ```bash
-curl -b ninho.cookies 'http://127.0.0.1:8100/api/calendario/dias?de=2026-12-01&ate=2026-12-31'   # {"hoje": "<today in the house>", "dias": [{dia, itens}]}: every day asked for (at most 42), its items in order (reminders, to-dos, whole days, then by hour), each with ocorrencia, its first day
+curl -b ninho.cookies 'http://127.0.0.1:8100/api/calendario/dias?de=2026-12-01&ate=2026-12-31'   # {"hoje": "<today in the house>", "dias": [{dia, itens}]}: every day asked for (at most 42), its items in order (reminders, to-dos, whole days, then by when each starts), each with ocorrencia, its first day; an item is on every day it touches, and one that ends at 00:00 not on that last day
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' \
   -d '{"tipo": "compromisso", "titulo": "dentista", "de": "2026-12-25", "inicio": "09:00", "fim": "10:00"}' \
   http://127.0.0.1:8100/api/calendario/itens                       # 201 with the item; ate? (without it, one day), dono? (without it, who creates), escondido?, id? (made on the phone, a UUID in 32 hex digits: sent again with the same item, the one saved; another item's id: 409)
