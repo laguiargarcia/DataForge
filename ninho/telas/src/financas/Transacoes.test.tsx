@@ -274,7 +274,7 @@ describe('Transacoes: os dias e o lote', () => {
 
     const aviso = await screen.findByRole('region', { name: 'Lote' })
     expect(aviso.textContent).toContain('2 transações mudadas para Saúde.')
-    expect(document.activeElement).toBe(aviso)   // o leitor de tela lê o aviso, e o foco não cai no começo da página
+    await vi.waitFor(() => expect(document.activeElement).toBe(aviso))   // o leitor de tela lê o aviso, e o foco não cai no começo da página
     expect(gravados).toEqual(['PUT a Saúde', 'PUT b Saúde'])
     expect(screen.queryByRole('region', { name: 'Seleção' })).toBeNull()
     expect(screen.getAllByText('→ Saúde (falta aplicar)')).toHaveLength(2)
@@ -578,7 +578,7 @@ describe('Transacoes: revisar (df-8ghce.6, df-uyqru)', () => {
     fireEvent.click(linha('Mercado Central'))
     fireEvent.click(screen.getByRole('button', { name: 'Revisado' }))
     const aviso = await screen.findByRole('region', { name: 'Lote' })
-    expect(document.activeElement).toBe(aviso)
+    await vi.waitFor(() => expect(document.activeElement).toBe(aviso))   // o foco vem num efeito, depois de o aviso aparecer
     ;(document.activeElement as HTMLElement).blur()
     fireEvent.click(linha('Padaria'))
     fireEvent.click(screen.getByRole('button', { name: 'Revisado' }))
