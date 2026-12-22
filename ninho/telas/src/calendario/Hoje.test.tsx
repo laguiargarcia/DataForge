@@ -49,7 +49,7 @@ describe('Hoje', () => {
     expect(linhas('Dia inteiro')).toEqual(['Viagemdia inteiro · até amanhãRL'])
     expect(linhas('Compromissos com hora')).toEqual(['Dentista10:00 – 11:00R'])
     expect(screen.getByRole('img', { name: 'Nós dois' })).toBeTruthy()
-    expect(screen.getByRole('img', { name: 'Agora, 09:15' })).toBeTruthy()
+    expect(screen.getByText('Agora, 09:15')).toBeTruthy()
   })
 
   it('um dia sem nada é um dia livre', async () => {
@@ -64,7 +64,7 @@ describe('Hoje', () => {
     tocar('Dia seguinte')
     expect(titulo()).toBe('Amanhã')
     expect(screen.getByText('hoje 20:00 – 00:30')).toBeTruthy()
-    expect(screen.queryByRole('img', { name: /Agora/ })).toBeNull()
+    expect(screen.queryByText(/^Agora/)).toBeNull()
     fireEvent.touchStart(screen.getByRole('main'), { touches: [{ clientX: 300, clientY: 100 }] })
     fireEvent.touchEnd(screen.getByRole('main'), { changedTouches: [{ clientX: 200, clientY: 105 }] })
     expect(titulo()).toBe('Qua 23')

@@ -210,19 +210,21 @@ test('o dedo para o lado troca o dia, e uma hora vazia cria a partir dela', asyn
   await expect(titulo(page, 'Hoje')).toBeVisible()
 })
 
+/** Espera que a folha acabe de subir, de descer ou de voltar ao lugar. */
+const parada = (page: Page) => folha(page).evaluate(d => Promise.all(d.getAnimations({ subtree: true }).map(a => a.finished)).then(() => undefined))
+
 test('a folha desce com o dedo na alça e com o voltar do celular', async ({ page }) => {
   await entrar(page)
-  const parada = () => folha(page).evaluate(d => Promise.all(d.getAnimations({ subtree: true }).map(a => a.finished)).then(() => undefined))
   const abrir = async () => {
     await page.getByRole('button', { name: 'Criar', exact: true }).click()
     await expect(folha(page).getByLabel('Título')).toBeFocused()
-    await parada()
+    await parada(page)
     const alca = await folha(page).getByTestId('alca').boundingBox()
     return [alca!.x + alca!.width / 2, alca!.y + alca!.height / 2] as const
   }
   const [x, y] = await abrir()
   await dedo(page, [x, y], [x, y + 50])
-  await parada()
+  await parada(page)
   await expect(folha(page)).toBeVisible()   // puxada pouco, volta ao lugar
   await dedo(page, [x, y], [x, y + 160])
   await expect(folha(page)).toHaveCount(0)
@@ -256,7 +258,7 @@ test('enquanto o pedido não volta nada fecha a folha: nem o voltar, nem o dedo,
   await dedo(page, [195, alca.y + 15], [195, alca.y + 200])
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
-  await page.waitForTimeout(400)   // o tempo de uma folha descer
+  await parada(page)   // se alguma delas a fizesse descer, acabaria fora da vista
   await expect(enviando).toBeInViewport()
   soltar()
   await expect(folha(page)).toHaveCount(0)
@@ -274,7 +276,7 @@ test('criado noutro dia, a tela abre no alto dele', async ({ page }) => {
   await criar(page, so('Vistoria'), aberta => aberta.getByRole('button', { name: 'Em 7 dias' }).click())
   await expect(naLista(page, 'Compromissos com hora', so('Vistoria'))).toBeVisible()
   await expect.poll(() => page.evaluate(() => history.state)).toBeNull()   // fechar a folha tirou a entrada dela do histórico
-  await page.waitForTimeout(300)   // o navegador devolve a rolagem depois disso
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))   // e o navegador, que devolve a rolagem até o quadro seguinte
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
 })
 

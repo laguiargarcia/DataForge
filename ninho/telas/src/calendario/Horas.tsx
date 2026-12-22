@@ -110,8 +110,10 @@ export function Horas({ itens, dia, hoje, pessoas, agora, aoTocarNaHora }: Props
         {blocos.map(b => <BlocoNaFaixa key={b.item.id} bloco={b} primeira={primeira} dia={dia} hoje={hoje} pessoas={pessoas} />)}
       </ul>
       {agora !== null && agora >= primeira * 60 && agora < ultima * 60 && (
-        <span role="img" aria-label={`Agora, ${hora(agora)}`} style={{ top: TOPO + (agora / 60 - primeira) * ALTURA }}
-          className="absolute left-[50px] right-0 border-t-2 border-alerta pointer-events-none before:content-[''] before:absolute before:-left-px before:-top-1.5 before:size-2.5 before:rounded-full before:bg-alerta" />
+        <div style={{ top: TOPO + (agora / 60 - primeira) * ALTURA }}
+          className="absolute left-[50px] right-0 border-t-2 border-alerta pointer-events-none before:content-[''] before:absolute before:-left-px before:-top-1.5 before:size-2.5 before:rounded-full before:bg-alerta">
+          <span className="sr-only">Agora, {hora(agora)}</span>
+        </div>
       )}
     </div>
   )

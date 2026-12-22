@@ -97,7 +97,7 @@ export class ServidorFalso {
     const [caminho, busca] = url.split('?')
     const pedido = `${opcoes?.method ?? 'GET'} ${caminho}`
     this.pedidos.push(pedido)
-    const corpo = JSON.parse(String(opcoes?.body ?? '{}')) as Partial<NovoItem> & { op_id?: string }
+    const corpo = JSON.parse(typeof opcoes?.body === 'string' ? opcoes.body : '{}') as Partial<NovoItem> & { op_id?: string }
     const op_id = corpo.op_id ?? corpo.id ?? new URLSearchParams(busca).get('op_id') ?? ''
     if (op_id) this.ops.push(op_id)
     const troca = this.trocas.get(pedido)
