@@ -38,7 +38,7 @@ model {
     calendarioTelasHoje = componente 'App do calendário' {
       #servidoPelaProd
       link ../docs/architecture-v2/calendar.md 'doc'
-      description 'O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios, a pergunta "Quem é você?" do ninho e a barra das quatro telas (Hoje, Semana, Mês e Sem data), ainda vazias, e o cliente das rotas (api.ts), que nenhuma tela usa ainda; quem não tem o módulo calendario vê um aviso. Fora da barra de baixo do ninho'
+      description 'O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios, a pergunta "Quem é você?" do ninho e a barra das quatro telas (Hoje, Semana, Mês e Sem data), as três últimas ainda vazias; quem não tem o módulo calendario vê um aviso. Hoje mostra um dia por vez (lembretes, o que há a fazer, o dia inteiro e a faixa das horas), relê quando o carimbo muda e cria um item pelo "+" ou numa hora vazia; a inicial no cabeçalho troca de pessoa. Fora da barra de baixo do ninho'
       technology 'React, TypeScript'
       metadata {
         codigo ['ninho/telas/calendario', 'ninho/telas/public/calendario', 'ninho/telas/src/calendario']
@@ -112,9 +112,9 @@ model {
       codigo ['ninho/telas/src/lista/api.ts', 'ninho/telas/src/lista/Lista.tsx', 'ninho/telas/src/lista/Indice.tsx']
     }
   }
-  casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor; de outra tela, volta a Hoje com o voltar do celular' {
+  casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor, lê as pessoas da casa e os dias, relê quando o carimbo muda, avisa o que criou e troca o dia pelo deslizar; de outra tela, volta a Hoje com o voltar do celular, que fecha também a folha' {
     metadata {
-      codigo ['ninho/telas/src/calendario/api.ts', 'ninho/telas/src/calendario/Casca.tsx']
+      codigo ['ninho/telas/src/calendario/api.ts', 'ninho/telas/src/calendario/Casca.tsx', 'ninho/telas/src/calendario/Hoje.tsx', 'ninho/telas/src/calendario/Horas.tsx', 'ninho/telas/src/calendario/Linha.tsx', 'ninho/telas/src/calendario/Folha.tsx', 'ninho/telas/src/calendario/Criar.tsx']
     }
   }
   casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor, lê e relê os desejos ao abrir e ao voltar, mostra o índice de listas e o Logo' {

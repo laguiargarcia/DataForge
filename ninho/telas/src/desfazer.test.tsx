@@ -91,6 +91,19 @@ describe('useDesfazer', () => {
     expect(fazer).toHaveBeenCalledTimes(2)
   })
 
+  it('sem o que desfazer, só diz o que aconteceu', () => {
+    const Simples = () => {
+      const { aviso, oferecer } = useDesfazer()
+      return <><button type="button" onClick={() => oferecer('Criado')}>C</button>{aviso}</>
+    }
+    render(<Simples />)
+    fireEvent.click(screen.getByRole('button', { name: 'C' }))
+    expect(screen.getByRole('status').textContent).toBe('Criado')
+    expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull()
+    act(() => { vi.advanceTimersByTime(DURACAO) })
+    expect(screen.getByRole('status').textContent).toBe('')
+  })
+
   it('um aviso novo troca o anterior e conta o prazo do zero', () => {
     const desfazer = vi.fn()
     render(<Tela desfazer={desfazer} />)

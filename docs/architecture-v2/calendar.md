@@ -16,9 +16,8 @@ A starting plan, not a frozen spec (see `README.md`). `ninho_calendario` is one 
 what Google Calendar and Google Tasks do in two: the hours of the day and what is left to do, on the
 same screen. It is a module of the house server like the others ([server-modules.md](server-modules.md))
 with a shell of its own. Built so far: the server creates an item and answers the days and the stamp (df-8j22x.16), and
-the front has the shell, with its four screens still empty (df-8j22x.17), and the client of those routes
-(`ninho/telas/src/calendario/api.ts`), which no screen uses yet. What each route takes and answers today:
-`docs/commands.md`, "The calendar". The rest is in the children of df-8j22x.
+the front has the shell (df-8j22x.17) and the screen Hoje, which shows a day and creates an item (df-8j22x.18); Semana, Mês and
+Sem data are still empty. What each route takes and answers today: `docs/commands.md`, "The calendar". The rest is in the children of df-8j22x.
 
 The screens were approved by Lucas as a prototype with invented data:
 [calendar-prototype.html](calendar-prototype.html) (open the file in a browser). It is the reference
@@ -110,9 +109,9 @@ Under `/api/calendario/`, behind the session and the module `calendario`:
 
 - Another address, `/calendario/`, on the same server, with its own page, name and icon. It is a second page of the
   same build (`ninho/telas`), so the login, the request to the server, the colours and the shared pieces are the same
-  code, not copies. `ninho/telas/src/calendario/` holds the rest: `Casca.tsx::Casca` is the header (the screen's name and the
-  initial of who is in) and the bar of the four screens (`::ABAS`). Who is in and "Quem é você?" come from
-  `ninho/telas/src/sessao.tsx::useSessao`. Someone without the module sees a notice and Trocar de pessoa.
+  code, not copies. `ninho/telas/src/calendario/` holds the rest: `Casca.tsx::Casca` is the bar of the four screens (`::ABAS`) and
+  the button with the initial of who is in, which every screen puts in its header (`Cabecalho.tsx::Cabecalho`): it opens a sheet with
+  Trocar de pessoa (`Casca.tsx::Conta`). Who is in and "Quem é você?" come from `ninho/telas/src/sessao.tsx::useSessao`. Someone without the module sees a notice and Trocar de pessoa.
 - The page is `ninho/telas/calendario/index.html`, with its icons and manifest in `ninho/telas/public/calendario/` (how the
   icon is made: `ninho/identidade/README.md`, "Logo"). `/calendario` answers a redirect to `/calendario/` (`ninho/servidor/app.py::tela`).
 - The phone's back goes from another screen to Hoje, and from Hoje leaves the app, by the ninho's rule
@@ -132,6 +131,23 @@ Phone only; no PC layout.
 | Semana | seven days on top with colour marks, the tapped day's list below |
 | Mês | the month's grid with the marks, the tapped day's list below |
 | Sem data | to-dos with no day, to drag to one of the next seven |
+
+Hoje as built (`ninho/telas/src/calendario/Hoje.tsx::Hoje`):
+
+- One day at a time, moved by the arrows or by sliding the finger. It reads a week to each side of it, and again when the stamp
+  changes, when the page comes back to view and at midnight (`ninho/telas/src/dados.ts::useDados`). The phone's date only guesses which
+  days to ask for first: what today is comes in the answer. The now line does use the phone's clock (`dias.ts::doAparelho`).
+- Order: reminders, A fazer, Horários. In Horários the compromissos that take the whole day come first, as rows, also one with
+  hours that began before the day and ends after it. Below them, the strip of the hours (`Horas.tsx::Horas`), drawn only when
+  something has hours that day: those that overlap go side by side (`::faixa`), and one that passes midnight takes in each day only
+  the part that is of that day. Tapping an empty hour creates a compromisso that starts there.
+- "+" opens the sheet (`Criar.tsx::Criar`, in `Folha.tsx::Folha`): title, type and when. "Dia inteiro" swaps the hours of a
+  compromisso for De and Até, which an afazer and a lembrete always have. An end hour that is not after the start is on the next day: the
+  sheet says so and sends that day as `ate` (`Criar.tsx::itemDe`), because the server does not guess it. The item goes without
+  `dono`, so it is of who creates it, until df-8j22x.21 lets the person choose. The id is made on the phone and changes with
+  the content: sending the same item again after a lost answer saves it once.
+
+In every screen:
 
 - Marks: filled is a compromisso, outlined an afazer, a dot a lembrete.
 - "+" on every screen asks title, type and when; the rest is under "Mais opções".
@@ -166,8 +182,9 @@ Written with each piece, by the bead that builds it:
   próximos" changes nothing before it; undo gives the same series back.
 - `tests/ninho/test_rotas_protegidas.py` and `test_modulos_amarrados.py` cover it as a module; the second one lets this module
   be out of the ninho's bottom bar, because its screens are in another shell.
-- `ninho/telas/e2e/calendario.spec.ts`: the screens in a real browser at phone size (today, the shell);
-  `ninho/telas/src/calendario/Casca.test.tsx` renders the shell against a fake server.
+- `ninho/telas/e2e/calendario.spec.ts`: the screens in a real browser at phone size (the shell and Hoje: creating the three
+  types, the other phone, several days, past midnight, the finger and the sheet). The tests beside the code in
+  `ninho/telas/src/calendario/` cover the day arithmetic, the strip and each piece against a fake server (`servidorFalso.ts`).
 
 ## Left to the implementer
 

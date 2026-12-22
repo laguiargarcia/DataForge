@@ -1,7 +1,8 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { login, soLista } from '../playwright.config'
 
-// O app do calendário (df-8j22x.17): a segunda página do build, em /calendario/, com a casca dela e a sessão do ninho.
+// O app do calendário (df-8j22x.17): a segunda página do build, em /calendario/, com a casca dela e a sessão do ninho; e a
+// tela Hoje (df-8j22x.18). O banco é um só na rodada: cada teste cria num dia seu, ou com títulos só dele.
 // Cada teste começa num navegador sem sessão. O 401 de quem ainda não entrou o Chromium escreve no console; qualquer
 // outro erro de console ou de página reprova o teste.
 let problemas: string[] = []
@@ -90,4 +91,152 @@ test('quem entrou pelo calendário já está no ninho em /, que segue com o nome
   await expect(titulo(page, 'Compras')).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Módulos' }).getByRole('button')).toHaveText(['Listas'])
   await expect(abas(page)).toHaveCount(0)
+})
+
+/** Entra como `nome` e espera a tela Hoje com o dia lido. */
+async function entrar(page: Page, nome = login.nome) {
+  await page.goto('calendario/')
+  await escolher(page, nome)
+  await expect(page.getByRole('button', { name: 'Criar', exact: true })).toBeVisible()
+}
+
+const folha = (page: Page) => page.getByRole('dialog', { name: 'Criar' })
+
+/** Abre o "+", preenche com `preencher` e cria. */
+async function criar(page: Page, nome: string, preencher: (aberta: Locator) => Promise<void> = async () => undefined) {
+  await page.getByRole('button', { name: 'Criar', exact: true }).click()
+  await folha(page).getByLabel('Título').fill(nome)
+  await preencher(folha(page))
+  await folha(page).getByRole('button', { name: 'Criar', exact: true }).click()
+  await expect(folha(page)).toHaveCount(0)
+}
+
+const naLista = (page: Page, lista: string, nome: string) =>
+  page.getByRole('list', { name: lista }).getByRole('listitem').filter({ hasText: nome })
+const andar = (page: Page, para: 'anterior' | 'seguinte') => page.getByRole('button', { name: `Dia ${para}` }).click()
+
+/** Um dedo que vai de `de` a `ate` na página, com o toque do aparelho. */
+async function dedo(page: Page, de: [number, number], ate: [number, number]) {
+  const cdp = await page.context().newCDPSession(page)
+  const ponto = (k: number) => [{ x: de[0] + (ate[0] - de[0]) * k, y: de[1] + (ate[1] - de[1]) * k }]
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: ponto(0) })
+  for (const k of [0.25, 0.5, 0.75, 1]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: ponto(k) })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+}
+
+test('pelo "+" se cria um compromisso, um afazer e um lembrete, que ficam no dia depois de recarregar', async ({ page }) => {
+  await entrar(page)
+  await criar(page, 'Dentista de teste')
+  await criar(page, 'Lixo de teste', aberta => aberta.getByRole('button', { name: 'Afazer' }).click())
+  await criar(page, 'Feira de teste', aberta => aberta.getByRole('button', { name: 'Lembrete' }).click())
+  for (const vez of ['criados', 'depois de recarregar']) {
+    await expect(naLista(page, 'Lembretes', 'Feira de teste'), vez).toBeVisible()
+    await expect(naLista(page, 'A fazer', 'Lixo de teste'), vez).toBeVisible()
+    await expect(naLista(page, 'Compromissos com hora', 'Dentista de teste'), vez).toContainText('09:00 – 10:00')
+    await page.reload()
+  }
+})
+
+test('o que um cria aparece no outro celular sem recarregar', async ({ page, browser }) => {
+  await entrar(page)
+  const contexto = await browser.newContext()
+  try {
+    const outra = await contexto.newPage()
+    await entrar(outra, soLista.nome)
+    await criar(page, 'Visita de teste')
+    await expect(outra.getByText('Visita de teste')).toBeVisible({ timeout: 30_000 })
+    await expect(naLista(outra, 'Compromissos com hora', 'Visita de teste').getByRole('img', { name: login.nome })).toBeVisible()
+  } finally {
+    await contexto.close()
+  }
+})
+
+test('um compromisso de três dias inteiros aparece nos três, acima das horas', async ({ page }) => {
+  await entrar(page)
+  await criar(page, 'Viagem de teste', async aberta => {
+    await aberta.getByRole('button', { name: 'Em 7 dias' }).click()
+    await aberta.getByRole('switch', { name: 'Dia inteiro' }).click()
+    const de = await aberta.getByLabel('De', { exact: true }).inputValue()
+    const ate = new Date(`${de}T00:00:00Z`)
+    ate.setUTCDate(ate.getUTCDate() + 2)
+    await aberta.getByLabel('Até', { exact: true }).fill(ate.toISOString().slice(0, 10))
+  })
+  const viagem = naLista(page, 'Dia inteiro', 'Viagem de teste')
+  for (const dia of ['primeiro', 'segundo', 'terceiro']) {
+    await expect(viagem, dia).toBeVisible()
+    await andar(page, 'seguinte')
+  }
+  await expect(page.getByText('Dia livre')).toBeVisible()
+})
+
+test('um compromisso das 20:00 às 00:30 diz que acaba no dia seguinte e aparece nos dois dias', async ({ page }) => {
+  await entrar(page)
+  await criar(page, 'Jantar de teste', async aberta => {
+    await aberta.getByLabel('Começa').fill('20:00')
+    await aberta.getByLabel('Termina').fill('00:30')
+    await expect(aberta.getByText(/^Termina no dia seguinte/)).toBeVisible()
+  })
+  const jantar = naLista(page, 'Compromissos com hora', 'Jantar de teste')
+  await expect(jantar).toContainText('20:00 – amanhã 00:30')
+  await andar(page, 'seguinte')
+  await expect(titulo(page, 'Amanhã')).toBeVisible()
+  await expect(jantar).toContainText('hoje 20:00 – 00:30')
+  // Só a parte do dia: começa no alto da faixa, na linha da meia-noite.
+  const [bloco, meiaNoite] = await Promise.all([jantar.boundingBox(), page.getByRole('button', { name: 'Criar às 00:00' }).boundingBox()])
+  expect(Math.abs(bloco!.y - meiaNoite!.y)).toBeLessThan(3)
+  expect(bloco!.height).toBeLessThan(meiaNoite!.height)
+})
+
+test('o dedo para o lado troca o dia, e uma hora vazia cria a partir dela', async ({ page }) => {
+  await entrar(page)
+  await andar(page, 'anterior')
+  await andar(page, 'anterior')
+  await criar(page, 'Passeio de teste')
+  await page.getByRole('button', { name: 'Criar às 11:00' }).click()
+  await expect(folha(page).getByLabel('Começa')).toHaveValue('11:00')
+  await expect(folha(page).getByLabel('Termina')).toHaveValue('12:00')
+  await folha(page).getByRole('button', { name: 'Fechar' }).click({ position: { x: 20, y: 20 } })
+  await expect(folha(page)).toHaveCount(0)
+  await dedo(page, [300, 300], [120, 305])
+  await expect(titulo(page, 'Ontem')).toBeVisible()
+  await dedo(page, [300, 300], [120, 305])
+  await expect(titulo(page, 'Hoje')).toBeVisible()
+  await dedo(page, [120, 300], [300, 305])
+  await expect(titulo(page, 'Ontem')).toBeVisible()
+  await page.getByRole('button', { name: 'Hoje', exact: true }).first().click()
+  await expect(titulo(page, 'Hoje')).toBeVisible()
+})
+
+test('a folha desce com o dedo na alça e com o voltar do celular', async ({ page }) => {
+  await entrar(page)
+  const parada = () => folha(page).evaluate(d => Promise.all(d.getAnimations({ subtree: true }).map(a => a.finished)).then(() => undefined))
+  const abrir = async () => {
+    await page.getByRole('button', { name: 'Criar', exact: true }).click()
+    await expect(folha(page).getByLabel('Título')).toBeFocused()
+    await parada()
+    const alca = await folha(page).getByTestId('alca').boundingBox()
+    return [alca!.x + alca!.width / 2, alca!.y + alca!.height / 2] as const
+  }
+  const [x, y] = await abrir()
+  await dedo(page, [x, y], [x, y + 50])
+  await parada()
+  await expect(folha(page)).toBeVisible()   // puxada pouco, volta ao lugar
+  await dedo(page, [x, y], [x, y + 160])
+  await expect(folha(page)).toHaveCount(0)
+  await abrir()
+  await page.goBack()
+  await expect(folha(page)).toHaveCount(0)
+  await expect(titulo(page, 'Hoje')).toBeVisible()
+  await abrir()
+  await page.keyboard.press('Escape')
+  await expect(folha(page)).toHaveCount(0)
+})
+
+test('a inicial abre a conta, e Trocar de pessoa volta à pergunta', async ({ page }) => {
+  await entrar(page)
+  await page.getByRole('button', { name: `Conta de ${login.nome}` }).click()
+  await page.getByRole('dialog', { name: 'Conta' }).getByRole('button', { name: 'Trocar de pessoa' }).click()
+  await expect(titulo(page, 'Quem é você?')).toBeVisible()
+  await escolher(page, soLista.nome)
+  await expect(page.getByRole('button', { name: `Conta de ${soLista.nome}` })).toBeVisible()
 })
