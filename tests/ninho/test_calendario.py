@@ -143,6 +143,7 @@ def test_o_que_comecou_num_dia_anterior_vem_antes_dos_que_comecam_no_dia(calenda
     {"tipo": "compromisso", "de": DIA, "inicio": "10:00", "fim": "09:00"},
     {"tipo": "compromisso", "de": DIA, "inicio": "9:00", "fim": "10:00"},
     {"tipo": "compromisso", "de": DIA, "inicio": "09:00", "fim": "24:00"},
+    {"tipo": "compromisso", "de": DIA, "inicio": "09:00", "fim": "1\N{ARABIC-INDIC DIGIT ZERO}:00"},
     {"tipo": "compromisso", "de": DIA, "inicio": "20:00", "fim": "00:00"},   # midnight of which day? without ate, the same one
     {"tipo": "compromisso", "de": DIA, "ate": "2026-03-11", "inicio": "20:00"},
     {"tipo": "compromisso", "de": DIA, "ate": "2026-03-09", "inicio": "09:00", "fim": "10:00"},
@@ -212,7 +213,8 @@ def test_um_item_escondido_nao_existe_para_a_outra_pessoa(calendario):
     assert escondido["escondido"] is True
     assert _titulos(calendario) == {DIA: ["jantar dos dois", "presente surpresa"]}
     assert _carimbo(calendario) != de_ana
-    assert (_dias(calendario, auth=BETO), _carimbo(calendario, auth=BETO)) == antes
+    depois = _dias(calendario, auth=BETO), _carimbo(calendario, auth=BETO)
+    assert depois == antes
     r = _pedir_criar(calendario, BETO, id=ID, de=DIA, titulo="presente surpresa", dono=IDS["ana"])
     assert r.status_code == 409
     assert r.json() == {"detail": "já há outro item com esse id"}
@@ -278,7 +280,8 @@ def test_so_se_esconde_um_item_que_e_so_seu(calendario, dono):
 
 def test_o_carimbo_muda_com_um_item_novo_e_so_com_ele(calendario):
     antes = _carimbo(calendario), _carimbo(calendario, auth=BETO)
-    assert (_carimbo(calendario), _carimbo(calendario, auth=BETO)) == antes
+    relido = _carimbo(calendario), _carimbo(calendario, auth=BETO)
+    assert relido == antes
     _criar(calendario)
     assert _carimbo(calendario) != antes[0]
     assert _carimbo(calendario, auth=BETO) != antes[1]

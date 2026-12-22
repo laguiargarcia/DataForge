@@ -123,7 +123,7 @@ def _dia(valor: object, campo: str) -> date:
 
 
 def _hora(valor: object, campo: str) -> str:
-    if not isinstance(valor, str) or not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", valor):
+    if not isinstance(valor, str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", valor, re.ASCII):
         raise Invalido(f"{campo} tem de ser uma hora, como 09:30")
     return valor
 
