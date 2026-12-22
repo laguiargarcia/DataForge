@@ -6,12 +6,15 @@ import { somar } from './dias'
 export const RUI = { id: 'p-rui', nome: 'rui', modulos: ['calendario', 'lista'], admin: false }
 const PESSOAS = [{ id: RUI.id, nome: RUI.nome }, { id: 'p-lia', nome: 'lia' }]
 
+/** O último dia em que o item está: terminando às 00:00, o de antes de `ate` (_ultimo_dia em ninho/calendario/itens.py). */
+const ultimoDia = (ate: string, fim: string | null) => (fim === '00:00' ? somar(ate, -1) : ate)
+
 export class ServidorFalso {
   itens: Item[] = []
   quem: typeof RUI | null = RUI
   pedidos: string[] = []
   /** A resposta que troca a de um pedido ("POST /api/calendario/itens"), enquanto estiver aqui. */
-  trocas = new Map<string, () => Response>()
+  trocas = new Map<string, () => Response | Promise<Response>>()
   constructor(public hoje: string) {}
 
   novo(item: Partial<Item> & Pick<Item, 'titulo' | 'tipo'>) {
@@ -22,7 +25,7 @@ export class ServidorFalso {
   private dias(de: string, ate: string): Dia[] {
     const dias: Dia[] = []
     for (let dia = de; dia <= ate; dia = somar(dia, 1)) {
-      const doDia = this.itens.filter(i => i.de !== null && i.ate !== null && i.de <= dia && dia <= i.ate)
+      const doDia = this.itens.filter(i => i.de !== null && i.ate !== null && i.de <= dia && dia <= ultimoDia(i.ate, i.fim))
       dias.push({ dia, itens: doDia.map((i): ItemDoDia => ({ ...i, ocorrencia: i.de ?? dia })) })
     }
     return dias

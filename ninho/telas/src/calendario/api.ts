@@ -37,12 +37,15 @@ export type NovoItem = Pick<Item, 'tipo' | 'titulo'> & Partial<Omit<Item, 'tipo'
 /** O tamanho máximo do título (LIMITE em ninho/calendario/itens.py). */
 export const LIMITE = 200
 
-const pedir = <T>(metodo: string, caminho: string, corpo?: unknown) =>
-  pedirAoServidor<T>(metodo, `api/calendario/${caminho}`, corpo)
+/** Quanto (ms) se espera a resposta de uma criação: a folha não fecha enquanto ela não vem. */
+export const ESPERA = 15_000
+
+const pedir = <T>(metodo: string, caminho: string, corpo?: unknown, prazo?: number) =>
+  pedirAoServidor<T>(metodo, `api/calendario/${caminho}`, corpo, prazo)
 
 /** Os dias de <de> a <ate> (no máximo 42), cada um com os seus itens em ordem, e que dia é hoje na casa. */
 export const lerDias = (de: string, ate: string) =>
   pedir<{ hoje: string; dias: Dia[] }>('GET', `dias?${new URLSearchParams({ de, ate })}`)
-export const criar = (item: NovoItem) => pedir<Item>('POST', 'itens', item)
+export const criar = (item: NovoItem) => pedir<Item>('POST', 'itens', item, ESPERA)
 /** Muda com qualquer mudança no que a pessoa vê: a tela relê só quando ele mudou. */
 export const lerCarimbo = () => pedir<{ carimbo: string }>('GET', 'carimbo').then(c => c.carimbo)

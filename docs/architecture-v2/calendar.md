@@ -111,7 +111,7 @@ Under `/api/calendario/`, behind the session and the module `calendario`:
   same build (`ninho/telas`), so the login, the request to the server, the colours and the shared pieces are the same
   code, not copies. `ninho/telas/src/calendario/` holds the rest: `Casca.tsx::Casca` is the bar of the four screens (`::ABAS`) and
   the button with the initial of who is in, which every screen puts in its header (`Cabecalho.tsx::Cabecalho`): it opens a sheet with
-  Trocar de pessoa (`Casca.tsx::Conta`). Who is in and "Quem é você?" come from `ninho/telas/src/sessao.tsx::useSessao`. Someone without the module sees a notice and Trocar de pessoa.
+  Trocar de pessoa (`Casca.tsx::Conta`). Who is in and "Quem é você?" come from `ninho/telas/src/sessao.tsx::useSessao`. When the session ends, by itself or by Trocar de pessoa, whoever enters next starts in Hoje. Someone without the module sees a notice and Trocar de pessoa.
 - The page is `ninho/telas/calendario/index.html`, with its icons and manifest in `ninho/telas/public/calendario/` (how the
   icon is made: `ninho/identidade/README.md`, "Logo"). `/calendario` answers a redirect to `/calendario/` (`ninho/servidor/app.py::tela`).
 - The phone's back goes from another screen to Hoje, and from Hoje leaves the app, by the ninho's rule
@@ -135,17 +135,21 @@ Phone only; no PC layout.
 Hoje as built (`ninho/telas/src/calendario/Hoje.tsx::Hoje`):
 
 - One day at a time, moved by the arrows or by sliding the finger. It reads a week to each side of it, and again when the stamp
-  changes, when the page comes back to view and at midnight (`ninho/telas/src/dados.ts::useDados`). The phone's date only guesses which
-  days to ask for first: what today is comes in the answer. The now line does use the phone's clock (`dias.ts::doAparelho`).
+  changes, when the page comes back to view and at midnight (`ninho/telas/src/dados.ts::useDados`), then every half a minute while the
+  server's today is not the phone's. The phone's date only guesses which days to ask for first: what today is comes in the answer. A
+  day of another year says its year (`dias.ts::curto`, `::diaLongo`). The now line does use the phone's clock (`dias.ts::doAparelho`).
 - Order: reminders, A fazer, Horários. In Horários the compromissos that take the whole day come first, as rows, also one with
   hours that began before the day and ends after it. Below them, the strip of the hours (`Horas.tsx::Horas`), drawn only when
   something has hours that day: those that overlap go side by side (`::faixa`), and one that passes midnight takes in each day only
   the part that is of that day. Tapping an empty hour creates a compromisso that starts there.
 - "+" opens the sheet (`Criar.tsx::Criar`, in `Folha.tsx::Folha`): title, type and when. "Dia inteiro" swaps the hours of a
-  compromisso for De and Até, which an afazer and a lembrete always have. An end hour that is not after the start is on the next day: the
+  compromisso for De and Até, which an afazer and a lembrete always have. Moving the start hour moves the end with it and keeps
+  the duration (`Criar.tsx::comInicio`). An end hour that is not after the start is on the next day: the
   sheet says so and sends that day as `ate` (`Criar.tsx::itemDe`), because the server does not guess it. The item goes without
-  `dono`, so it is of who creates it, until df-8j22x.21 lets the person choose. The id is made on the phone and changes with
-  the content: sending the same item again after a lost answer saves it once.
+  `dono`, so it is of who creates it, until df-8j22x.21 lets the person choose. The id is made on the phone, one for
+  each content: sending the same item again after a lost answer saves it once.
+- While the item is being sent nothing closes the sheet or changes it, the phone's back included, so what was typed is not lost and a
+  failure is seen; after `api.ts::ESPERA` with no answer the sheet says so, and the person can send it again.
 
 In every screen:
 

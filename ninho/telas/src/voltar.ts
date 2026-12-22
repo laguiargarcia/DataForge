@@ -13,7 +13,8 @@ import { createContext, useContext, useEffect, useRef } from 'react'
 // mantém a guarda onde ela está.
 
 const GUARDA = 'ninho-voltar'
-type Camada = { modulo: string; fechar: () => void }
+/** `fechar` devolve false quando a camada não pode fechar agora: ela fica, e o voltar da vez não desfaz nada. */
+type Camada = { modulo: string; fechar: () => unknown }
 type Casca = { tela: string | null; inicial: string | undefined; irAoInicio: () => void }
 
 const camadas: Camada[] = []
@@ -56,7 +57,7 @@ function desfazer() {
   const camada = daTela().at(-1)
   if (camada) {
     camadas.splice(camadas.indexOf(camada), 1)
-    camada.fechar()
+    if (camada.fechar() === false) camadas.push(camada)
   } else if (casca.tela !== casca.inicial) {
     casca = { ...casca, tela: casca.inicial ?? null }
     casca.irAoInicio()
@@ -98,9 +99,9 @@ export function useCasca(tela: string | null, inicial: string | undefined, irAoI
   }, [tela, inicial, irAoInicio])
 }
 
-/** Enquanto `aberta`, a camada fecha com o voltar do celular, chamando `fechar`. A camada é do módulo
+/** Enquanto `aberta`, a camada fecha com o voltar do celular, chamando `fechar` (que, devolvendo false, não fecha). A camada é do módulo
  * da tela em que está; a casca, que fica fora delas, diz de que módulo é a sua (`doModulo`). */
-export function useVoltar(aberta: boolean, fechar: () => void, doModulo?: string | null) {
+export function useVoltar(aberta: boolean, fechar: () => unknown, doModulo?: string | null) {
   const daTelaEmQueEsta = useContext(ModuloDaTela)
   const modulo = doModulo ?? daTelaEmQueEsta
   const atual = useRef(fechar)

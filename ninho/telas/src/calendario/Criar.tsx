@@ -7,9 +7,9 @@ import { Folha } from './Folha'
 // Criar um item pelo "+" (df-8j22x.18): o título, o tipo e quando. O compromisso tem horas ou, com "Dia inteiro", os dias De e
 // Até. O resto (de quem é, esconder, etiqueta, repetir) e o afazer sem data entram com as telas que os mostram.
 
-/** O que a pessoa preenche. `id` é o do item que ela descreve agora: mandado de novo, o mesmo item vale uma vez. */
+/** O que a pessoa preenche. */
 export type Rascunho = {
-  id: string; titulo: string; tipo: Tipo; de: string; ate: string; diaInteiro: boolean; inicio: string; fim: string
+  titulo: string; tipo: Tipo; de: string; ate: string; diaInteiro: boolean; inicio: string; fim: string
 }
 
 /** Um UUID sem os traços. Não por randomUUID, que o navegador só dá a uma página https: por http o "+" não abriria. */
@@ -18,17 +18,20 @@ const maior = (a: string, b: string) => (a > b ? a : b)
 
 /** Um compromisso de uma hora no dia, a começar em `inicio`. */
 const comecar = (dia: string, inicio: string): Rascunho => ({
-  id: novoId(), titulo: '', tipo: 'compromisso', de: dia, ate: dia, diaInteiro: false, inicio, fim: hora(minutos(inicio) + 60),
+  titulo: '', tipo: 'compromisso', de: dia, ate: dia, diaInteiro: false, inicio, fim: hora(minutos(inicio) + 60),
 })
 
 const comHoras = (r: Rascunho) => r.tipo === 'compromisso' && !r.diaInteiro
 
+/** O início noutra hora leva o fim junto: o compromisso guarda a duração, e com o fim igual ao início ela é de 24 horas. */
+const comInicio = (r: Rascunho, inicio: string) => ({ inicio, fim: hora(minutos(r.fim) - minutos(r.inicio) + minutos(inicio) + 24 * 60) })
+
 /** O fim não vem depois do início: é no dia seguinte (das 20:00 às 00:30). O servidor não adivinha, e quem diz é o `ate`. */
 const viraODia = (r: Rascunho) => comHoras(r) && r.fim <= r.inicio
 
-/** O item como o servidor o recebe. Sem `dono`: é de quem cria. */
+/** O item como o servidor o recebe, fora o id. Sem `dono`: é de quem cria. */
 export function itemDe(r: Rascunho): NovoItem {
-  const item = { id: r.id, tipo: r.tipo, titulo: r.titulo.trim(), de: r.de }
+  const item = { tipo: r.tipo, titulo: r.titulo.trim(), de: r.de }
   if (!comHoras(r)) return { ...item, ate: r.ate }
   return { ...item, ate: viraODia(r) ? somar(r.de, 1) : r.de, inicio: r.inicio, fim: r.fim }
 }
@@ -38,10 +41,11 @@ const TIPOS: { tipo: Tipo; rotulo: string }[] = [
 ]
 const ATALHOS = [{ rotulo: 'Hoje', dias: 0 }, { rotulo: 'Amanhã', dias: 1 }, { rotulo: 'Em 7 dias', dias: 7 }]
 
-const classeCampo = 'min-w-0 h-10 px-2 rounded-[11px] bg-faixa text-texto'
+// Sem o ícone do relógio, que num celular não abre nada a mais que o próprio campo e, numa tela estreita, comia o fim da hora.
+const classeCampo = 'h-10 px-2 rounded-[11px] bg-faixa text-texto [&[type=time]::-webkit-calendar-picker-indicator]:hidden'
 
 const Fileira = ({ children }: Readonly<{ children: ReactNode }>) => (
-  <div className="flex items-center gap-2.5 rounded-[16px] bg-cartao px-3.5 py-[5px] min-h-[50px]">{children}</div>
+  <div className="flex flex-wrap items-center gap-2.5 rounded-[16px] bg-cartao px-3.5 py-[5px] min-h-[50px]">{children}</div>
 )
 
 type CampoProps = Readonly<{ rotulo: string; tipo: 'date' | 'time'; valor: string; min?: string; mudar: (valor: string) => void }>
@@ -79,8 +83,10 @@ function Quando({ rascunho, mudar }: QuandoProps) {
         <>
           <Fileira>
             <span className="flex-1 font-semibold">Horário</span>
-            <Campo rotulo="Começa" tipo="time" valor={inicio} mudar={valor => mudar({ inicio: valor })} />
-            <Campo rotulo="Termina" tipo="time" valor={fim} mudar={valor => mudar({ fim: valor })} />
+            <span className="flex gap-2.5">
+              <Campo rotulo="Começa" tipo="time" valor={inicio} mudar={valor => mudar(comInicio(rascunho, valor))} />
+              <Campo rotulo="Termina" tipo="time" valor={fim} mudar={valor => mudar({ fim: valor })} />
+            </span>
           </Fileira>
           <output className="block px-1 text-[14px] text-secundario empty:hidden">
             {viraODia(rascunho) && `Termina no dia seguinte, ${diaCurto(somar(de, 1))}.`}
@@ -109,9 +115,11 @@ export function Criar({ dia, inicio, hoje, aoCriar, aoFechar }: Props) {
   const [enviando, setEnviando] = useState(false)
   const [falha, setFalha] = useState<string | null>(null)
   const titulo = useRef<HTMLInputElement>(null)
-  // Outro conteúdo é outro item: com o id de antes, um envio que chegou sem a resposta chegar recusaria este.
+  // O id de cada conteúdo já enviado: mandado de novo, o mesmo item vale uma vez, e outro conteúdo é outro item.
+  const ids = useRef(new Map<string, string>())
   const mudar = (parte: Partial<Rascunho>) => {
-    setRascunho(r => ({ ...r, ...parte, id: novoId() }))
+    if (enviando) return   // o que se mudasse agora não iria no pedido, e a folha fecha quando ele volta
+    setRascunho(r => ({ ...r, ...parte }))
     setFalha(null)
   }
   const enviar = (evento: FormEvent) => {
@@ -119,10 +127,14 @@ export function Criar({ dia, inicio, hoje, aoCriar, aoFechar }: Props) {
     if (!rascunho.titulo.trim() || enviando) return
     setEnviando(true)
     setFalha(null)
-    criar(itemDe(rascunho)).then(aoCriar, (e: unknown) => { setFalha(mensagem(e)); setEnviando(false) })
+    const item = itemDe(rascunho)
+    const conteudo = JSON.stringify(item)
+    const id = ids.current.get(conteudo) ?? novoId()
+    ids.current.set(conteudo, id)
+    criar({ ...item, id }).then(aoCriar, (e: unknown) => { setFalha(mensagem(e)); setEnviando(false) })
   }
   return (
-    <Folha rotulo="Criar" aoFechar={aoFechar} foco={titulo}>
+    <Folha rotulo="Criar" aoFechar={aoFechar} presa={enviando} foco={titulo}>
       <form onSubmit={enviar} className="flex flex-col gap-3">
         <input ref={titulo} type="text" aria-label="Título" placeholder="O que é?" value={rascunho.titulo} maxLength={LIMITE}
           autoComplete="off" enterKeyHint="done" onChange={e => mudar({ titulo: e.target.value })}
@@ -151,7 +163,7 @@ export function Criar({ dia, inicio, hoje, aoCriar, aoFechar }: Props) {
         {falha && <p role="alert" className="m-0 rounded-[16px] bg-alerta-fundo px-4 py-3 text-alerta break-words">Não foi possível criar: {falha}</p>}
         <button type="submit" disabled={enviando || !rascunho.titulo.trim()}
           className="sticky bottom-0 h-[50px] rounded-full bg-marca font-bold text-center disabled:text-texto/50">
-          Criar
+          {enviando ? 'Criando…' : 'Criar'}
         </button>
       </form>
     </Folha>

@@ -232,6 +232,76 @@ test('a folha desce com o dedo na alça e com o voltar do celular', async ({ pag
   await expect(folha(page)).toHaveCount(0)
 })
 
+test('enquanto o pedido não volta nada fecha a folha: nem o voltar, nem o dedo, nem Esc', async ({ page }) => {
+  await entrar(page)
+  let soltar = () => {}
+  const solto = new Promise<void>(r => { soltar = r })
+  await page.route('**/api/calendario/itens', async rota => {
+    await solto
+    await rota.continue()
+  })
+  await page.getByRole('button', { name: 'Criar', exact: true }).click()
+  await folha(page).getByLabel('Título').fill('Preso de teste')
+  await folha(page).getByRole('button', { name: 'Criar', exact: true }).click()
+  const enviando = folha(page).getByRole('button', { name: 'Criando…' })
+  await expect(enviando).toBeVisible()
+  const alca = (await folha(page).getByTestId('alca').boundingBox())!
+  await page.goBack()
+  await expect(enviando).toBeVisible()
+  await page.goBack()   // de novo: a guarda voltou, e o app não fecha
+  await expect(enviando).toBeVisible()
+  await dedo(page, [195, alca.y + 15], [195, alca.y + 200])
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(400)   // o tempo de uma folha descer
+  await expect(enviando).toBeInViewport()
+  soltar()
+  await expect(folha(page)).toHaveCount(0)
+  await expect(naLista(page, 'Compromissos com hora', 'Preso de teste')).toBeVisible()
+})
+
+test('criado noutro dia, a tela abre no alto dele', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 360 })
+  await entrar(page)
+  for (let i = 0; i < 4; i++) await andar(page, 'anterior')
+  await criar(page, 'Obra de teste')
+  await expect(page.getByText('Obra de teste')).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(50)
+  await criar(page, 'Vistoria de teste', aberta => aberta.getByRole('button', { name: 'Em 7 dias' }).click())
+  await expect(page.getByText('Vistoria de teste')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => history.state)).toBeNull()   // fechar a folha tirou a entrada dela do histórico
+  await page.waitForTimeout(300)   // o navegador devolve a rolagem depois disso
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+})
+
+// A língua do navegador, e não a da página, decide o formato do campo de hora: 22:58 ou 10:58 PM.
+for (const LANGUAGE of ['pt_BR', 'en_US']) {
+  test(`as horas cabem inteiras em 320 px (${LANGUAGE})`, async ({ playwright, browserName, baseURL }) => {
+    const navegador = await playwright[browserName].launch({ env: { ...process.env, LANGUAGE } })
+    try {
+      const page = await navegador.newPage({ baseURL, viewport: { width: 320, height: 640 } })
+      await entrar(page)
+      await page.getByRole('button', { name: 'Criar', exact: true }).click()
+      for (const nome of ['Começa', 'Termina']) {
+        await folha(page).getByLabel(nome).fill('22:58')
+        const [tem, precisa] = await folha(page).getByLabel(nome).evaluate((campo: HTMLInputElement) => {
+          const solto = campo.cloneNode() as HTMLInputElement
+          solto.style.cssText = 'position: absolute; width: max-content'
+          campo.closest('form')!.append(solto)
+          const larguras = [campo.offsetWidth, solto.offsetWidth]
+          solto.remove()
+          return larguras
+        })
+        expect(tem, nome).toBeGreaterThanOrEqual(precisa)
+      }
+      expect(await folha(page).evaluate(d => [...d.querySelectorAll('form *')].every(e => e.getBoundingClientRect().right <= 320))).toBe(true)
+    } finally {
+      await navegador.close()
+    }
+  })
+}
+
 test('a inicial abre a conta, e Trocar de pessoa volta à pergunta', async ({ page }) => {
   await entrar(page)
   await page.getByRole('button', { name: `Conta de ${login.nome}` }).click()

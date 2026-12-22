@@ -23,7 +23,8 @@ status: pronto
 ## What it does, and what not
 
 - **`pedir`** (`src/pedido.ts::pedir`): one `fetch` with the browser's session cookie, the
-  address (`api/...`) counted from the server's root (`::naRaiz`), so a page in another folder, the calendar's `/calendario/`, asks the same; JSON body (a `Blob` goes raw, with its own type: the PDF of a statement); a refusal throws `ErroPedido` with the server's `detail` or the HTTP status.
+  address (`api/...`) counted from the server's root (`::naRaiz`), so a page in another folder, the calendar's `/calendario/`, asks the same; JSON body (a `Blob` goes raw, with its own type: the PDF of a statement); a refusal throws `ErroPedido` with the server's `detail` or the HTTP status. With `prazo` (ms) it gives up on a server that does not answer; only the calendar's
+  creation passes one, because there the same request can be sent again.
 - **401.** Besides refusing, it calls the shell's listener so the screens give way to "Quem é você?"
   (`src/pedido.ts::aoFicarSemSessao`, `::pedir`).
 - **`segmento`** encodes an id as one path segment, `.` included (`src/pedido.ts::segmento`).
@@ -39,7 +40,7 @@ status: pronto
   finger is not a tap, and a finger that moves is scrolling.
 - **The phone's back** (`src/voltar.ts`, df-ezrzv): a screen calls `useVoltar(aberta, fechar)` for
   whatever it opens that has its own Voltar or Fechar (a list, a wish, an editor, a detail), and back
-  calls `fechar`, the last opened first; every change of the address goes through `mudarEndereco`.
+  calls `fechar`, the last opened first (one that returns `false` stays open: the calendar's sheet while it sends); every change of the address goes through `mudarEndereco`.
   The rules are the shell's: [Casca](casa.telasNinho.casca.md), "The phone's back".
 - **The people of the house** (`src/pessoas.ts::lerPessoas`, `GET /api/pessoas`, `{id, nome}` each): read by
   [Desejos](casa.telasNinho.desejosTelas.md) (whose a wish is) and [Finanças](casa.telasNinho.financasTelas.md)

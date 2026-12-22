@@ -66,15 +66,19 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
   useEffect(() => {
     if (!aberta || !carimbo) return
     let visto: string | null = null
+    let vale = true   // um carimbo que chega depois de `ler` mudar pediria a leitura de antes, por cima da nova
     const olhar = () => {
       if (document.visibilityState !== 'visible' || emCurso.current > 0 || !carregou.current) return
       carimbo().then(async atual => {
-        if (atual === visto || emCurso.current > 0) return
+        if (!vale || atual === visto || emCurso.current > 0) return
         if (!await reler(true)) visto = atual   // uma leitura que falhou fica para a próxima volta
       }, () => {})
     }
     const relogio = setInterval(olhar, INTERVALO)
-    return () => clearInterval(relogio)
+    return () => {
+      vale = false
+      clearInterval(relogio)
+    }
   }, [aberta, carimbo, reler])
 
   // Cada mudança vai ao servidor e depois relê tudo, com a ordem do servidor e o que a outra pessoa

@@ -1,32 +1,35 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NovoItem } from './api'
+import { ESPERA, type NovoItem } from './api'
 import { Criar } from './Criar'
 import { completarOJsdom } from './servidorFalso'
 
 const HOJE = '2026-12-21'
 const aleatorio = globalThis.crypto
 let enviados: NovoItem[]
-let resposta: () => Response
+let resposta: (opcoes?: RequestInit) => Response | Promise<Response>
 const aoCriar = vi.fn()
+const aoFechar = vi.fn()
 
 beforeEach(() => {
   completarOJsdom()
   enviados = []
   resposta = () => Response.json({ id: 'feito' }, { status: 201 })
   aoCriar.mockReset()
+  aoFechar.mockReset()
   // Como numa página aberta por http: sem randomUUID.
   vi.stubGlobal('crypto', { getRandomValues: (bytes: Uint8Array<ArrayBuffer>) => aleatorio.getRandomValues(bytes) })
   vi.stubGlobal('fetch', vi.fn(async (_: string, opcoes?: RequestInit) => {
     enviados.push(JSON.parse(String(opcoes?.body)) as NovoItem)
-    return resposta()
+    return resposta(opcoes)
   }))
-  render(<Criar dia={HOJE} inicio="09:00" hoje={HOJE} aoCriar={aoCriar} aoFechar={() => undefined} />)
+  render(<Criar dia={HOJE} inicio="09:00" hoje={HOJE} aoCriar={aoCriar} aoFechar={aoFechar} />)
 })
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 const campo = (nome: string) => screen.getByLabelText<HTMLInputElement>(nome)
@@ -61,6 +64,25 @@ describe('Criar', () => {
     escrever('Termina', fim)
     expect(screen.getByRole('status').textContent).toBe('Termina no dia seguinte, ter 22.')
     expect(await criar()).toMatchObject({ de: HOJE, ate: '2026-12-22', inicio: '20:00', fim })
+  })
+
+  it('mudar só o início leva o fim junto e guarda a duração, também passando da meia-noite', async () => {
+    const horas = () => [campo('Começa').value, campo('Termina').value, screen.getByRole('status').textContent]
+    escrever('Título', 'Dentista')
+    escrever('Começa', '14:00')
+    expect(horas()).toEqual(['14:00', '15:00', ''])
+    escrever('Termina', '15:30')
+    escrever('Começa', '23:00')
+    expect(horas()).toEqual(['23:00', '00:30', 'Termina no dia seguinte, ter 22.'])
+    escrever('Começa', '20:00')
+    expect(horas()).toEqual(['20:00', '21:30', ''])
+    expect(await criar()).toMatchObject({ de: HOJE, ate: HOJE, inicio: '20:00', fim: '21:30' })
+  })
+
+  it('um compromisso de um dia inteiro de horas segue assim quando o início muda', () => {
+    escrever('Termina', '09:00')
+    escrever('Começa', '14:00')
+    expect([campo('Termina').value, screen.getByRole('status').textContent]).toEqual(['14:00', 'Termina no dia seguinte, ter 22.'])
   })
 
   it('dia inteiro troca as horas por De e Até', async () => {
@@ -103,5 +125,53 @@ describe('Criar', () => {
     escrever('Título', 'Dentista da lia')
     expect((await criar()).id).not.toBe(primeiro.id)
     expect(aoCriar).not.toHaveBeenCalled()
+  })
+
+  it('tocar na escolha que já está feita, ou ir e voltar, não faz outro item', async () => {
+    resposta = () => Response.json({ detail: 'fora do ar' }, { status: 503 })
+    escrever('Título', 'Dentista')
+    const primeiro = await criar()
+    await screen.findByRole('alert')
+    tocar('Compromisso')
+    tocar('Hoje')
+    expect((await criar()).id).toBe(primeiro.id)
+    await screen.findByRole('alert')
+    diaInteiro()
+    diaInteiro()
+    expect((await criar()).id).toBe(primeiro.id)
+  })
+
+  it('dois toques em Criar fazem um pedido só', async () => {
+    let responder = (_: Response) => {}
+    resposta = () => new Promise(r => { responder = r })
+    escrever('Título', 'Dentista')
+    const botao = screen.getByRole('button', { name: 'Criar' })
+    fireEvent.click(botao)
+    fireEvent.click(botao)
+    fireEvent.submit(botao.closest('form')!)
+    responder(Response.json({ id: 'feito' }, { status: 201 }))
+    await waitFor(() => expect(aoCriar).toHaveBeenCalled())
+    expect(enviados).toHaveLength(1)
+  })
+
+  it('enquanto envia, a folha não fecha nem muda; sem resposta a tempo, diz, e a nova tentativa leva o mesmo id', async () => {
+    const prazo = new AbortController()
+    const limite = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(prazo.signal)
+    resposta = opcoes => new Promise((_, recusar) => {
+      opcoes?.signal?.addEventListener('abort', () => recusar(new DOMException('signal timed out', 'TimeoutError')))
+    })
+    escrever('Título', 'Dentista')
+    const primeiro = await criar()
+    expect(limite).toHaveBeenCalledExactlyOnceWith(ESPERA)
+    expect(screen.getByRole('button', { name: 'Criando…' })).toBeTruthy()
+    tocar('Fechar')
+    escrever('Título', 'Outra coisa')
+    await Promise.resolve()
+    expect(aoFechar).not.toHaveBeenCalled()
+    prazo.abort()
+    expect((await screen.findByRole('alert')).textContent).toBe('Não foi possível criar: o servidor não respondeu a tempo')
+    expect(campo('Título').value).toBe('Dentista')
+    expect(await criar()).toEqual(primeiro)
+    limite.mockRestore()
   })
 })

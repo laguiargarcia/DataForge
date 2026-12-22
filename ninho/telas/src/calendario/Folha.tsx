@@ -4,26 +4,29 @@ import { animar } from '../partes'
 import { useVoltar } from '../voltar'
 
 // A folha que sobe de baixo (df-8j22x.18): desce com o dedo na alça, com um toque fora dela, com Esc e com o voltar do
-// celular. É um <dialog>, que já prende o foco e esconde a tela de trás do leitor de tela.
+// celular. É um <dialog>, que já prende o foco e esconde a tela de trás do leitor de tela. Presa, nada disso a fecha: quem
+// a abriu está à espera de uma resposta que precisa dela.
 
 const DESCE = 90   // px que o dedo puxa para a folha descer; menos que isso, ela volta
 
 type Props = Readonly<{
   rotulo: string
   aoFechar: () => void
+  /** Não fecha por enquanto. */
+  presa?: boolean
   /** Onde o foco começa: num campo, o teclado abre junto. */
   foco?: RefObject<HTMLElement | null>
   children: ReactNode
 }>
 
-export function Folha({ rotulo, aoFechar, foco, children }: Props) {
+export function Folha({ rotulo, aoFechar, presa = false, foco, children }: Props) {
   const dialogo = useRef<HTMLDialogElement>(null)
   const veu = useRef<HTMLButtonElement>(null)
   const folha = useRef<HTMLDivElement>(null)
   const dedo = useRef<number | null>(null)   // onde ele pousou na alça
   const puxado = useRef(0)
   const teclado = useFolgaDoTeclado()
-  useVoltar(true, aoFechar)
+  useVoltar(true, () => !presa && aoFechar())
 
   useEffect(() => {
     const antes = document.activeElement
@@ -45,6 +48,8 @@ export function Folha({ rotulo, aoFechar, foco, children }: Props) {
     if (folha.current) folha.current.style.transform = y > 0 ? `translateY(${y}px)` : ''
   }
   const descer = () => {
+    if (presa) return
+    if (folha.current) folha.current.inert = true   // já está fechando: nada mais se envia dela
     void animar(veu.current, [{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' })
     void animar(folha.current, [{ transform: `translateY(${puxado.current}px)` }, { transform: 'translateY(100%)' }],
       { duration: 200, easing: 'ease-in', fill: 'forwards' }).then(aoFechar)
@@ -59,13 +64,13 @@ export function Folha({ rotulo, aoFechar, foco, children }: Props) {
   const soltar = () => {
     if (dedo.current === null) return
     dedo.current = null
-    if (puxado.current > DESCE) return descer()
+    if (puxado.current > DESCE && !presa) return descer()
     void animar(folha.current, [{ transform: `translateY(${puxado.current}px)` }, { transform: 'none' }], { duration: 200, easing: 'ease-out' })
     mover(0)
   }
 
   return (
-    <dialog ref={dialogo} aria-label={rotulo} onCancel={e => { e.preventDefault(); descer() }} onClose={aoFechar}
+    <dialog ref={dialogo} aria-label={rotulo} onCancel={e => { e.preventDefault(); descer() }} onClose={() => { if (presa) dialogo.current?.showModal(); else aoFechar() }}
       className="fixed inset-0 m-0 p-0 w-full h-full max-w-none max-h-none overflow-hidden bg-transparent font-sans text-[16px] text-texto backdrop:bg-transparent">
       <button ref={veu} type="button" aria-label="Fechar" onClick={descer} className="absolute inset-0 w-full bg-texto/40 touch-none" />
       <div ref={folha} style={{ bottom: teclado, maxHeight: `calc(92dvh - ${teclado}px)` }}

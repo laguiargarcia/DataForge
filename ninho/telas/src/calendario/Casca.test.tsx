@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { pedir } from '../pedido'
 import { Casca } from './Casca'
 import { completarOJsdom, RUI, ServidorFalso } from './servidorFalso'
 
@@ -38,6 +39,19 @@ it('a inicial abre a conta, e dela se troca de pessoa', async () => {
   fireEvent.click(conta.getByRole('button', { name: 'Trocar de pessoa' }))
   expect(await screen.findByRole('heading', { name: 'Quem é você?' })).toBeTruthy()
   await waitFor(() => expect(servidor.pedidos).toContain('POST /api/sair'))
+})
+
+it('a sessão que acaba sozinha não deixa a conta aberta nem a aba para quem entrar depois', async () => {
+  render(<Casca />)
+  fireEvent.click((await abas()).getByRole('button', { name: 'Semana' }))
+  fireEvent.click(within(naTela('Semana').closest('header')!).getByRole('button', { name: 'Conta de rui' }))
+  expect(screen.getByRole('dialog', { name: 'Conta' })).toBeTruthy()
+  servidor.quem = null
+  await act(() => pedir('GET', 'api/eu').catch(() => undefined))   // o 401 de um pedido qualquer
+  fireEvent.click(await screen.findByRole('button', { name: 'rui' }))
+  await abas()
+  expect(naTela('Hoje')).toBeTruthy()
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
 it('cada aba abre a sua tela, e só ela', async () => {

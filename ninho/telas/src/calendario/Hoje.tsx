@@ -20,6 +20,7 @@ import { Linha } from './Linha'
 const VOLTA = 7               // dias lidos de cada lado do dia à vista: o vizinho já está na mão quando o dedo passa
 const INICIO = '09:00'        // a que horas começa um compromisso criado pelo "+"
 const TIQUE = 20_000
+const ATE_O_DIA_VIRAR = 30_000   // de quanto em quanto tempo relê com o dia do servidor diferente do do aparelho
 
 type Dados = { hoje: string; dias: Dia[]; pessoas: Pessoa[] }
 
@@ -119,6 +120,14 @@ export function Hoje({ aberta, conta }: Props) {
   const dia = escolhido ?? hoje
   const itens = dados?.dias.find(d => d.dia === dia)?.itens
 
+  // O relógio do servidor atrás do daqui: à meia-noite a leitura ainda disse o dia velho, e o carimbo não muda quando ele vira.
+  const desacertado = hoje !== null && hoje !== relogio.dia
+  useEffect(() => {
+    if (!aberta || !desacertado) return
+    const espera = setInterval(() => { if (document.visibilityState === 'visible') void reler(true) }, ATE_O_DIA_VIRAR)
+    return () => clearInterval(espera)
+  }, [aberta, desacertado, reler])
+
   const irPara = (novo: string) => setEscolhido(novo === hoje ? null : novo)
   const andar = (n: number) => { if (dia) irPara(somar(dia, n)) }
   const gesto = useDeslizar(andar)
@@ -141,7 +150,7 @@ export function Hoje({ aberta, conta }: Props) {
   return (
     // O aviso de criado fica acima do "+", que ocupa este tanto a partir da barra.
     <div className="[--altura-do-polegar:76px]">
-      <Cabecalho titulo={dia && hoje ? tituloDoDia(dia, hoje) : 'Hoje'} sub={dia ? diaLongo(dia) : undefined}>
+      <Cabecalho titulo={dia && hoje ? tituloDoDia(dia, hoje) : 'Hoje'} sub={dia && hoje ? diaLongo(dia, hoje) : undefined}>
         {dia && dia !== hoje && (
           <button type="button" onClick={() => setEscolhido(null)} className="h-11 px-1.5 shrink-0 text-[14px] font-bold text-acento">Hoje</button>
         )}

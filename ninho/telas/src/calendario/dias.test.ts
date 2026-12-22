@@ -15,9 +15,16 @@ describe('as contas de dia', () => {
   })
   it('um dia dito a partir de hoje', () => {
     expect([-1, 0, 1, 5].map(n => curto(somar(HOJE, n), HOJE))).toEqual(['ontem', 'hoje', 'amanhã', 'sáb 26'])
-    expect(curto('2027-01-02', HOJE)).toBe('sáb 2 de jan')
+    expect(curto('2026-11-28', HOJE)).toBe('sáb 28 de nov')
     expect([-1, 0, 1, 5].map(n => tituloDoDia(somar(HOJE, n), HOJE))).toEqual(['Ontem', 'Hoje', 'Amanhã', 'Sáb 26'])
-    expect(diaLongo(HOJE)).toBe('seg, 21 de dezembro')
+    expect(diaLongo(HOJE, HOJE)).toBe('seg, 21 de dezembro')
+  })
+  it('noutro ano, o dia diz o ano, também no mesmo mês', () => {
+    expect(curto('2027-01-02', HOJE)).toBe('sáb 2 de jan de 2027')
+    expect(curto('2027-12-26', HOJE)).toBe('dom 26 de dez de 2027')
+    expect(tituloDoDia('2027-12-26', HOJE)).toBe('Dom 26, 2027')
+    expect(diaLongo('2027-12-26', HOJE)).toBe('dom, 26 de dezembro de 2027')
+    expect([tituloDoDia('2027-01-01', '2026-12-31'), diaLongo('2027-01-01', '2026-12-31')]).toEqual(['Amanhã', 'sex, 1 de janeiro de 2027'])
   })
 })
 

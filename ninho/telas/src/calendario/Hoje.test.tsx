@@ -27,6 +27,11 @@ const tocar = (nome: string) => fireEvent.click(screen.getByRole('button', { nam
 const linhas = (rotulo: string) =>
   within(screen.getByRole('list', { name: rotulo })).getAllByRole('listitem').map(l => l.textContent)
 
+/** Anda o relógio aos poucos: dentro de um act, a tela só muda no fim dele. */
+async function passar(ms: number) {
+  for (let resta = ms; resta > 0; resta -= INTERVALO) await act(() => vi.advanceTimersByTimeAsync(INTERVALO))
+}
+
 describe('Hoje', () => {
   it('mostra os lembretes, o que há a fazer e os horários, com o dia inteiro acima das horas', async () => {
     servidor.novo({ tipo: 'compromisso', titulo: 'Dentista', inicio: '10:00', fim: '11:00' })
@@ -93,6 +98,52 @@ describe('Hoje', () => {
     await act(() => vi.advanceTimersByTimeAsync(20_000))
     expect(await screen.findByText('ter, 22 de dezembro')).toBeTruthy()
     expect(titulo()).toBe('Hoje')
+  })
+
+  it('com o servidor atrás do aparelho, a virada do dia espera por ele e relê sem parar de mostrar o dia', async () => {
+    abrir()
+    await screen.findByText('seg, 21 de dezembro')
+    vi.setSystemTime(new Date(2026, 11, 22, 0, 0, 5))   // o servidor está mais de um minuto atrás
+    await passar(60_000)
+    expect(screen.getByText('seg, 21 de dezembro')).toBeTruthy()
+    servidor.hoje = '2026-12-22'
+    await passar(30_000)
+    expect(await screen.findByText('ter, 22 de dezembro')).toBeTruthy()
+    expect(titulo()).toBe('Hoje')
+  })
+
+  it('com o relógio do aparelho sempre errado, relê devagar', async () => {
+    vi.setSystemTime(new Date(2026, 5, 1, 9, 15))
+    abrir()
+    await screen.findByText('seg, 21 de dezembro')
+    const leituras = () => servidor.pedidos.filter(p => p === 'GET /api/pessoas').length
+    await passar(INTERVALO)   // a primeira volta do carimbo, que relê sempre
+    const antes = leituras()
+    await passar(5 * 60_000)
+    expect(leituras() - antes).toBeGreaterThan(0)
+    expect(leituras() - antes).toBeLessThanOrEqual(10)
+  })
+
+  it('o que acaba às 00:00 não está no dia que começa', async () => {
+    servidor.novo({ tipo: 'compromisso', titulo: 'Festa', ate: '2026-12-22', inicio: '20:00', fim: '00:00' })
+    abrir()
+    expect(await screen.findByText('Festa')).toBeTruthy()
+    tocar('Dia seguinte')
+    expect(screen.getByText('Dia livre')).toBeTruthy()
+  })
+
+  it('noutro ano, o título, a data e o aviso dizem o ano', async () => {
+    abrir()
+    await screen.findByText('Dia livre')
+    tocar('Criar')
+    const folha = within(screen.getByRole('dialog', { name: 'Criar' }))
+    fireEvent.change(folha.getByLabelText('Título'), { target: { value: 'Consulta' } })
+    fireEvent.change(folha.getByLabelText('Dia'), { target: { value: '2027-12-26' } })
+    fireEvent.click(folha.getByRole('button', { name: 'Criar' }))
+    expect(await screen.findByText('Consulta')).toBeTruthy()
+    expect(titulo()).toBe('Dom 26, 2027')
+    expect(screen.getByText('dom, 26 de dezembro de 2027')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('Criado para dom 26 de dez de 2027')
   })
 
   it('o que o outro cria aparece sem recarregar, quando o carimbo muda', async () => {

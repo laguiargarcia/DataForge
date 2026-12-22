@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Aviso } from '../Aviso'
 import { SemNinguem, useSessao } from '../sessao'
 import { ModuloDaTela, useCasca } from '../voltar'
@@ -63,6 +63,12 @@ export function Casca() {
   const [naConta, setNaConta] = useState(false)
   const eu = carga.fase === 'ok' ? carga.eu : null
   const dentro = eu?.modulos.includes(MODULO) ?? false
+  // A sessão acabou, por Trocar de pessoa ou por um 401: quem entrar depois começa em Hoje, com a conta fechada.
+  useEffect(() => {
+    if (dentro) return
+    setAberta(HOJE)
+    setNaConta(false)
+  }, [dentro])
   // O voltar do celular, como no ninho: de outra aba volta a Hoje, e de Hoje sai do app (src/voltar.ts).
   const irAHoje = useCallback(() => setAberta(HOJE), [])
   useCasca(dentro ? aberta : null, HOJE, irAHoje)
@@ -73,7 +79,6 @@ export function Casca() {
       botao={{ rotulo: 'Trocar de pessoa', aoTocar: encerrar }} />
   }
   const conta = <BotaoDaConta nome={carga.eu.nome} aoTocar={() => setNaConta(true)} />
-  const sair = () => { setNaConta(false); setAberta(HOJE); encerrar() }   // quem entrar depois começa em Hoje
   return (
     // O corte de lado: o conteúdo que entra deslizando não alarga a página.
     <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto overflow-x-clip pb-[calc(64px+env(safe-area-inset-bottom))]">
@@ -93,7 +98,7 @@ export function Casca() {
       ))}
       <BarraDeAbas aberta={aberta} aoEscolher={setAberta} />
       {naConta && (
-        <ModuloDaTela value={aberta}><Conta nome={carga.eu.nome} trocar={sair} aoFechar={() => setNaConta(false)} /></ModuloDaTela>
+        <ModuloDaTela value={aberta}><Conta nome={carga.eu.nome} trocar={encerrar} aoFechar={() => setNaConta(false)} /></ModuloDaTela>
       )}
     </div>
   )

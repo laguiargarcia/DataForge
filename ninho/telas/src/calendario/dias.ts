@@ -18,18 +18,24 @@ export const entre = (de: string, ate: string) => (data(ate).getTime() - data(de
 /** "sáb 26". */
 export const diaCurto = (dia: string) => `${SEMANA[data(dia).getUTCDay()]} ${data(dia).getUTCDate()}`
 
-/** "seg, 21 de dezembro". */
-export const diaLongo = (dia: string) => `${diaCurto(dia).replace(' ', ', ')} de ${mes(dia)}`
+/** O ano do dia depois de `junta` (" de 2027"), só quando não é o de hoje. */
+const doAno = (dia: string, hoje: string, junta = ' de ') => (dia.slice(0, 4) === hoje.slice(0, 4) ? '' : junta + dia.slice(0, 4))
+
+/** "seg, 21 de dezembro" ou, noutro ano, "sáb, 2 de janeiro de 2027". */
+export const diaLongo = (dia: string, hoje: string) => `${diaCurto(dia).replace(' ', ', ')} de ${mes(dia)}${doAno(dia, hoje)}`
 
 const PERTO = new Map([[-1, 'ontem'], [0, 'hoje'], [1, 'amanhã']])
 
-/** Um dia dito a partir de hoje: "amanhã", "sáb 26" ou, noutro mês, "sáb 2 de jan". */
-export const curto = (dia: string, hoje: string) =>
-  PERTO.get(entre(hoje, dia)) ?? (mes(dia) === mes(hoje) ? diaCurto(dia) : `${diaCurto(dia)} de ${mes(dia).slice(0, 3)}`)
+/** Um dia dito a partir de hoje: "amanhã", "sáb 26", noutro mês "sáb 28 de nov" ou, noutro ano, "sáb 2 de jan de 2027". */
+export function curto(dia: string, hoje: string) {
+  const perto = PERTO.get(entre(hoje, dia))
+  if (perto) return perto
+  return dia.slice(0, 7) === hoje.slice(0, 7) ? diaCurto(dia) : `${diaCurto(dia)} de ${mes(dia).slice(0, 3)}${doAno(dia, hoje)}`
+}
 
-/** O título da tela de um dia: "Hoje", "Amanhã", "Ontem" ou "Sáb 26". */
+/** O título da tela de um dia: "Hoje", "Amanhã", "Ontem", "Sáb 26" ou, noutro ano, "Sáb 2, 2027". O mês está na linha de baixo. */
 export function tituloDoDia(dia: string, hoje: string) {
-  const nome = PERTO.get(entre(hoje, dia)) ?? diaCurto(dia)
+  const nome = PERTO.get(entre(hoje, dia)) ?? diaCurto(dia) + doAno(dia, hoje, ', ')
   return nome[0].toUpperCase() + nome.slice(1)
 }
 

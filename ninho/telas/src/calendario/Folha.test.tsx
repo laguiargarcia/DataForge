@@ -7,10 +7,13 @@ import { completarOJsdom } from './servidorFalso'
 
 function Tela() {
   const [aberta, setAberta] = useState(false)
+  const [presa, setPresa] = useState(false)
   return (
     <>
       <button type="button" onClick={() => setAberta(true)}>Abrir</button>
-      {aberta && <Folha rotulo="Uma folha" aoFechar={() => setAberta(false)}><p>dentro</p></Folha>}
+      {aberta && <Folha rotulo="Uma folha" presa={presa} aoFechar={() => setAberta(false)}>
+        <button type="button" onClick={() => setPresa(p => !p)}>Prender</button>
+      </Folha>}
     </>
   )
 }
@@ -49,6 +52,22 @@ describe('Folha', () => {
     expect(folha()).toBeTruthy()
     expect(screen.getByTestId('alca').parentElement!.style.transform).toBe('')
     puxar(120)
+    await waitFor(() => expect(folha()).toBeNull())
+  })
+
+  it('presa, nada a fecha: nem o toque fora, nem o dedo, nem Esc, nem o navegador; solta, volta a fechar', async () => {
+    const dialogo = folha() as HTMLDialogElement
+    fireEvent.click(screen.getByRole('button', { name: 'Prender' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+    puxar(200)
+    expect(screen.getByTestId('alca').parentElement!.style.transform).toBe('')   // voltou ao lugar
+    fireEvent(dialogo, createEvent('cancel', dialogo, { cancelable: true }))
+    dialogo.open = false   // um segundo Esc: o navegador fecha sem perguntar
+    fireEvent(dialogo, createEvent('close', dialogo))
+    await new Promise(r => setTimeout(r))
+    expect([folha(), dialogo.open]).toEqual([dialogo, true])
+    fireEvent.click(screen.getByRole('button', { name: 'Prender' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }))
     await waitFor(() => expect(folha()).toBeNull())
   })
 
