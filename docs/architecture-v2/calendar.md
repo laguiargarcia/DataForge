@@ -46,7 +46,7 @@ One record with a type. Two questions give the type: does it take up time, and d
 - An item belongs to one person or to both. Both see and change everything, except what is hidden.
 - **Hidden:** the person who hides an item is the only one who sees it. For the other it does not
   exist: no route returns it, not even as "busy", its id answers 404, and the other's stamp does not move with it.
-  Only an item that is one's own alone can be hidden (422 otherwise): hiding never takes from the other something of theirs. The server does the hiding; a screen never receives an item it must not show.
+  Only an item that is one's own alone can be hidden (422 otherwise). Whoever sees an item may also make it their own and hide it, as they may delete it (open: df-8j22x.38). The server does the hiding; a screen never receives an item it must not show.
 - An item has at most one tag and takes the tag's colour. Tags belong to the house: anyone makes, renames, recolours
   or deletes one, among the six colours of `ninho/telas/src/listas.tsx::CORES`. A tag's name is seen by
   both even when every item on it is hidden. Deleting a tag leaves its items without a colour.
@@ -117,7 +117,7 @@ How a change is kept and undone (`ninho/calendario/operacoes.py`):
 
 - Two changes to the same item: the last to reach the server wins. Undoing is the exception, because it brings back an older state:
   it never goes over a newer change, of either person. It answers 409, touches nothing, and the screen says so.
-- What counts as changed since: for a mark, that same mark, or the item now on another day; for a creation, an edit or a deletion, the item
+- What counts as changed since: for a mark, that same mark, or the item now on another day or no longer an afazer; for a creation, an edit or a deletion, the item
   and all its marks. So undoing a creation or an edit is refused once the other person has marked the item.
 - An afazer already done changes neither day nor type (409), only the rest: the mark hangs on its day, and the other person may have just made it. Deleting takes the mark along, and undoing brings both
   back. A mark sent for a day the item no longer has is 409 too: the screen that sent it was showing the old day.
@@ -126,7 +126,8 @@ How a change is kept and undone (`ninho/calendario/operacoes.py`):
 - An `op_id` belongs to who made the change: the other person gets 404 for it. With another change it is 409. The `op_id` of a
   creation is the item's id.
 - Sent again after it was undone, a change is not applied again; undoing twice undoes once.
-- An item hidden after the other person changed it is 404 for that person, for undoing and for sending the change again too.
+- An item hidden after the other person changed it is 404 for that person, for undoing and for sending the change again too. A
+  deletion sent again is the exception: it answers its `op_id` whatever became of the item, so it says nothing about it.
 - A change is kept for 30 days (`operacoes.py::GUARDADA`); an older one can no longer be undone.
 
 ### The shell
@@ -182,7 +183,7 @@ Hoje as built (`ninho/telas/src/calendario/Hoje.tsx::Hoje`):
   The same day tapped again after no answer is the same change; after another day it is a new one. The notice says the day the server
   answered, and its Desfazer undoes every change that sheet sent, last to first, skipping one that never arrived (404): a
   change whose answer was lost does not hide the date the item had. If one is refused, it stops there and says why (`api.ts::desfazer`).
-- Every change ends in the notice with Desfazer (`ninho/telas/src/desfazer.tsx::useDesfazer`), above the "+". An undo that got no
+- Every change that got its answer ends in the notice with Desfazer (`ninho/telas/src/desfazer.tsx::useDesfazer`; one whose answer was lost: df-8j22x.39), above the "+". An undo that got no
   answer is offered again; one the server refused is not.
 - "+" opens the sheet (`Criar.tsx::Criar`, the form `Formulario.tsx::Formulario` in `Folha.tsx::Folha`): title, type and when, with no shortcut to a day (Lucas took them out in use, df-8j22x.36). The keyboard comes up with
   it, so the sheet starts in its place instead of sliding up: with the field still off the screen, the iPhone pushes everything up (df-8j22x.35). "Dia inteiro" swaps the hours of a
