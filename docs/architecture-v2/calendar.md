@@ -2,7 +2,9 @@
 topic: Calendar contract (ninho_calendario, the house's calendar and task app; what an item is, its data, its routes, its own shell)
 read_when: Building or changing anything of the calendar (the module calendario, /api/calendario, the /calendario/ screens), asking how an item, a repetition, a tag or a hidden item works, or bringing Google Calendar in
 related_issues: [df-8j22x, df-8j22x.7, df-8j22x.9, df-8j22x.10, df-8j22x.11, df-8j22x.12, df-8j22x.13, df-8j22x.14, df-8j22x.15]
-code: []
+code:
+  - ninho/calendario
+  - ninho/telas/src/calendario
 status: pronto
 ---
 
@@ -11,7 +13,9 @@ status: pronto
 A starting plan, not a frozen spec (see `README.md`). `ninho_calendario` is one phone app that does
 what Google Calendar and Google Tasks do in two: the hours of the day and what is left to do, on the
 same screen. It is a module of the house server like the others ([server-modules.md](server-modules.md))
-with a shell of its own. Nothing of it is built yet; the beads are the children of df-8j22x.
+with a shell of its own. Built so far (df-8j22x.16): the server creates an item and answers the days and the stamp, and
+the front has the client of those routes (`ninho/telas/src/calendario/api.ts`), with no page yet. What each route takes
+and answers today: `docs/commands.md`, "The calendar". The rest is in the children of df-8j22x.
 
 The screens were approved by Lucas as a prototype with invented data:
 [calendar-prototype.html](calendar-prototype.html) (open the file in a browser). It is the reference
@@ -24,7 +28,7 @@ Where it and this contract differ, the contract wins.
 
 One record with a type. Two questions give the type: does it take up time, and does it have to be done?
 
-| Type | Takes up time | Has a done box | When |
+| Type (`ninho/calendario/itens.py::TIPOS`) | Takes up time | Has a done box | When |
 | --- | --- | --- | --- |
 | `compromisso` | yes | no, it passes by itself | a day with a start and an end time, or whole days with neither |
 | `afazer` | no | yes | a day, a period, or no date at all |
@@ -141,10 +145,10 @@ have can be changed here, the tag and the hiding, and both survive the next pull
 
 ## Check
 
-To be written with each piece, by the bead that builds it:
+Written with each piece, by the bead that builds it:
 
-- `tests/ninho/test_calendario.py`: the three types, periods, overdue, undo, and the property that no route gives the
-  other person the title or the id of a hidden item.
+- `tests/ninho/test_calendario.py`: the three types, periods, the whole day, the house's today and the hidden item.
+  Still to come: overdue, undo, and the property that no route gives the other person the title or the id of a hidden item.
 - `tests/ninho/test_calendario_repeticao.py`: expanding a range equals joining its days one by one; "este e os
   próximos" changes nothing before it; undo gives the same series back.
 - `tests/ninho/test_rotas_protegidas.py` and `test_modulos_amarrados.py` cover it as a module; the second one lets this module

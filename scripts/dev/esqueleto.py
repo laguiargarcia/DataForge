@@ -6,10 +6,10 @@ The app database (NINHO_BANCO: the people, the shopping list) is a file in the s
 accounts, df-8x0m.23.6.8.9), whose name comes from NINHO_ESQUELETO_NOME: who the screen offers at
 "who are you?". It is read only here and taken out of the environment, so neither finance_demo nor
 the server sees it. Run again on the same --home, the person gets every module and the admin mark.
-Other people, each with one module, are created when their variable is set (_OUTRAS):
-NINHO_ESQUELETO_NOME_LISTA, the shopping list only (the screen's browser test uses it to see the bar
-of someone without finances); NINHO_ESQUELETO_NOME_DESEJOS, the wishlist only (a second person who
-marks the surprise gift on the first one's wish).
+Other people, each with the calendar and one module of the ninho's bar, are created when their variable is
+set (_OUTRAS): NINHO_ESQUELETO_NOME_LISTA, the shopping list (the screen's browser test uses it to see the
+bar of someone without finances); NINHO_ESQUELETO_NOME_DESEJOS, the wishlist (a second person who marks
+the surprise gift on the first one's wish).
 
 finance_demo seeds the dictionary and gives the synthetic accounts to the placeholder owner
 (config/edicao/donos.csv); once the people exist the skeleton hands both to the one person with the
@@ -50,8 +50,8 @@ RAIZ = Path(__file__).resolve().parents[2]
 WORKSPACE = RAIZ / finance_workspace.FOLDER
 # Never reach a job the server starts: they point the pipeline at real data.
 _FORA = ("GETFINANCE_DATA", "MERCHANT_NORM_CONFIG")
-# The skeleton's other people: the suffix of their variable and their one module.
-_OUTRAS = (("_LISTA", ("lista",)), ("_DESEJOS", ("desejos",)))
+# The skeleton's other people: the suffix of their variable and their modules.
+_OUTRAS = (("_LISTA", ("lista", "calendario")), ("_DESEJOS", ("desejos", "calendario")))
 
 
 def _rodar(home: Path, job: str) -> None:

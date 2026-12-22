@@ -325,7 +325,7 @@ def test_pessoas_responde_a_quem_nao_tem_modulo_nenhum(servidor, banco):
 
 
 def test_eu_diz_o_id(servidor, ids):
-    assert servidor.get("/api/eu", auth=BETO).json() == {"id": ids["beto"], "nome": "beto", "modulos": ["lista", "desejos"], "admin": False}
+    assert servidor.get("/api/eu", auth=BETO).json() == {"id": ids["beto"], "nome": "beto", "modulos": MODULOS["beto"], "admin": False}
 
 
 FAMILIA = "família \U0001F468‍\U0001F469‍\U0001F467 e hífen­mole"   # ZWJ emoji and a soft hyphen

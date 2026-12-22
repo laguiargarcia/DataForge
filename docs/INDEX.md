@@ -17,7 +17,6 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/architecture-v2/calendar.md | App do calendário, Calendário | Building or changing anything of the calendar (the module calendario, /api/calendario, the /calendario/ screens), asking how an item, a repetition, a tag or a hidden item works, or bringing Google Calendar in |
 | docs/caixas/casa.appCelular.copiaLocal.md | Cópia local e fila | When making the ninho app work without network: the on-device copy of what screens show and the queue of offline changes (df-8x0m.23.8) |
 
 #### Zips do backup
@@ -36,7 +35,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/caixas/casa.bancoNinho.md | ninho.db | When changing, backing up or inspecting the app database of ninho: people, sessions, the list and the wishlist |
+| docs/caixas/casa.bancoNinho.md | ninho.db | When changing, backing up or inspecting the app database of ninho: people, sessions, the list, the wishlist and the calendar |
 
 #### DataForge
 
@@ -74,6 +73,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
+| docs/architecture-v2/calendar.md | App do calendário, Calendário | Building or changing anything of the calendar (the module calendario, /api/calendario, the /calendario/ screens), asking how an item, a repetition, a tag or a hidden item works, or bringing Google Calendar in |
 | docs/architecture-v2/server-modules.md | Servidor ninho, Servidor da casa (ninho) | Adding a module to ninho, moving the finance routes, deciding where a module's tables, routes or screen go, or asking where the calendar went (ninho_calendario) |
 | docs/caixas/casa.ninho.desejos.md | Lista de desejos | When changing the wishlist's routes (/api/desejos), its notes, or the surprise gift and what the owner of a wish may see |
 | docs/caixas/casa.ninho.financasNinho.md | Finanças | When changing what the /api/financas routes do: reading the published transactions, the category corrections, the pending-edit check or the apply job |

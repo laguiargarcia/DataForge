@@ -9,11 +9,12 @@ status: pronto
 
 # Server-modules contract: house server ↔ its modules
 
-A starting plan, not a frozen spec (see `README.md`). Today ninho has three modules, and each is a
+A starting plan, not a frozen spec (see `README.md`). Today ninho has four modules, and each is a
 folder with its own `APIRouter` that the server mounts behind the check that the person has the
 module: finances (`ninho/financas/rotas.py`, `/api/financas/`, plus `/api/admin/contas` mounted
-behind the admin mark; df-j82u), the shopping list (`ninho/lista`, `/api/lista/`, df-8x0m.23.20)
-and the wish list (`ninho/desejos`, `/api/desejos/`). Finances keeps its edits in tables of the app
+behind the admin mark; df-j82u), the shopping list (`ninho/lista`, `/api/lista/`, df-8x0m.23.20),
+the wish list (`ninho/desejos`, `/api/desejos/`) and the calendar (`ninho/calendario`, `/api/calendario/`,
+df-8j22x.16; [calendar.md](calendar.md)). Finances keeps its edits in tables of the app
 database too, found by the workspace's `banco_app` connection ([edits.md](edits.md), "Where the edits are").
 The server also has one router of its own behind the admin mark, `GET /api/admin/saude`
 (`ninho/servidor/saude.py`, df-fghwr): how the last backup and deploy went, read from files.
@@ -26,7 +27,7 @@ A module is one folder, `ninho/<modulo>/`, and gives the server three things:
 | --- | --- |
 | Routes | One FastAPI `APIRouter`, every path under `/api/<modulo>/`. The server mounts it and puts the session (a live one, `ninho/servidor/dependencias.py::entrar`) in front; the module never checks who is calling. |
 | Tables | Its own tables in the app database, named with the module's prefix. The module creates them on first use, and migrates them there too: once, in one write transaction, never losing a row of the prod database (the wishlist's lists, `ninho/desejos/desejos.py::_migrar`). No module reads or writes another module's tables. |
-| Screen | One folder in the front, `ninho/telas/src/<modulo>/`, and one entry in the list of modules that the bottom bar shows, or a part of an entry that joins several (`de`: the Listas join `lista` and `desejos`, df-75a62). |
+| Screen | One folder in the front, `ninho/telas/src/<modulo>/`, and one entry in the list of modules that the bottom bar shows, or a part of an entry that joins several (`de`: the Listas join `lista` and `desejos`, df-75a62). The calendar has no entry: its screens are an app of their own, at `/calendario/`. |
 
 A module whose screen queues changes without a network (`mobile-client.md`) also accepts an item id
 made on the phone, writes only the fields a change names, and keeps the `op_id`s it applied so a
@@ -58,13 +59,13 @@ has no pipeline at all.
 ## Check
 
 - `lint-imports` (`pyproject.toml`): ninho does not import dataforge, and the modules do not import
-  one another (an import-linter `independence` contract over `ninho.financas`, `ninho.lista`
-  and `ninho.desejos`; each new module joins that list).
+  one another (an import-linter `independence` contract over `ninho.financas`, `ninho.lista`,
+  `ninho.desejos` and `ninho.calendario`; each new module joins that list).
 - `tests/ninho/test_modulos_amarrados.py`: the modules of `pessoas.MODULOS` are the same as those of
   that contract, of the bottom bar's `MODULOS` in `ninho/telas/src/App.tsx` (an entry with `de` counts as the modules it joins), of the packages under
   `ninho/` and of the screen folders under `ninho/telas/src/`; a new module missing from one of them
-  fails naming the place (df-ecs5f.2).
-- Each module has its route tests in `tests/ninho/` (`test_lista.py`, `test_desejos.py`; finances
+  fails naming the place (df-ecs5f.2). The calendar has to be out of the bar (`tests/ninho/test_modulos_amarrados.py::FORA_DA_BARRA`).
+- Each module has its route tests in `tests/ninho/` (`test_lista.py`, `test_desejos.py`, `test_calendario.py`; finances
   in `test_edicoes.py`, `test_leitura.py` and `test_aplicar.py`).
 - `tests/ninho/test_rotas_protegidas.py` walks every `/api` route the app registers: a module's
   route answers 401 without a session and 403 to a person who has every module but that one, an
