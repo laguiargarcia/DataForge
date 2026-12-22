@@ -38,7 +38,6 @@ export function itemDe(r: Rascunho): NovoItem {
 const TIPOS: { tipo: Tipo; rotulo: string }[] = [
   { tipo: 'compromisso', rotulo: 'Compromisso' }, { tipo: 'afazer', rotulo: 'Afazer' }, { tipo: 'lembrete', rotulo: 'Lembrete' },
 ]
-const ATALHOS = [{ rotulo: 'Hoje', dias: 0 }, { rotulo: 'Amanhã', dias: 1 }, { rotulo: 'Em 7 dias', dias: 7 }]
 
 type QuandoProps = Readonly<{ rascunho: Rascunho; mudar: (parte: Partial<Rascunho>) => void }>
 
@@ -89,12 +88,11 @@ function Quando({ rascunho, mudar }: QuandoProps) {
 type Props = Readonly<{
   /** O dia e a hora em que o item começa, até a pessoa mudar. */
   dia: string; inicio: string
-  hoje: string
   aoCriar: (item: Item & Mudanca) => void
   aoFechar: () => void
 }>
 
-export function Criar({ dia, inicio, hoje, aoCriar, aoFechar }: Props) {
+export function Criar({ dia, inicio, aoCriar, aoFechar }: Props) {
   const [rascunho, setRascunho] = useState(() => comecar(dia, inicio))
   const [enviando, setEnviando] = useState(false)
   const [falha, setFalha] = useState<string | null>(null)
@@ -130,18 +128,6 @@ export function Criar({ dia, inicio, hoje, aoCriar, aoFechar }: Props) {
               {rotulo}
             </button>
           ))}
-        </fieldset>
-        <fieldset aria-label="Quando" className="m-0 p-0 min-w-0 flex flex-wrap gap-[7px]">
-          {ATALHOS.map(({ rotulo, dias }) => {
-            const deste = somar(hoje, dias)
-            return (
-              <button key={rotulo} type="button" aria-pressed={rascunho.de === deste}
-                onClick={() => mudar({ de: deste, ate: somar(deste, entre(rascunho.de, rascunho.ate)) })}
-                className={`h-11 px-[15px] rounded-full font-semibold ${rascunho.de === deste ? 'bg-marca shadow-[inset_0_0_0_2px_var(--color-texto)]' : 'bg-cartao'}`}>
-                {rotulo}
-              </button>
-            )
-          })}
         </fieldset>
         <Quando rascunho={rascunho} mudar={mudar} />
         {falha && <p role="alert" className="m-0 rounded-[16px] bg-alerta-fundo px-4 py-3 text-alerta break-words">Não foi possível criar: {falha}</p>}

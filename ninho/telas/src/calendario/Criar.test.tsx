@@ -24,7 +24,7 @@ beforeEach(() => {
     enviados.push(JSON.parse(String(opcoes?.body)) as NovoItem)
     return resposta(opcoes)
   }))
-  render(<Criar dia={HOJE} inicio="09:00" hoje={HOJE} aoCriar={aoCriar} aoFechar={aoFechar} />)
+  render(<Criar dia={HOJE} inicio="09:00" aoCriar={aoCriar} aoFechar={aoFechar} />)
 })
 afterEach(() => {
   cleanup()
@@ -54,6 +54,22 @@ describe('Criar', () => {
     const enviado = await criar()
     expect(enviado).toEqual({ id: expect.stringMatching(/^[0-9a-f]{32}$/), tipo: 'compromisso', titulo: 'Dentista', de: HOJE, ate: HOJE, inicio: '09:00', fim: '10:00' })
     await waitFor(() => expect(aoCriar).toHaveBeenCalledExactlyOnceWith({ id: 'feito' }))
+  })
+
+  it('o foco não rola a tela, e a folha já está no lugar quando o teclado abre', () => {
+    cleanup()
+    const focar = vi.spyOn(HTMLElement.prototype, 'focus')
+    const animados: Element[] = []
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    HTMLElement.prototype.animate = function () { animados.push(this); return { finished: Promise.resolve() } as unknown as Animation }
+    try {
+      render(<Criar dia={HOJE} inicio="09:00" aoCriar={aoCriar} aoFechar={aoFechar} />)
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, 'animate')
+    }
+    expect(focar.mock.contexts).toEqual([campo('Título')])
+    expect(focar).toHaveBeenCalledWith({ preventScroll: true })
+    expect(animados).toEqual([screen.getByRole('button', { name: 'Fechar' })])   // só o véu
   })
 
   it.each([['00:30'], ['00:00'], ['20:00']])('das 20:00 às %s termina no dia seguinte, e a tela diz', async fim => {
@@ -109,7 +125,8 @@ describe('Criar', () => {
     escrever('Título', 'Lixo')
     tocar(rotulo)
     expect(screen.queryByRole('switch')).toBeNull()
-    tocar('Amanhã')
+    escrever('De', '2026-12-22')
+    escrever('Até', '2026-12-22')
     const enviado = await criar()
     expect(enviado).toMatchObject({ tipo, de: '2026-12-22', ate: '2026-12-22' })
     expect(enviado).not.toHaveProperty('fim')
@@ -133,7 +150,6 @@ describe('Criar', () => {
     const primeiro = await criar()
     await screen.findByRole('alert')
     tocar('Compromisso')
-    tocar('Hoje')
     expect((await criar()).id).toBe(primeiro.id)
     await screen.findByRole('alert')
     diaInteiro()

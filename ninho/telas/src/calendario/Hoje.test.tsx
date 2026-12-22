@@ -177,7 +177,7 @@ describe('Hoje', () => {
     tocar('Criar')
     const folha = within(screen.getByRole('dialog', { name: 'Criar' }))
     fireEvent.change(folha.getByLabelText('Título'), { target: { value: 'Consulta' } })
-    fireEvent.click(folha.getByRole('button', { name: 'Em 7 dias' }))
+    fireEvent.change(folha.getByLabelText('Dia'), { target: { value: '2026-12-28' } })
     fireEvent.click(folha.getByRole('button', { name: 'Criar' }))
     expect(await screen.findByText('Consulta')).toBeTruthy()
     expect(titulo()).toBe('Seg 28')

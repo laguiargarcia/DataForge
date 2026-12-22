@@ -114,6 +114,13 @@ async function criar(page: Page, nome: string, preencher: (aberta: Locator) => P
   await expect(folha(page)).toHaveCount(0)
 }
 
+/** Leva um campo de dia `dias` para a frente. */
+async function adiar(campo: Locator, dias: number) {
+  const dia = new Date(`${await campo.inputValue()}T00:00:00Z`)
+  dia.setUTCDate(dia.getUTCDate() + dias)
+  await campo.fill(dia.toISOString().slice(0, 10))
+}
+
 const naLista = (page: Page, lista: string, nome: string) =>
   page.getByRole('list', { name: lista }).getByRole('listitem').filter({ hasText: nome })
 const andar = (page: Page, para: 'anterior' | 'seguinte') => page.getByRole('button', { name: `Dia ${para}` }).click()
@@ -157,12 +164,9 @@ test('o que um cria aparece no outro celular sem recarregar', async ({ page, bro
 test('um compromisso de três dias inteiros aparece nos três, acima das horas', async ({ page }) => {
   await entrar(page)
   await criar(page, so('Viagem'), async aberta => {
-    await aberta.getByRole('button', { name: 'Em 7 dias' }).click()
+    await adiar(aberta.getByLabel('Dia', { exact: true }), 7)
     await aberta.getByRole('switch', { name: 'Dia inteiro' }).click()
-    const de = await aberta.getByLabel('De', { exact: true }).inputValue()
-    const ate = new Date(`${de}T00:00:00Z`)
-    ate.setUTCDate(ate.getUTCDate() + 2)
-    await aberta.getByLabel('Até', { exact: true }).fill(ate.toISOString().slice(0, 10))
+    await adiar(aberta.getByLabel('Até', { exact: true }), 2)
   })
   const viagem = naLista(page, 'Dia inteiro', so('Viagem'))
   for (const dia of ['primeiro', 'segundo', 'terceiro']) {
@@ -273,7 +277,7 @@ test('criado noutro dia, a tela abre no alto dele', async ({ page }) => {
   await expect(naLista(page, 'Compromissos com hora', so('Obra'))).toBeVisible()
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(50)
-  await criar(page, so('Vistoria'), aberta => aberta.getByRole('button', { name: 'Em 7 dias' }).click())
+  await criar(page, so('Vistoria'), aberta => adiar(aberta.getByLabel('Dia', { exact: true }), 11))
   await expect(naLista(page, 'Compromissos com hora', so('Vistoria'))).toBeVisible()
   await expect.poll(() => page.evaluate(() => history.state)).toBeNull()   // fechar a folha tirou a entrada dela do histórico
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))   // e o navegador, que devolve a rolagem até o quadro seguinte

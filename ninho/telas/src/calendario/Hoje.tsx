@@ -258,8 +258,8 @@ export function Hoje({ aberta, conta }: Props) {
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         </button>
       )}
-      {criando !== null && dia && hoje && (
-        <Criar dia={dia} inicio={criando} hoje={hoje} aoCriar={aoCriar} aoFechar={() => setCriando(null)} />
+      {criando !== null && dia && (
+        <Criar dia={dia} inicio={criando} aoCriar={aoCriar} aoFechar={() => setCriando(null)} />
       )}
       {remarcando && hoje && <Remarcar item={remarcando} hoje={hoje} aoRemarcar={aoRemarcar} aoFechar={() => setRemarcando(null)} />}
       {aviso}

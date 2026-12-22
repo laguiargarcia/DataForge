@@ -181,7 +181,8 @@ Hoje as built (`ninho/telas/src/calendario/Hoje.tsx::Hoje`):
   change whose answer was lost does not hide the date the item had. If one is refused, it stops there and says why (`api.ts::desfazer`).
 - Every change ends in the notice with Desfazer (`ninho/telas/src/desfazer.tsx::useDesfazer`), above the "+". An undo that got no
   answer is offered again; one the server refused is not.
-- "+" opens the sheet (`Criar.tsx::Criar`, in `Folha.tsx::Folha`): title, type and when. "Dia inteiro" swaps the hours of a
+- "+" opens the sheet (`Criar.tsx::Criar`, in `Folha.tsx::Folha`): title, type and when, with no shortcut to a day (Lucas took them out in use, df-8j22x.36). The keyboard comes up with
+  it, so the sheet starts in its place instead of sliding up: with the field still off the screen, the iPhone pushes everything up (df-8j22x.35). "Dia inteiro" swaps the hours of a
   compromisso for De and Até, which an afazer and a lembrete always have. Moving the start hour moves the end with it and keeps
   the duration (`Criar.tsx::comInicio`). An end hour that is not after the start is on the next day: the
   sheet says so and sends that day as `ate` (`Criar.tsx::itemDe`), because the server does not guess it. The item goes without
