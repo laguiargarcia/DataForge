@@ -93,6 +93,9 @@ test('quem entrou pelo calendário já está no ninho em /, que segue com o nome
   await expect(abas(page)).toHaveCount(0)
 })
 
+/** Um título só desta volta: o CI repete o teste que o PR mudou, e o que cada volta cria fica no mesmo banco. */
+const so = (nome: string) => `${nome} de teste ${String(test.info().repeatEachIndex).padStart(2, '0')}`
+
 /** Entra como `nome` e espera a tela Hoje com o dia lido. */
 async function entrar(page: Page, nome = login.nome) {
   await page.goto('calendario/')
@@ -126,13 +129,13 @@ async function dedo(page: Page, de: [number, number], ate: [number, number]) {
 
 test('pelo "+" se cria um compromisso, um afazer e um lembrete, que ficam no dia depois de recarregar', async ({ page }) => {
   await entrar(page)
-  await criar(page, 'Dentista de teste')
-  await criar(page, 'Lixo de teste', aberta => aberta.getByRole('button', { name: 'Afazer' }).click())
-  await criar(page, 'Feira de teste', aberta => aberta.getByRole('button', { name: 'Lembrete' }).click())
+  await criar(page, so('Dentista'))
+  await criar(page, so('Lixo'), aberta => aberta.getByRole('button', { name: 'Afazer' }).click())
+  await criar(page, so('Feira'), aberta => aberta.getByRole('button', { name: 'Lembrete' }).click())
   for (const vez of ['criados', 'depois de recarregar']) {
-    await expect(naLista(page, 'Lembretes', 'Feira de teste'), vez).toBeVisible()
-    await expect(naLista(page, 'A fazer', 'Lixo de teste'), vez).toBeVisible()
-    await expect(naLista(page, 'Compromissos com hora', 'Dentista de teste'), vez).toContainText('09:00 – 10:00')
+    await expect(naLista(page, 'Lembretes', so('Feira')), vez).toBeVisible()
+    await expect(naLista(page, 'A fazer', so('Lixo')), vez).toBeVisible()
+    await expect(naLista(page, 'Compromissos com hora', so('Dentista')), vez).toContainText('09:00 – 10:00')
     await page.reload()
   }
 })
@@ -143,9 +146,9 @@ test('o que um cria aparece no outro celular sem recarregar', async ({ page, bro
   try {
     const outra = await contexto.newPage()
     await entrar(outra, soLista.nome)
-    await criar(page, 'Visita de teste')
-    await expect(outra.getByText('Visita de teste')).toBeVisible({ timeout: 30_000 })
-    await expect(naLista(outra, 'Compromissos com hora', 'Visita de teste').getByRole('img', { name: login.nome })).toBeVisible()
+    await criar(page, so('Visita'), aberta => aberta.getByRole('button', { name: 'Afazer' }).click())
+    await expect(outra.getByText(so('Visita'))).toBeVisible({ timeout: 30_000 })
+    await expect(naLista(outra, 'A fazer', so('Visita')).getByRole('img', { name: login.nome })).toBeVisible()
   } finally {
     await contexto.close()
   }
@@ -153,7 +156,7 @@ test('o que um cria aparece no outro celular sem recarregar', async ({ page, bro
 
 test('um compromisso de três dias inteiros aparece nos três, acima das horas', async ({ page }) => {
   await entrar(page)
-  await criar(page, 'Viagem de teste', async aberta => {
+  await criar(page, so('Viagem'), async aberta => {
     await aberta.getByRole('button', { name: 'Em 7 dias' }).click()
     await aberta.getByRole('switch', { name: 'Dia inteiro' }).click()
     const de = await aberta.getByLabel('De', { exact: true }).inputValue()
@@ -161,7 +164,7 @@ test('um compromisso de três dias inteiros aparece nos três, acima das horas',
     ate.setUTCDate(ate.getUTCDate() + 2)
     await aberta.getByLabel('Até', { exact: true }).fill(ate.toISOString().slice(0, 10))
   })
-  const viagem = naLista(page, 'Dia inteiro', 'Viagem de teste')
+  const viagem = naLista(page, 'Dia inteiro', so('Viagem'))
   for (const dia of ['primeiro', 'segundo', 'terceiro']) {
     await expect(viagem, dia).toBeVisible()
     await andar(page, 'seguinte')
@@ -171,12 +174,12 @@ test('um compromisso de três dias inteiros aparece nos três, acima das horas',
 
 test('um compromisso das 20:00 às 00:30 diz que acaba no dia seguinte e aparece nos dois dias', async ({ page }) => {
   await entrar(page)
-  await criar(page, 'Jantar de teste', async aberta => {
+  await criar(page, so('Jantar'), async aberta => {
     await aberta.getByLabel('Começa').fill('20:00')
     await aberta.getByLabel('Termina').fill('00:30')
     await expect(aberta.getByText(/^Termina no dia seguinte/)).toBeVisible()
   })
-  const jantar = naLista(page, 'Compromissos com hora', 'Jantar de teste')
+  const jantar = naLista(page, 'Compromissos com hora', so('Jantar'))
   await expect(jantar).toContainText('20:00 – amanhã 00:30')
   await andar(page, 'seguinte')
   await expect(titulo(page, 'Amanhã')).toBeVisible()
@@ -191,7 +194,7 @@ test('o dedo para o lado troca o dia, e uma hora vazia cria a partir dela', asyn
   await entrar(page)
   await andar(page, 'anterior')
   await andar(page, 'anterior')
-  await criar(page, 'Passeio de teste')
+  await criar(page, so('Passeio'))
   await page.getByRole('button', { name: 'Criar às 11:00' }).click()
   await expect(folha(page).getByLabel('Começa')).toHaveValue('11:00')
   await expect(folha(page).getByLabel('Termina')).toHaveValue('12:00')
@@ -241,7 +244,7 @@ test('enquanto o pedido não volta nada fecha a folha: nem o voltar, nem o dedo,
     await rota.continue()
   })
   await page.getByRole('button', { name: 'Criar', exact: true }).click()
-  await folha(page).getByLabel('Título').fill('Preso de teste')
+  await folha(page).getByLabel('Título').fill(so('Preso'))
   await folha(page).getByRole('button', { name: 'Criar', exact: true }).click()
   const enviando = folha(page).getByRole('button', { name: 'Criando…' })
   await expect(enviando).toBeVisible()
@@ -257,19 +260,19 @@ test('enquanto o pedido não volta nada fecha a folha: nem o voltar, nem o dedo,
   await expect(enviando).toBeInViewport()
   soltar()
   await expect(folha(page)).toHaveCount(0)
-  await expect(naLista(page, 'Compromissos com hora', 'Preso de teste')).toBeVisible()
+  await expect(naLista(page, 'Compromissos com hora', so('Preso'))).toBeVisible()
 })
 
 test('criado noutro dia, a tela abre no alto dele', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 360 })
   await entrar(page)
   for (let i = 0; i < 4; i++) await andar(page, 'anterior')
-  await criar(page, 'Obra de teste')
-  await expect(page.getByText('Obra de teste')).toBeVisible()
+  await criar(page, so('Obra'))
+  await expect(naLista(page, 'Compromissos com hora', so('Obra'))).toBeVisible()
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(50)
-  await criar(page, 'Vistoria de teste', aberta => aberta.getByRole('button', { name: 'Em 7 dias' }).click())
-  await expect(page.getByText('Vistoria de teste')).toBeVisible()
+  await criar(page, so('Vistoria'), aberta => aberta.getByRole('button', { name: 'Em 7 dias' }).click())
+  await expect(naLista(page, 'Compromissos com hora', so('Vistoria'))).toBeVisible()
   await expect.poll(() => page.evaluate(() => history.state)).toBeNull()   // fechar a folha tirou a entrada dela do histórico
   await page.waitForTimeout(300)   // o navegador devolve a rolagem depois disso
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
