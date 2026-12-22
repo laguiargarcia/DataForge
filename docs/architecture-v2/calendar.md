@@ -4,6 +4,8 @@ read_when: Building or changing anything of the calendar (the module calendario,
 related_issues: [df-8j22x, df-8j22x.7, df-8j22x.9, df-8j22x.10, df-8j22x.11, df-8j22x.12, df-8j22x.13, df-8j22x.14, df-8j22x.15]
 code:
   - ninho/calendario
+  - ninho/telas/calendario
+  - ninho/telas/public/calendario
   - ninho/telas/src/calendario
 status: pronto
 ---
@@ -13,9 +15,10 @@ status: pronto
 A starting plan, not a frozen spec (see `README.md`). `ninho_calendario` is one phone app that does
 what Google Calendar and Google Tasks do in two: the hours of the day and what is left to do, on the
 same screen. It is a module of the house server like the others ([server-modules.md](server-modules.md))
-with a shell of its own. Built so far (df-8j22x.16): the server creates an item and answers the days and the stamp, and
-the front has the client of those routes (`ninho/telas/src/calendario/api.ts`), with no page yet. What each route takes
-and answers today: `docs/commands.md`, "The calendar". The rest is in the children of df-8j22x.
+with a shell of its own. Built so far: the server creates an item and answers the days and the stamp (df-8j22x.16), and
+the front has the shell, with its four screens still empty (df-8j22x.17), and the client of those routes
+(`ninho/telas/src/calendario/api.ts`), which no screen uses yet. What each route takes and answers today:
+`docs/commands.md`, "The calendar". The rest is in the children of df-8j22x.
 
 The screens were approved by Lucas as a prototype with invented data:
 [calendar-prototype.html](calendar-prototype.html) (open the file in a browser). It is the reference
@@ -107,7 +110,13 @@ Under `/api/calendario/`, behind the session and the module `calendario`:
 
 - Another address, `/calendario/`, on the same server, with its own page, name and icon. It is a second page of the
   same build (`ninho/telas`), so the login, the request to the server, the colours and the shared pieces are the same
-  code, not copies. `ninho/telas/src/calendario/` holds the rest.
+  code, not copies. `ninho/telas/src/calendario/` holds the rest: `Casca.tsx::Casca` is the header (the screen's name and the
+  initial of who is in) and the bar of the four screens (`::ABAS`). Who is in and "Quem é você?" come from
+  `ninho/telas/src/sessao.tsx::useSessao`. Someone without the module sees a notice and Trocar de pessoa.
+- The page is `ninho/telas/calendario/index.html`, with its icons and manifest in `ninho/telas/public/calendario/` (how the
+  icon is made: `ninho/identidade/README.md`, "Logo"). `/calendario` answers a redirect to `/calendario/` (`ninho/servidor/app.py::tela`).
+- The phone's back goes from another screen to Hoje, and from Hoje leaves the app, by the ninho's rule
+  ([Casca](../caixas/casa.telasNinho.casca.md), "The phone's back"; `ninho/telas/src/voltar.ts::useCasca`).
 - The ninho's bottom bar does not have the module, and the calendar does not show the ninho's.
 - On the iPhone it goes to the home screen from Safari, like ninho. A home-screen app keeps its own cookies, so each app
   probably asks who you are once (to be seen on the phone, df-8j22x.19).
@@ -157,7 +166,8 @@ Written with each piece, by the bead that builds it:
   próximos" changes nothing before it; undo gives the same series back.
 - `tests/ninho/test_rotas_protegidas.py` and `test_modulos_amarrados.py` cover it as a module; the second one lets this module
   be out of the ninho's bottom bar, because its screens are in another shell.
-- `ninho/telas/e2e/calendario.spec.ts`: the screens in a real browser at phone size.
+- `ninho/telas/e2e/calendario.spec.ts`: the screens in a real browser at phone size (today, the shell);
+  `ninho/telas/src/calendario/Casca.test.tsx` renders the shell against a fake server.
 
 ## Left to the implementer
 

@@ -300,7 +300,7 @@
       "title": "App no celular"
     },
     {
-      "description": "O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios e as telas Hoje, Semana, Mês e Sem data. Fora da barra de baixo do ninho. Muda: hoje só existe o cliente das rotas (api.ts), sem página nem tela",
+      "description": "O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios e as telas Hoje, Semana, Mês e Sem data. Fora da barra de baixo do ninho. Muda: as telas, hoje vazias, mostram e criam os itens",
       "id": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
       "kind": "componente",
       "links": [
@@ -310,11 +310,12 @@
         }
       ],
       "metadata": {
-        "bead": [
-          "df-8j22x.17",
-          "df-8j22x.18"
-        ],
-        "codigo": "ninho/telas/src/calendario"
+        "bead": "df-8j22x.18",
+        "codigo": [
+          "ninho/telas/calendario",
+          "ninho/telas/public/calendario",
+          "ninho/telas/src/calendario"
+        ]
       },
       "tags": [
         "muda",
@@ -342,6 +343,8 @@
           "ninho/telas/src/index.css",
           "ninho/telas/src/App.tsx",
           "ninho/telas/src/TelaDeListas.tsx",
+          "ninho/telas/src/Aviso.tsx",
+          "ninho/telas/src/sessao.tsx",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/admin",
@@ -1533,7 +1536,7 @@
       "title": "Lago de dados"
     },
     {
-      "description": "Sessão por pessoa (sem senha), lista de compras, lista de desejos, calendário (só as rotas, ainda sem tela) e correção de categorias; a CLI de pessoas (python -m ninho pessoas) abre o ninho.db direto. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)",
+      "description": "Sessão por pessoa (sem senha), lista de compras, lista de desejos, calendário e correção de categorias; a CLI de pessoas (python -m ninho pessoas) abre o ninho.db direto. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)",
       "id": "casaHoje.ninhoHoje",
       "kind": "conteiner",
       "links": [
@@ -1978,7 +1981,7 @@
       "title": "Telas do ninho"
     },
     {
-      "description": "O ninho_calendario, fora da barra de baixo do ninho: por ora só o cliente das rotas (api.ts), que nenhuma tela usa ainda",
+      "description": "O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios, a pergunta \"Quem é você?\" do ninho e a barra das quatro telas (Hoje, Semana, Mês e Sem data), ainda vazias, e o cliente das rotas (api.ts), que nenhuma tela usa ainda; quem não tem o módulo calendario vê um aviso. Fora da barra de baixo do ninho",
       "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje",
       "kind": "componente",
       "links": [
@@ -1988,12 +1991,16 @@
         }
       ],
       "metadata": {
-        "codigo": "ninho/telas/src/calendario"
+        "codigo": [
+          "ninho/telas/calendario",
+          "ninho/telas/public/calendario",
+          "ninho/telas/src/calendario"
+        ]
       },
       "tags": [
         "servidoPelaProd"
       ],
-      "technology": "TypeScript",
+      "technology": "React, TypeScript",
       "title": "App do calendário"
     },
     {
@@ -2036,6 +2043,8 @@
           "ninho/telas/src/index.css",
           "ninho/telas/src/App.tsx",
           "ninho/telas/src/TelaDeListas.tsx",
+          "ninho/telas/src/Aviso.tsx",
+          "ninho/telas/src/sessao.tsx",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/admin",
@@ -2342,12 +2351,13 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8j22x.17"
+        "codigo": [
+          "ninho/telas/src/calendario/main.tsx",
+          "ninho/telas/src/calendario/Casca.tsx"
+        ]
       },
       "source": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
-      "tags": [
-        "novo"
-      ],
+      "tags": [],
       "target": "casaAlvo.appCelularAlvo.cascaAlvo",
       "technology": null,
       "title": "Usa a pergunta de quem entra e a folha de estilo com as cores da identidade"
@@ -2358,8 +2368,11 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8j22x.17",
-        "codigo": "ninho/telas/src/calendario/api.ts"
+        "bead": "df-8j22x.18",
+        "codigo": [
+          "ninho/telas/src/calendario/api.ts",
+          "ninho/telas/src/calendario/Casca.tsx"
+        ]
       },
       "source": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
       "tags": [
@@ -2411,12 +2424,14 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8j22x.17"
+        "codigo": [
+          "ninho/telas/calendario/index.html",
+          "ninho/telas/src/calendario/main.tsx",
+          "ninho/telas/src/calendario/Casca.tsx"
+        ]
       },
       "source": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
-      "tags": [
-        "novo"
-      ],
+      "tags": [],
       "target": "casaAlvo.servidorAlvo.nucleoAlvo",
       "technology": null,
       "title": "Baixa a página e os arquivos dela (/calendario/); lê as pessoas da casa, entra, sai e lê quem entrou"
@@ -2430,6 +2445,7 @@
         "codigo": [
           "ninho/telas/src/App.tsx",
           "ninho/telas/src/TelaDeListas.tsx",
+          "ninho/telas/src/sessao.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/admin",
@@ -6181,17 +6197,56 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor",
+      "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.ninhoHoje.servidorHoje: Baixa a página e os arquivos dela (/calendario/); lê as pessoas da casa, entra, sai e lê quem entrou",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/telas/src/calendario/api.ts"
+        "chamada": "http",
+        "codigo": [
+          "ninho/telas/calendario/index.html",
+          "ninho/telas/src/calendario/main.tsx",
+          "ninho/telas/src/calendario/Casca.tsx"
+        ]
+      },
+      "source": "casaHoje.telasNinhoHoje.calendarioTelasHoje",
+      "tags": [],
+      "target": "casaHoje.ninhoHoje.servidorHoje",
+      "technology": null,
+      "title": "Baixa a página e os arquivos dela (/calendario/); lê as pessoas da casa, entra, sai e lê quem entrou"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.cascaHoje: Usa a pergunta de quem entra e a folha de estilo com as cores da identidade",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/telas/src/calendario/main.tsx",
+          "ninho/telas/src/calendario/Casca.tsx"
+        ]
+      },
+      "source": "casaHoje.telasNinhoHoje.calendarioTelasHoje",
+      "tags": [],
+      "target": "casaHoje.telasNinhoHoje.cascaHoje",
+      "technology": null,
+      "title": "Usa a pergunta de quem entra e a folha de estilo com as cores da identidade"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor; de outra tela, volta a Hoje com o voltar do celular",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/telas/src/calendario/api.ts",
+          "ninho/telas/src/calendario/Casca.tsx"
+        ]
       },
       "source": "casaHoje.telasNinhoHoje.calendarioTelasHoje",
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.comumTelasHoje",
       "technology": null,
-      "title": "Pede ao servidor"
+      "title": "Pede ao servidor; de outra tela, volta a Hoje com o voltar do celular"
     },
     {
       "description": null,
@@ -6236,6 +6291,7 @@
         "codigo": [
           "ninho/telas/src/App.tsx",
           "ninho/telas/src/TelaDeListas.tsx",
+          "ninho/telas/src/sessao.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/admin",

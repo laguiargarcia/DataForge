@@ -25,9 +25,9 @@ process.env.NINHO_E2E_PORTA ??= String(await portaLivre())
 const porta = Number(process.env.NINHO_E2E_PORTA)
 // A pessoa que o esqueleto cria no banco do app da cópia: só do servidor de teste, sobre o dado sintético.
 export const login = { nome: 'ana' }
-// Uma segunda pessoa, só com a lista: o teste da barra entra como ela (e2e/tela.spec.ts).
+// Uma segunda pessoa, só com a lista na barra (e o calendário, que é outro app): o teste da barra entra como ela (e2e/tela.spec.ts).
 export const soLista = { nome: 'beto' }
-// Uma terceira, só com os desejos: quem marca o presente-surpresa num desejo da ana (e2e/tela.spec.ts).
+// Uma terceira, só com os desejos na barra (e o calendário): quem marca o presente-surpresa num desejo da ana (e2e/tela.spec.ts).
 export const soDesejos = { nome: 'caio' }
 
 export default defineConfig({

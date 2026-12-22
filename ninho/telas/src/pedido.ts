@@ -1,6 +1,6 @@
 // O pedido ao servidor do ninho, comum a todos os módulos e à casca. A página vem do mesmo servidor,
 // e quem entrou tem uma sessão num cookie que o navegador manda sozinho em cada pedido: nada aqui
-// trata de quem a pessoa é. Os endereços são relativos à página, que o servidor entrega em "/".
+// trata de quem a pessoa é. Os endereços ("api/...") são contados da raiz do servidor (naRaiz).
 // Um 401 quer dizer que não há sessão (nunca houve, venceu ou foi encerrada): além de recusar o
 // pedido, avisa a casca, que troca as telas pelo "Quem é você?" (src/Entrar.tsx).
 
@@ -41,12 +41,15 @@ function opcoesDe(metodo: string, corpo: unknown): RequestInit {
   return { method: metodo, headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) }
 }
 
+/** O endereço de um pedido, contado da raiz do servidor: a página pode estar noutra pasta (/calendario/). */
+export const naRaiz = (endereco: string) => `/${endereco}`
+
 /** Faz o pedido e devolve o corpo JSON (nada num 204); recusado, lança ErroPedido com a mensagem
  * do servidor (`detail`) ou, sem ela, o status. */
 export async function pedir<T>(metodo: string, endereco: string, corpo?: unknown): Promise<T> {
   const opcoes = opcoesDe(metodo, corpo)
   const feitoNa = epoca
-  const r = await fetch(endereco, opcoes)
+  const r = await fetch(naRaiz(endereco), opcoes)
   if (!r.ok) {
     if (r.status === 401 && feitoNa === epoca) semSessao?.()
     const detalhe = await r.json().then((c: { detail?: unknown }) => c.detail, () => undefined)

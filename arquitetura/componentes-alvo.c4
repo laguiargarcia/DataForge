@@ -184,7 +184,7 @@ model {
       technology 'React, TypeScript'
       metadata {
         bead 'df-4x4ht'
-        codigo ['ninho/telas/index.html', 'ninho/telas/public', 'ninho/telas/src/main.tsx', 'ninho/telas/src/index.css', 'ninho/telas/src/App.tsx', 'ninho/telas/src/TelaDeListas.tsx', 'ninho/telas/src/Entrar.tsx', 'ninho/telas/src/eu.ts', 'ninho/telas/src/admin', 'ninho/telas/src/Ajustes.tsx']
+        codigo ['ninho/telas/index.html', 'ninho/telas/public', 'ninho/telas/src/main.tsx', 'ninho/telas/src/index.css', 'ninho/telas/src/App.tsx', 'ninho/telas/src/TelaDeListas.tsx', 'ninho/telas/src/Aviso.tsx', 'ninho/telas/src/sessao.tsx', 'ninho/telas/src/Entrar.tsx', 'ninho/telas/src/eu.ts', 'ninho/telas/src/admin', 'ninho/telas/src/Ajustes.tsx']
       }
     }
     comumTelasAlvo = componente 'Comum às telas' {
@@ -227,11 +227,11 @@ model {
     calendarioTelasAlvo = componente 'App do calendário' {
       #muda #servidoPelaProd
       link ../docs/architecture-v2/calendar.md 'doc'
-      description 'O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios e as telas Hoje, Semana, Mês e Sem data. Fora da barra de baixo do ninho. Muda: hoje só existe o cliente das rotas (api.ts), sem página nem tela'
+      description 'O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios e as telas Hoje, Semana, Mês e Sem data. Fora da barra de baixo do ninho. Muda: as telas, hoje vazias, mostram e criam os itens'
       technology 'React, TypeScript'
       metadata {
-        bead ['df-8j22x.17', 'df-8j22x.18']
-        codigo ['ninho/telas/src/calendario']
+        bead 'df-8j22x.18'
+        codigo ['ninho/telas/calendario', 'ninho/telas/public/calendario', 'ninho/telas/src/calendario']
       }
     }
     copiaLocalAlvo = componente 'Cópia local e fila' {
@@ -586,9 +586,8 @@ model {
 
   // Setas que saem de: App no celular.
   casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Baixa a página e os arquivos dela (/calendario/); lê as pessoas da casa, entra, sai e lê quem entrou' {
-    #novo
     metadata {
-      bead 'df-8j22x.17'
+      codigo ['ninho/telas/calendario/index.html', 'ninho/telas/src/calendario/main.tsx', 'ninho/telas/src/calendario/Casca.tsx']
     }
   }
   casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.servidorAlvo.calendarioAlvo 'Lê os dias, cria, muda, marca e desfaz (/api/calendario)' {
@@ -599,16 +598,15 @@ model {
     }
   }
   casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.cascaAlvo 'Usa a pergunta de quem entra e a folha de estilo com as cores da identidade' {
-    #novo
     metadata {
-      bead 'df-8j22x.17'
+      codigo ['ninho/telas/src/calendario/main.tsx', 'ninho/telas/src/calendario/Casca.tsx']
     }
   }
   casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor, lê e relê os dados, desfaz e usa as cores das listas' {
     #muda
     metadata {
-      bead 'df-8j22x.17'
-      codigo ['ninho/telas/src/calendario/api.ts']
+      bead 'df-8j22x.18'
+      codigo ['ninho/telas/src/calendario/api.ts', 'ninho/telas/src/calendario/Casca.tsx']
     }
   }
   casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Lê a cópia local quando não há rede' {
@@ -624,7 +622,7 @@ model {
   }
   casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê o backup e o deploy; dá às telas a engrenagem dos Ajustes; troca os tipos das Listas pela linha das partes e pelo deslizar' {
     metadata {
-      codigo ['ninho/telas/src/App.tsx', 'ninho/telas/src/TelaDeListas.tsx', 'ninho/telas/src/eu.ts', 'ninho/telas/src/Entrar.tsx', 'ninho/telas/src/admin', 'ninho/telas/src/Ajustes.tsx']
+      codigo ['ninho/telas/src/App.tsx', 'ninho/telas/src/TelaDeListas.tsx', 'ninho/telas/src/sessao.tsx', 'ninho/telas/src/eu.ts', 'ninho/telas/src/Entrar.tsx', 'ninho/telas/src/admin', 'ninho/telas/src/Ajustes.tsx']
     }
   }
   casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.desejosTelasAlvo 'Monta a tela dos desejos, a parte Desejos das Listas; o painel lê as pessoas da casa pelo cliente dela' {

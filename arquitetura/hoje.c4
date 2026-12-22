@@ -43,7 +43,7 @@ model {
     }
     ninhoHoje = conteiner 'Servidor ninho' {
       link ../docs/architecture-v2/server-modules.md 'doc'
-      description 'Sessão por pessoa (sem senha), lista de compras, lista de desejos, calendário (só as rotas, ainda sem tela) e correção de categorias; a CLI de pessoas (python -m ninho pessoas) abre o ninho.db direto. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)'
+      description 'Sessão por pessoa (sem senha), lista de compras, lista de desejos, calendário e correção de categorias; a CLI de pessoas (python -m ninho pessoas) abre o ninho.db direto. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)'
       technology 'Python, FastAPI'
       metadata {
         codigo ['ninho']

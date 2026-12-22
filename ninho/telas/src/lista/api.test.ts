@@ -55,7 +55,7 @@ describe('api da lista', () => {
   it('lê os itens, relativo à página', async () => {
     const f = falso(resposta(200, { itens: [item('pão')] }))
     expect(await lerItens()).toEqual([item('pão')])
-    expect(f.mock.calls[0][0]).toBe('api/lista/itens')
+    expect(f.mock.calls[0][0]).toBe('/api/lista/itens')
     expect(f.mock.calls[0][1]).toEqual({ method: 'GET' })
   })
 
@@ -63,7 +63,7 @@ describe('api da lista', () => {
     const f = falso(resposta(201, item('leite')))
     expect(await adicionar('leite', 'm')).toEqual(item('leite'))
     const [url, opcoes] = f.mock.calls[0]
-    expect(url).toBe('api/lista/itens')
+    expect(url).toBe('/api/lista/itens')
     expect(opcoes).toMatchObject({ method: 'POST', body: JSON.stringify({ texto: 'leite', lista_id: 'm' }) })
     expect(new Headers(opcoes!.headers).get('content-type')).toBe('application/json')
   })
@@ -72,23 +72,23 @@ describe('api da lista', () => {
     const f = falso(resposta(200, item('ovos', true)))
     expect((await marcar('a/..', true)).comprado).toBe(true)
     const [url, opcoes] = f.mock.calls[0]
-    expect(url).toBe('api/lista/itens/a%2F%2E%2E')
+    expect(url).toBe('/api/lista/itens/a%2F%2E%2E')
     expect(opcoes).toMatchObject({ method: 'PATCH', body: JSON.stringify({ comprado: true }) })
   })
 
   it('apagar responde 204, sem corpo', async () => {
     const f = falso(resposta(204))
     await expect(apagar('x1')).resolves.toBeUndefined()
-    expect(f.mock.calls[0]).toEqual(['api/lista/itens/x1', { method: 'DELETE' }])
+    expect(f.mock.calls[0]).toEqual(['/api/lista/itens/x1', { method: 'DELETE' }])
   })
 
   it('limpar os comprados de uma lista responde os ids que foram ao histórico, e desfazer os devolve', async () => {
     const f = falso(resposta(200, { limpos: ['a', 'b'] }), resposta(200, { devolvidos: 2 }))
     expect(await limparComprados('m')).toEqual(['a', 'b'])
-    expect(f.mock.calls[0][0]).toBe('api/lista/limpar-comprados')
+    expect(f.mock.calls[0][0]).toBe('/api/lista/limpar-comprados')
     expect(f.mock.calls[0][1]).toMatchObject({ method: 'POST', body: JSON.stringify({ lista_id: 'm' }) })
     expect(await desfazerLimpeza(['a', 'b'])).toEqual({ devolvidos: 2 })
-    expect(f.mock.calls[1][0]).toBe('api/lista/desfazer-limpeza')
+    expect(f.mock.calls[1][0]).toBe('/api/lista/desfazer-limpeza')
     expect(f.mock.calls[1][1]).toMatchObject({ method: 'POST', body: JSON.stringify({ ids: ['a', 'b'] }) })
   })
 
@@ -96,7 +96,7 @@ describe('api da lista', () => {
     const comprado = { lista_id: 'm', texto: 'pão', comprado_em: '2026-01-01T00:00:00+00:00' }
     const f = falso(resposta(200, { itens: [comprado] }))
     expect(await lerHistorico()).toEqual([comprado])
-    expect(f.mock.calls[0][0]).toBe('api/lista/historico')
+    expect(f.mock.calls[0][0]).toBe('/api/lista/historico')
   })
 
   it('lê, cria, edita e apaga as listas, com o id num segmento só', async () => {
@@ -107,10 +107,10 @@ describe('api da lista', () => {
     expect(await editarLista('a/..', { fixada: true })).toEqual(lista('n', { fixada: true }))
     await expect(apagarLista('a/..')).resolves.toBeUndefined()
     expect(f.mock.calls.map(([url, opcoes]) => [url, opcoes?.method, opcoes?.body])).toEqual([
-      ['api/lista/listas', 'GET', undefined],
-      ['api/lista/listas', 'POST', JSON.stringify({ nome: 'n', icone: '🛒', cor: '#addcaa' })],
-      ['api/lista/listas/a%2F%2E%2E', 'PATCH', JSON.stringify({ fixada: true })],
-      ['api/lista/listas/a%2F%2E%2E', 'DELETE', undefined],
+      ['/api/lista/listas', 'GET', undefined],
+      ['/api/lista/listas', 'POST', JSON.stringify({ nome: 'n', icone: '🛒', cor: '#addcaa' })],
+      ['/api/lista/listas/a%2F%2E%2E', 'PATCH', JSON.stringify({ fixada: true })],
+      ['/api/lista/listas/a%2F%2E%2E', 'DELETE', undefined],
     ])
   })
 

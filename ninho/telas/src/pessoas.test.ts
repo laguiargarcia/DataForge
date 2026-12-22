@@ -8,5 +8,5 @@ it('lê as pessoas da casa, relativo à página', async () => {
   const f = vi.fn(async (_url: string, _opcoes?: RequestInit) => new Response(JSON.stringify({ pessoas }), { status: 200 }))
   vi.stubGlobal('fetch', f)
   expect(await lerPessoas()).toEqual(pessoas)
-  expect(f.mock.calls[0]).toEqual(['api/pessoas', { method: 'GET' }])
+  expect(f.mock.calls[0]).toEqual(['/api/pessoas', { method: 'GET' }])
 })
