@@ -72,5 +72,5 @@ it('com o servidor fora do ar diz que não soube quem entrou, e tenta de novo', 
   vi.mocked(fetch).mockImplementationOnce(async () => new Response('', { status: 503 }))
   render(<Casca />)
   fireEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }))
-  await abas()
+  expect((await abas()).getAllByRole('button')).toHaveLength(4)
 })
