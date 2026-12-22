@@ -45,7 +45,8 @@ people: who is using the app decides what it shows.
   still read the files, and Lucas accepts that.
 - **Data a person may not see** (first one: the wishlist's surprise gift, df-8x0m.23.23; then a
   wishlist list hidden from one person, df-q0f5n.3). The server hides it, never only the screen; see
-  the next two sections. Outside finances and these two, everyone with a module sees all of it.
+  the next two sections. The calendar adds a third, an item hidden from the other person
+  ([calendar.md](calendar.md), "An item"; df-8j22x.10). Outside finances and these, everyone with a module sees all of it.
 
 ## The first hidden data: the surprise gift
 

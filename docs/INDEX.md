@@ -17,6 +17,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
+| docs/architecture-v2/calendar.md | App do calendário, Calendário | Building or changing anything of the calendar (the module calendario, /api/calendario, the /calendario/ screens), asking how an item, a repetition, a tag or a hidden item works, or bringing Google Calendar in |
 | docs/caixas/casa.appCelular.copiaLocal.md | Cópia local e fila | When making the ninho app work without network: the on-device copy of what screens show and the queue of offline changes (df-8x0m.23.8) |
 
 #### Zips do backup
@@ -120,6 +121,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | docs/caixas/agendador.md | Agendador do Windows | Working on the C4 box agendadorHoje, agendadorAlvo or the code it covers |
 | docs/architecture-v2/people-and-visibility.md | Dono da casa, Outra pessoa da casa | Changing how a person says who they are (the session), adding a person, deciding which module or which data a person sees, marking data as someone's or shared, saying which bank account is whose or what the admin sees, or building anything that depends on who is using the app (the wishlist's three parts, the surprise gift) |
 | docs/caixas/email.md | Caixa de e-mail | Working on the C4 box emailHoje or the code it covers |
+| docs/architecture-v2/calendar.md | Google Agenda | Building or changing anything of the calendar (the module calendario, /api/calendario, the /calendario/ screens), asking how an item, a repetition, a tag or a hidden item works, or bringing Google Calendar in |
 | docs/caixas/outrasFontes.md | Outras fontes | Working on the C4 box outrasFontesAlvo or the code it covers |
 | docs/getfinance-pluggy-integration.md | Pluggy | When working on the GetFinance ETL or Pluggy integration; onboarding a new bank/account, debugging the GetFinance fetch, or when Pluggy item/account IDs change after a reconnect |
 

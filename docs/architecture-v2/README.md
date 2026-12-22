@@ -93,6 +93,7 @@ A file exists once its contract is written; a missing file means its bead holds 
 | `mobile-client.md` | Is there one front for phone and PC, what works without a network, and how does the Android phone join the private network? | df-8x0m.23.8 | |
 | `operations.md` | How does the server stay on, how does a deploy stop and start it, how do dev and prod differ, and who is told when the pipeline fails? (The backup off this disk is put off: df-8x0m.19.) | df-8x0m.23.9 | |
 | `raw-and-sources.md` | How does raw only grow, what is a source, and how does a second one come in? | df-8x0m.23.10 | |
+| `calendar.md` | What is an item of the house's calendar and task app, and how do its data, routes and own shell work? | df-8j22x.7 | |
 | `migration-order.md` | Which steps lead from today's code to v2, with prod working after each one? | df-8x0m.23.11 | |
 
 Three beads of the same set produce beads, not a file: the walking skeleton that crosses the four

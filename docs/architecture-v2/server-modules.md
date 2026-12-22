@@ -97,6 +97,6 @@ Lucas, 2026-12-21 (df-8j22x.1): **the calendar leaves ninho.** The house gets a 
 is also a task app (appointments, to-dos, plans), in a separate app, `ninho_calendario`: same repository,
 same server and same login, its own shell. The read-only agenda module over Google Calendar
 (2026-12-10, df-8x0m.23.21) was deleted; ninho will only show the calendar, and for now shows nothing of
-it. Google comes last, as a source to pull events from: nothing is created there. Still open, decided one
-by one in df-8j22x.6: the data model, whether it is a module of this server like the others, and what the
-separate shell is in practice.
+it. It is a module of this server like the others, `calendario`, whose screens are in another shell, at
+`/calendario/`, instead of the bottom bar. Its data, routes, shell and what comes last (Google) are in
+[calendar.md](calendar.md).
