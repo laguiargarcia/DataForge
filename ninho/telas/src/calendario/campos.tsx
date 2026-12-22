@@ -11,8 +11,13 @@ export const Fileira = ({ children }: Readonly<{ children: ReactNode }>) => (
 
 type CampoProps = Readonly<{ rotulo: string; tipo: 'date' | 'time'; valor: string; min?: string; mudar: (valor: string) => void }>
 
-/** Um campo de dia ou de hora. Apagá-lo não vale: sem dia ou sem hora não há o que criar. */
+/** Um campo de dia ou de hora. Apagá-lo não vale: sem dia ou sem hora não há o que criar. Vazio, diz "Escolher": o Safari não
+ * escreve nada nele, e os outros escrevem o formato na língua do navegador. */
 export const Campo = ({ rotulo, tipo, valor, min, mudar }: CampoProps) => (
-  <input type={tipo} aria-label={rotulo} value={valor} min={min} required className={classeCampo}
-    onChange={e => { if (e.target.value) mudar(e.target.value) }} />
+  <span className="relative inline-flex">
+    <input type={tipo} aria-label={rotulo} value={valor} min={min} required
+      className={`peer ${classeCampo} ${valor ? '' : 'min-w-36 not-focus:text-transparent'}`}
+      onChange={e => { if (e.target.value) mudar(e.target.value) }} />
+    {!valor && <span aria-hidden="true" className="absolute inset-y-0 left-2.5 grid items-center text-secundario pointer-events-none peer-focus:hidden">Escolher</span>}
+  </span>
 )

@@ -334,10 +334,22 @@ test('sem rede a marca não fica: a tela volta ao que era e diz', async ({ page 
   await page.route('**/api/calendario/itens/*/feito', rota => rota.abort())
   const circulo = page.getByRole('checkbox', { name: so('Varrer') })
   await circulo.click()
-  await expect(page.getByRole('status')).toContainText(`Não foi possível marcar “${so('Varrer')}”`)
+  await expect(page.getByRole('alert')).toContainText(`Não foi possível marcar “${so('Varrer')}”`)
   await expect(circulo).not.toBeChecked()
   await expect(naLista(page, 'Atrasados', so('Varrer'))).toBeVisible()
   problemas = problemas.filter(p => !p.includes('ERR_FAILED'))   // o pedido que se cortou aqui
+})
+
+test('pelo teclado, marcar passa o foco ao círculo seguinte', async ({ page }) => {
+  await entrar(page)
+  await atrasar(page, so('Podar'))
+  await atrasar(page, so('Adubar'))
+  const circulos = page.getByRole('list', { name: 'Atrasados' }).getByRole('checkbox')
+  const nomes = await circulos.evaluateAll(cs => cs.map(c => c.getAttribute('aria-label')))
+  const onde = Math.min(...[so('Podar'), so('Adubar')].map(n => nomes.indexOf(n)))
+  await circulos.nth(onde).press('Space')
+  await expect(naLista(page, 'Atrasados', nomes[onde]!)).toHaveCount(0)
+  await expect(page.getByRole('checkbox', { name: nomes[onde + 1]! })).toBeFocused()
 })
 
 test('em 320 px o atrasado de título comprido e a folha Remarcar cabem', async ({ page }) => {
@@ -351,7 +363,14 @@ test('em 320 px o atrasado de título comprido e a folha Remarcar cabem', async 
   const aberta = page.getByRole('dialog', { name: 'Remarcar' })
   const dia = new Date()
   dia.setDate(dia.getDate() + 40)
-  await aberta.getByLabel('Outro dia').fill(dia.toISOString().slice(0, 10))
+  const campo = aberta.getByLabel('Outro dia')
+  const cor = () => campo.evaluate(c => getComputedStyle(c).color)
+  await expect(aberta.getByText('Escolher')).toBeVisible()
+  expect(await cor()).toMatch(/, 0\)$/)   // o formato que o navegador escreve não aparece por baixo
+  await campo.focus()
+  await expect(aberta.getByText('Escolher')).toBeHidden()
+  expect(await cor()).not.toMatch(/, 0\)$/)
+  await campo.fill(dia.toISOString().slice(0, 10))
   await expect(aberta.getByRole('button', { name: /^Remarcar para/ })).toBeVisible()
   await expect.poll(cabe).toBe(true)
 })

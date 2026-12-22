@@ -19,10 +19,12 @@ type Opcoes = Readonly<{
   /** O que se leu por último: outro objeto a cada leitura. */
   lido: unknown
   reler: (manterFalha?: boolean) => Promise<boolean>
-  avisar: (mensagem: string, op_id?: string) => void
+  avisar: (mensagem: string, ops?: readonly string[]) => void
+  /** Diz a falha de uma marca, que fica até a pessoa a fechar; sem `texto`, tira a que houver. */
+  falhar: (qual: string, texto?: string) => void
 }>
 
-export function useMarcar({ lido, reler, avisar }: Opcoes) {
+export function useMarcar({ lido, reler, avisar, falhar }: Opcoes) {
   const [marcas, setMarcas] = useState<Marcas>(new Map())
   const [saindo, setSaindo] = useState<ReadonlyMap<string, true>>(new Map())
   const noCaminho = useRef(new Set<string>())
@@ -36,17 +38,19 @@ export function useMarcar({ lido, reler, avisar }: Opcoes) {
     const feito = !item.feito
     const op = novoId()
     const saida = new Promise<void>(foi => { setTimeout(foi, feito ? TEMPO_DE_SAIR : 0) }).then(() => setSaindo(s => sem(s, k)))
+    falhar(k)
     setMarcas(m => new Map(m).set(k, { feito, guardada: false }))
     if (feito) setSaindo(s => new Map(s).set(k, true))
     Promise.all([marcar(item, feito, op), saida]).then(
-      () => {
+      ([{ mudou }]) => {
         setMarcas(m => new Map(m).set(k, { feito, guardada: true }))
-        avisar(feito ? 'Feito' : 'De volta ao que falta', op)
+        if (mudou) avisar(feito ? 'Feito' : 'De volta ao que falta', [op])
+        else avisar(feito ? 'Já estava feito' : 'Já estava no que falta')
         void reler()
       },
       (e: unknown) => {
         setMarcas(m => sem(m, k))
-        avisar(`Não foi possível ${feito ? 'marcar' : 'desmarcar'} “${item.titulo}”: ${mensagem(e)}`)
+        falhar(k, `Não foi possível ${feito ? 'marcar' : 'desmarcar'} “${item.titulo}”: ${mensagem(e)}`)
         void reler(true)
       },
     ).finally(() => noCaminho.current.delete(k))

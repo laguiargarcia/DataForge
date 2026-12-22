@@ -2555,7 +2555,8 @@
           "ninho/telas/src/calendario/Folha.tsx",
           "ninho/telas/src/calendario/Criar.tsx",
           "ninho/telas/src/calendario/Remarcar.tsx",
-          "ninho/telas/src/calendario/marcar.ts"
+          "ninho/telas/src/calendario/marcar.ts",
+          "ninho/telas/src/calendario/foco.ts"
         ]
       },
       "source": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
@@ -7573,7 +7574,8 @@
           "ninho/telas/src/calendario/Folha.tsx",
           "ninho/telas/src/calendario/Criar.tsx",
           "ninho/telas/src/calendario/Remarcar.tsx",
-          "ninho/telas/src/calendario/marcar.ts"
+          "ninho/telas/src/calendario/marcar.ts",
+          "ninho/telas/src/calendario/foco.ts"
         ]
       },
       "source": "casaHoje.telasNinhoHoje.calendarioTelasHoje",

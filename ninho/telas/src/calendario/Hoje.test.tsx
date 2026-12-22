@@ -223,6 +223,7 @@ describe('Hoje', () => {
 const circulo = (nome: string) => screen.getByRole('checkbox', { name: nome })
 const marcado = (nome: string) => circulo(nome).getAttribute('aria-checked')
 const aviso = () => screen.getByRole('status').textContent
+const falhas = () => screen.queryAllByRole('alert').map(a => a.textContent)
 const foraDaRede = () => Promise.reject(new TypeError('sem rede'))
 const PUT = 'PUT /api/calendario/itens/1/feito'
 const quantos = (pedido: string) => servidor.pedidos.filter(p => p === pedido).length
@@ -314,9 +315,10 @@ describe('o afazer feito e o atrasado', () => {
     await screen.findByText('Lixo')
     servidor.trocas.set(PUT, foraDaRede)
     fireEvent.click(circulo('Lixo'))
-    await waitFor(() => expect(aviso()).toBe('Não foi possível marcar “Lixo”: sem rede'))
+    await waitFor(() => expect(falhas()).toEqual(['Não foi possível marcar “Lixo”: sem rede']))
     servidor.trocas.clear()
     fireEvent.click(circulo('Lixo'))
+    expect(falhas()).toEqual([])
     await sair()
     expect(await screen.findByText('Feitos (1)')).toBeTruthy()
   })
@@ -332,7 +334,7 @@ describe('o afazer feito e o atrasado', () => {
     expect(limite).toHaveBeenCalledExactlyOnceWith(ESPERA)
     expect(marcado('Lixo')).toBe('true')
     prazo.abort()
-    await waitFor(() => expect(aviso()).toBe('Não foi possível marcar “Lixo”: o servidor não respondeu a tempo'))
+    await waitFor(() => expect(falhas()).toEqual(['Não foi possível marcar “Lixo”: o servidor não respondeu a tempo']))
     expect(marcado('Lixo')).toBe('false')
     limite.mockRestore()
   })
@@ -341,7 +343,7 @@ describe('o afazer feito e o atrasado', () => {
     abrir()
     await screen.findByText('Lixo')
     let soltar = () => {}
-    servidor.trocas.set(PUT, () => new Promise<Response>(foi => { soltar = () => foi(Response.json({ op_id: 'x' })) }))
+    servidor.trocas.set(PUT, () => new Promise<Response>(foi => { soltar = () => foi(Response.json({ op_id: 'x', mudou: true })) }))
     fireEvent.click(circulo('Lixo'))
     servidor.novo({ tipo: 'lembrete', titulo: 'Do outro celular' })
     await act(() => vi.advanceTimersByTimeAsync(INTERVALO))
@@ -361,12 +363,57 @@ describe('o afazer feito e o atrasado', () => {
     await waitFor(() => expect(aviso()).toBe('FeitoDesfazer'))
     servidor.trocas.set('POST /api/calendario/desfazer', foraDaRede)
     tocar('Desfazer')
-    await waitFor(() => expect(aviso()).toBe('Não foi possível desfazer: sem redeDesfazer'))
+    await waitFor(() => expect(falhas()).toEqual(['Não foi possível desfazer: sem rede']))
+    expect(aviso()).toBe('FeitoDesfazer')
     servidor.trocas.set('POST /api/calendario/desfazer', () => Response.json({ detail: 'o item mudou depois disso' }, { status: 409 }))
     tocar('Desfazer')
-    await waitFor(() => expect(aviso()).toBe('Não foi possível desfazer: o item mudou depois disso'))
+    await waitFor(() => expect(falhas()).toEqual(['Não foi possível desfazer: o item mudou depois disso']))
+    expect(aviso()).toBe('')
     expect(new Set(servidor.ops).size).toBe(1)
     expect(screen.getByText('Feitos (1)')).toBeTruthy()
+  })
+
+  it('a falha fica à vista com o Feito de outro toque, até se fechar', async () => {
+    servidor.novo({ tipo: 'afazer', titulo: 'Pão' })
+    abrir()
+    await screen.findByText('Lixo')
+    servidor.trocas.set(PUT, foraDaRede)
+    fireEvent.click(circulo('Lixo'))
+    fireEvent.click(circulo('Pão'))
+    await sair()
+    await waitFor(() => expect(aviso()).toBe('FeitoDesfazer'))
+    expect(falhas()).toEqual(['Não foi possível marcar “Lixo”: sem rede'])
+    await passar(INTERVALO)   // e com as releituras
+    expect(falhas()).toHaveLength(1)
+    tocar('Fechar')
+    expect(falhas()).toEqual([])
+  })
+
+  it.each([[false, 'Já estava feito', 'Feitos'], [true, 'Já estava no que falta', 'A fazer']])(
+    'o que o outro mudou antes não oferece desfazer (feito: %s)', async (feito, diz, lista) => {
+      servidor.marcado('1', feito)
+      abrir()
+      await waitFor(() => expect(marcado('Lixo')).toBe(String(feito)))
+      servidor.marcado('1', !feito)
+      fireEvent.click(circulo('Lixo'))
+      await sair()
+      await waitFor(() => expect(aviso()).toBe(diz))
+      expect(linhas(lista)).toEqual(['LixoR'])
+    })
+
+  it('criado num dia longe, Desfazer relê o dia que está na tela', async () => {
+    abrir()
+    await screen.findByText('Lixo')
+    tocar('Criar')
+    const folha = within(screen.getByRole('dialog', { name: 'Criar' }))
+    fireEvent.change(folha.getByLabelText('Título'), { target: { value: 'Ceia' } })
+    fireEvent.change(folha.getByLabelText('Dia'), { target: { value: '2026-12-31' } })
+    fireEvent.click(folha.getByRole('button', { name: 'Criar' }))
+    await screen.findByText('Ceia')
+    expect(titulo()).toBe('Qui 31')
+    tocar('Desfazer')
+    await waitFor(() => expect(servidor.itens).toHaveLength(1))
+    expect(await screen.findByText('Dia livre')).toBeTruthy()
   })
 
   it('o criado se desfaz', async () => {
@@ -380,6 +427,57 @@ describe('o afazer feito e o atrasado', () => {
     tocar('Desfazer')
     await waitFor(() => expect(screen.queryByText('Dentista')).toBeNull())
     expect(screen.getByText('Lixo')).toBeTruthy()
+  })
+})
+
+describe('o foco quando a linha sai', () => {
+  const marcar = async (nome: string, comFoco = true) => {
+    if (comFoco) circulo(nome).focus()
+    fireEvent.click(circulo(nome))
+    await sair()
+    await waitFor(() => expect(aviso()).toMatch(/^(Feito|De volta)/))
+  }
+  const comFoco = () => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent
+  beforeEach(async () => {
+    for (const titulo of ['Lixo', 'Pão', 'Regar']) servidor.novo({ tipo: 'afazer', titulo })
+    abrir()
+    await screen.findByText('Lixo')
+  })
+
+  it('vai ao círculo que ficou no lugar dela, ao último, e por fim ao título dos Feitos', async () => {
+    await marcar('Pão')
+    expect(comFoco()).toBe('Regar')
+    await marcar('Regar')
+    expect(comFoco()).toBe('Lixo')
+    await marcar('Lixo')
+    expect(comFoco()).toBe('Feitos (3)')
+  })
+
+  it('ao desmarcar o único feito, vai ao primeiro círculo do dia', async () => {
+    await marcar('Regar', false)
+    expect(document.activeElement).toBe(document.body)
+    circulo('Regar').focus()
+    fireEvent.click(circulo('Regar'))
+    await waitFor(() => expect(screen.queryByText(/^Feitos/)).toBeNull())
+    expect(comFoco()).toBe('Lixo')
+  })
+
+  it('um toque que não deixou o foco na linha não o move, nem a quem foi para outro lugar, nem trocar de dia', async () => {
+    circulo('Pão').focus()
+    fireEvent.click(circulo('Pão'))
+    circulo('Pão').blur()
+    await sair()
+    expect(document.activeElement).toBe(document.body)
+    circulo('Regar').focus()
+    const seta = screen.getByRole('button', { name: 'Dia anterior' })
+    fireEvent.click(circulo('Regar'))
+    seta.focus()
+    await sair()
+    expect(document.activeElement).toBe(seta)
+    circulo('Lixo').focus()
+    tocar('Dia seguinte')
+    expect(await screen.findByText('Dia livre')).toBeTruthy()
+    expect(document.activeElement).toBe(document.body)
   })
 })
 
@@ -438,5 +536,42 @@ describe('Remarcar', () => {
     await waitFor(() => expect(linhas('A fazer')).toEqual(['PintarR']))
     expect(servidor.ops).toHaveLength(2)
     expect(new Set(servidor.ops).size).toBe(1)
+  })
+
+  it('Hoje valeu e a resposta se perdeu: depois de Amanhã, Desfazer volta à data que tinha', async () => {
+    await abrirFolha()
+    servidor.semResposta.add(PATCH)
+    escolher('Hoje')
+    await folha().findByRole('alert')
+    expect(servidor.itens[0].de).toBe(HOJE)
+    escolher('Amanhã')
+    await waitFor(() => expect(aviso()).toBe('Foi para amanhãDesfazer'))
+    tocar('Desfazer')
+    await waitFor(() => expect(linhas('Atrasados')).toEqual(['Pintarera para sáb 19RRemarcar']))
+    expect(servidor.itens[0]).toMatchObject({ de: '2026-12-17', ate: '2026-12-19' })
+  })
+
+  it('o mesmo dia depois de outro é outra mudança', async () => {
+    await abrirFolha()
+    servidor.trocas.set(PATCH, foraDaRede)
+    for (const dia of ['Hoje', 'Amanhã', 'Hoje']) {
+      escolher(dia)
+      await folha().findByRole('alert')
+    }
+    expect(new Set(servidor.ops).size).toBe(3)
+  })
+
+  it('o aviso diz o dia em que o servidor deixou o item', async () => {
+    await abrirFolha()
+    servidor.trocas.set(PATCH, () => Response.json({ id: '1', op_id: 'x', de: '2026-12-30', ate: '2026-12-30' }))
+    escolher('Amanhã')
+    await waitFor(() => expect(aviso()).toBe('Foi para qua 30Desfazer'))
+  })
+
+  it('o campo de outro dia vazio diz que é para escolher', async () => {
+    await abrirFolha()
+    expect(folha().getByText('Escolher')).toBeTruthy()
+    fireEvent.change(folha().getByLabelText('Outro dia'), { target: { value: '2026-12-30' } })
+    expect(folha().queryByText('Escolher')).toBeNull()
   })
 })

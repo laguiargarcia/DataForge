@@ -10,6 +10,7 @@ import { desfazer, lerCarimbo, lerDias, type Item, type ItemDoDia, type Leitura,
 import { Cabecalho } from './Cabecalho'
 import { Criar } from './Criar'
 import { curto, diaLongo, doAparelho, entre, somar, tituloDoDia } from './dias'
+import { useFocoQueFica } from './foco'
 import { Horas, type ComHoras } from './Horas'
 import { Linha } from './Linha'
 import { useMarcar } from './marcar'
@@ -75,6 +76,16 @@ const Seta = ({ rotulo, traco, aoTocar }: Readonly<{ rotulo: string; traco: stri
   <button type="button" aria-label={rotulo} onClick={aoTocar} className="size-11 shrink-0 rounded-full grid place-items-center text-acento active:bg-ativa">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={traco} /></svg>
   </button>
+)
+
+/** O que não se conseguiu marcar ou desfazer, com a tela rolada ou não. */
+const Falhas = ({ falhas, aoFechar }: Readonly<{ falhas: ReadonlyMap<string, string>; aoFechar: () => void }>) => (
+  <div className="max-w-[444px] mx-auto mt-2 rounded-[18px] bg-alerta-fundo pl-4 pr-1 py-1 flex items-center gap-1 text-alerta">
+    <div role="alert" className="flex-1 min-w-0 py-2 max-h-[30dvh] overflow-y-auto">
+      {[...falhas].map(([qual, texto]) => <p key={qual} className="m-0 [overflow-wrap:anywhere]">{texto}</p>)}
+    </div>
+    <button type="button" onClick={aoFechar} className="h-11 px-3 shrink-0 font-semibold underline">Fechar</button>
+  </div>
 )
 
 type DiaProps = Readonly<{
@@ -149,16 +160,28 @@ export function Hoje({ aberta, conta }: Props) {
   const hoje = dados?.hoje ?? null
   const dia = escolhido ?? hoje
 
+  // Uma resposta chega, e o aviso se toca, com a tela talvez noutro dia: relê-se o que está à vista agora, não o de quando se pediu.
+  const relerDeAgora = useRef(reler)
+  useEffect(() => { relerDeAgora.current = reler }, [reler])
+  const relerAgora = useCallback((manterFalha?: boolean) => relerDeAgora.current(manterFalha), [])
+
+  // O que falhou fica à vista até a pessoa o fechar ou tentar de novo: o aviso de outra mudança não o tira.
+  const [falhas, setFalhas] = useState<ReadonlyMap<string, string>>(new Map())
+  const falhar = (qual: string, texto?: string) =>
+    setFalhas(f => new Map([...f].filter(([outra]) => outra !== qual).concat(texto ? [[qual, texto]] : [])))
+
   /** Diz o que mudou e oferece desfazer. Sem resposta do servidor, desfazer se oferece de novo; recusado (alguém mexeu no item
    * depois), não. */
-  const avisar = (texto: string, op_id?: string) => oferecer(texto, op_id === undefined ? undefined : () => {
-    desfazer(op_id).then(() => reler(), (e: unknown) => {
-      const recusado = e instanceof ErroPedido && e.status < 500
-      avisar(`Não foi possível desfazer: ${mensagem(e)}`, recusado ? undefined : op_id)
-      return reler(true)
+  const avisar = (texto: string, ops: readonly string[] = []) => oferecer(texto, ops.length === 0 ? undefined : () => {
+    const qual = ops.join(' ')
+    falhar(qual)
+    desfazer(ops).then(() => relerAgora(), (e: unknown) => {
+      falhar(qual, `Não foi possível desfazer: ${mensagem(e)}`)
+      if (!(e instanceof ErroPedido && e.status < 500)) avisar(texto, ops)
+      return relerAgora(true)
     })
   })
-  const { alternar, comMarca, estaSaindo } = useMarcar({ lido: dados, reler, avisar })
+  const { alternar, comMarca, estaSaindo } = useMarcar({ lido: dados, reler: relerAgora, avisar, falhar })
   const doDia = dados?.dias.find(d => d.dia === dia)?.itens
   const itens = doDia && [...(dia === hoje ? dados?.atrasados ?? [] : []), ...doDia].map(comMarca)
 
@@ -174,6 +197,7 @@ export function Hoje({ aberta, conta }: Props) {
   const andar = (n: number) => { if (dia) irPara(somar(dia, n)) }
   const gesto = useDeslizar(andar)
   const conteudo = useRef<HTMLDivElement>(null)
+  const foco = useFocoQueFica(conteudo, dia)
   const anterior = useRef<string | null>(null)
   useEffect(() => {
     const de = anterior.current
@@ -181,24 +205,25 @@ export function Hoje({ aberta, conta }: Props) {
     if (de && dia && de !== dia) entrarDeLado(conteudo.current, dia > de ? 1 : -1)
   }, [dia])
 
-  const aoRemarcar = (novo: string, op_id: string) => {
+  const aoRemarcar = (novo: string, ops: readonly string[]) => {
     setRemarcando(null)
-    if (hoje) avisar(`Foi para ${curto(novo, hoje)}`, op_id)
-    void reler()
+    if (hoje) avisar(`Foi para ${curto(novo, hoje)}`, ops)
+    void relerAgora()
   }
 
   const aoCriar = (item: Item & Mudanca) => {
     setCriando(null)
     if (!item.de || !hoje) return
-    avisar(`Criado para ${curto(item.de, hoje)}`, item.op_id)
-    if (item.de === dia) void reler()
+    avisar(`Criado para ${curto(item.de, hoje)}`, [item.op_id])
+    if (item.de === dia) void relerAgora()
     else irPara(item.de)   // o outro dia relê sozinho
   }
 
   return (
     // O aviso de criado fica acima do "+", que ocupa este tanto a partir da barra.
     <div className="[--altura-do-polegar:76px]">
-      <Cabecalho titulo={dia && hoje ? tituloDoDia(dia, hoje) : 'Hoje'} sub={dia && hoje ? diaLongo(dia, hoje) : undefined}>
+      <Cabecalho titulo={dia && hoje ? tituloDoDia(dia, hoje) : 'Hoje'} sub={dia && hoje ? diaLongo(dia, hoje) : undefined}
+        aviso={falhas.size > 0 && <Falhas falhas={falhas} aoFechar={() => setFalhas(new Map())} />}>
         {dia && dia !== hoje && (
           <button type="button" onClick={() => setEscolhido(null)} className="h-11 px-1.5 shrink-0 text-[14px] font-bold text-acento">Hoje</button>
         )}
@@ -207,7 +232,7 @@ export function Hoje({ aberta, conta }: Props) {
         {conta}
       </Cabecalho>
       <main {...gesto} className="min-h-[calc(100dvh-150px)] max-w-[480px] mx-auto px-[18px] pt-1 pb-[110px]">
-        <div ref={conteudo} className="grid gap-3.5 content-start">
+        <div ref={conteudo} {...foco} className="grid gap-3.5 content-start outline-none">
           {falha && (
             <div role="alert" className="rounded-[18px] bg-alerta-fundo px-4 py-3 text-alerta">
               <p className="m-0 break-words">{falha}</p>

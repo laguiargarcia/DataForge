@@ -1,7 +1,7 @@
 // Cliente das rotas do calendário (ninho/calendario/rotas.py). Um dia é "AAAA-MM-DD" e uma hora é "HH:MM",
 // os da casa: quem sabe que dia é hoje é o servidor, e o celular não faz conta de fuso.
 
-import { pedir as pedirAoServidor, segmento } from '../pedido'
+import { ErroPedido, pedir as pedirAoServidor, segmento } from '../pedido'
 
 /** O compromisso ocupa um horário, o afazer se marca como feito, o lembrete só informa. */
 export type Tipo = 'compromisso' | 'afazer' | 'lembrete'
@@ -57,16 +57,24 @@ const pedir = <T>(metodo: string, caminho: string, corpo?: unknown, prazo?: numb
 export const lerDias = (de: string, ate: string) =>
   pedir<Leitura>('GET', `dias?${new URLSearchParams({ de, ate })}`)
 export const criar = (item: NovoItem) => pedir<Item & Mudanca>('POST', 'itens', item, ESPERA)
-/** Marca um afazer como feito, ou o desmarca. Se ele mudou de dia, o servidor recusa. */
+type Marcado = Mudanca & { mudou: boolean }
+/** Marca um afazer como feito, ou o desmarca; `mudou` é falso quando ele já estava assim. Se mudou de dia, o servidor recusa. */
 export const marcar = ({ id, ocorrencia }: ItemDoDia, feito: boolean, op_id: string) => {
   const caminho = `itens/${segmento(id)}/feito`
-  return feito ? pedir<Mudanca>('PUT', caminho, { ocorrencia, op_id }, ESPERA)
-    : pedir<Mudanca>('DELETE', `${caminho}?${new URLSearchParams({ ocorrencia, op_id })}`, undefined, ESPERA)
+  return feito ? pedir<Marcado>('PUT', caminho, { ocorrencia, op_id }, ESPERA)
+    : pedir<Marcado>('DELETE', `${caminho}?${new URLSearchParams({ ocorrencia, op_id })}`, undefined, ESPERA)
 }
 /** Leva o item para um dia só. Um que já se fez, o servidor recusa. */
 export const remarcar = (id: string, de: string, op_id: string) =>
   pedir<Item & Mudanca>('PATCH', `itens/${segmento(id)}`, { de, op_id }, ESPERA)
-/** Devolve o que a mudança trocou; se alguém mexeu no mesmo depois, o servidor recusa e nada muda. */
-export const desfazer = (op_id: string) => pedir<Mudanca>('POST', 'desfazer', { op_id }, ESPERA)
+/** Devolve o que as mudanças trocaram, da última à primeira; se alguém mexeu no mesmo depois, o servidor recusa e para aí. A
+ * última foi respondida; uma anterior ficou sem resposta, e o 404 diz que não chegou lá. */
+export async function desfazer(ops: readonly string[]) {
+  for (const op_id of [...ops].reverse()) {
+    await pedir<Mudanca>('POST', 'desfazer', { op_id }, ESPERA).catch((e: unknown) => {
+      if (op_id === ops.at(-1) || !(e instanceof ErroPedido && e.status === 404)) throw e
+    })
+  }
+}
 /** Muda com qualquer mudança no que a pessoa vê: a tela relê só quando ele mudou. */
 export const lerCarimbo = () => pedir<{ carimbo: string }>('GET', 'carimbo').then(c => c.carimbo)

@@ -240,7 +240,7 @@ def _conferir_dia(item: Mapping[str, object], ocorrencia: str) -> None:
 
 def marcar(conn: sqlite3.Connection, item_id: str, pedido: Mapping[str, object], feito: bool, eu: str) -> dict:
     """Marks the ``ocorrencia`` of an afazer (its first day) as done, or takes the mark away; ``op_id`` is optional. One
-    already as asked stays as it is, with who marked it first."""
+    already as asked stays as it is, with who marked it first, and ``mudou`` is false: there is nothing to undo."""
     dia = _dia(pedido.get("ocorrencia"), "ocorrencia").isoformat()
     op = Operacao(eu, _id(pedido.get("op_id"), "op_id"), item_id, f"{'marcar' if feito else 'desmarcar'} {dia}", dia)
     _tabelas(conn)
@@ -256,7 +256,7 @@ def marcar(conn: sqlite3.Connection, item_id: str, pedido: Mapping[str, object],
             if not feito:
                 comando = ("DELETE FROM calendario_feitos WHERE item_id = ? AND ocorrencia = ?", (item_id, dia))
             operacoes.aplicar(conn, op, agora, lambda: conn.execute(*comando))
-    return {"op_id": op.op_id}
+        return {"op_id": op.op_id, "mudou": operacoes.mudou(conn, op)}
 
 
 def desfazer(conn: sqlite3.Connection, op_id: str, eu: str) -> dict:

@@ -120,7 +120,8 @@ How a change is kept and undone (`ninho/calendario/operacoes.py`):
   and all its marks. So undoing a creation or a move is refused once the other person has marked the item.
 - An afazer already done does not move (409): the mark hangs on its day, and the other person may have just made it. A mark sent for
   a day the item no longer has is 409 too: the screen that sent it was showing the old day.
-- Marking one already done keeps who marked it first and when.
+- Marking one already done keeps who marked it first and when. The answer says it changed nothing (`mudou` false), the same each time
+  that `op_id` is sent, and the screen offers no undo for it.
 - An `op_id` belongs to who made the change: the other person gets 404 for it. With another change it is 409. The `op_id` of a
   creation is the item's id.
 - Sent again after it was undone, a change is not applied again; undoing twice undoes once.
@@ -168,10 +169,16 @@ Hoje as built (`ninho/telas/src/calendario/Hoje.tsx::Hoje`):
   under A fazer. Feitos is collapsed at the end, with how many there are, and closes again when the day changes.
 - An afazer has a circle (`Linha.tsx::Linha`). A tap fills it at once, before the answer; the row stays a moment and then goes to
   Feitos, where the same circle takes the mark away. A second tap while the change is on its way does nothing. If it fails, or no answer comes
-  within `api.ts::ESPERA`, the circle goes back and a notice says which one and why (`marcar.ts::useMarcar`).
+  within `api.ts::ESPERA`, the circle goes back and a message under the title says which one and why (`marcar.ts::useMarcar`). It stays, whatever other
+  notice comes, until the person closes it or taps that circle again. An undo that fails is said there too.
+- When the row that has the focus leaves, the focus goes to the circle now in its place, or the last of that list, or the title of
+  Feitos (`foco.ts::useFocoQueFica`). A tap that left no focus on the row moves none.
 - Remarcar opens a sheet (`Remarcar.tsx::Remarcar`): Hoje, Amanhã, the next Monday (not on a Sunday, when it is Amanhã) and another
   day, never one that passed. It takes the item to that one day, also when it was of a period. It has no "Sem data" until the
   screen that shows those exists (df-8j22x.23): the item would vanish.
+  The same day tapped again after no answer is the same change; after another day it is a new one. The notice says the day the server
+  answered, and its Desfazer undoes every change that sheet sent, last to first, skipping one that never arrived (404): a
+  change whose answer was lost does not hide the date the item had. If one is refused, it stops there and says why (`api.ts::desfazer`).
 - Every change ends in the notice with Desfazer (`ninho/telas/src/desfazer.tsx::useDesfazer`), above the "+". An undo that got no
   answer is offered again; one the server refused is not.
 - "+" opens the sheet (`Criar.tsx::Criar`, in `Folha.tsx::Folha`): title, type and when. "Dia inteiro" swaps the hours of a

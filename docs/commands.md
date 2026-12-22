@@ -866,8 +866,8 @@ curl -b ninho.cookies -X POST -H 'Content-Type: application/json' \
 curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"de": "2026-12-28"}' \
   http://127.0.0.1:8100/api/calendario/itens/<id>                  # the item on another day, with op_id; ate? (without it, one day), op_id?; an afazer already done: 409
 curl -b ninho.cookies -X PUT -H 'Content-Type: application/json' -d '{"ocorrencia": "2026-12-25"}' \
-  http://127.0.0.1:8100/api/calendario/itens/<id>/feito            # {"op_id"}: the afazer is done; op_id?; ocorrencia not the day it has now: 409; not an afazer: 422
-curl -b ninho.cookies -X DELETE 'http://127.0.0.1:8100/api/calendario/itens/<id>/feito?ocorrencia=2026-12-25'   # {"op_id"}: not done; op_id?
+  http://127.0.0.1:8100/api/calendario/itens/<id>/feito            # {"op_id", "mudou"}: the afazer is done, and mudou is false when it already was; op_id?; ocorrencia not the day it has now: 409; not an afazer: 422
+curl -b ninho.cookies -X DELETE 'http://127.0.0.1:8100/api/calendario/itens/<id>/feito?ocorrencia=2026-12-25'   # {"op_id", "mudou"}: not done; op_id?
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"op_id": "<op_id>"}' \
   http://127.0.0.1:8100/api/calendario/desfazer                    # {"op_id"}: as it was before that change, also when asked twice; changed since by anyone: 409; not a change of who asks, or older than 30 days: 404
 curl -b ninho.cookies http://127.0.0.1:8100/api/calendario/carimbo  # {"carimbo": "<16 hex>"}: another one after any change to what the person sees

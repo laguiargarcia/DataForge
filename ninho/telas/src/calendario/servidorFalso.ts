@@ -19,6 +19,8 @@ export class ServidorFalso {
   private readonly antes = new Map<string, { itens: Item[]; feitos: string[] }>()
   /** A resposta que troca a de um pedido ("POST /api/calendario/itens"), enquanto estiver aqui. */
   trocas = new Map<string, () => Response | Promise<Response>>()
+  /** Os pedidos que o servidor atende e cuja resposta se perde, uma vez cada. */
+  semResposta = new Set<string>()
   constructor(public hoje: string) {}
 
   novo(item: Partial<Item> & Pick<Item, 'titulo' | 'tipo'>) {
@@ -40,10 +42,9 @@ export class ServidorFalso {
   }
 
   /** Muda e guarda como era, para Desfazer. */
-  private mudar(op_id: string, acao: () => void, status = 200) {
+  private mudar(op_id: string, acao: () => object | undefined, status = 200) {
     this.antes.set(op_id, { itens: [...this.itens], feitos: [...this.feitos] })
-    acao()
-    return Response.json({ ...this.itens.at(-1), op_id }, { status })
+    return Response.json({ ...acao(), op_id }, { status })
   }
 
   private desfazer(op_id: string) {
@@ -59,9 +60,16 @@ export class ServidorFalso {
     const [metodo, caminho] = pedido.split(' ')
     const id = caminho.split('/')[4]
     if (metodo === 'PATCH') {
-      return this.mudar(op_id, () => { this.itens = this.itens.map(i => (i.id === id ? { ...i, de: corpo.de ?? null, ate: corpo.de ?? null } : i)) })
+      return this.mudar(op_id, () => {
+        this.itens = this.itens.map(i => (i.id === id ? { ...i, de: corpo.de ?? null, ate: corpo.de ?? null } : i))
+        return this.itens.find(i => i.id === id)
+      })
     }
-    return this.mudar(op_id, () => this.marcado(id, metodo === 'PUT'))
+    return this.mudar(op_id, () => {
+      const mudou = this.feitos.has(id) !== (metodo === 'PUT')
+      this.marcado(id, metodo === 'PUT')
+      return { mudou }
+    })
   }
 
   /** Um feito vem no dia em que se fez (aqui, hoje) e, sendo de um dia só, também no dele. */
@@ -80,6 +88,12 @@ export class ServidorFalso {
   }
 
   fetch = async (url: string, opcoes?: RequestInit): Promise<Response> => {
+    const resposta = await this.atender(url, opcoes)
+    if (this.semResposta.delete(`${opcoes?.method ?? 'GET'} ${url.split('?')[0]}`)) throw new TypeError('sem rede')
+    return resposta
+  }
+
+  private async atender(url: string, opcoes?: RequestInit): Promise<Response> {
     const [caminho, busca] = url.split('?')
     const pedido = `${opcoes?.method ?? 'GET'} ${caminho}`
     this.pedidos.push(pedido)
@@ -98,7 +112,10 @@ export class ServidorFalso {
         const temHoje = de <= this.hoje && this.hoje <= ate
         return Response.json({ hoje: this.hoje, dias: this.dias(de, ate), ...(temHoje ? { atrasados: this.atrasados() } : {}) })
       }
-      case 'POST /api/calendario/itens': return this.mudar(op_id, () => this.novo(corpo as NovoItem), 201)
+      case 'POST /api/calendario/itens': return this.mudar(op_id, () => {
+        this.novo(corpo as NovoItem)
+        return this.itens.at(-1)
+      }, 201)
       case 'POST /api/calendario/desfazer': return this.desfazer(op_id)
       case 'POST /api/entrar': this.quem = RUI; break
       case 'POST /api/sair': this.quem = null; break

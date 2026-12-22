@@ -80,6 +80,13 @@ def aplicar(conn: sqlite3.Connection, op: Operacao, agora: datetime, mudar: Call
                   agora.isoformat()))
 
 
+def mudou(conn: sqlite3.Connection, op: Operacao) -> bool:
+    """Whether <op>, already applied, changed anything: the same answer each time it is sent."""
+    antes, depois = conn.execute("SELECT antes, depois FROM calendario_operacoes WHERE pessoa = ? AND op_id = ?",
+                                 (op.pessoa, op.op_id)).fetchone()
+    return antes != depois
+
+
 def por_desfazer(conn: sqlite3.Connection, pessoa: str, op_id: str) -> Operacao | None:
     """The change <op_id> of <pessoa>, or None when it is already undone."""
     salva = conn.execute("SELECT item_id, pedido, ocorrencia, desfeita_em FROM calendario_operacoes WHERE pessoa = ? AND op_id = ?",

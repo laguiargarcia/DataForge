@@ -549,6 +549,20 @@ def test_o_mesmo_op_id_duas_vezes_vale_uma(calendario, banco, qual):
     assert _salvo(banco) == inicio
 
 
+@pytest.mark.parametrize("mandar", [_marcar, _desmarcar], ids=["marcar", "desmarcar"])
+def test_a_marca_diz_quando_nada_mudou_e_a_repetida_diz_o_mesmo_que_a_primeira(calendario, banco, mandar):
+    """beto did it just before: ana's changes nothing, so there is nothing of hers to undo."""
+    item = _criar(calendario, de=DIA)
+    if mandar is _desmarcar:
+        _op(_marcar(calendario, item))
+    assert mandar(calendario, item, BETO, op_id=OP).json() == {"op_id": OP, "mudou": True}
+    antes = _salvo(banco)
+    assert mandar(calendario, item, op_id=ID).json() == {"op_id": ID, "mudou": False}
+    assert _salvo(banco) == antes
+    assert mandar(calendario, item, BETO, op_id=OP).json() == {"op_id": OP, "mudou": True}
+    assert mandar(calendario, item, op_id=ID).json() == {"op_id": ID, "mudou": False}
+
+
 def test_desfazer_duas_vezes_vale_uma(calendario, banco):
     item = _criar(calendario, de=DIA)
     op_id = _op(_marcar(calendario, item))
@@ -556,6 +570,17 @@ def test_desfazer_duas_vezes_vale_uma(calendario, banco):
     _op(_marcar(calendario, item, BETO))
     antes = _salvo(banco)
     assert _op(_desfazer(calendario, op_id)) == op_id   # the same undo again, not one of what beto did
+    assert _salvo(banco) == antes
+
+
+def test_dois_dias_novos_se_desfazem_do_ultimo_ao_primeiro(calendario, banco):
+    """What the sheet Remarcar does when the first answer was lost; one that never arrived is 404."""
+    item = _criar(calendario, de="2026-03-05", ate="2026-03-08")
+    antes = _salvo(banco)
+    _op(_remarcar(calendario, item, de=DIA, op_id=OP))
+    _op(_remarcar(calendario, item, de="2026-03-12", op_id=ID))
+    assert _desfazer(calendario, OP).status_code == 409   # not over the newer one
+    assert [_desfazer(calendario, op).status_code for op in (ID, "d" * 32, OP)] == [200, 404, 200]
     assert _salvo(banco) == antes
 
 

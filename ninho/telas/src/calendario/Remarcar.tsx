@@ -19,7 +19,8 @@ function atalhos(hoje: string) {
 type Props = Readonly<{
   item: ItemDoDia
   hoje: string
-  aoRemarcar: (dia: string, op_id: string) => void
+  /** O dia em que o item ficou e todas as mudanças que esta folha mandou, também as que ficaram sem resposta. */
+  aoRemarcar: (dia: string, ops: readonly string[]) => void
   aoFechar: () => void
 }>
 
@@ -27,15 +28,15 @@ export function Remarcar({ item, hoje, aoRemarcar, aoFechar }: Props) {
   const [outro, setOutro] = useState('')
   const [indo, setIndo] = useState<string | null>(null)   // o dia que se mandou, à espera da resposta
   const [falha, setFalha] = useState<string | null>(null)
-  // O id de cada dia já mandado: de novo, a mesma mudança vale uma vez.
-  const ops = useRef(new Map<string, string>())
+  // O que já se mandou. O mesmo dia de novo é a mesma mudança; depois de outro dia, já é outra.
+  const mandados = useRef<{ dia: string; op: string }[]>([])
   const mandar = (dia: string) => {
     if (indo !== null) return
     setIndo(dia)
     setFalha(null)
-    const op = ops.current.get(dia) ?? novoId()
-    ops.current.set(dia, op)
-    remarcar(item.id, dia, op).then(() => aoRemarcar(dia, op), (e: unknown) => { setFalha(mensagem(e)); setIndo(null) })
+    if (mandados.current.at(-1)?.dia !== dia) mandados.current.push({ dia, op: novoId() })
+    const ops = mandados.current.map(m => m.op)
+    remarcar(item.id, dia, ops[ops.length - 1]).then(({ de }) => aoRemarcar(de ?? dia, ops), (e: unknown) => { setFalha(mensagem(e)); setIndo(null) })
   }
   const botao = (rotulo: string, dia: string, classe: string) => (
     <button key={rotulo} type="button" disabled={indo !== null} onClick={() => mandar(dia)}
