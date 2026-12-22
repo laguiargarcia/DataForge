@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { criar, desfazer, lerCarimbo, lerDias, marcar, remarcar, type Item, type ItemDoDia } from './api'
+import { apagar, criar, desfazer, lerCarimbo, lerDias, marcar, mudar, type Item, type ItemDoDia } from './api'
 
 const resposta = (status: number, corpo: unknown) => new Response(JSON.stringify(corpo), { status })
 
@@ -33,18 +33,20 @@ describe('api do calendário', () => {
     expect(f.mock.calls[0][1]).toMatchObject({ method: 'POST', body: JSON.stringify(novo) })
   })
 
-  it('marca, desmarca, remarca e desfaz, cada um com o id da mudança', async () => {
+  it('marca, desmarca, muda, apaga e desfaz, cada um com o id da mudança', async () => {
     const f = falso(resposta(200, { op_id: 'o1' }))
     vi.mocked(f).mockImplementation(async () => resposta(200, { op_id: 'o1' }))
     const afazer: ItemDoDia = { ...item, tipo: 'afazer', ocorrencia: '2026-03-09', feito: false }
     await marcar(afazer, true, 'o1')
     await marcar(afazer, false, 'o2')
-    await remarcar('i1', '2026-03-12', 'o3')
+    await mudar('i1', { de: '2026-03-12' }, 'o3')
+    await apagar('i1', 'o4')
     await desfazer(['o3'])
     expect(f.mock.calls.map(([url, opcoes]) => [opcoes?.method, url, opcoes?.body])).toEqual([
       ['PUT', '/api/calendario/itens/i1/feito', '{"ocorrencia":"2026-03-09","op_id":"o1"}'],
       ['DELETE', '/api/calendario/itens/i1/feito?ocorrencia=2026-03-09&op_id=o2', undefined],
       ['PATCH', '/api/calendario/itens/i1', '{"de":"2026-03-12","op_id":"o3"}'],
+      ['DELETE', '/api/calendario/itens/i1?op_id=o4', undefined],
       ['POST', '/api/calendario/desfazer', '{"op_id":"o3"}'],
     ])
   })

@@ -15,9 +15,9 @@ status: pronto
 A starting plan, not a frozen spec (see `README.md`). `ninho_calendario` is one phone app that does
 what Google Calendar and Google Tasks do in two: the hours of the day and what is left to do, on the
 same screen. It is a module of the house server like the others ([server-modules.md](server-modules.md))
-with a shell of its own. Built so far: the server creates an item and answers the days and the stamp (df-8j22x.16), marks an afazer done, reschedules
-and undoes (df-8j22x.20); the front has the shell (df-8j22x.17) and the screen Hoje, which shows a day, creates an item
-(df-8j22x.18), marks, reschedules an overdue one and undoes (df-8j22x.20); Semana, Mês and
+with a shell of its own. Built so far: the server creates an item and answers the days and the stamp (df-8j22x.16), marks an afazer done
+and undoes (df-8j22x.20), changes and deletes an item and hides it from the other (df-8j22x.21); the front has the shell (df-8j22x.17) and the screen Hoje, which shows a day, creates an item
+(df-8j22x.18), marks, reschedules an overdue one and undoes (df-8j22x.20), edits, deletes and hides, with the filter by person on every screen (df-8j22x.21); Semana, Mês and
 Sem data are still empty. What each route takes and answers today: `docs/commands.md`, "The calendar". The rest is in the children of df-8j22x.
 
 The screens were approved by Lucas as a prototype with invented data:
@@ -107,7 +107,8 @@ Under `/api/calendario/`, behind the session and the module `calendario`:
 - **Every write takes or makes an `op_id`** and answers it. The same one sent twice is applied once, and
   `POST /desfazer` with it puts the rows back as they were, or answers 409 when they changed since. This is the
   same `op_id` the queue without a network needs ([mobile-client.md](mobile-client.md)).
-- `PATCH` takes only the days for now (`de`, `ate`): the other fields are df-8j22x.21, and leaving the date out, df-8j22x.23. An
+- `PATCH` changes only the fields it is sent, and the item that results has to be valid as a new one would; `de` without `ate` is that
+  one day. A hidden item given to someone else is 422 unless the same change shows it. Taking the date out is df-8j22x.23. An
   afazer with no date cannot be marked yet (df-8j22x.23): the mark hangs on a day.
 
 ### Undo
@@ -116,10 +117,10 @@ How a change is kept and undone (`ninho/calendario/operacoes.py`):
 
 - Two changes to the same item: the last to reach the server wins. Undoing is the exception, because it brings back an older state:
   it never goes over a newer change, of either person. It answers 409, touches nothing, and the screen says so.
-- What counts as changed since: for a mark, that same mark, or the item now on another day; for a creation or a new day, the item
-  and all its marks. So undoing a creation or a move is refused once the other person has marked the item.
-- An afazer already done does not move (409): the mark hangs on its day, and the other person may have just made it. A mark sent for
-  a day the item no longer has is 409 too: the screen that sent it was showing the old day.
+- What counts as changed since: for a mark, that same mark, or the item now on another day; for a creation, an edit or a deletion, the item
+  and all its marks. So undoing a creation or an edit is refused once the other person has marked the item.
+- An afazer already done changes neither day nor type (409), only the rest: the mark hangs on its day, and the other person may have just made it. Deleting takes the mark along, and undoing brings both
+  back. A mark sent for a day the item no longer has is 409 too: the screen that sent it was showing the old day.
 - Marking one already done keeps who marked it first and when. The answer says it changed nothing (`mudou` false), the same each time
   that `op_id` is sent, and the screen offers no undo for it.
 - An `op_id` belongs to who made the change: the other person gets 404 for it. With another change it is 409. The `op_id` of a
@@ -135,6 +136,8 @@ How a change is kept and undone (`ninho/calendario/operacoes.py`):
   code, not copies. `ninho/telas/src/calendario/` holds the rest: `Casca.tsx::Casca` is the bar of the four screens (`::ABAS`) and
   the button with the initial of who is in, which every screen puts in its header (`Cabecalho.tsx::Cabecalho`): it opens a sheet with
   Trocar de pessoa (`Casca.tsx::Conta`). Who is in and "Quem é você?" come from `ninho/telas/src/sessao.tsx::useSessao`. When the session ends, by itself or by Trocar de pessoa, whoever enters next starts in Hoje. Someone without the module sees a notice and Trocar de pessoa.
+- The filter (`Filtro.tsx::Filtro`) is under the title of every screen, with one choice for all of them: Todos, Meus and each other
+  person of the house. It is kept while the app is open and goes back to Todos when the session ends.
 - The page is `ninho/telas/calendario/index.html`, with its icons and manifest in `ninho/telas/public/calendario/` (how the
   icon is made: `ninho/identidade/README.md`, "Logo"). `/calendario` answers a redirect to `/calendario/` (`ninho/servidor/app.py::tela`).
 - The phone's back goes from another screen to Hoje, and from Hoje leaves the app, by the ninho's rule
@@ -181,13 +184,19 @@ Hoje as built (`ninho/telas/src/calendario/Hoje.tsx::Hoje`):
   change whose answer was lost does not hide the date the item had. If one is refused, it stops there and says why (`api.ts::desfazer`).
 - Every change ends in the notice with Desfazer (`ninho/telas/src/desfazer.tsx::useDesfazer`), above the "+". An undo that got no
   answer is offered again; one the server refused is not.
-- "+" opens the sheet (`Criar.tsx::Criar`, in `Folha.tsx::Folha`): title, type and when, with no shortcut to a day (Lucas took them out in use, df-8j22x.36). The keyboard comes up with
+- "+" opens the sheet (`Criar.tsx::Criar`, the form `Formulario.tsx::Formulario` in `Folha.tsx::Folha`): title, type and when, with no shortcut to a day (Lucas took them out in use, df-8j22x.36). The keyboard comes up with
   it, so the sheet starts in its place instead of sliding up: with the field still off the screen, the iPhone pushes everything up (df-8j22x.35). "Dia inteiro" swaps the hours of a
   compromisso for De and Até, which an afazer and a lembrete always have. Moving the start hour moves the end with it and keeps
-  the duration (`Criar.tsx::comInicio`). An end hour that is not after the start is on the next day: the
-  sheet says so and sends that day as `ate` (`Criar.tsx::itemDe`), because the server does not guess it. The item goes without
-  `dono`, so it is of who creates it, until df-8j22x.21 lets the person choose. The id is made on the phone, one for
+  the duration (`Formulario.tsx::comInicio`). An end hour that is not after the start is on the next day: the
+  sheet says so and sends that day as `ate` (`Formulario.tsx::itemDe`), because the server does not guess it. "Mais opções" says
+  whose it is (Meu, the other, Nós dois) and, only when it is Meu, whether to hide it; an item starts as of the person in the filter,
+  else of who creates it. The id is made on the phone, one for
   each content: sending the same item again after a lost answer saves it once.
+- A tap on an item opens the same form filled in, with "Mais opções" open, Salvar and Apagar (`Editar.tsx::Editar`). Salvar sends only the group
+  the person touched (the title; type and when; whose and hidden), so what the other changed meanwhile in the rest stays; with nothing touched
+  it only closes. Desfazer undoes every change the sheet sent, as in Remarcar (`mandados.ts::useMandados`). A compromisso with hours of
+  several days, which the sheet cannot make, keeps its length when moved. A hidden item has a crossed-out eye in its row.
+- With the other person in the filter: Horários de <name> first, then Atrasados, A fazer, the reminders in one collapsed line, and Feitos.
 - While the item is being sent nothing closes the sheet or changes it, the phone's back included, so what was typed is not lost and a
   failure is seen; after `api.ts::ESPERA` with no answer the sheet says so, and the person can send it again.
 
@@ -220,15 +229,15 @@ have can be changed here, the tag and the hiding, and both survive the next pull
 
 Written with each piece, by the bead that builds it:
 
-- `tests/ninho/test_calendario.py`: the three types, periods, the whole day, the house's today, overdue, done, a new day, undo (also against the other
+- `tests/ninho/test_calendario.py`: the three types, periods, the whole day, the house's today, overdue, done, a new day, editing, deleting, undo (also against the other
   person's change and at the same time) and the hidden item; as properties, undoing gives back the rows exactly, nothing done to a hidden item
-  reaches the other person, and an afazer not done is always on today's screen from its first day on.
+  reaches the other person, no route answers the other person its title or id, and an afazer not done is always on today's screen from its first day on.
 - `tests/ninho/test_calendario_repeticao.py`: expanding a range equals joining its days one by one; "este e os
   próximos" changes nothing before it; undo gives the same series back.
 - `tests/ninho/test_rotas_protegidas.py` and `test_modulos_amarrados.py` cover it as a module; the second one lets this module
   be out of the ninho's bottom bar, because its screens are in another shell.
 - `ninho/telas/e2e/calendario.spec.ts`: the screens in a real browser at phone size (the shell and Hoje: creating the three
-  types, the other phone, several days, past midnight, the finger, the sheet, and marking, undoing and rescheduling an overdue one). The tests beside the code in
+  types, the other phone, several days, past midnight, the finger, the sheet, marking, undoing, rescheduling an overdue one, editing, deleting, and what one hides not showing on the other phone). The tests beside the code in
   `ninho/telas/src/calendario/` cover the day arithmetic, the strip and each piece against a fake server (`servidorFalso.ts`).
 
 ## Left to the implementer

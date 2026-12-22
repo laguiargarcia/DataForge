@@ -7,6 +7,9 @@ import { completarOJsdom } from './servidorFalso'
 
 const HOJE = '2026-12-21'
 const aleatorio = globalThis.crypto
+const PESSOAS = [{ id: 'p-rui', nome: 'rui' }, { id: 'p-lia', nome: 'lia' }]
+const abrir = (dono = 'p-rui') =>
+  render(<Criar dia={HOJE} inicio="09:00" dono={dono} eu="p-rui" pessoas={PESSOAS} aoCriar={aoCriar} aoFechar={aoFechar} />)
 let enviados: NovoItem[]
 let resposta: (opcoes?: RequestInit) => Response | Promise<Response>
 const aoCriar = vi.fn()
@@ -24,7 +27,7 @@ beforeEach(() => {
     enviados.push(JSON.parse(String(opcoes?.body)) as NovoItem)
     return resposta(opcoes)
   }))
-  render(<Criar dia={HOJE} inicio="09:00" aoCriar={aoCriar} aoFechar={aoFechar} />)
+  abrir()
 })
 afterEach(() => {
   cleanup()
@@ -52,7 +55,7 @@ describe('Criar', () => {
     expect(botao.disabled).toBe(true)
     escrever('Título', ' Dentista ')
     const enviado = await criar()
-    expect(enviado).toEqual({ id: expect.stringMatching(/^[0-9a-f]{32}$/), tipo: 'compromisso', titulo: 'Dentista', de: HOJE, ate: HOJE, inicio: '09:00', fim: '10:00' })
+    expect(enviado).toEqual({ id: expect.stringMatching(/^[0-9a-f]{32}$/), tipo: 'compromisso', titulo: 'Dentista', de: HOJE, ate: HOJE, inicio: '09:00', fim: '10:00', dono: 'p-rui', escondido: false })
     await waitFor(() => expect(aoCriar).toHaveBeenCalledExactlyOnceWith({ id: 'feito' }))
   })
 
@@ -63,7 +66,7 @@ describe('Criar', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false }))
     HTMLElement.prototype.animate = function () { animados.push(this); return { finished: Promise.resolve() } as unknown as Animation }
     try {
-      render(<Criar dia={HOJE} inicio="09:00" aoCriar={aoCriar} aoFechar={aoFechar} />)
+      abrir()
     } finally {
       Reflect.deleteProperty(HTMLElement.prototype, 'animate')
     }
@@ -108,8 +111,7 @@ describe('Criar', () => {
     expect(screen.queryByLabelText('Começa')).toBeNull()
     escrever('Até', '2026-12-23')
     const enviado = await criar()
-    expect(enviado).toMatchObject({ de: HOJE, ate: '2026-12-23' })
-    expect(enviado).not.toHaveProperty('inicio')
+    expect(enviado).toMatchObject({ de: HOJE, ate: '2026-12-23', inicio: null, fim: null })
   })
 
   it('o Até nunca fica antes do De, e anda com ele', () => {
@@ -128,8 +130,34 @@ describe('Criar', () => {
     escrever('De', '2026-12-22')
     escrever('Até', '2026-12-22')
     const enviado = await criar()
-    expect(enviado).toMatchObject({ tipo, de: '2026-12-22', ate: '2026-12-22' })
-    expect(enviado).not.toHaveProperty('fim')
+    expect(enviado).toMatchObject({ tipo, de: '2026-12-22', ate: '2026-12-22', inicio: null, fim: null })
+  })
+
+  it('Mais opções diz de quem é, e só esconde o que é só de quem cria', async () => {
+    escrever('Título', 'Presente')
+    expect(screen.queryByRole('switch', { name: 'Esconder de lia' })).toBeNull()
+    tocar('Mais opções')
+    fireEvent.click(screen.getByRole('switch', { name: 'Esconder de lia' }))
+    tocar('Nós dois')
+    expect(screen.queryByRole('switch', { name: 'Esconder de lia' })).toBeNull()
+    expect(await criar()).toMatchObject({ dono: null, escondido: false })
+  })
+
+  it('escondido vai escondido, também depois de passar por outro dono', async () => {
+    escrever('Título', 'Presente')
+    tocar('Mais opções')
+    fireEvent.click(screen.getByRole('switch', { name: 'Esconder de lia' }))
+    tocar('lia')
+    tocar('Meu')
+    expect(await criar()).toMatchObject({ dono: 'p-rui', escondido: true })
+  })
+
+  it('com o filtro no outro, o item já nasce dele, e a folha o mostra', async () => {
+    cleanup()
+    abrir('p-lia')
+    expect(screen.getByRole('button', { name: 'lia' }).getAttribute('aria-pressed')).toBe('true')
+    escrever('Título', 'Médico')
+    expect(await criar()).toMatchObject({ dono: 'p-lia' })
   })
 
   it('sem resposta, diz e deixa tentar: o mesmo item vai com o mesmo id, e um mudado com outro', async () => {

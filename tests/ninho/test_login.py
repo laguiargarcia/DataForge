@@ -98,6 +98,7 @@ CALENDARIO = [("GET", "/api/calendario/dias?de=2026-01-01&ate=2026-01-02", None,
               ("GET", "/api/calendario/carimbo", None, 200),
               ("POST", "/api/calendario/itens", {"tipo": "afazer", "titulo": "regar as plantas"}, 201),
               ("PATCH", "/api/calendario/itens/{afazer}", {"de": "2026-01-02"}, 200),
+              ("DELETE", "/api/calendario/itens/{afazer}", None, 200),
               ("PUT", "/api/calendario/itens/{afazer}/feito", {"ocorrencia": "2026-01-01"}, 200),
               ("DELETE", "/api/calendario/itens/{afazer}/feito?ocorrencia=2026-01-01", None, 200),
               ("POST", "/api/calendario/desfazer", {"op_id": "{afazer}"}, 200)]

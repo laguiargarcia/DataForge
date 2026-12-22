@@ -30,9 +30,15 @@ class NovoItem(BaseModel, extra="forbid"):   # a misspelt field is 422, not sile
     escondido: StrictBool = False
 
 
-class Remarcado(BaseModel, extra="forbid"):
-    de: str
-    ate: str | None = None      # not sent: the item is only on ``de``
+class Mudado(BaseModel, extra="forbid"):   # a field not sent stays as it is
+    tipo: str = ""
+    titulo: str = ""
+    de: str = ""
+    ate: str | None = None      # not sent with ``de``: the item is only on that day
+    inicio: str | None = None
+    fim: str | None = None
+    dono: str | None = None     # null: both
+    escondido: StrictBool = False
     op_id: str | None = None    # made on the phone
 
 
@@ -73,10 +79,16 @@ def criar(corpo: NovoItem, conn: Conexao, quem: Pessoa, com_calendario: ComCalen
 
 
 @rotas.patch("/itens/{id_}")
-def remarcar(id_: str, corpo: Remarcado, conn: Conexao, quem: Pessoa) -> dict:
-    """The item on other days."""
+def mudar(id_: str, corpo: Mudado, conn: Conexao, quem: Pessoa, com_calendario: ComCalendario) -> dict:
+    """The item with the fields sent in place of the ones it had."""
     with _recusas():
-        return itens.remarcar(conn, id_, corpo.model_dump(), quem["id"])
+        return itens.mudar(conn, id_, corpo.model_dump(exclude_unset=True), quem["id"], com_calendario)
+
+
+@rotas.delete("/itens/{id_}")
+def apagar(id_: str, conn: Conexao, quem: Pessoa, op_id: str | None = None) -> dict:
+    with _recusas():
+        return itens.apagar(conn, id_, {"op_id": op_id}, quem["id"])
 
 
 @rotas.put("/itens/{id_}/feito")

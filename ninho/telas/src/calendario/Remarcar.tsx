@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { mensagem } from '../dados'
-import { novoId, remarcar, type ItemDoDia } from './api'
+import { mudar, type ItemDoDia } from './api'
 import { Campo, Fileira } from './campos'
 import { curto, diaCurto, proximaSegunda, somar } from './dias'
 import { Folha } from './Folha'
+import { useMandados } from './mandados'
 
 // Remarcar um afazer atrasado (df-8j22x.20): para hoje, amanhã, a próxima segunda ou outro dia. "Sem data" entra com a tela que
 // mostra os sem data (df-8j22x.23): antes dela o afazer sumiria.
@@ -28,15 +29,13 @@ export function Remarcar({ item, hoje, aoRemarcar, aoFechar }: Props) {
   const [outro, setOutro] = useState('')
   const [indo, setIndo] = useState<string | null>(null)   // o dia que se mandou, à espera da resposta
   const [falha, setFalha] = useState<string | null>(null)
-  // O que já se mandou. O mesmo dia de novo é a mesma mudança; depois de outro dia, já é outra.
-  const mandados = useRef<{ dia: string; op: string }[]>([])
+  const mandados = useMandados()
   const mandar = (dia: string) => {
     if (indo !== null) return
     setIndo(dia)
     setFalha(null)
-    if (mandados.current.at(-1)?.dia !== dia) mandados.current.push({ dia, op: novoId() })
-    const ops = mandados.current.map(m => m.op)
-    remarcar(item.id, dia, ops[ops.length - 1]).then(({ de }) => aoRemarcar(de ?? dia, ops), (e: unknown) => { setFalha(mensagem(e)); setIndo(null) })
+    const ops = mandados(dia)
+    mudar(item.id, { de: dia }, ops[ops.length - 1]).then(({ de }) => aoRemarcar(de ?? dia, ops), (e: unknown) => { setFalha(mensagem(e)); setIndo(null) })
   }
   const botao = (rotulo: string, dia: string, classe: string) => (
     <button key={rotulo} type="button" disabled={indo !== null} onClick={() => mandar(dia)}

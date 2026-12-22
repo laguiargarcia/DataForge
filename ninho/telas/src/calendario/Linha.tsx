@@ -22,6 +22,13 @@ export function Iniciais({ dono, pessoas }: Readonly<{ dono: string | null; pess
   )
 }
 
+/** O olho riscado do item que só quem entrou vê. */
+export const Escondido = () => (
+  <svg role="img" aria-label="Escondido" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-secundario">
+    <path d="M4 4l16 16M9.5 5.4A10 10 0 0 1 21 12a13 13 0 0 1-2.4 3.3M6.3 7.6A13 13 0 0 0 3 12c2 4 5.3 6.5 9 6.5a9 9 0 0 0 3.5-.7" />
+  </svg>
+)
+
 // Uma barra para o compromisso e um ponto para o lembrete; o afazer tem o círculo.
 const MARCAS: Record<Exclude<Tipo, 'afazer'>, string> = {
   compromisso: 'w-1.5 h-[34px] rounded-full bg-marca',
@@ -57,6 +64,8 @@ const Circulo = ({ titulo, feito, aoTocar }: Readonly<{ titulo: string; feito: b
 
 type Props = Readonly<{
   item: ItemDoDia; dia: string; hoje: string; pessoas: readonly Pessoa[]
+  /** Um toque no título: abre a folha de editar. */
+  aoAbrir: (item: ItemDoDia) => void
   /** Marca o afazer como feito, ou o desmarca. */
   aoAlternar: (item: ItemDoDia) => void
   /** Está em Atrasados: diz para quando era e oferece Remarcar. */
@@ -65,7 +74,7 @@ type Props = Readonly<{
   saindo?: boolean
 }>
 
-export function Linha({ item, dia, hoje, pessoas, aoAlternar, aoRemarcar, saindo = false }: Props) {
+export function Linha({ item, dia, hoje, pessoas, aoAbrir, aoAlternar, aoRemarcar, saindo = false }: Props) {
   const { tipo, titulo, feito, de, ate } = item
   const texto = aoRemarcar && ate ? `era para ${curto(ate, hoje)}` : detalhe(item, dia, hoje)
   // Um afazer de vários dias fica discreto até o último, que se destaca.
@@ -75,10 +84,11 @@ export function Linha({ item, dia, hoje, pessoas, aoAlternar, aoRemarcar, saindo
       {tipo === 'afazer' ? <Circulo titulo={titulo} feito={feito} aoTocar={() => aoAlternar(item)} /> : (
         <span aria-hidden="true" className="w-12 shrink-0 grid place-items-center"><span className={MARCAS[tipo]} /></span>
       )}
-      <span className="flex-1 min-w-0 min-h-12 py-[11px] grid content-center">
+      <button type="button" onClick={() => aoAbrir(item)} className="flex-1 min-w-0 min-h-12 py-[11px] grid content-center rounded-[10px] -outline-offset-2">
         <span className={`font-semibold [overflow-wrap:anywhere] ${feito ? 'line-through text-secundario' : ''}`}>{titulo}</span>
         {texto && <span className={`text-[13.5px] ${acaba || aoRemarcar ? 'text-alerta font-semibold' : 'text-secundario'}`}>{texto}</span>}
-      </span>
+      </button>
+      {item.escondido && <Escondido />}
       <Iniciais dono={item.dono} pessoas={pessoas} />
       {aoRemarcar && (
         <button type="button" aria-label={`Remarcar ${titulo}`} onClick={() => aoRemarcar(item)}

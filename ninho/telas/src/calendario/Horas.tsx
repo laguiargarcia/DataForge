@@ -1,7 +1,7 @@
 import type { Pessoa } from '../pessoas'
 import type { ItemDoDia } from './api'
 import { hora, horario, minutos, type Horario } from './dias'
-import { Iniciais } from './Linha'
+import { Escondido, Iniciais } from './Linha'
 
 // A faixa das horas de um dia (df-8j22x.18): os compromissos na altura da hora, lado a lado quando se sobrepõem, a linha de
 // agora, e cada hora vazia um botão que cria ali. Desenhada à mão, sem biblioteca de calendário.
@@ -49,38 +49,40 @@ export function faixa(itens: readonly ComHoras[], dia: string): { blocos: Bloco[
   return { blocos, primeira, ultima }
 }
 
-type BlocoProps = Readonly<{ bloco: Bloco; primeira: number; dia: string; hoje: string; pessoas: readonly Pessoa[] }>
+type BlocoProps = Readonly<{ bloco: Bloco; primeira: number; dia: string; hoje: string; pessoas: readonly Pessoa[]; aoAbrir: (item: ItemDoDia) => void }>
 
-function BlocoNaFaixa({ bloco, primeira, dia, hoje, pessoas }: BlocoProps) {
+function BlocoNaFaixa({ bloco, primeira, dia, hoje, pessoas, aoAbrir }: BlocoProps) {
   const { item, inicio, fim, coluna, colunas } = bloco
   const altura = (fim - inicio) / 60 * ALTURA - 3
   const baixo = altura < 45      // título e horas numa linha só
   const linhas = Math.max(1, Math.floor((altura - 30) / LINHA_DO_TITULO))   // as que cabem acima das horas
   // Com três ou mais lado a lado as horas não cabem: a altura no dia as diz, e quem ouve a tela as ouve.
   const horas = <span className={colunas < 3 ? 'flex-1 min-w-0 truncate text-[13px] leading-[17px]' : 'sr-only'}>{horario(item, dia, hoje)}</span>
-  const donos = <Iniciais dono={item.dono} pessoas={pessoas} />
+  const donos = <span className="flex items-center gap-1">{item.escondido && <Escondido />}<Iniciais dono={item.dono} pessoas={pessoas} /></span>
   return (
-    <li className="absolute rounded-[12px] bg-linha overflow-hidden px-2.5 flex flex-col justify-center"
+    <li className="absolute rounded-[12px] bg-linha overflow-hidden"
       style={{
         top: TOPO + (inicio / 60 - primeira) * ALTURA + 1, height: altura,
         left: `calc(${ESQUERDA}px + (100% - ${ESQUERDA + 10}px) * ${coluna / colunas})`,
         width: `calc((100% - ${ESQUERDA + 10}px) / ${colunas} - 3px)`,
       }}>
-      {baixo ? (
-        <span className="flex items-center gap-1.5">
-          <span className="min-w-0 truncate text-[15px] leading-[18px] font-bold">{item.titulo}</span>
-          {horas}
-          <span className="ml-auto">{donos}</span>
-        </span>
-      ) : (
-        <>
-          <span style={{ WebkitLineClamp: linhas }}
-            className="mt-1 text-[15px] leading-[18px] font-bold overflow-hidden [display:-webkit-box] [-webkit-box-orient:vertical] [overflow-wrap:anywhere]">
-            {item.titulo}
+      <button type="button" onClick={() => aoAbrir(item)} className="size-full px-2.5 flex flex-col justify-center rounded-[12px] -outline-offset-2">
+        {baixo ? (
+          <span className="w-full flex items-center gap-1.5">
+            <span className="min-w-0 truncate text-[15px] leading-[18px] font-bold">{item.titulo}</span>
+            {horas}
+            <span className="ml-auto">{donos}</span>
           </span>
-          <span className="mb-1 flex-1 flex items-start gap-1">{horas}<span className="ml-auto self-end">{donos}</span></span>
-        </>
-      )}
+        ) : (
+          <>
+            <span style={{ WebkitLineClamp: linhas }}
+              className="mt-1 text-[15px] leading-[18px] font-bold overflow-hidden [display:-webkit-box] [-webkit-box-orient:vertical] [overflow-wrap:anywhere]">
+              {item.titulo}
+            </span>
+            <span className="w-full mb-1 flex-1 flex items-start gap-1">{horas}<span className="ml-auto self-end">{donos}</span></span>
+          </>
+        )}
+      </button>
     </li>
   )
 }
@@ -89,11 +91,13 @@ type Props = Readonly<{
   itens: readonly ComHoras[]; dia: string; hoje: string; pessoas: readonly Pessoa[]
   /** O minuto de agora, só quando o dia à vista é hoje. */
   agora: number | null
+  /** Um toque num compromisso: abre a folha de editar. */
+  aoAbrir: (item: ItemDoDia) => void
   /** Um toque numa hora vazia: cria um compromisso que começa nela. */
   aoTocarNaHora: (inicio: string) => void
 }>
 
-export function Horas({ itens, dia, hoje, pessoas, agora, aoTocarNaHora }: Props) {
+export function Horas({ itens, dia, hoje, pessoas, agora, aoAbrir, aoTocarNaHora }: Props) {
   const { blocos, primeira, ultima } = faixa(itens, dia)
   const horas = Array.from({ length: ultima - primeira }, (_, k) => hora((primeira + k) * 60))
   return (
@@ -107,7 +111,7 @@ export function Horas({ itens, dia, hoje, pessoas, agora, aoTocarNaHora }: Props
         </button>
       ))}
       <ul aria-label="Compromissos com hora" className="m-0 p-0 list-none">
-        {blocos.map(b => <BlocoNaFaixa key={b.item.id} bloco={b} primeira={primeira} dia={dia} hoje={hoje} pessoas={pessoas} />)}
+        {blocos.map(b => <BlocoNaFaixa key={b.item.id} bloco={b} primeira={primeira} dia={dia} hoje={hoje} pessoas={pessoas} aoAbrir={aoAbrir} />)}
       </ul>
       {agora !== null && agora >= primeira * 60 && agora < ultima * 60 && (
         <div style={{ top: TOPO + (agora / 60 - primeira) * ALTURA }}

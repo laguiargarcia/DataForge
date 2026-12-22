@@ -64,9 +64,12 @@ export const marcar = ({ id, ocorrencia }: ItemDoDia, feito: boolean, op_id: str
   return feito ? pedir<Marcado>('PUT', caminho, { ocorrencia, op_id }, ESPERA)
     : pedir<Marcado>('DELETE', `${caminho}?${new URLSearchParams({ ocorrencia, op_id })}`, undefined, ESPERA)
 }
-/** Leva o item para um dia só. Um que já se fez, o servidor recusa. */
-export const remarcar = (id: string, de: string, op_id: string) =>
-  pedir<Item & Mudanca>('PATCH', `itens/${segmento(id)}`, { de, op_id }, ESPERA)
+/** Muda só os campos que vão em `parte`; `de` sem `ate` leva o item para um dia só. Um afazer que já se fez não muda de dia nem de
+ * tipo: o servidor recusa. */
+export const mudar = (id: string, parte: Partial<Omit<Item, 'id'>>, op_id: string) =>
+  pedir<Item & Mudanca>('PATCH', `itens/${segmento(id)}`, { ...parte, op_id }, ESPERA)
+export const apagar = (id: string, op_id: string) =>
+  pedir<Mudanca>('DELETE', `itens/${segmento(id)}?${new URLSearchParams({ op_id })}`, undefined, ESPERA)
 /** Devolve o que as mudanças trocaram, da última à primeira; se alguém mexeu no mesmo depois, o servidor recusa e para aí. A
  * última foi respondida; uma anterior ficou sem resposta, e o 404 diz que não chegou lá. */
 export async function desfazer(ops: readonly string[]) {
