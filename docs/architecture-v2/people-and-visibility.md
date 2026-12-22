@@ -39,9 +39,8 @@ people: who is using the app decides what it shows.
 - **Marking data as someone's.** A module that separates data by person stores the person's id, or
   nothing for "shared by both" (first user: the wishlist's three parts, df-8x0m.23.22).
 - **Inside finances there is no "shared".** Each person sees only their own bank accounts and what
-  comes from them. Where the owner's mark lives (the bank connection, the account, the
-  transaction; a column of the published tables or a table of the app database) is not decided
-  (df-8x0m.23.6.8). The rule is of the routes and the screen: whoever administers the machine can
+  comes from them. The owner's mark is per account, in a table of the app database, and an account
+  nobody marked is of the person who connected its bank (below, "Finances per person"). The rule is of the routes and the screen: whoever administers the machine can
   still read the files, and Lucas accepts that.
 - **Data a person may not see** (first one: the wishlist's surprise gift, df-8x0m.23.23; then a
   wishlist list hidden from one person, df-q0f5n.3). The server hides it, never only the screen; see
@@ -368,5 +367,5 @@ Lucas, 2026-12-01, where the owner's mark lives ("Finances per person", above):
 
 - The category dictionary and the rules are one per person ("um por pessoa").
 
-Until the children of df-8x0m.23.6.8 are all built the split stays by module: only Lucas's accounts
-enter the pipeline and only his user has finances.
+At first the split stayed by module: only Lucas's user had finances. Since 2026-12-20 the other person
+has the module too, with a bank she connected herself (df-qrc49.10).

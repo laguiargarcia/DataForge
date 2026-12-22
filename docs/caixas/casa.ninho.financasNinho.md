@@ -315,5 +315,5 @@ the demo, the apply's job `refazer`, so every row is hers (`tests/ninho/conftest
 
 ## Target
 
-Same box as `casaAlvo.servidorAlvo.financasNinhoAlvo`. What is left: it also writes the seed of categories and
-rules, which today a pipeline task writes, only in `finance_demo` (df-8x0m.23.77, [edits.md](../architecture-v2/edits.md)).
+Same box as `casaAlvo.servidorAlvo.financasNinhoAlvo`. What is left: it also writes the seed of categories,
+rules and owners of the demo's accounts, which today a pipeline task writes, only in `finance_demo` (df-8x0m.23.77, [edits.md](../architecture-v2/edits.md)).

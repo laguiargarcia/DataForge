@@ -81,4 +81,5 @@ pytest tests/ninho/test_lista.py   # fake people from tests/ninho/conftest.py
 
 Same box as `casaAlvo.servidorAlvo.listaAlvo`; the target adds a phone-side queue that sends
 changes made offline when the network comes back (box `copiaLocalAlvo` in
-`arquitetura/componentes-alvo.c4`).
+`arquitetura/componentes-alvo.c4`). For it, this module accepts an id made on the phone and keeps the
+`op_id` of each change it applied (df-4x4ht).

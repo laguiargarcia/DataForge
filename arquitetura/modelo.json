@@ -413,7 +413,7 @@
       "title": "Comum às telas"
     },
     {
-      "description": "Guarda no aparelho o que as telas mostram e a fila das mudanças feitas sem rede, e envia a fila ao servidor quando a rede volta (vence a última a chegar ao servidor, por campo). Compras e Desejos enfileiram; Finanças só lê a cópia, e editar e aplicar exigem rede (df-8x0m.23.8.5). Contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht",
+      "description": "A parte do Comum às telas que faz o ninho funcionar sem rede: guarda no aparelho o que as telas mostram e a fila das mudanças feitas sem rede, envia a fila ao servidor quando a rede volta (vence a última a chegar ao servidor, por campo), mostra à pessoa a lista das mudanças recusadas e tem o service worker, que guarda só os arquivos das telas para o app abrir sem rede. Compras e Desejos enfileiram; Finanças só lê a cópia, e editar e aplicar exigem rede (df-8x0m.23.8.5). Contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht",
       "id": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
       "kind": "componente",
       "links": [
@@ -433,7 +433,7 @@
       "title": "Cópia local e fila"
     },
     {
-      "description": "Os desejos de cada pessoa da casa e os dos dois (Nós dois): abre na última parte usada neste aparelho, senão na de quem entrou; criar, editar, mover de parte, marcar realizado, apagar, anotar e marcar presente nos desejos dos outros",
+      "description": "Os desejos de cada pessoa da casa e os dos dois (Nós dois): abre na última parte usada neste aparelho, senão na de quem entrou; criar, editar, mover de parte, marcar realizado, apagar, anotar e marcar presente nos desejos dos outros. Muda: sem rede, mostra a cópia local e põe as mudanças na fila (df-4x4ht)",
       "id": "casaAlvo.appCelularAlvo.desejosTelasAlvo",
       "kind": "componente",
       "links": [
@@ -443,16 +443,18 @@
         }
       ],
       "metadata": {
+        "bead": "df-4x4ht",
         "codigo": "ninho/telas/src/desejos"
       },
       "tags": [
+        "muda",
         "servidoPelaProd"
       ],
       "technology": "React, TypeScript",
       "title": "Tela dos desejos"
     },
     {
-      "description": "As seis partes das finanças: as transações de um mês, com a troca de mês, corrigir e desfazer a subcategoria; o resumo por categoria; os investimentos, com o apelido de cada holding; as categorias e as regras; a conferência de saldo com as explicações; e o envio de extratos em PDF. Mais o aviso de que há correções ainda não aplicadas e o aplicar, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar)",
+      "description": "As seis partes das finanças: as transações de um mês, com a troca de mês, corrigir e desfazer a subcategoria; o resumo por categoria; os investimentos, com o apelido de cada holding; as categorias e as regras; a conferência de saldo com as explicações; e o envio de extratos em PDF. Mais o aviso de que há correções ainda não aplicadas e o aplicar, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar). Muda: sem rede, mostra a cópia local, com editar e aplicar desligados e o porquê na tela (df-4x4ht)",
       "id": "casaAlvo.appCelularAlvo.financasTelasAlvo",
       "kind": "componente",
       "links": [
@@ -462,9 +464,11 @@
         }
       ],
       "metadata": {
+        "bead": "df-4x4ht",
         "codigo": "ninho/telas/src/financas"
       },
       "tags": [
+        "muda",
         "servidoPelaProd"
       ],
       "technology": "React, TypeScript",
@@ -1155,7 +1159,7 @@
       "title": "validation"
     },
     {
-      "description": "Roda no PC da casa. Único processo sempre ligado; conhece pessoas e sessões; serve as telas. Módulos: finanças, lista, desejos. Nunca roda pipeline nem escreve no lago. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)",
+      "description": "Roda no PC da casa. Único processo sempre ligado; conhece pessoas e sessões; serve as telas. Módulos: finanças, lista, desejos. Nunca roda pipeline nem escreve no lago. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md). Muda: passa a gravar a semente das edições (df-8x0m.23.77)",
       "id": "casaAlvo.servidorAlvo",
       "kind": "conteiner",
       "links": [
@@ -1169,9 +1173,12 @@
         }
       ],
       "metadata": {
+        "bead": "df-8x0m.23.77",
         "codigo": "ninho"
       },
-      "tags": [],
+      "tags": [
+        "muda"
+      ],
       "technology": "Python, FastAPI",
       "title": "Servidor da casa (ninho)"
     },
@@ -1200,7 +1207,7 @@
       "title": "Calendário"
     },
     {
-      "description": "Rotas /api/desejos e as regras dos desejos, das anotações (um endereço http ou https inteiro é link) e do presente surpresa, que o dono do desejo nunca vê, nas tabelas desejos_* do ninho.db, criadas no primeiro uso",
+      "description": "Rotas /api/desejos e as regras dos desejos, das anotações (um endereço http ou https inteiro é link) e do presente surpresa, que o dono do desejo nunca vê, nas tabelas desejos_* do ninho.db, criadas no primeiro uso. Muda: aceita o id que o celular deu ao que nasceu sem rede e guarda o op_id de cada mudança aplicada, para a repetida valer uma vez (df-4x4ht)",
       "id": "casaAlvo.servidorAlvo.desejosAlvo",
       "kind": "componente",
       "links": [
@@ -1210,16 +1217,18 @@
         }
       ],
       "metadata": {
+        "bead": "df-4x4ht",
         "codigo": "ninho/desejos"
       },
       "tags": [
+        "muda",
         "servidoPelaProd"
       ],
       "technology": "Python, FastAPI, SQLite",
       "title": "Lista de desejos"
     },
     {
-      "description": "O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace): lê as transações do mês e a versão aplicada no curated; lê no connections.yaml do workspace onde está o banco do app com as edições; nele, pelas regras do pacote ninho.financas.regras, lê as categorias, as correções e a versão das edições e grava as correções (cada gravação sobe a versão); compara essa versão com a aplicada no curated para dizer se há edição pendente; e pede ao DataForge (NINHO_DATAFORGE, senão o dataforge do mesmo Python, com o DATAFORGE_HOME dois níveis acima do workspace) o job refazer que as aplica. Muda: a semente de categorias e regras, que hoje o pipeline grava no finance_demo, passa para cá (edits.md, df-8x0m.23.77)",
+      "description": "O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace): lê as transações do mês e a versão aplicada no curated; lê no connections.yaml do workspace onde está o banco do app com as edições; nele, pelas regras do pacote ninho.financas.regras, lê as categorias, as correções e a versão das edições e grava as correções (cada gravação sobe a versão); compara essa versão com a aplicada no curated para dizer se há edição pendente; e pede ao DataForge (NINHO_DATAFORGE, senão o dataforge do mesmo Python, com o DATAFORGE_HOME dois níveis acima do workspace) o job refazer que as aplica. Muda: a semente de categorias e regras e a dos donos das contas do demo (semear_donos), que hoje o pipeline grava no finance_demo, passam para cá (edits.md, df-8x0m.23.77)",
       "id": "casaAlvo.servidorAlvo.financasNinhoAlvo",
       "kind": "componente",
       "links": [
@@ -1243,7 +1252,7 @@
       "title": "Finanças"
     },
     {
-      "description": "Rotas /api/lista e as regras das listas de compras (nome, ícone, cor, fixada, arquivada; o primeiro uso cria Mercado e Diversos) e dos itens de cada lista (texto, comprado, quem adicionou) nas tabelas lista_listas e lista_itens do ninho.db, criadas no primeiro uso",
+      "description": "Rotas /api/lista e as regras das listas de compras (nome, ícone, cor, fixada, arquivada; o primeiro uso cria Mercado e Diversos) e dos itens de cada lista (texto, comprado, quem adicionou) nas tabelas lista_listas e lista_itens do ninho.db, criadas no primeiro uso. Muda: aceita o id que o celular deu ao que nasceu sem rede e guarda o op_id de cada mudança aplicada, para a repetida valer uma vez (df-4x4ht)",
       "id": "casaAlvo.servidorAlvo.listaAlvo",
       "kind": "componente",
       "links": [
@@ -1253,9 +1262,11 @@
         }
       ],
       "metadata": {
+        "bead": "df-4x4ht",
         "codigo": "ninho/lista"
       },
       "tags": [
+        "muda",
         "servidoPelaProd"
       ],
       "technology": "Python, FastAPI, SQLite",
@@ -1668,7 +1679,7 @@
       "title": "Lago de dados"
     },
     {
-      "description": "Sessão por pessoa (sem senha), lista de compras, lista de desejos e correção de categorias; a CLI de pessoas (python -m ninho pessoas) abre o ninho.db direto. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)",
+      "description": "Sessão por pessoa (sem senha), lista de compras, lista de desejos e finanças, cada pessoa com as suas; a CLI de pessoas (python -m ninho pessoas) abre o ninho.db direto. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)",
       "id": "casaHoje.ninhoHoje",
       "kind": "conteiner",
       "links": [
@@ -2073,7 +2084,7 @@
       "title": "validation"
     },
     {
-      "description": "As telas do ninho: Quem é você?, lista de compras, desejos e correções de finanças, com a identidade visual do ninho",
+      "description": "As telas do ninho: Quem é você?, lista de compras, desejos e finanças, cada pessoa com as suas, com a identidade visual do ninho",
       "id": "casaHoje.telasNinhoHoje",
       "kind": "conteiner",
       "links": [
@@ -2330,7 +2341,7 @@
       "title": "Outra pessoa da casa"
     },
     {
-      "description": "Usa a lista de compras e os desejos pelo celular",
+      "description": "Usa a lista de compras, os desejos e as finanças dela pelo celular",
       "id": "outraHoje",
       "kind": "pessoa",
       "links": [
@@ -2644,6 +2655,22 @@
     },
     {
       "description": null,
+      "id": "casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.servidorAlvo.desejosAlvo: Envia a fila quando a rede volta (/api/desejos)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "bead": "df-4x4ht"
+      },
+      "source": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
+      "tags": [
+        "novo"
+      ],
+      "target": "casaAlvo.servidorAlvo.desejosAlvo",
+      "technology": null,
+      "title": "Envia a fila quando a rede volta (/api/desejos)"
+    },
+    {
+      "description": null,
       "id": "casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.servidorAlvo.listaAlvo: Envia a fila quando a rede volta (/api/lista)",
       "kind": null,
       "links": [],
@@ -2693,6 +2720,22 @@
       "target": "casaAlvo.appCelularAlvo.comumTelasAlvo",
       "technology": null,
       "title": "Pede ao servidor, lê e relê os desejos ao abrir e ao voltar, mostra o índice de listas e o Logo"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.appCelularAlvo.desejosTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo: Lê a cópia local e enfileira as mudanças sem rede",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "bead": "df-4x4ht"
+      },
+      "source": "casaAlvo.appCelularAlvo.desejosTelasAlvo",
+      "tags": [
+        "novo"
+      ],
+      "target": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
+      "technology": null,
+      "title": "Lê a cópia local e enfileira as mudanças sem rede"
     },
     {
       "description": null,
@@ -2778,6 +2821,22 @@
       "target": "casaAlvo.appCelularAlvo.comumTelasAlvo",
       "technology": null,
       "title": "Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular, sabe do dedo segurado"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo: Só lê a cópia local, quando não há rede",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "bead": "df-4x4ht"
+      },
+      "source": "casaAlvo.appCelularAlvo.financasTelasAlvo",
+      "tags": [
+        "novo"
+      ],
+      "target": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
+      "technology": null,
+      "title": "Só lê a cópia local, quando não há rede"
     },
     {
       "description": null,
@@ -4684,15 +4743,19 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.servidorAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve: pessoas, sessões, lista, desejos e as edições de finanças (na prod, único escritor)",
+      "id": "casaAlvo.servidorAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve: pessoas, sessões, lista, desejos e as edições de finanças (na prod, único escritor); passa a gravar também a semente delas",
       "kind": null,
       "links": [],
-      "metadata": {},
+      "metadata": {
+        "bead": "df-8x0m.23.77"
+      },
       "source": "casaAlvo.servidorAlvo",
-      "tags": [],
+      "tags": [
+        "muda"
+      ],
       "target": "casaAlvo.bancoAppAlvo",
       "technology": null,
-      "title": "Lê e escreve: pessoas, sessões, lista, desejos e as edições de finanças (na prod, único escritor)"
+      "title": "Lê e escreve: pessoas, sessões, lista, desejos e as edições de finanças (na prod, único escritor); passa a gravar também a semente delas"
     },
     {
       "description": null,
@@ -7778,7 +7841,7 @@
     },
     {
       "description": null,
-      "id": "outraAlvo -> casaAlvo.appCelularAlvo.cascaAlvo: Usa a lista e os desejos pelo celular",
+      "id": "outraAlvo -> casaAlvo.appCelularAlvo.cascaAlvo: Usa a lista, os desejos e as finanças dela pelo celular",
       "kind": null,
       "links": [],
       "metadata": {
@@ -7788,7 +7851,7 @@
       "tags": [],
       "target": "casaAlvo.appCelularAlvo.cascaAlvo",
       "technology": null,
-      "title": "Usa a lista e os desejos pelo celular"
+      "title": "Usa a lista, os desejos e as finanças dela pelo celular"
     },
     {
       "description": null,
@@ -7804,7 +7867,7 @@
     },
     {
       "description": null,
-      "id": "outraHoje -> casaHoje.telasNinhoHoje.cascaHoje: Usa a lista e os desejos pelo celular",
+      "id": "outraHoje -> casaHoje.telasNinhoHoje.cascaHoje: Usa a lista, os desejos e as finanças dela pelo celular",
       "kind": null,
       "links": [],
       "metadata": {
@@ -7814,7 +7877,7 @@
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.cascaHoje",
       "technology": null,
-      "title": "Usa a lista e os desejos pelo celular"
+      "title": "Usa a lista, os desejos e as finanças dela pelo celular"
     }
   ],
   "specification": {

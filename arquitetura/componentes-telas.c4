@@ -170,7 +170,7 @@ model {
       codigo ['ninho/telas/index.html']
     }
   }
-  outraHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Usa a lista e os desejos pelo celular' {
+  outraHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Usa a lista, os desejos e as finanças dela pelo celular' {
     metadata {
       codigo ['ninho/telas/index.html']
     }

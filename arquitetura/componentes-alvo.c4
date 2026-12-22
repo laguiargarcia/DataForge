@@ -3,7 +3,7 @@
 // do de hoje leva uma marca só (#novo, #muda ou #sai) e o bead aberto da mudança (README, "Marcas do
 // alvo"); sem marca, roda em prod como está.
 //
-// O que entra (as razões estão nas notas do bead, lote A do revisor):
+// O que entra (as razões estão nas notas do df-xcs17):
 // - O hoje inteiro (cada caixa e cada seta dele, df-xcs17) mais o que os contratos de docs/architecture-v2
 //   planejam: o que some do hoje, some daqui na mesma mudança; o que ainda vai sumir leva #sai.
 // - Num componente #muda, a descrição é a de hoje seguida de "Muda: ...", só com o que falta fazer.
@@ -131,18 +131,19 @@ model {
       }
     }
     desejosAlvo = componente 'Lista de desejos' {
-      #servidoPelaProd
+      #muda #servidoPelaProd
       link ../docs/caixas/casa.ninho.desejos.md 'doc'
-      description 'Rotas /api/desejos e as regras dos desejos, das anotações (um endereço http ou https inteiro é link) e do presente surpresa, que o dono do desejo nunca vê, nas tabelas desejos_* do ninho.db, criadas no primeiro uso'
+      description 'Rotas /api/desejos e as regras dos desejos, das anotações (um endereço http ou https inteiro é link) e do presente surpresa, que o dono do desejo nunca vê, nas tabelas desejos_* do ninho.db, criadas no primeiro uso. Muda: aceita o id que o celular deu ao que nasceu sem rede e guarda o op_id de cada mudança aplicada, para a repetida valer uma vez (df-4x4ht)'
       technology 'Python, FastAPI, SQLite'
       metadata {
+        bead 'df-4x4ht'
         codigo ['ninho/desejos']
       }
     }
     financasNinhoAlvo = componente 'Finanças' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.ninho.financasNinho.md 'doc'
-      description 'O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace): lê as transações do mês e a versão aplicada no curated; lê no connections.yaml do workspace onde está o banco do app com as edições; nele, pelas regras do pacote ninho.financas.regras, lê as categorias, as correções e a versão das edições e grava as correções (cada gravação sobe a versão); compara essa versão com a aplicada no curated para dizer se há edição pendente; e pede ao DataForge (NINHO_DATAFORGE, senão o dataforge do mesmo Python, com o DATAFORGE_HOME dois níveis acima do workspace) o job refazer que as aplica. Muda: a semente de categorias e regras, que hoje o pipeline grava no finance_demo, passa para cá (edits.md, df-8x0m.23.77)'
+      description 'O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace): lê as transações do mês e a versão aplicada no curated; lê no connections.yaml do workspace onde está o banco do app com as edições; nele, pelas regras do pacote ninho.financas.regras, lê as categorias, as correções e a versão das edições e grava as correções (cada gravação sobe a versão); compara essa versão com a aplicada no curated para dizer se há edição pendente; e pede ao DataForge (NINHO_DATAFORGE, senão o dataforge do mesmo Python, com o DATAFORGE_HOME dois níveis acima do workspace) o job refazer que as aplica. Muda: a semente de categorias e regras e a dos donos das contas do demo (semear_donos), que hoje o pipeline grava no finance_demo, passam para cá (edits.md, df-8x0m.23.77)'
       technology 'Python, polars, deltalake, SQLite'
       metadata {
         bead 'df-8x0m.23.77'
@@ -150,11 +151,12 @@ model {
       }
     }
     listaAlvo = componente 'Lista de compras' {
-      #servidoPelaProd
+      #muda #servidoPelaProd
       link ../docs/caixas/casa.ninho.lista.md 'doc'
-      description 'Rotas /api/lista e as regras das listas de compras (nome, ícone, cor, fixada, arquivada; o primeiro uso cria Mercado e Diversos) e dos itens de cada lista (texto, comprado, quem adicionou) nas tabelas lista_listas e lista_itens do ninho.db, criadas no primeiro uso'
+      description 'Rotas /api/lista e as regras das listas de compras (nome, ícone, cor, fixada, arquivada; o primeiro uso cria Mercado e Diversos) e dos itens de cada lista (texto, comprado, quem adicionou) nas tabelas lista_listas e lista_itens do ninho.db, criadas no primeiro uso. Muda: aceita o id que o celular deu ao que nasceu sem rede e guarda o op_id de cada mudança aplicada, para a repetida valer uma vez (df-4x4ht)'
       technology 'Python, FastAPI, SQLite'
       metadata {
+        bead 'df-4x4ht'
         codigo ['ninho/lista']
       }
     }
@@ -208,20 +210,22 @@ model {
       }
     }
     desejosTelasAlvo = componente 'Tela dos desejos' {
-      #servidoPelaProd
+      #muda #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.desejosTelas.md 'doc'
-      description 'Os desejos de cada pessoa da casa e os dos dois (Nós dois): abre na última parte usada neste aparelho, senão na de quem entrou; criar, editar, mover de parte, marcar realizado, apagar, anotar e marcar presente nos desejos dos outros'
+      description 'Os desejos de cada pessoa da casa e os dos dois (Nós dois): abre na última parte usada neste aparelho, senão na de quem entrou; criar, editar, mover de parte, marcar realizado, apagar, anotar e marcar presente nos desejos dos outros. Muda: sem rede, mostra a cópia local e põe as mudanças na fila (df-4x4ht)'
       technology 'React, TypeScript'
       metadata {
+        bead 'df-4x4ht'
         codigo ['ninho/telas/src/desejos']
       }
     }
     financasTelasAlvo = componente 'Tela de finanças' {
-      #servidoPelaProd
+      #muda #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.financasTelas.md 'doc'
-      description 'As seis partes das finanças: as transações de um mês, com a troca de mês, corrigir e desfazer a subcategoria; o resumo por categoria; os investimentos, com o apelido de cada holding; as categorias e as regras; a conferência de saldo com as explicações; e o envio de extratos em PDF. Mais o aviso de que há correções ainda não aplicadas e o aplicar, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar)'
+      description 'As seis partes das finanças: as transações de um mês, com a troca de mês, corrigir e desfazer a subcategoria; o resumo por categoria; os investimentos, com o apelido de cada holding; as categorias e as regras; a conferência de saldo com as explicações; e o envio de extratos em PDF. Mais o aviso de que há correções ainda não aplicadas e o aplicar, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar). Muda: sem rede, mostra a cópia local, com editar e aplicar desligados e o porquê na tela (df-4x4ht)'
       technology 'React, TypeScript'
       metadata {
+        bead 'df-4x4ht'
         codigo ['ninho/telas/src/financas']
       }
     }
@@ -247,7 +251,7 @@ model {
     copiaLocalAlvo = componente 'Cópia local e fila' {
       #novo #servidoPelaProd
       link ../docs/caixas/casa.appCelular.copiaLocal.md 'doc'
-      description 'Guarda no aparelho o que as telas mostram e a fila das mudanças feitas sem rede, e envia a fila ao servidor quando a rede volta (vence a última a chegar ao servidor, por campo). Compras e Desejos enfileiram; Finanças só lê a cópia, e editar e aplicar exigem rede (df-8x0m.23.8.5). Contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht'
+      description 'A parte do Comum às telas que faz o ninho funcionar sem rede: guarda no aparelho o que as telas mostram e a fila das mudanças feitas sem rede, envia a fila ao servidor quando a rede volta (vence a última a chegar ao servidor, por campo), mostra à pessoa a lista das mudanças recusadas e tem o service worker, que guarda só os arquivos das telas para o app abrir sem rede. Compras e Desejos enfileiram; Finanças só lê a cópia, e editar e aplicar exigem rede (df-8x0m.23.8.5). Contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht'
       technology 'TypeScript'
       metadata {
         bead 'df-4x4ht'
@@ -972,6 +976,24 @@ model {
       bead 'df-4x4ht'
     }
   }
+  casaAlvo.appCelularAlvo.desejosTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Lê a cópia local e enfileira as mudanças sem rede' {
+    #novo
+    metadata {
+      bead 'df-4x4ht'
+    }
+  }
+  casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Só lê a cópia local, quando não há rede' {
+    #novo
+    metadata {
+      bead 'df-4x4ht'
+    }
+  }
+  casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.servidorAlvo.desejosAlvo 'Envia a fila quando a rede volta (/api/desejos)' {
+    #novo
+    metadata {
+      bead 'df-4x4ht'
+    }
+  }
 
   // Setas que saem de: Pipeline do módulo finanças.
   casaAlvo.pipelineAlvo.backupDadosAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Copia no job backup (semanal), pela API de backup do SQLite' {
@@ -1230,7 +1252,7 @@ model {
       codigo ['ninho/telas/index.html']
     }
   }
-  outraAlvo -> casaAlvo.appCelularAlvo.cascaAlvo 'Usa a lista e os desejos pelo celular' {
+  outraAlvo -> casaAlvo.appCelularAlvo.cascaAlvo 'Usa a lista, os desejos e as finanças dela pelo celular' {
     metadata {
       codigo ['ninho/telas/index.html']
     }

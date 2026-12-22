@@ -88,9 +88,18 @@ servidorAlvo = conteiner 'Servidor da casa (ninho)' {
 ```
 
 Sem marca: já roda em prod como está. Toda caixa e toda seta de hoje tem par no alvo (df-xcs17), e a que
-vai sumir leva `#sai`. "Difere" é o que ainda vai mudar: um contêiner ou banco que os contratos chamam
-por outro nome (`ninho.db` é o Banco do app) não leva marca só por isso. Num componente `#muda`, a
-descrição é a de hoje seguida de `Muda: ...`, só com o que falta fazer; o que o código já faz não fica
+vai sumir leva `#sai`. O que um par sem marca pode ter de diferente:
+
+- **Pode:** a descrição de uma pessoa, do sistema, de um contêiner ou de um banco; o título e a tecnologia
+  de um contêiner ou de um banco (`ninho.db` é o Banco do app); o título e o `codigo` de uma seta entre
+  contêineres, bancos, pessoas e sistemas, que no hoje pode estar só nas setas de componente do par
+  (Regras do desenho, 5). O alvo escreve esses textos com as palavras dos contratos. Só as palavras podem diferir: um
+  fato que ainda vai mudar leva marca também ali.
+- **Não pode:** o título, a descrição, a tecnologia e o `codigo` de um componente; e uma seta com ponta em
+  componente (o título, o `codigo` e ela existir). Uma diferença dessas sem marca é o alvo atrasado: quem
+  muda a caixa ou a seta de hoje muda a do alvo na mesma mudança.
+
+Num componente `#muda`, a descrição é a de hoje seguida de `Muda: ...`, só com o que falta fazer; o que o código já faz não fica
 ali. A tag vem primeiro no corpo do elemento ou da seta.
 Quando o bead fecha, a marca sai, ou passa para o bead que continua a mudança (um bead de decisão a
 passa para os beads de implementação que criou). A conferência tem duas metades, porque o CI não tem
@@ -140,9 +149,8 @@ Convenções:
   revisto de uma vez, e as suas setas cruzam os contêineres (o que sai de um entra noutro); cada
   arquivo do hoje é dono do código de um contêiner, o do alvo não é cobrado pelas regras 3, 4, 7
   e 8. O alvo desenha o hoje inteiro, cada caixa e cada seta dele, mais o que `docs/architecture-v2/` ou um
-  bead de decisão planeja, com marca. Quem muda uma caixa ou seta de hoje muda a do alvo na mesma
-  mudança: uma diferença sem marca é o alvo atrasado (df-xcs17). Os contêineres que
-  saem inteiros ficam só no `alvo.c4`, sem componentes. Um componente que existe tem o id de hoje
+  bead de decisão planeja, com marca; o que pode diferir do
+  hoje sem marca está em "Marcas do alvo". Os contêineres que saem inteiros ficam só no `alvo.c4`, sem componentes. Um componente que existe tem o id de hoje
   com o sufixo `Alvo` e o mesmo `codigo`; um componente `#novo` não tem `codigo`. Exceções: dois
   ids, quando o de hoje com `Alvo` já é de um contêiner ou banco do alvo (`servidorHoje` é
   `nucleoAlvo`; `historicoHoje`, `historicoRunsAlvo`), e o re-corte da API do DataForge, para o que
