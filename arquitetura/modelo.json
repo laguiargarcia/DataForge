@@ -300,7 +300,7 @@
       "title": "App no celular"
     },
     {
-      "description": "O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios e as telas Hoje, Semana, Mês e Sem data. Fora da barra de baixo do ninho",
+      "description": "O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios, a pergunta \"Quem é você?\" do ninho e a barra das quatro telas (Hoje, Semana, Mês e Sem data), ainda vazias, e o cliente das rotas (api.ts), que nenhuma tela usa ainda; quem não tem o módulo calendario vê um aviso. Fora da barra de baixo do ninho. Muda: Hoje mostra e cria os itens (df-8j22x.18), com feito, atrasados e desfazer (df-8j22x.20), e editar, esconder e o filtro por pessoa (df-8j22x.21); Semana e Mês (df-8j22x.22) e Sem data (df-8j22x.23) mostram os seus; etiquetas (df-8j22x.24), repetição (df-8j22x.26), passos (df-8j22x.27), busca e Ajustes (df-8j22x.28); sem rede, mostra o que já tinha (df-8j22x.29); e a marca do que veio do Google (df-8j22x.32)",
       "id": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
       "kind": "componente",
       "links": [
@@ -311,12 +311,26 @@
       ],
       "metadata": {
         "bead": [
-          "df-8j22x.17",
-          "df-8j22x.18"
+          "df-8j22x.18",
+          "df-8j22x.20",
+          "df-8j22x.21",
+          "df-8j22x.22",
+          "df-8j22x.23",
+          "df-8j22x.24",
+          "df-8j22x.26",
+          "df-8j22x.27",
+          "df-8j22x.28",
+          "df-8j22x.29",
+          "df-8j22x.32"
+        ],
+        "codigo": [
+          "ninho/telas/calendario",
+          "ninho/telas/public/calendario",
+          "ninho/telas/src/calendario"
         ]
       },
       "tags": [
-        "novo",
+        "muda",
         "servidoPelaProd"
       ],
       "technology": "React, TypeScript",
@@ -341,6 +355,8 @@
           "ninho/telas/src/index.css",
           "ninho/telas/src/App.tsx",
           "ninho/telas/src/TelaDeListas.tsx",
+          "ninho/telas/src/Aviso.tsx",
+          "ninho/telas/src/sessao.tsx",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/admin",
@@ -515,7 +531,7 @@
       "title": "Zips do backup"
     },
     {
-      "description": "O ninho.db, o que a pessoa digitou: pessoas e sessões, lista, desejos e as edições de finanças (categorias, regras, correções, explicações; tabelas financas_*), fora do repositório. Não se reconstrói: cópia semanal no job backup (backupAlvo). Os extratos moram numa pasta ao lado (extratosAlvo)",
+      "description": "O ninho.db, o que a pessoa digitou: pessoas e sessões, lista, desejos, calendário e as edições de finanças (categorias, regras, correções, explicações; tabelas financas_*), fora do repositório. Não se reconstrói: cópia semanal no job backup (backupAlvo). Os extratos moram numa pasta ao lado (extratosAlvo)",
       "id": "casaAlvo.bancoAppAlvo",
       "kind": "banco",
       "links": [
@@ -1159,7 +1175,7 @@
       "title": "validation"
     },
     {
-      "description": "Roda no PC da casa. Único processo sempre ligado; conhece pessoas e sessões; serve as telas. Módulos: finanças, lista, desejos. Nunca roda pipeline nem escreve no lago. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md). Muda: passa a gravar a semente das edições (df-8x0m.23.77)",
+      "description": "Roda no PC da casa. Único processo sempre ligado; conhece pessoas e sessões; serve as telas. Módulos: finanças, lista, desejos, calendário. Nunca roda pipeline nem escreve no lago. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md). Muda: passa a gravar a semente das edições (df-8x0m.23.77)",
       "id": "casaAlvo.servidorAlvo",
       "kind": "conteiner",
       "links": [
@@ -1183,7 +1199,7 @@
       "title": "Servidor da casa (ninho)"
     },
     {
-      "description": "Rotas /api/calendario e as regras dos itens (compromisso, afazer ou lembrete, num registro só com tipo), da repetição, das etiquetas e do item escondido, que a outra pessoa nunca recebe, nas tabelas calendario_* do ninho.db; por último, puxa os eventos do Google, só leitura",
+      "description": "Rotas /api/calendario e as regras dos itens (compromisso, afazer ou lembrete, num registro só com tipo) e do item escondido, que a outra pessoa nunca recebe, nas tabelas calendario_* do ninho.db, criadas no primeiro uso: cria um item, devolve os dias de um intervalo com os itens de cada um e que dia é hoje na casa. Muda: marca feito, dá os atrasados, remarca e desfaz (df-8j22x.20); edita, apaga e muda de quem é e de quem se esconde (df-8j22x.21); dá os sem data (df-8j22x.23); etiquetas (df-8j22x.24); repetição (df-8j22x.25); passos (df-8j22x.27); busca (df-8j22x.28); e puxa os eventos do Google, só leitura (df-8j22x.31)",
       "id": "casaAlvo.servidorAlvo.calendarioAlvo",
       "kind": "componente",
       "links": [
@@ -1194,13 +1210,19 @@
       ],
       "metadata": {
         "bead": [
-          "df-8j22x.16",
+          "df-8j22x.20",
+          "df-8j22x.21",
+          "df-8j22x.23",
+          "df-8j22x.24",
           "df-8j22x.25",
+          "df-8j22x.27",
+          "df-8j22x.28",
           "df-8j22x.31"
-        ]
+        ],
+        "codigo": "ninho/calendario"
       },
       "tags": [
-        "novo",
+        "muda",
         "servidoPelaProd"
       ],
       "technology": "Python, FastAPI, SQLite, python-dateutil",
@@ -1273,7 +1295,7 @@
       "title": "Lista de compras"
     },
     {
-      "description": "O app FastAPI (uvicorn ninho.servidor.app:app): entrar só com o nome (sem senha) e sair, por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista e dos desejos e o build das telas (ninho/telas/dist) em /; as tabelas pessoas e sessoes do ninho.db, aberto pelo NINHO_BANCO",
+      "description": "O app FastAPI (uvicorn ninho.servidor.app:app): entrar só com o nome (sem senha) e sair, por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista, dos desejos e do calendário e o build das telas (ninho/telas/dist) em /; as tabelas pessoas e sessoes do ninho.db, aberto pelo NINHO_BANCO",
       "id": "casaAlvo.servidorAlvo.nucleoAlvo",
       "kind": "componente",
       "links": [
@@ -1342,7 +1364,7 @@
       "title": "Zips do backup"
     },
     {
-      "description": "Pessoas, sessões, lista de compras, desejos e as edições de finanças: categorias, regras, correções, explicações (fora do repositório; cópia semanal no job backup). As edições o ninho escreve; a semente carga_inicial_edicao, task do finance_demo, cria as tabelas e grava categorias e regras quando vazias, e não roda na prod",
+      "description": "Pessoas, sessões, lista de compras, desejos, calendário e as edições de finanças: categorias, regras, correções, explicações (fora do repositório; cópia semanal no job backup). As edições o ninho escreve; a semente carga_inicial_edicao, task do finance_demo, cria as tabelas e grava categorias e regras quando vazias, e não roda na prod",
       "id": "casaHoje.bancoNinhoHoje",
       "kind": "banco",
       "links": [
@@ -1679,7 +1701,7 @@
       "title": "Lago de dados"
     },
     {
-      "description": "Sessão por pessoa (sem senha), lista de compras, lista de desejos e finanças, cada pessoa com as suas; a CLI de pessoas (python -m ninho pessoas) abre o ninho.db direto. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)",
+      "description": "Sessão por pessoa (sem senha), lista de compras, lista de desejos, calendário e finanças, cada pessoa com as suas; a CLI de pessoas (python -m ninho pessoas) abre o ninho.db direto. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)",
       "id": "casaHoje.ninhoHoje",
       "kind": "conteiner",
       "links": [
@@ -1694,6 +1716,25 @@
       "tags": [],
       "technology": "Python, FastAPI",
       "title": "Servidor ninho"
+    },
+    {
+      "description": "Rotas /api/calendario e as regras dos itens (compromisso, afazer ou lembrete, num registro só com tipo) e do item escondido, que a outra pessoa nunca recebe, nas tabelas calendario_* do ninho.db, criadas no primeiro uso: cria um item, devolve os dias de um intervalo com os itens de cada um e que dia é hoje na casa",
+      "id": "casaHoje.ninhoHoje.calendarioHoje",
+      "kind": "componente",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/architecture-v2/calendar.md"
+        }
+      ],
+      "metadata": {
+        "codigo": "ninho/calendario"
+      },
+      "tags": [
+        "servidoPelaProd"
+      ],
+      "technology": "Python, FastAPI, SQLite",
+      "title": "Calendário"
     },
     {
       "description": "Rotas /api/desejos e as regras dos desejos, das anotações (um endereço http ou https inteiro é link) e do presente surpresa, que o dono do desejo nunca vê, nas tabelas desejos_* do ninho.db, criadas no primeiro uso",
@@ -1773,7 +1814,7 @@
       "title": "CLI de pessoas"
     },
     {
-      "description": "O app FastAPI (uvicorn ninho.servidor.app:app): entrar só com o nome (sem senha) e sair, por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista e dos desejos e o build das telas (ninho/telas/dist) em /; as tabelas pessoas e sessoes do ninho.db, aberto pelo NINHO_BANCO",
+      "description": "O app FastAPI (uvicorn ninho.servidor.app:app): entrar só com o nome (sem senha) e sair, por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista, dos desejos e do calendário e o build das telas (ninho/telas/dist) em /; as tabelas pessoas e sessoes do ninho.db, aberto pelo NINHO_BANCO",
       "id": "casaHoje.ninhoHoje.servidorHoje",
       "kind": "componente",
       "links": [
@@ -2105,6 +2146,29 @@
       "title": "Telas do ninho"
     },
     {
+      "description": "O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios, a pergunta \"Quem é você?\" do ninho e a barra das quatro telas (Hoje, Semana, Mês e Sem data), ainda vazias, e o cliente das rotas (api.ts), que nenhuma tela usa ainda; quem não tem o módulo calendario vê um aviso. Fora da barra de baixo do ninho",
+      "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje",
+      "kind": "componente",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/architecture-v2/calendar.md"
+        }
+      ],
+      "metadata": {
+        "codigo": [
+          "ninho/telas/calendario",
+          "ninho/telas/public/calendario",
+          "ninho/telas/src/calendario"
+        ]
+      },
+      "tags": [
+        "servidoPelaProd"
+      ],
+      "technology": "React, TypeScript",
+      "title": "App do calendário"
+    },
+    {
       "description": "O app Android (Capacitor) que abre no celular dela as telas do servidor: a página de entrada pergunta uma vez o endereço do ninho na rede privada, espera ele responder e libera a WebView só para ele; ao abrir, pede ao app do Tailscale para conectar e oferece a tela de VPN do sistema. Instalado e em uso no aparelho dela desde 2026-12-14 (df-8x0m.23.8.3)",
       "id": "casaHoje.telasNinhoHoje.cascaAndroidHoje",
       "kind": "componente",
@@ -2144,6 +2208,8 @@
           "ninho/telas/src/index.css",
           "ninho/telas/src/App.tsx",
           "ninho/telas/src/TelaDeListas.tsx",
+          "ninho/telas/src/Aviso.tsx",
+          "ninho/telas/src/sessao.tsx",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/admin",
@@ -2465,31 +2531,40 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8j22x.17"
+        "codigo": [
+          "ninho/telas/src/calendario/main.tsx",
+          "ninho/telas/src/calendario/Casca.tsx"
+        ]
       },
       "source": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
-      "tags": [
-        "novo"
-      ],
+      "tags": [],
       "target": "casaAlvo.appCelularAlvo.cascaAlvo",
       "technology": null,
       "title": "Usa a pergunta de quem entra e a folha de estilo com as cores da identidade"
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor, lê e relê os dados, desfaz e usa as cores das listas",
+      "id": "casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor, lê e relê os dados, desfaz e usa as cores das listas; de outra tela, volta a Hoje com o voltar do celular",
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8j22x.17"
+        "bead": [
+          "df-8j22x.18",
+          "df-8j22x.20",
+          "df-8j22x.24"
+        ],
+        "codigo": [
+          "ninho/telas/src/calendario/api.ts",
+          "ninho/telas/src/calendario/Casca.tsx"
+        ]
       },
       "source": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
       "tags": [
-        "novo"
+        "muda"
       ],
       "target": "casaAlvo.appCelularAlvo.comumTelasAlvo",
       "technology": null,
-      "title": "Pede ao servidor, lê e relê os dados, desfaz e usa as cores das listas"
+      "title": "Pede ao servidor, lê e relê os dados, desfaz e usa as cores das listas; de outra tela, volta a Hoje com o voltar do celular"
     },
     {
       "description": null,
@@ -2509,19 +2584,26 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.servidorAlvo.calendarioAlvo: Lê os dias, cria, muda, marca e desfaz (/api/calendario)",
+      "id": "casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.servidorAlvo.calendarioAlvo: Lê os dias e o carimbo, cria, muda, marca e desfaz (/api/calendario)",
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8j22x.18"
+        "bead": [
+          "df-8j22x.20",
+          "df-8j22x.21"
+        ],
+        "codigo": [
+          "ninho/telas/src/calendario/api.ts",
+          "ninho/telas/src/pedido.ts"
+        ]
       },
       "source": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
       "tags": [
-        "novo"
+        "muda"
       ],
       "target": "casaAlvo.servidorAlvo.calendarioAlvo",
       "technology": null,
-      "title": "Lê os dias, cria, muda, marca e desfaz (/api/calendario)"
+      "title": "Lê os dias e o carimbo, cria, muda, marca e desfaz (/api/calendario)"
     },
     {
       "description": null,
@@ -2529,12 +2611,14 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8j22x.17"
+        "codigo": [
+          "ninho/telas/calendario/index.html",
+          "ninho/telas/src/calendario/main.tsx",
+          "ninho/telas/src/calendario/Casca.tsx"
+        ]
       },
       "source": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
-      "tags": [
-        "novo"
-      ],
+      "tags": [],
       "target": "casaAlvo.servidorAlvo.nucleoAlvo",
       "technology": null,
       "title": "Baixa a página e os arquivos dela (/calendario/); lê as pessoas da casa, entra, sai e lê quem entrou"
@@ -2548,6 +2632,7 @@
         "codigo": [
           "ninho/telas/src/App.tsx",
           "ninho/telas/src/TelaDeListas.tsx",
+          "ninho/telas/src/sessao.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/admin",
@@ -4743,7 +4828,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.servidorAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve: pessoas, sessões, lista, desejos e as edições de finanças (na prod, único escritor); passa a gravar também a semente delas",
+      "id": "casaAlvo.servidorAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve: pessoas, sessões, lista, desejos, calendário e as edições de finanças (na prod, único escritor); passa a gravar também a semente delas",
       "kind": null,
       "links": [],
       "metadata": {
@@ -4755,7 +4840,7 @@
       ],
       "target": "casaAlvo.bancoAppAlvo",
       "technology": null,
-      "title": "Lê e escreve: pessoas, sessões, lista, desejos e as edições de finanças (na prod, único escritor); passa a gravar também a semente delas"
+      "title": "Lê e escreve: pessoas, sessões, lista, desejos, calendário e as edições de finanças (na prod, único escritor); passa a gravar também a semente delas"
     },
     {
       "description": null,
@@ -4827,11 +4912,16 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8j22x.16"
+        "bead": [
+          "df-8j22x.20",
+          "df-8j22x.24",
+          "df-8j22x.27"
+        ],
+        "codigo": "ninho/calendario/itens.py"
       },
       "source": "casaAlvo.servidorAlvo.calendarioAlvo",
       "tags": [
-        "novo"
+        "muda"
       ],
       "target": "casaAlvo.bancoAppAlvo",
       "technology": null,
@@ -4839,19 +4929,20 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.servidorAlvo.calendarioAlvo -> casaAlvo.servidorAlvo.nucleoAlvo: Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias)",
+      "id": "casaAlvo.servidorAlvo.calendarioAlvo -> casaAlvo.servidorAlvo.nucleoAlvo: Pede a pessoa da sessão, quem tem o módulo e a conexão do ninho.db (dependencias); usa o erro comum dos campos (campos)",
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8j22x.16"
+        "codigo": [
+          "ninho/calendario/rotas.py",
+          "ninho/calendario/itens.py"
+        ]
       },
       "source": "casaAlvo.servidorAlvo.calendarioAlvo",
-      "tags": [
-        "novo"
-      ],
+      "tags": [],
       "target": "casaAlvo.servidorAlvo.nucleoAlvo",
       "technology": null,
-      "title": "Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias)"
+      "title": "Pede a pessoa da sessão, quem tem o módulo e a conexão do ninho.db (dependencias); usa o erro comum dos campos (campos)"
     },
     {
       "description": null,
@@ -5118,12 +5209,10 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8j22x.16"
+        "codigo": "ninho/servidor/app.py"
       },
       "source": "casaAlvo.servidorAlvo.nucleoAlvo",
-      "tags": [
-        "novo"
-      ],
+      "tags": [],
       "target": "casaAlvo.servidorAlvo.calendarioAlvo",
       "technology": null,
       "title": "Inclui o router /api/calendario (só para quem tem o módulo calendario)"
@@ -6282,7 +6371,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje -> casaHoje.bancoNinhoHoje: Lê e escreve: pessoas, sessões, lista, desejos e as edições de finanças",
+      "id": "casaHoje.ninhoHoje -> casaHoje.bancoNinhoHoje: Lê e escreve: pessoas, sessões, lista, desejos, calendário e as edições de finanças",
       "kind": null,
       "links": [],
       "metadata": {},
@@ -6290,7 +6379,7 @@
       "tags": [],
       "target": "casaHoje.bancoNinhoHoje",
       "technology": null,
-      "title": "Lê e escreve: pessoas, sessões, lista, desejos e as edições de finanças"
+      "title": "Lê e escreve: pessoas, sessões, lista, desejos, calendário e as edições de finanças"
     },
     {
       "description": null,
@@ -6309,6 +6398,37 @@
       "target": "casaHoje.pipelineHoje",
       "technology": null,
       "title": "Importa os pacotes de regras e de conferência; lê o connections.yaml e confere o workspace.yaml"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.ninhoHoje.calendarioHoje -> casaHoje.bancoNinhoHoje: Lê e escreve os itens do calendário",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/calendario/itens.py"
+      },
+      "source": "casaHoje.ninhoHoje.calendarioHoje",
+      "tags": [],
+      "target": "casaHoje.bancoNinhoHoje",
+      "technology": null,
+      "title": "Lê e escreve os itens do calendário"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.ninhoHoje.calendarioHoje -> casaHoje.ninhoHoje.servidorHoje: Pede a pessoa da sessão, quem tem o módulo e a conexão do ninho.db (dependencias); usa o erro comum dos campos (campos)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/calendario/rotas.py",
+          "ninho/calendario/itens.py"
+        ]
+      },
+      "source": "casaHoje.ninhoHoje.calendarioHoje",
+      "tags": [],
+      "target": "casaHoje.ninhoHoje.servidorHoje",
+      "technology": null,
+      "title": "Pede a pessoa da sessão, quem tem o módulo e a conexão do ninho.db (dependencias); usa o erro comum dos campos (campos)"
     },
     {
       "description": null,
@@ -6578,6 +6698,20 @@
       "target": "casaHoje.bancoNinhoHoje",
       "technology": null,
       "title": "Lê e escreve pessoas e sessões"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.ninhoHoje.servidorHoje -> casaHoje.ninhoHoje.calendarioHoje: Inclui o router /api/calendario (só para quem tem o módulo calendario)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/servidor/app.py"
+      },
+      "source": "casaHoje.ninhoHoje.servidorHoje",
+      "tags": [],
+      "target": "casaHoje.ninhoHoje.calendarioHoje",
+      "technology": null,
+      "title": "Inclui o router /api/calendario (só para quem tem o módulo calendario)"
     },
     {
       "description": null,
@@ -7370,6 +7504,77 @@
     },
     {
       "description": null,
+      "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.ninhoHoje.calendarioHoje: Lê os dias, cria um item e lê o carimbo (/api/calendario)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "chamada": "http",
+        "codigo": [
+          "ninho/telas/src/calendario/api.ts",
+          "ninho/telas/src/pedido.ts"
+        ]
+      },
+      "source": "casaHoje.telasNinhoHoje.calendarioTelasHoje",
+      "tags": [],
+      "target": "casaHoje.ninhoHoje.calendarioHoje",
+      "technology": null,
+      "title": "Lê os dias, cria um item e lê o carimbo (/api/calendario)"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.ninhoHoje.servidorHoje: Baixa a página e os arquivos dela (/calendario/); lê as pessoas da casa, entra, sai e lê quem entrou",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "chamada": "http",
+        "codigo": [
+          "ninho/telas/calendario/index.html",
+          "ninho/telas/src/calendario/main.tsx",
+          "ninho/telas/src/calendario/Casca.tsx"
+        ]
+      },
+      "source": "casaHoje.telasNinhoHoje.calendarioTelasHoje",
+      "tags": [],
+      "target": "casaHoje.ninhoHoje.servidorHoje",
+      "technology": null,
+      "title": "Baixa a página e os arquivos dela (/calendario/); lê as pessoas da casa, entra, sai e lê quem entrou"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.cascaHoje: Usa a pergunta de quem entra e a folha de estilo com as cores da identidade",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/telas/src/calendario/main.tsx",
+          "ninho/telas/src/calendario/Casca.tsx"
+        ]
+      },
+      "source": "casaHoje.telasNinhoHoje.calendarioTelasHoje",
+      "tags": [],
+      "target": "casaHoje.telasNinhoHoje.cascaHoje",
+      "technology": null,
+      "title": "Usa a pergunta de quem entra e a folha de estilo com as cores da identidade"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor; de outra tela, volta a Hoje com o voltar do celular",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/telas/src/calendario/api.ts",
+          "ninho/telas/src/calendario/Casca.tsx"
+        ]
+      },
+      "source": "casaHoje.telasNinhoHoje.calendarioTelasHoje",
+      "tags": [],
+      "target": "casaHoje.telasNinhoHoje.comumTelasHoje",
+      "technology": null,
+      "title": "Pede ao servidor; de outra tela, volta a Hoje com o voltar do celular"
+    },
+    {
+      "description": null,
       "id": "casaHoje.telasNinhoHoje.cascaAndroidHoje -> casaHoje.ninhoHoje.servidorHoje: Pergunta se o ninho responde (/api/eu) e abre a página dele (/)",
       "kind": null,
       "links": [],
@@ -7411,6 +7616,7 @@
         "codigo": [
           "ninho/telas/src/App.tsx",
           "ninho/telas/src/TelaDeListas.tsx",
+          "ninho/telas/src/sessao.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/admin",

@@ -33,20 +33,20 @@ describe('api dos desejos', () => {
   it('lê os desejos de uma lista, relativo à página, com o id da lista escapado na query', async () => {
     const f = falso(resposta(200, { desejos: [desejo('bicicleta')] }))
     expect(await lerDesejos('a&b=c d')).toEqual([desejo('bicicleta')])
-    expect(f.mock.calls[0]).toEqual(['api/desejos?lista=a%26b%3Dc+d', { method: 'GET' }])
+    expect(f.mock.calls[0]).toEqual(['/api/desejos?lista=a%26b%3Dc+d', { method: 'GET' }])
   })
 
   it('sem lista, lê os desejos de todas as listas que quem entrou vê', async () => {
     const f = falso(resposta(200, { desejos: [] }))
     expect(await lerDesejos()).toEqual([])
-    expect(f.mock.calls[0]).toEqual(['api/desejos', { method: 'GET' }])
+    expect(f.mock.calls[0]).toEqual(['/api/desejos', { method: 'GET' }])
   })
 
   it('adiciona com título e lista em JSON, sem anotações', async () => {
     const f = falso(resposta(201, desejo('livro')))
     expect(await adicionar('livro', 'l1')).toEqual(desejo('livro'))
     const [url, opcoes] = f.mock.calls[0]
-    expect(url).toBe('api/desejos')
+    expect(url).toBe('/api/desejos')
     expect(opcoes).toMatchObject({ method: 'POST', body: JSON.stringify({ titulo: 'livro', lista_id: 'l1' }) })
     expect(new Headers(opcoes!.headers).get('content-type')).toBe('application/json')
   })
@@ -55,20 +55,20 @@ describe('api dos desejos', () => {
     const f = falso(resposta(200, desejo('livro', 'l2')))
     expect((await editar('a/..', { lista_id: 'l2' })).lista_id).toBe('l2')
     const [url, opcoes] = f.mock.calls[0]
-    expect(url).toBe('api/desejos/a%2F%2E%2E')
+    expect(url).toBe('/api/desejos/a%2F%2E%2E')
     expect(opcoes).toMatchObject({ method: 'PATCH', body: JSON.stringify({ lista_id: 'l2' }) })
   })
 
   it('apagar responde 204, sem corpo', async () => {
     const f = falso(resposta(204))
     await expect(apagar('d1')).resolves.toBeUndefined()
-    expect(f.mock.calls[0]).toEqual(['api/desejos/d1', { method: 'DELETE' }])
+    expect(f.mock.calls[0]).toEqual(['/api/desejos/d1', { method: 'DELETE' }])
   })
 
   it('anota no fim do desejo e devolve o desejo', async () => {
     const f = falso(resposta(201, desejo('livro')))
     expect(await anotar('d1', 'capa dura')).toEqual(desejo('livro'))
-    expect(f.mock.calls[0][0]).toBe('api/desejos/d1/anotacoes')
+    expect(f.mock.calls[0][0]).toBe('/api/desejos/d1/anotacoes')
     expect(f.mock.calls[0][1]).toMatchObject({ method: 'POST', body: JSON.stringify({ texto: 'capa dura' }) })
   })
 
@@ -93,14 +93,14 @@ describe('api dos desejos', () => {
   it('apaga uma anotação com os dois ids em segmentos', async () => {
     const f = falso(resposta(204))
     await expect(desanotar('d/1', 'n.1')).resolves.toBeUndefined()
-    expect(f.mock.calls[0]).toEqual(['api/desejos/d%2F1/anotacoes/n%2E1', { method: 'DELETE' }])
+    expect(f.mock.calls[0]).toEqual(['/api/desejos/d%2F1/anotacoes/n%2E1', { method: 'DELETE' }])
   })
 
   it('marca "vou dar" com PUT, sem corpo, e devolve o desejo com a marca', async () => {
     const marcado = { ...desejo('livro', 'id-beto'), presente: { de: 'ana', meu: true, dado: false } }
     const f = falso(resposta(200, marcado))
     expect(await marcarPresente('d/1')).toEqual(marcado)
-    expect(f.mock.calls[0]).toEqual(['api/desejos/d%2F1/presente', { method: 'PUT' }])
+    expect(f.mock.calls[0]).toEqual(['/api/desejos/d%2F1/presente', { method: 'PUT' }])
   })
 
   it('"dei" com PUT em presente/dado e a volta a "vou dar" com DELETE, cada um devolve o desejo', async () => {
@@ -109,14 +109,14 @@ describe('api dos desejos', () => {
     const f = falso(resposta(200, dado), resposta(200, vouDar))
     expect(await darPresente('d/1')).toEqual(dado)
     expect(await desfazerDado('d/1')).toEqual(vouDar)
-    expect(f.mock.calls).toEqual([['api/desejos/d%2F1/presente/dado', { method: 'PUT' }],
-      ['api/desejos/d%2F1/presente/dado', { method: 'DELETE' }]])
+    expect(f.mock.calls).toEqual([['/api/desejos/d%2F1/presente/dado', { method: 'PUT' }],
+      ['/api/desejos/d%2F1/presente/dado', { method: 'DELETE' }]])
   })
 
   it('desmarca com DELETE, 204 sem corpo', async () => {
     const f = falso(resposta(204))
     await expect(desmarcarPresente('d1')).resolves.toBeUndefined()
-    expect(f.mock.calls[0]).toEqual(['api/desejos/d1/presente', { method: 'DELETE' }])
+    expect(f.mock.calls[0]).toEqual(['/api/desejos/d1/presente', { method: 'DELETE' }])
   })
 
   it('a marca recusada (de outra pessoa, ou o item é seu) traz a mensagem do servidor', async () => {
@@ -140,7 +140,7 @@ describe('api das listas', () => {
   it('lê as listas que quem entrou vê', async () => {
     const f = falso(resposta(200, { listas: [lista('l1')] }))
     expect(await lerListas()).toEqual([lista('l1')])
-    expect(f.mock.calls[0]).toEqual(['api/desejos/listas', { method: 'GET' }])
+    expect(f.mock.calls[0]).toEqual(['/api/desejos/listas', { method: 'GET' }])
   })
 
   it('cria com os campos dados em JSON', async () => {
@@ -148,7 +148,7 @@ describe('api das listas', () => {
     const f = falso(resposta(201, lista('l9', nova)))
     expect(await criarLista(nova)).toEqual(lista('l9', nova))
     const [url, opcoes] = f.mock.calls[0]
-    expect(url).toBe('api/desejos/listas')
+    expect(url).toBe('/api/desejos/listas')
     expect(opcoes).toMatchObject({ method: 'POST', body: JSON.stringify(nova) })
   })
 
@@ -156,14 +156,14 @@ describe('api das listas', () => {
     const f = falso(resposta(200, lista('l1', { fixada: true })))
     expect((await editarLista('l/..', { fixada: true })).fixada).toBe(true)
     const [url, opcoes] = f.mock.calls[0]
-    expect(url).toBe('api/desejos/listas/l%2F%2E%2E')
+    expect(url).toBe('/api/desejos/listas/l%2F%2E%2E')
     expect(opcoes).toMatchObject({ method: 'PATCH', body: JSON.stringify({ fixada: true }) })
   })
 
   it('apaga com DELETE, 204 sem corpo; com itens, a recusa traz a mensagem do servidor', async () => {
     const f = falso(resposta(204), resposta(422, { detail: 'a lista tem itens' }))
     await expect(apagarLista('l1')).resolves.toBeUndefined()
-    expect(f.mock.calls[0]).toEqual(['api/desejos/listas/l1', { method: 'DELETE' }])
+    expect(f.mock.calls[0]).toEqual(['/api/desejos/listas/l1', { method: 'DELETE' }])
     await expect(apagarLista('l1')).rejects.toThrow('a lista tem itens')
   })
 })

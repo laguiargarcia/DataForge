@@ -180,7 +180,7 @@ anything by hand for a deploy; the server is down for about a minute. In order:
 4. **Install** (update-prod) and **mirror**, as above.
 5. **Start and smoke test.** `ninho-task.ps1 -Start` starts the task; `ninho-task.ps1 -Smoke`, from
    Windows with no session, waits up to 90 s for `/` to answer 200, then `/api/eu`,
-   `/api/financas/meses`, `/api/lista/itens` and `/api/desejos`
+   `/api/financas/meses`, `/api/lista/itens`, `/api/desejos` and `/api/calendario/dias`
    must answer 401 (`/api/pessoas` is open, df-szrn9). It prints one `<route> <status>` line each.
 6. **A failed smoke test** stops the server, puts prod's `workspaces/GetFinance` back as it was before
    the mirror (`mirror_workspace.py --undo`, from the journal the mirror left in its backup folder),
@@ -620,8 +620,8 @@ so the list starts empty and goes away with the copy, and creates there one pers
 module, whose name comes from `NINHO_ESQUELETO_NOME` (read only by the skeleton, never by the
 server): who the screen offers at "Quem é você?". That person also gets the admin mark (the control
 panel). Run again on the same `--home`, she gets every module and the admin mark. Other people, each
-with one module, are created when their variable is set: `NINHO_ESQUELETO_NOME_LISTA` (the list
-only) and `NINHO_ESQUELETO_NOME_DESEJOS` (the wishlist only; df-8x0m.23.23.2).
+with the calendar and one module of the bar, are created when their variable is set: `NINHO_ESQUELETO_NOME_LISTA`
+(the list) and `NINHO_ESQUELETO_NOME_DESEJOS` (the wishlist; df-8x0m.23.23.2).
 Once the people exist, the demo becomes the one person with the finance module's: the skeleton opens
 the edits database with her (the adoption moves the placeholder owner's dictionary and accounts to her)
 and runs `refazer`, so every published table says she owns it and nothing shows pending
@@ -690,8 +690,8 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
   than a day after the last one pushes the expiry and sends the cookie again. `POST /api/sair` ends
   the session of the request (204, also without one). `python -m ninho pessoas sair <name>` ends
   every session of the person. Each module answers only to a person who has it, 403 to anyone else: `/api/financas/*`
-  needs `financas`, `/api/lista/*` needs `lista`, `/api/desejos*` needs `desejos`; `/api/eu`
-  needs only a session. The files of the screen (`/`, its scripts and icons) are open
+  needs `financas`, `/api/lista/*` needs `lista`, `/api/desejos*` needs `desejos`, `/api/calendario/*` needs
+  `calendario`; `/api/eu` needs only a session. The files of the screen (`/`, its scripts and icons) are open
   to anyone: they hold no data (`ninho/servidor/app.py::tela`).
   Modules changed by the command count from the next request. With curl, the cookie file (`-c` at
   `/api/entrar`, `-b` after) carries the session, on `127.0.0.1` too.
@@ -785,13 +785,13 @@ curl -b ninho.cookies http://127.0.0.1:8100/api/lista/carimbo        # {"carimbo
 curl -b ninho.cookies http://127.0.0.1:8100/api/lista/historico      # {"itens": [{lista_id, texto, comprado_em, vezes}]}: each item once per list (no accents nor case), last bought first
 ```
 
-- Tests: `pytest tests/ninho/test_lista.py` (~2 s). Who gets in to each route of finances, the list
-  and the wishlist (two invented people, the finance calls stubbed) and `/api/eu`:
+- Tests: `pytest tests/ninho/test_lista.py` (~2 s). Who gets in to each route of finances, the list,
+  the wishlist and the calendar (two invented people, the finance calls stubbed) and `/api/eu`:
   `pytest tests/ninho/test_login.py` (~2 s). How a session opens, lives and ends:
   `pytest tests/ninho/test_sessao.py` (~2 s). In the tests `auth=<name>` on a request
   means "asked by this person": the client (`Cliente`, `tests/ninho/conftest.py`) enters and sends
   the session's cookie. The tests share an app database with `ana`
-  (every module) and `beto` (list and wishlist) (`tests/ninho/conftest.py`).
+  (every module) and `beto` (every one but finances) (`tests/ninho/conftest.py`).
 
 **The wishlist** (`ninho/desejos`, df-8x0m.23.22.1, lists df-q0f5n): wishes, each on one list, all
 seen and edited by everyone, in the tables `desejos_desejos` and `desejos_anotacoes` of
@@ -846,13 +846,33 @@ curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/listas/<id>   
 
 - Tests: `pytest tests/ninho/test_desejos.py` (~7 s).
 
+**The calendar** (`ninho/calendario`, df-8j22x.16; contract in `docs/architecture-v2/calendar.md`): the items
+of each person or of both, in the table `calendario_itens` of `NINHO_BANCO` (`calendario_feitos`, what was done,
+is created with it and not written yet). An item is `{id, tipo, titulo, de, ate, inicio, fim, dono, escondido}`:
+`tipo` is `compromisso`, `afazer` or `lembrete`; `de` and `ate` are its first and last days (`2026-12-25`), both
+`null` only on an afazer without a date; `inicio` and `fim` (`09:30`) are the hours of a compromisso,
+which starts on `de` at `inicio` and ends, later, on `ate` at `fim`: both or neither (neither: whole days); `dono` is the id of a person who has the module, or `null` for both. Title up to 200 characters, in
+one line. An item with `escondido` true, only on one's own, never reaches the other person, in no route, and does
+not move their stamp. Every route needs a person with the module `calendario`; 422 with the reason for a value
+that does not hold; 503 without `NINHO_BANCO`.
+
+```bash
+curl -b ninho.cookies 'http://127.0.0.1:8100/api/calendario/dias?de=2026-12-01&ate=2026-12-31'   # {"hoje": "<today in the house>", "dias": [{dia, itens}]}: every day asked for (at most 42), its items in order (reminders, to-dos, whole days, then by when each starts), each with ocorrencia, its first day; an item is on every day it touches, and one that ends at 00:00 not on that last day
+curl -b ninho.cookies -X POST -H 'Content-Type: application/json' \
+  -d '{"tipo": "compromisso", "titulo": "dentista", "de": "2026-12-25", "inicio": "09:00", "fim": "10:00"}' \
+  http://127.0.0.1:8100/api/calendario/itens                       # 201 with the item; ate? (without it, one day), dono? (without it, who creates), escondido?, id? (made on the phone, a UUID in 32 hex digits: sent again with the same item, the one saved; another item's id: 409)
+curl -b ninho.cookies http://127.0.0.1:8100/api/calendario/carimbo  # {"carimbo": "<16 hex>"}: another one after any change to what the person sees
+```
+
+- Tests: `pytest tests/ninho/test_calendario.py` (~5 s).
+
 **People** (`ninho/servidor/pessoas.py`, df-8x0m.23.6.1, df-szrn9; contract in
 `docs/architecture-v2/people-and-visibility.md`): the people of the house, in the table `pessoas` of
 `NINHO_BANCO` (`id, nome, modulos, criada_em, admin`), created on first use. There is no password: a
 database from when there was one loses its `senha_hash` column the first time it is opened. A name is kept in
 Unicode NFC without spaces at its ends; it is unique without telling upper from lower case (accents
 included, and the same name typed in NFC or NFD is one person), has no tab, line break or
-other control character, and at most 50 characters. Modules today: `financas`, `lista`, `desejos`. People are created only
+other control character, and at most 50 characters. Modules today: `financas`, `lista`, `desejos`, `calendario`. People are created only
 by this command (a person changes their own name in the screen, `PUT /api/eu/nome` above), run on the server machine with the server's venv:
 
 ```bash
@@ -877,12 +897,12 @@ python -m ninho financas triagem <nome> --relatorio <arquivo>   # first load: ma
 
 An iPhone-sized front (React + TypeScript + Vite + Tailwind). `src/App.tsx`
 is the shell: a bottom bar switches between the modules, each with its screen in `src/<modulo>/`
-(a new module is one entry in `MODULOS`); `?tela=<modulo>` opens one, else the first
+(a new module is one entry in `MODULOS`; the calendar is not in it); `?tela=<modulo>` opens one, else the first
 (df-8x0m.23.20.2). The shell first asks `GET /api/eu` whose the session is (without one it asks "Quem é você?", one touch on a name): the bar shows, and the page
 mounts, only the modules that person has (df-8x0m.23.6.3; the browser test enters as a second person,
 list only, created by the skeleton from `NINHO_ESQUELETO_NOME_LISTA`). The Finanças screen: the month's summary and its transactions by day, correct one category or several at once, "Há edições
-não aplicadas", apply while following the run, reload. The server above hands out its built `dist/` at `/` to anyone, the page, its
-scripts and the icons alike: "Quem é você?" is in it, and Safari fetches the home-screen icon without
+não aplicadas", apply while following the run, reload. The server above hands out its built `dist/` at `/` to anyone, the pages (the calendar's, a second one with its own shell, at
+`/calendario/`: `docs/architecture-v2/calendar.md`), their scripts and the icons alike: "Quem é você?" is in them, and Safari fetches the home-screen icon without
 cookies (`ninho/servidor/app.py::tela`; df-8x0m.23.29). Finanças opens on the Resumo of today's month (df-ys7ut).
 Money comes as the route gives it (`amount_signed`, reais as a JSON number) and is rounded to
 centavos only on screen.

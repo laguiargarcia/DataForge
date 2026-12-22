@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 
 from ninho.servidor import sessoes
 
-MODULOS = ("financas", "lista", "desejos")
+MODULOS = ("financas", "lista", "desejos", "calendario")
 LIMITE_NOME = 50
 
 # Opens a write transaction at once, so what it reads cannot change before it writes.

@@ -7,11 +7,13 @@ code:
   - ninho/telas/src/admin
   - ninho/telas/src/Ajustes.tsx
   - ninho/telas/src/App.tsx
+  - ninho/telas/src/Aviso.tsx
   - ninho/telas/src/Entrar.tsx
   - ninho/telas/src/eu.ts
   - ninho/telas/src/index.css
   - ninho/telas/src/TelaDeListas.tsx
   - ninho/telas/src/main.tsx
+  - ninho/telas/src/sessao.tsx
 status: pronto
 ---
 
@@ -25,7 +27,8 @@ status: pronto
   and `ativa` included (`src/index.css:22-24`; df-f1x0); titles fall back to a system
   serif until Migra is licensed (`src/index.css:28-29`).
 - **Who is in.** Before mounting any screen the shell asks `GET /api/eu`; a 401 means nobody, and
-  "Quem é você?" shows (`src/eu.ts::lerEuOuNinguem`, `src/App.tsx::App`).
+  "Quem é você?" shows (`src/eu.ts::lerEuOuNinguem`, `src/sessao.tsx::useSessao`, `::SemNinguem`). The calendar's shell, another
+  page of the same build ([calendar.md](../architecture-v2/calendar.md), "The shell"), uses the same two.
 - **Quem é você?** (df-szrn9: no password, the house's private network is the door). `Entrar` reads
   the people of the house (`GET /api/pessoas`, open without a session) and shows one button per
   person; one touch opens that person's session, which the device keeps in its cookie. Two quick
@@ -69,7 +72,7 @@ status: pronto
   main for more than `HORAS_SEM_DEPLOY` (2) hours, the limit of `scripts/prod/deploy_status.py`. Without
   `deploy.json` (a dev clone) nothing is asked of the deploy. Nothing is sent outside the house.
 - **Trocar de pessoa**, in the Conta section of the Ajustes: it ends this device's session and leads to "Quem é você?". Two taps (the second within 4 s, `src/DoisToques.tsx::DoisToques`, [Comum às telas](casa.telasNinho.comumTelas.md)),
-  then the page leaves at once, with or without the server's answer, and drops the screen, the month and
+  then the page leaves at once, with or without the server's answer (`src/sessao.tsx::useSessao`), and drops the screen, the month and
   the open Ajustes of who left (`src/App.tsx::App`, `encerrar`).
 - It does not read any module's data; each screen does.
 

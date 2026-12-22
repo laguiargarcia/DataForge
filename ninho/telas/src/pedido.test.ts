@@ -13,7 +13,13 @@ describe('pedido', () => {
   it('sem corpo, manda só o método ao endereço dado', async () => {
     const f = falso(new Response(JSON.stringify({ a: 1 }), { status: 200 }))
     expect(await pedir('GET', 'api/x')).toEqual({ a: 1 })
-    expect(f.mock.calls[0]).toEqual(['api/x', { method: 'GET' }])
+    expect(f.mock.calls[0]).toEqual(['/api/x', { method: 'GET' }])
+  })
+
+  it('o endereço é da raiz do servidor: numa página de outra pasta (/calendario/) o pedido é o mesmo', async () => {
+    const f = falso(new Response('{}', { status: 200 }))
+    await pedir('GET', 'api/x?y=1')
+    expect(new URL(f.mock.calls[0][0], 'http://ninho/calendario/').href).toBe('http://ninho/api/x?y=1')
   })
 
   it('com corpo, manda JSON', async () => {

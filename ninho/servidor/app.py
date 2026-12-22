@@ -17,12 +17,12 @@ people of the house, answers without a session: the screen asks "who are you?" w
 ``/api/`` route answers 401 without a live session. Each module answers only to a person who has it, 403 to
 anyone else: the finance router (``/api/financas``, ``ninho.financas.rotas``) needs ``financas``, the list's router (``/api/lista``,
 ``ninho.lista.rotas``) needs ``lista``, the wishlist's (``/api/desejos``, ``ninho.desejos.rotas``)
-needs ``desejos``. ``GET /api/eu`` says whose the session is and which modules they have. The ``/api/admin/`` routes (whose each account is,
+needs ``desejos``, the calendar's (``/api/calendario``, ``ninho.calendario.rotas``) needs ``calendario``. ``GET /api/eu`` says whose the session is and which modules they have. The ``/api/admin/`` routes (whose each account is,
 also in ``ninho.financas.rotas``, and how the last backup and deploy went, ``ninho.servidor.saude``)
 answer only to a person with the admin mark, 403 to anyone else.
 
-The same server hands out the built screen (``ninho/telas/dist``) at ``/`` to anyone: it holds no
-data, and the "who are you?" screen is part of it.
+The same server hands out the built screens (``ninho/telas/dist``) to anyone, ninho's page at ``/`` and the
+calendar's at ``/calendario/``: they hold no data, and the "who are you?" screen is part of each.
 """
 import logging
 import re
@@ -35,9 +35,10 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
+from ninho.calendario.rotas import rotas as rotas_calendario
 from ninho.desejos.rotas import rotas as rotas_desejos
 from ninho.financas.rotas import APELIDO, CONTAS_E_DONOS, CORRECOES, DECISOES, DIVISOES, EXPLICACOES, LINK_DO_BANCO, REVISOES, rotas as rotas_financas, rotas_admin as rotas_contas
 from ninho.lista.rotas import rotas as rotas_lista
@@ -114,6 +115,7 @@ app.include_router(rotas_contas, dependencies=[Depends(exigir_admin)])
 app.include_router(rotas_saude, dependencies=[Depends(exigir_admin)])
 app.include_router(rotas_lista, dependencies=[Depends(exigir("lista"))])
 app.include_router(rotas_desejos, dependencies=[Depends(exigir("desejos"))])
+app.include_router(rotas_calendario, dependencies=[Depends(exigir("calendario"))])
 
 
 def _eu(pessoa: dict) -> dict:
@@ -175,17 +177,19 @@ def encerrar_sessao(request: Request, response: Response, conn: Annotated[sqlite
 
 
 @app.get("/{caminho:path}", include_in_schema=False)
-def tela(caminho: str) -> FileResponse:
-    """The built screen: its page at "/" and the files it asks for, open to anyone (the "who are you?"
-    screen is in it, and Safari asks for the home-screen icon without cookies). Declared last, so every
-    route above answers first; nothing outside the built folder is ever handed out."""
+def tela(caminho: str) -> Response:
+    """The built screens: ninho's page at "/", the calendar's at "/calendario/" and the files they ask for, open to
+    anyone (the "who are you?" screen is in each, and Safari asks for the home-screen icon without cookies).
+    Declared last, so every route above answers first; nothing outside the built folder is ever handed out."""
+    if caminho == "calendario":  # its page asks for its icons beside itself: the address needs the slash
+        return RedirectResponse("/calendario/")
     pasta = TELAS.resolve()
     try:
-        arquivo = (pasta / (caminho or "index.html")).resolve()
+        arquivo = (pasta / (f"{caminho}index.html" if caminho.endswith("/") or not caminho else caminho)).resolve()
     except ValueError:  # a path the file system cannot hold, such as one with a null byte
         arquivo = None
     if arquivo is None or caminho.startswith("api/") or not arquivo.is_relative_to(pasta) or not arquivo.is_file():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "não encontrado")
-    # The page names its files by the hash of their content; the page itself must be asked again.
+    # A page names its files by the hash of their content; the page itself must be asked again.
     cabecalhos = {"Cache-Control": "no-cache"} if arquivo.name == "index.html" else None
     return FileResponse(arquivo, headers=cabecalhos)

@@ -22,8 +22,8 @@ status: pronto
 
 ## What it does, and what not
 
-- **`pedir`** (`src/pedido.ts::pedir`): one `fetch` with the browser's session cookie, relative
-  addresses, JSON body (a `Blob` goes raw, with its own type: the PDF of a statement); a refusal throws `ErroPedido` with the server's `detail` or the HTTP status.
+- **`pedir`** (`src/pedido.ts::pedir`): one `fetch` with the browser's session cookie, the
+  address (`api/...`) counted from the server's root (`::naRaiz`), so a page in another folder, the calendar's `/calendario/`, asks the same; JSON body (a `Blob` goes raw, with its own type: the PDF of a statement); a refusal throws `ErroPedido` with the server's `detail` or the HTTP status.
 - **401.** Besides refusing, it calls the shell's listener so the screens give way to "Quem é você?"
   (`src/pedido.ts::aoFicarSemSessao`, `::pedir`).
 - **`segmento`** encodes an id as one path segment, `.` included (`src/pedido.ts::segmento`).
@@ -129,10 +129,10 @@ tests of `e2e/tela.spec.ts` "sem rede, apagar falha e a releitura também…" (o
 
 | Arrow | Contract |
 | --- | --- |
-| Casca (with the admin's panel), Compras, Desejos, Finanças → Comum (TS import) | none |
+| Casca (with the admin's panel), Compras, Desejos, Finanças, the calendar → Comum (TS import) | none |
 
 The model draws no HTTP arrow from this box: `pedido.ts` carries the HTTP calls of the other boxes,
-whose arrows leave the file that writes the route (`arquitetura/componentes-telas.c4:9`, and the arrows `::cascaHoje->servidorHoje`, `::listaTelasHoje->listaHoje`, `::desejosTelasHoje->desejosHoje`, `::desejosTelasHoje->servidorHoje`, `::financasTelasHoje->financasNinhoHoje`).
+whose arrows leave the file that writes the route (`arquitetura/componentes-telas.c4:9`, and the arrows `::cascaHoje->servidorHoje`, `::listaTelasHoje->listaHoje`, `::calendarioTelasHoje->calendarioHoje`, `::desejosTelasHoje->desejosHoje`, `::desejosTelasHoje->servidorHoje`, `::financasTelasHoje->financasNinhoHoje`).
 
 Target (`comumTelasAlvo`): the same; the [local copy](casa.appCelular.copiaLocal.md) sends its
 queue through `pedir` (df-4x4ht).

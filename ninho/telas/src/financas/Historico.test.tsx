@@ -29,7 +29,7 @@ describe('Historico', () => {
       'Corrigiu um lançamento para Mercado10/12 às 14:32 · Ana',
       'Dono de Conta Falsa: ninguém → Ana09/12 às 09:05 · o comando do servidor',
     ])
-    expect(f).toHaveBeenCalledWith('api/financas/historico?pessoa=p-beto', expect.anything())
+    expect(f).toHaveBeenCalledWith('/api/financas/historico?pessoa=p-beto', expect.anything())
   })
 
   it('diz quando nada mudou ainda', async () => {

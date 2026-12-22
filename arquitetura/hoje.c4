@@ -43,7 +43,7 @@ model {
     }
     ninhoHoje = conteiner 'Servidor ninho' {
       link ../docs/architecture-v2/server-modules.md 'doc'
-      description 'Sessão por pessoa (sem senha), lista de compras, lista de desejos e finanças, cada pessoa com as suas; a CLI de pessoas (python -m ninho pessoas) abre o ninho.db direto. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)'
+      description 'Sessão por pessoa (sem senha), lista de compras, lista de desejos, calendário e finanças, cada pessoa com as suas; a CLI de pessoas (python -m ninho pessoas) abre o ninho.db direto. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)'
       technology 'Python, FastAPI'
       metadata {
         codigo ['ninho']
@@ -60,7 +60,7 @@ model {
     bancoNinhoHoje = banco 'ninho.db' {
       #servidoPelaProd
       link ../docs/caixas/casa.bancoNinho.md 'doc'
-      description 'Pessoas, sessões, lista de compras, desejos e as edições de finanças: categorias, regras, correções, explicações (fora do repositório; cópia semanal no job backup). As edições o ninho escreve; a semente carga_inicial_edicao, task do finance_demo, cria as tabelas e grava categorias e regras quando vazias, e não roda na prod'
+      description 'Pessoas, sessões, lista de compras, desejos, calendário e as edições de finanças: categorias, regras, correções, explicações (fora do repositório; cópia semanal no job backup). As edições o ninho escreve; a semente carga_inicial_edicao, task do finance_demo, cria as tabelas e grava categorias e regras quando vazias, e não roda na prod'
       technology 'SQLite'
     }
     extratosHoje = banco 'Extratos em PDF' {
@@ -112,7 +112,7 @@ model {
   casaHoje.pipelineHoje -> casaHoje.bancoNinhoHoje 'Lê categorias, regras, correções, explicações e decisões; o job backup copia; só no finance_demo, a semente grava categorias e regras'
   casaHoje.pipelineHoje -> casaHoje.extratosHoje 'A task fetch_extratos guarda o extrato que chegou por e-mail; o job refazer relê; o job backup copia'
 
-  casaHoje.ninhoHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve: pessoas, sessões, lista, desejos e as edições de finanças'
+  casaHoje.ninhoHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve: pessoas, sessões, lista, desejos, calendário e as edições de finanças'
   casaHoje.ninhoHoje -> casaHoje.pipelineHoje 'Importa os pacotes de regras e de conferência; lê o connections.yaml e confere o workspace.yaml' {
     metadata {
       chamada ['arquivo']

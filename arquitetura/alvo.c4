@@ -60,7 +60,7 @@ model {
       #muda
       link ../docs/architecture-v2/server-modules.md 'doc'
       link ../docs/architecture-v2/operations.md 'doc extra'
-      description 'Roda no PC da casa. Único processo sempre ligado; conhece pessoas e sessões; serve as telas. Módulos: finanças, lista, desejos. Nunca roda pipeline nem escreve no lago. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md). Muda: passa a gravar a semente das edições (df-8x0m.23.77)'
+      description 'Roda no PC da casa. Único processo sempre ligado; conhece pessoas e sessões; serve as telas. Módulos: finanças, lista, desejos, calendário. Nunca roda pipeline nem escreve no lago. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md). Muda: passa a gravar a semente das edições (df-8x0m.23.77)'
       technology 'Python, FastAPI'
       metadata {
         bead 'df-8x0m.23.77'
@@ -70,7 +70,7 @@ model {
     bancoAppAlvo = banco 'Banco do app' {
       #servidoPelaProd
       link ../docs/architecture-v2/edits.md 'doc'
-      description 'O ninho.db, o que a pessoa digitou: pessoas e sessões, lista, desejos e as edições de finanças (categorias, regras, correções, explicações; tabelas financas_*), fora do repositório. Não se reconstrói: cópia semanal no job backup (backupAlvo). Os extratos moram numa pasta ao lado (extratosAlvo)'
+      description 'O ninho.db, o que a pessoa digitou: pessoas e sessões, lista, desejos, calendário e as edições de finanças (categorias, regras, correções, explicações; tabelas financas_*), fora do repositório. Não se reconstrói: cópia semanal no job backup (backupAlvo). Os extratos moram numa pasta ao lado (extratosAlvo)'
       technology 'SQLite'
     }
     extratosAlvo = banco 'Extratos em PDF' {
@@ -134,7 +134,7 @@ model {
   agendadorAlvo -> casaAlvo.dataforgeAlvo 'dataforge scheduled-run'
   casaAlvo.dataforgeAlvo -> agendadorAlvo 'Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)'
 
-  casaAlvo.servidorAlvo -> casaAlvo.bancoAppAlvo 'Lê e escreve: pessoas, sessões, lista, desejos e as edições de finanças (na prod, único escritor); passa a gravar também a semente delas' {
+  casaAlvo.servidorAlvo -> casaAlvo.bancoAppAlvo 'Lê e escreve: pessoas, sessões, lista, desejos, calendário e as edições de finanças (na prod, único escritor); passa a gravar também a semente delas' {
     #muda
     metadata {
       bead 'df-8x0m.23.77'

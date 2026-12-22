@@ -318,7 +318,7 @@ def test_the_smoke_test_passes_when_the_root_is_open_and_the_rest_asks_for_a_log
     assert r.returncode == 0, r.stdout + r.stderr
     lines = r.stdout.splitlines()
     assert "/ 200" in lines
-    for route in ("/api/eu", "/api/financas/meses", "/api/lista/itens", "/api/desejos"):
+    for route in ("/api/eu", "/api/financas/meses", "/api/lista/itens", "/api/desejos", "/api/calendario/dias"):
         assert f"{route} 401" in lines
     assert not [line for line in lines if line.startswith("/api/pessoas")]   # open with no session (df-szrn9)
     assert "SMOKE OK" in r.stdout

@@ -2,7 +2,11 @@
 topic: Calendar contract (ninho_calendario, the house's calendar and task app; what an item is, its data, its routes, its own shell)
 read_when: Building or changing anything of the calendar (the module calendario, /api/calendario, the /calendario/ screens), asking how an item, a repetition, a tag or a hidden item works, or bringing Google Calendar in
 related_issues: [df-8j22x, df-8j22x.7, df-8j22x.9, df-8j22x.10, df-8j22x.11, df-8j22x.12, df-8j22x.13, df-8j22x.14, df-8j22x.15]
-code: []
+code:
+  - ninho/calendario
+  - ninho/telas/calendario
+  - ninho/telas/public/calendario
+  - ninho/telas/src/calendario
 status: pronto
 ---
 
@@ -11,7 +15,10 @@ status: pronto
 A starting plan, not a frozen spec (see `README.md`). `ninho_calendario` is one phone app that does
 what Google Calendar and Google Tasks do in two: the hours of the day and what is left to do, on the
 same screen. It is a module of the house server like the others ([server-modules.md](server-modules.md))
-with a shell of its own. Nothing of it is built yet; the beads are the children of df-8j22x.
+with a shell of its own. Built so far: the server creates an item and answers the days and the stamp (df-8j22x.16), and
+the front has the shell, with its four screens still empty (df-8j22x.17), and the client of those routes
+(`ninho/telas/src/calendario/api.ts`), which no screen uses yet. What each route takes and answers today:
+`docs/commands.md`, "The calendar". The rest is in the children of df-8j22x.
 
 The screens were approved by Lucas as a prototype with invented data:
 [calendar-prototype.html](calendar-prototype.html) (open the file in a browser). It is the reference
@@ -24,9 +31,9 @@ Where it and this contract differ, the contract wins.
 
 One record with a type. Two questions give the type: does it take up time, and does it have to be done?
 
-| Type | Takes up time | Has a done box | When |
+| Type (`ninho/calendario/itens.py::TIPOS`) | Takes up time | Has a done box | When |
 | --- | --- | --- | --- |
-| `compromisso` | yes | no, it passes by itself | a day with a start and an end time, or whole days with neither |
+| `compromisso` | yes | no, it passes by itself | a start and an end time, the end on the same day or a later one, or whole days with neither |
 | `afazer` | no | yes | a day, a period, or no date at all |
 | `lembrete` | no | no, it only informs | a day or a period |
 
@@ -54,7 +61,7 @@ One record with a type. Two questions give the type: does it take up time, and d
   from 28 to it and takes the last: `BYMONTHDAY=28,29,30;BYSETPOS=-1` for the 30th, one more for the 31st, and
   `BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1` for a yearly 29 February.
 - Weeks start on Sunday (`WKST=SU`), which matters for "every 2 weeks".
-- An occurrence is named by the day the rule gives it. Done marks, steps and exceptions hang on that day.
+- An occurrence is named by the day the rule gives it, the day it starts. Done marks, steps and exceptions hang on that day.
 - Changing or deleting an occurrence asks for the reach. **Só este**: the occurrence leaves the series and,
   when changed, becomes an item of its own. **Este e os próximos**: the series ends the day before and a new one starts there.
   **Todos**: the series itself changes. No reach deletes a done mark; one on a day the changed rule no longer gives stops showing.
@@ -65,7 +72,11 @@ One record with a type. Two questions give the type: does it take up time, and d
 ### Time
 
 Days are plain dates and times are local times of the item's zone (`America/Sao_Paulo` unless
-Google says another). The server says what "today" is; the phone never does the time-zone arithmetic.
+Google says another). A compromisso with hours starts on its first day at the start time and ends on its last day at the
+end time, which must come after: a dinner from 20:00 to 00:30 ends the day after. With no last day sent it ends on the
+day it starts. It shows on every day it touches; one that ends at 00:00 does not touch that last day.
+
+The server says what "today" is; the phone never does the time-zone arithmetic.
 
 ### Tables
 
@@ -99,7 +110,13 @@ Under `/api/calendario/`, behind the session and the module `calendario`:
 
 - Another address, `/calendario/`, on the same server, with its own page, name and icon. It is a second page of the
   same build (`ninho/telas`), so the login, the request to the server, the colours and the shared pieces are the same
-  code, not copies. `ninho/telas/src/calendario/` holds the rest.
+  code, not copies. `ninho/telas/src/calendario/` holds the rest: `Casca.tsx::Casca` is the header (the screen's name and the
+  initial of who is in) and the bar of the four screens (`::ABAS`). Who is in and "Quem é você?" come from
+  `ninho/telas/src/sessao.tsx::useSessao`. Someone without the module sees a notice and Trocar de pessoa.
+- The page is `ninho/telas/calendario/index.html`, with its icons and manifest in `ninho/telas/public/calendario/` (how the
+  icon is made: `ninho/identidade/README.md`, "Logo"). `/calendario` answers a redirect to `/calendario/` (`ninho/servidor/app.py::tela`).
+- The phone's back goes from another screen to Hoje, and from Hoje leaves the app, by the ninho's rule
+  ([Casca](../caixas/casa.telasNinho.casca.md), "The phone's back"; `ninho/telas/src/voltar.ts::useCasca`).
 - The ninho's bottom bar does not have the module, and the calendar does not show the ninho's.
 - On the iPhone it goes to the home screen from Safari, like ninho. A home-screen app keeps its own cookies, so each app
   probably asks who you are once (to be seen on the phone, df-8j22x.19).
@@ -141,15 +158,16 @@ have can be changed here, the tag and the hiding, and both survive the next pull
 
 ## Check
 
-To be written with each piece, by the bead that builds it:
+Written with each piece, by the bead that builds it:
 
-- `tests/ninho/test_calendario.py`: the three types, periods, overdue, undo, and the property that no route gives the
-  other person the title or the id of a hidden item.
+- `tests/ninho/test_calendario.py`: the three types, periods, the whole day, the house's today and the hidden item.
+  Still to come: overdue, undo, and the property that no route gives the other person the title or the id of a hidden item.
 - `tests/ninho/test_calendario_repeticao.py`: expanding a range equals joining its days one by one; "este e os
   próximos" changes nothing before it; undo gives the same series back.
 - `tests/ninho/test_rotas_protegidas.py` and `test_modulos_amarrados.py` cover it as a module; the second one lets this module
   be out of the ninho's bottom bar, because its screens are in another shell.
-- `ninho/telas/e2e/calendario.spec.ts`: the screens in a real browser at phone size.
+- `ninho/telas/e2e/calendario.spec.ts`: the screens in a real browser at phone size (today, the shell);
+  `ninho/telas/src/calendario/Casca.test.tsx` renders the shell against a fake server.
 
 ## Left to the implementer
 

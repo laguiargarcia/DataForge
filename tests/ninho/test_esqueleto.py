@@ -130,7 +130,7 @@ def test_o_esqueleto_le_corrige_aplica_e_mostra_o_resultado(esqueleto):
         http.headers["Cookie"] = f"{sessoes.COOKIE}={entrada.cookies[sessoes.COOKIE]}"
         http.cookies.clear()
         eu = http.get("/api/eu").json()
-        assert (eu["nome"], eu["modulos"]) == (ANA, ["financas", "lista", "desejos"])
+        assert (eu["nome"], eu["modulos"]) == (ANA, ["financas", "lista", "desejos", "calendario"])
         # The demo's accounts are hers, someone the house knows (df-8x0m.23.6.8.14).
         assert eu["id"] in {p["id"] for p in http.get("/api/pessoas").json()["pessoas"]}
         assert {c["pessoa_id"] for c in http.get("/api/admin/contas").json()["contas"]} == {eu["id"]}
@@ -225,15 +225,15 @@ def _main_sem_subir(tmp_path, monkeypatch, nome: str):
     return modulo, criadas
 
 
-def test_as_outras_pessoas_do_esqueleto_tem_um_modulo_cada(tmp_path, monkeypatch):
-    """beto only has the list and caio only the wishlist: the browser test's surprise gift needs a
-    second person with ``desejos`` (df-8x0m.23.23.2)."""
+def test_as_outras_pessoas_do_esqueleto_tem_um_modulo_da_barra_cada_e_o_calendario(tmp_path, monkeypatch):
+    """In the ninho's bar beto only has the list and caio only the wishlist: the browser test's surprise gift
+    needs a second person with ``desejos`` (df-8x0m.23.23.2). Both have the calendar, which is out of the bar."""
     modulo, criadas = _main_sem_subir(tmp_path, monkeypatch, "esqueleto_das_outras_pessoas")
     monkeypatch.setenv("NINHO_ESQUELETO_NOME_LISTA", BETO)
     monkeypatch.setenv("NINHO_ESQUELETO_NOME_DESEJOS", "caio")
     assert modulo.main(["--home", str(tmp_path)]) == 0
-    assert criadas == [(ANA, modulo.pessoas.MODULOS, True), (BETO, ("lista",), False), ("caio", ("desejos",), False),
-                       ("entregue", tmp_path, tmp_path / "ninho.db")]   # the demo, once every person exists
+    assert criadas == [(ANA, modulo.pessoas.MODULOS, True), (BETO, ("lista", "calendario"), False),
+                       ("caio", ("desejos", "calendario"), False), ("entregue", tmp_path, tmp_path / "ninho.db")]   # the demo, once every person exists
     assert not any(v.startswith("NINHO_ESQUELETO_") for v in os.environ)
 
 

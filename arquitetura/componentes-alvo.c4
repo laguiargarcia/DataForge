@@ -122,12 +122,13 @@ model {
 
   extend casaAlvo.servidorAlvo {
     calendarioAlvo = componente 'Calendário' {
-      #novo #servidoPelaProd
+      #muda #servidoPelaProd
       link ../docs/architecture-v2/calendar.md 'doc'
-      description 'Rotas /api/calendario e as regras dos itens (compromisso, afazer ou lembrete, num registro só com tipo), da repetição, das etiquetas e do item escondido, que a outra pessoa nunca recebe, nas tabelas calendario_* do ninho.db; por último, puxa os eventos do Google, só leitura'
+      description 'Rotas /api/calendario e as regras dos itens (compromisso, afazer ou lembrete, num registro só com tipo) e do item escondido, que a outra pessoa nunca recebe, nas tabelas calendario_* do ninho.db, criadas no primeiro uso: cria um item, devolve os dias de um intervalo com os itens de cada um e que dia é hoje na casa. Muda: marca feito, dá os atrasados, remarca e desfaz (df-8j22x.20); edita, apaga e muda de quem é e de quem se esconde (df-8j22x.21); dá os sem data (df-8j22x.23); etiquetas (df-8j22x.24); repetição (df-8j22x.25); passos (df-8j22x.27); busca (df-8j22x.28); e puxa os eventos do Google, só leitura (df-8j22x.31)'
       technology 'Python, FastAPI, SQLite, python-dateutil'
       metadata {
-        bead ['df-8j22x.16', 'df-8j22x.25', 'df-8j22x.31']
+        bead ['df-8j22x.20', 'df-8j22x.21', 'df-8j22x.23', 'df-8j22x.24', 'df-8j22x.25', 'df-8j22x.27', 'df-8j22x.28', 'df-8j22x.31']
+        codigo ['ninho/calendario']
       }
     }
     desejosAlvo = componente 'Lista de desejos' {
@@ -171,7 +172,7 @@ model {
     nucleoAlvo = componente 'Núcleo do servidor' {
       #servidoPelaProd
       link ../docs/caixas/casa.ninho.servidor.md 'doc'
-      description 'O app FastAPI (uvicorn ninho.servidor.app:app): entrar só com o nome (sem senha) e sair, por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista e dos desejos e o build das telas (ninho/telas/dist) em /; as tabelas pessoas e sessoes do ninho.db, aberto pelo NINHO_BANCO'
+      description 'O app FastAPI (uvicorn ninho.servidor.app:app): entrar só com o nome (sem senha) e sair, por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista, dos desejos e do calendário e o build das telas (ninho/telas/dist) em /; as tabelas pessoas e sessoes do ninho.db, aberto pelo NINHO_BANCO'
       technology 'Python, FastAPI, SQLite'
       metadata {
         codigo ['ninho/__init__.py', 'ninho/servidor']
@@ -187,7 +188,7 @@ model {
       technology 'React, TypeScript'
       metadata {
         bead 'df-4x4ht'
-        codigo ['ninho/telas/index.html', 'ninho/telas/public', 'ninho/telas/src/main.tsx', 'ninho/telas/src/index.css', 'ninho/telas/src/App.tsx', 'ninho/telas/src/TelaDeListas.tsx', 'ninho/telas/src/Entrar.tsx', 'ninho/telas/src/eu.ts', 'ninho/telas/src/admin', 'ninho/telas/src/Ajustes.tsx']
+        codigo ['ninho/telas/index.html', 'ninho/telas/public', 'ninho/telas/src/main.tsx', 'ninho/telas/src/index.css', 'ninho/telas/src/App.tsx', 'ninho/telas/src/TelaDeListas.tsx', 'ninho/telas/src/Aviso.tsx', 'ninho/telas/src/sessao.tsx', 'ninho/telas/src/Entrar.tsx', 'ninho/telas/src/eu.ts', 'ninho/telas/src/admin', 'ninho/telas/src/Ajustes.tsx']
       }
     }
     cascaAndroidAlvo = componente 'Casca Android' {
@@ -240,12 +241,13 @@ model {
       }
     }
     calendarioTelasAlvo = componente 'App do calendário' {
-      #novo #servidoPelaProd
+      #muda #servidoPelaProd
       link ../docs/architecture-v2/calendar.md 'doc'
-      description 'O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios e as telas Hoje, Semana, Mês e Sem data. Fora da barra de baixo do ninho'
+      description 'O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios, a pergunta "Quem é você?" do ninho e a barra das quatro telas (Hoje, Semana, Mês e Sem data), ainda vazias, e o cliente das rotas (api.ts), que nenhuma tela usa ainda; quem não tem o módulo calendario vê um aviso. Fora da barra de baixo do ninho. Muda: Hoje mostra e cria os itens (df-8j22x.18), com feito, atrasados e desfazer (df-8j22x.20), e editar, esconder e o filtro por pessoa (df-8j22x.21); Semana e Mês (df-8j22x.22) e Sem data (df-8j22x.23) mostram os seus; etiquetas (df-8j22x.24), repetição (df-8j22x.26), passos (df-8j22x.27), busca e Ajustes (df-8j22x.28); sem rede, mostra o que já tinha (df-8j22x.29); e a marca do que veio do Google (df-8j22x.32)'
       technology 'React, TypeScript'
       metadata {
-        bead ['df-8j22x.17', 'df-8j22x.18']
+        bead ['df-8j22x.18', 'df-8j22x.20', 'df-8j22x.21', 'df-8j22x.22', 'df-8j22x.23', 'df-8j22x.24', 'df-8j22x.26', 'df-8j22x.27', 'df-8j22x.28', 'df-8j22x.29', 'df-8j22x.32']
+        codigo ['ninho/telas/calendario', 'ninho/telas/public/calendario', 'ninho/telas/src/calendario']
       }
     }
     copiaLocalAlvo = componente 'Cópia local e fila' {
@@ -716,15 +718,15 @@ model {
 
   // Setas que saem de: Servidor da casa.
   casaAlvo.servidorAlvo.calendarioAlvo -> casaAlvo.bancoAppAlvo 'Lê e escreve os itens, o que foi feito, as etiquetas e os passos' {
-    #novo
+    #muda
     metadata {
-      bead 'df-8j22x.16'
+      bead ['df-8j22x.20', 'df-8j22x.24', 'df-8j22x.27']
+      codigo ['ninho/calendario/itens.py']
     }
   }
-  casaAlvo.servidorAlvo.calendarioAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias)' {
-    #novo
+  casaAlvo.servidorAlvo.calendarioAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Pede a pessoa da sessão, quem tem o módulo e a conexão do ninho.db (dependencias); usa o erro comum dos campos (campos)' {
     metadata {
-      bead 'df-8j22x.16'
+      codigo ['ninho/calendario/rotas.py', 'ninho/calendario/itens.py']
     }
   }
   casaAlvo.servidorAlvo.calendarioAlvo -> googleAgendaAlvo 'Puxa os eventos das agendas de cada pessoa, só leitura' {
@@ -734,9 +736,8 @@ model {
     }
   }
   casaAlvo.servidorAlvo.nucleoAlvo -> casaAlvo.servidorAlvo.calendarioAlvo 'Inclui o router /api/calendario (só para quem tem o módulo calendario)' {
-    #novo
     metadata {
-      bead 'df-8j22x.16'
+      codigo ['ninho/servidor/app.py']
     }
   }
   casaAlvo.servidorAlvo.desejosAlvo -> casaAlvo.bancoAppAlvo 'Lê e escreve os desejos, as anotações e os presentes' {
@@ -849,27 +850,27 @@ model {
 
   // Setas que saem de: App no celular.
   casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Baixa a página e os arquivos dela (/calendario/); lê as pessoas da casa, entra, sai e lê quem entrou' {
-    #novo
     metadata {
-      bead 'df-8j22x.17'
+      codigo ['ninho/telas/calendario/index.html', 'ninho/telas/src/calendario/main.tsx', 'ninho/telas/src/calendario/Casca.tsx']
     }
   }
-  casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.servidorAlvo.calendarioAlvo 'Lê os dias, cria, muda, marca e desfaz (/api/calendario)' {
-    #novo
+  casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.servidorAlvo.calendarioAlvo 'Lê os dias e o carimbo, cria, muda, marca e desfaz (/api/calendario)' {
+    #muda
     metadata {
-      bead 'df-8j22x.18'
+      bead ['df-8j22x.20', 'df-8j22x.21']
+      codigo ['ninho/telas/src/calendario/api.ts', 'ninho/telas/src/pedido.ts']
     }
   }
   casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.cascaAlvo 'Usa a pergunta de quem entra e a folha de estilo com as cores da identidade' {
-    #novo
     metadata {
-      bead 'df-8j22x.17'
+      codigo ['ninho/telas/src/calendario/main.tsx', 'ninho/telas/src/calendario/Casca.tsx']
     }
   }
-  casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor, lê e relê os dados, desfaz e usa as cores das listas' {
-    #novo
+  casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor, lê e relê os dados, desfaz e usa as cores das listas; de outra tela, volta a Hoje com o voltar do celular' {
+    #muda
     metadata {
-      bead 'df-8j22x.17'
+      bead ['df-8j22x.18', 'df-8j22x.20', 'df-8j22x.24']
+      codigo ['ninho/telas/src/calendario/api.ts', 'ninho/telas/src/calendario/Casca.tsx']
     }
   }
   casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Lê a cópia local quando não há rede' {
@@ -885,7 +886,7 @@ model {
   }
   casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê o backup e o deploy; dá às telas a engrenagem dos Ajustes; troca os tipos das Listas pela linha das partes e pelo deslizar' {
     metadata {
-      codigo ['ninho/telas/src/App.tsx', 'ninho/telas/src/TelaDeListas.tsx', 'ninho/telas/src/eu.ts', 'ninho/telas/src/Entrar.tsx', 'ninho/telas/src/admin', 'ninho/telas/src/Ajustes.tsx']
+      codigo ['ninho/telas/src/App.tsx', 'ninho/telas/src/TelaDeListas.tsx', 'ninho/telas/src/sessao.tsx', 'ninho/telas/src/eu.ts', 'ninho/telas/src/Entrar.tsx', 'ninho/telas/src/admin', 'ninho/telas/src/Ajustes.tsx']
     }
   }
   casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.desejosTelasAlvo 'Monta a tela dos desejos, a parte Desejos das Listas; o painel lê as pessoas da casa pelo cliente dela' {
