@@ -1,7 +1,9 @@
 """The calendar (df-8j22x.16, docs/architecture-v2/calendar.md): its routes under /api/calendario, behind the
 login, saving in the app database named by NINHO_BANCO. Items and people are invented."""
+import json
 import sqlite3
-from contextlib import closing
+import threading
+from contextlib import closing, suppress
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -163,6 +165,14 @@ def test_a_recusa_de_uma_hora_so_diz_o_que_falta(calendario):
     assert r.json() == {"detail": "um compromisso tem as duas horas, inicio e fim, ou nenhuma (dia inteiro)"}
 
 
+def test_titulo_com_meio_caractere_e_422(calendario):
+    """A lone surrogate, which SQLite cannot store: json.dumps sends it escaped, and it gets as far as the rules."""
+    corpo = json.dumps({"tipo": "afazer", "titulo": f"a{chr(0xD800)}b"})
+    r = calendario.post("/api/calendario/itens", content=corpo, headers={"Content-Type": "application/json"}, auth=ANA)
+    assert r.status_code == 422
+    assert r.json() == {"detail": f"o título tem de ter de 1 a {itens.LIMITE} caracteres, numa linha só"}
+
+
 def test_titulo_no_limite_entra(calendario):
     assert _criar(calendario, titulo="x" * itens.LIMITE)["titulo"] == "x" * itens.LIMITE
 
@@ -206,6 +216,59 @@ def test_um_item_escondido_nao_existe_para_a_outra_pessoa(calendario):
     r = _pedir_criar(calendario, BETO, id=ID, de=DIA, titulo="presente surpresa", dono=IDS["ana"])
     assert r.status_code == 409
     assert r.json() == {"detail": "já há outro item com esse id"}
+
+
+def test_o_que_a_outra_pessoa_escondeu_nao_muda_um_byte_do_que_se_le(calendario, banco, monkeypatch):
+    """The same visible items at the same instant, with and without items beto hid before and between them:
+    ana gets the same days and the same stamp."""
+    monkeypatch.setattr(itens, "_agora", lambda: datetime(2026, 3, 10, 12, tzinfo=UTC))
+
+    def lido(com_escondidos):
+        with closing(sqlite3.connect(banco)) as conn:
+            conn.execute("DROP TABLE IF EXISTS calendario_itens")
+        for n, titulo in enumerate(("dentista", "mercado")):
+            if com_escondidos:
+                _criar(calendario, BETO, id=f"{n:032x}", de=DIA, titulo="presente surpresa", escondido=True)
+            _criar(calendario, id=f"{n + 10:032x}", de=DIA, titulo=titulo)
+        return [calendario.get(caminho, auth=ANA).content
+                for caminho in (f"/api/calendario/dias?de={DIA}&ate={DIA}", "/api/calendario/carimbo")]
+
+    assert lido(com_escondidos=True) == lido(com_escondidos=False)
+
+
+def test_o_mesmo_item_mandado_duas_vezes_ao_mesmo_tempo_vale_uma(banco, monkeypatch):
+    """Each send waits, just before it writes, for the other to get there too. The write transaction of
+    ``criar`` lets only one look for the id at a time, so the second finds the item saved and answers it;
+    looked for outside it, both would find nothing and the second would break on the id."""
+    juntas = threading.Barrier(2, timeout=1)
+    agora = itens._agora
+
+    def agora_depois_da_outra():
+        with suppress(threading.BrokenBarrierError):
+            juntas.wait()
+        return agora()
+
+    with banco_do_app.aberto(banco) as conn:   # the tables exist: the two sends only race for the item
+        itens.carimbo(conn, "p1")
+    monkeypatch.setattr(itens, "_agora", agora_depois_da_outra)
+    respostas: list[object] = []
+
+    def mandar():
+        with banco_do_app.aberto(banco) as conn:
+            try:
+                respostas.append(itens.criar(conn, {"id": ID, "tipo": "afazer", "titulo": "regar as plantas"}, "p1", {"p1"}))
+            except Exception as erro:   # noqa: BLE001 -- handed to the main thread
+                respostas.append(erro)
+
+    envios = [threading.Thread(target=mandar) for _ in range(2)]
+    for envio in envios:
+        envio.start()
+    for envio in envios:
+        envio.join(timeout=30)
+    assert [r["id"] if isinstance(r, dict) else r for r in respostas] == [ID, ID]
+    assert respostas[0] == respostas[1]
+    with banco_do_app.aberto(banco) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM calendario_itens").fetchone() == (1,)
 
 
 @pytest.mark.parametrize("dono", [None, IDS["beto"]], ids=["dos dois", "do outro"])

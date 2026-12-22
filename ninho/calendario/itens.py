@@ -221,9 +221,10 @@ def dias(conn: sqlite3.Connection, de: str, ate: str, eu: str) -> dict:
 
 def carimbo(conn: sqlite3.Connection, eu: str) -> str:
     """A short digest of every item <eu> sees: it changes with any change to them and never with an item
-    hidden from <eu>, so an open screen asks for it and re-reads only when it changed."""
+    hidden from <eu>, so an open screen asks for it and re-reads only when it changed. The rowid stays out: it
+    counts the hidden items too."""
     _tabelas(conn)
     resumo = hashlib.blake2b(digest_size=8)
-    for linha in conn.execute(f"SELECT * FROM {_VISIVEIS} ORDER BY id", (eu,)):  # noqa: S608 -- a constant
+    for linha in conn.execute(f"SELECT {_COLUNAS}, criado_em FROM {_VISIVEIS} ORDER BY id", (eu,)):  # noqa: S608 -- constants
         resumo.update(repr(linha).encode())
     return resumo.hexdigest()

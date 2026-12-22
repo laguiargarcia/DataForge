@@ -1,5 +1,5 @@
 """Shared by the ninho tests: the GetFinance workspace after the synthetic run, delivered to ana, and an
-app database with two invented people: ana, with every module, and beto, with the list and the wishlist."""
+app database with two invented people: ana, with every module, and beto, with every one but finances."""
 import os
 import shutil
 import subprocess
