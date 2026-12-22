@@ -8,13 +8,13 @@ import { classeBotao } from './listas'
 // desfazer (apagar de vez) vai como `fazer`: a tela a mostra feita no toque e ela só vai ao servidor
 // quando o aviso termina sem Desfazer.
 
-type Oferta = { mensagem: string; desfazer: () => void; fazer?: () => void }
+type Oferta = { mensagem: string; desfazer?: () => void; fazer?: () => void }
 
 /** Quanto tempo o aviso fica na tela. */
 export const DURACAO = 8000
 
-/** `oferecer(mensagem, desfazer, fazer?)` mostra o aviso, trocando o que estiver lá; `aviso` vai na
- * tela. A região fica sempre montada, para o leitor de tela anunciar cada aviso que entra nela. O prazo
+/** `oferecer(mensagem, desfazer?, fazer?)` mostra o aviso, trocando o que estiver lá; `aviso` vai na
+ * tela. Sem `desfazer`, só diz o que aconteceu, sem botão. A região fica sempre montada, para o leitor de tela anunciar cada aviso que entra nela. O prazo
  * para enquanto o foco ou o ponteiro está no aviso, e recomeça inteiro quando saem. `fazer` roda uma
  * vez quando o aviso termina sem Desfazer: o prazo acabou, outro aviso tomou o lugar ou a tela saiu. */
 export function useDesfazer() {
@@ -37,7 +37,7 @@ export function useDesfazer() {
     const prazo = setTimeout(() => trocar(null), DURACAO)
     return () => clearTimeout(prazo)
   }, [oferta, pausado, trocar])
-  const oferecer = useCallback((mensagem: string, desfazer: () => void, fazer?: () => void) =>
+  const oferecer = useCallback((mensagem: string, desfazer?: () => void, fazer?: () => void) =>
     trocar({ mensagem, desfazer, fazer }), [trocar])
 
   const aviso = (
@@ -45,11 +45,13 @@ export function useDesfazer() {
       {oferta && (
         <div onFocus={() => setPausado(true)} onBlur={() => setPausado(false)}
           onPointerEnter={() => setPausado(true)} onPointerLeave={() => setPausado(false)}
-          className="max-w-[480px] mx-auto rounded-[20px] bg-texto text-fundo pl-4 pr-1 py-1 flex items-center gap-2 shadow-lg pointer-events-auto">
+          className="max-w-[480px] mx-auto rounded-[20px] bg-texto text-fundo pl-4 pr-1 py-1 min-h-[52px] flex items-center gap-2 shadow-lg pointer-events-auto">
           <p className="m-0 flex-1 min-w-0 break-words">{oferta.mensagem}</p>
-          <button type="button" onClick={() => { trocar(null, true); setPausado(false); oferta.desfazer() }} className={classeBotao}>
-            Desfazer
-          </button>
+          {oferta.desfazer && (
+            <button type="button" onClick={() => { trocar(null, true); setPausado(false); oferta.desfazer?.() }} className={classeBotao}>
+              Desfazer
+            </button>
+          )}
         </div>
       )}
     </output>

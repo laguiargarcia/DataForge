@@ -1,25 +1,17 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { pedir } from '../pedido'
 import { Casca } from './Casca'
+import { completarOJsdom, RUI, ServidorFalso } from './servidorFalso'
 
 // A casca do calendário (df-8j22x.17) contra um servidor falso: quem entrou decide o que ela mostra.
-const RUI = { id: 'p-rui', nome: 'rui', modulos: ['calendario', 'lista'], admin: false }
-
-let quem: typeof RUI | null
-let pedidos: string[]
+let servidor: ServidorFalso
 
 beforeEach(() => {
-  quem = RUI
-  pedidos = []
-  vi.stubGlobal('fetch', vi.fn(async (url: string, opcoes?: RequestInit) => {
-    pedidos.push(`${opcoes?.method} ${url}`)
-    if (url === '/api/eu') return quem ? Response.json(quem) : Response.json({ detail: 'sem sessão' }, { status: 401 })
-    if (url === '/api/pessoas') return Response.json({ pessoas: [{ id: RUI.id, nome: RUI.nome }] })
-    if (url === '/api/entrar') quem = RUI
-    if (url === '/api/sair') quem = null
-    return new Response(null, { status: 204 })
-  }))
+  completarOJsdom()
+  servidor = new ServidorFalso('2026-12-21')
+  vi.stubGlobal('fetch', vi.fn(servidor.fetch))
 })
 
 afterEach(() => {
@@ -35,7 +27,31 @@ it('abre em Hoje, com as quatro abas e a inicial de quem entrou', async () => {
   const barra = await abas()
   expect(barra.getAllByRole('button').map(b => b.textContent)).toEqual(['Hoje', 'Semana', 'Mês', 'Sem data'])
   expect(naTela('Hoje')).toBeTruthy()
-  expect(screen.getByRole('img', { name: 'rui' }).textContent).toBe('R')
+  expect(screen.getByRole('button', { name: 'Conta de rui' }).textContent).toBe('R')
+})
+
+it('a inicial abre a conta, e dela se troca de pessoa', async () => {
+  render(<Casca />)
+  await abas()
+  fireEvent.click(screen.getByRole('button', { name: 'Conta de rui' }))
+  const conta = within(screen.getByRole('dialog', { name: 'Conta' }))
+  expect(conta.getByRole('heading', { name: 'rui' })).toBeTruthy()
+  fireEvent.click(conta.getByRole('button', { name: 'Trocar de pessoa' }))
+  expect(await screen.findByRole('heading', { name: 'Quem é você?' })).toBeTruthy()
+  await waitFor(() => expect(servidor.pedidos).toContain('POST /api/sair'))
+})
+
+it('a sessão que acaba sozinha não deixa a conta aberta nem a aba para quem entrar depois', async () => {
+  render(<Casca />)
+  fireEvent.click((await abas()).getByRole('button', { name: 'Semana' }))
+  fireEvent.click(within(naTela('Semana').closest('header')!).getByRole('button', { name: 'Conta de rui' }))
+  expect(screen.getByRole('dialog', { name: 'Conta' })).toBeTruthy()
+  servidor.quem = null
+  await act(() => pedir('GET', 'api/eu').catch(() => undefined))   // o 401 de um pedido qualquer
+  fireEvent.click(await screen.findByRole('button', { name: 'rui' }))
+  await abas()
+  expect(naTela('Hoje')).toBeTruthy()
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
 it('cada aba abre a sua tela, e só ela', async () => {
@@ -49,26 +65,26 @@ it('cada aba abre a sua tela, e só ela', async () => {
 })
 
 it('sem sessão pergunta quem é, e um toque no nome abre as abas', async () => {
-  quem = null
+  servidor.quem = null
   render(<Casca />)
   fireEvent.click(await screen.findByRole('button', { name: 'rui' }))
   await abas()
-  expect(pedidos).toContain('POST /api/entrar')
+  expect(servidor.pedidos).toContain('POST /api/entrar')
 })
 
 it('quem não tem o módulo vê um aviso, sem abas, e pode trocar de pessoa', async () => {
-  quem = { ...RUI, modulos: ['lista'] }
+  servidor.quem = { ...RUI, modulos: ['lista'] }
   render(<Casca />)
   expect(await screen.findByText('rui, você ainda não tem acesso ao calendário.')).toBeTruthy()
   expect(screen.queryByRole('navigation')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Trocar de pessoa' }))
   expect(await screen.findByRole('heading', { name: 'Quem é você?' })).toBeTruthy()
-  await waitFor(() => expect(pedidos).toContain('POST /api/sair'))
+  await waitFor(() => expect(servidor.pedidos).toContain('POST /api/sair'))
 })
 
 it('com o servidor fora do ar diz que não soube quem entrou, e tenta de novo', async () => {
   vi.mocked(fetch).mockImplementationOnce(async () => new Response('', { status: 503 }))
   render(<Casca />)
   fireEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }))
-  await abas()
+  expect((await abas()).getAllByRole('button')).toHaveLength(4)
 })

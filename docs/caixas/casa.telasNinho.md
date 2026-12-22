@@ -21,7 +21,7 @@ status: pronto
   module: [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md) (both parts of "Listas" in the bar),
   [Finanças](casa.telasNinho.financasTelas.md). The admin's control panel, with the last backup and the last deploy, is part
   of the shell; whose each account is belongs to the Bancos part of Finanças. The calendar's folder,
-  `src/calendario`, has its shell, with the screens still empty, and the client of its routes ([calendar](../architecture-v2/calendar.md)).
+  `src/calendario`, has its shell, the screen Hoje (the other three are still empty) and the client of its routes ([calendar](../architecture-v2/calendar.md)).
 - On Android the same screens open inside a Capacitor shell, `ninho/celular` (df-8x0m.23.8.3; why
   Capacitor: [mobile-client](../architecture-v2/mobile-client.md), "Decision"). The shell carries no
   screen of the app: its own start page (`www/`) asks once for the ninho address on the private

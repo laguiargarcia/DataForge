@@ -38,7 +38,7 @@ const Lapis = () => (
 export const folgaDoTeclado = (alturaDaJanela: number, visivel: { height: number; offsetTop: number }) =>
   Math.max(0, Math.round(alturaDaJanela - visivel.height - visivel.offsetTop))
 
-function useFolgaDoTeclado() {
+export function useFolgaDoTeclado() {
   const [folga, setFolga] = useState(0)
   useEffect(() => {
     const visivel = window.visualViewport

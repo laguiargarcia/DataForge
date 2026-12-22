@@ -83,6 +83,19 @@ describe('useDados com carimbo', () => {
     expect(tela.result.current.carga).toEqual({ fase: 'ok', valor: 3 })   // a que falhou não contou
   })
 
+  it('um carimbo pedido antes de a leitura mudar não a troca pela de antes', async () => {
+    let responder = (_: string) => {}
+    const carimbo = () => new Promise<string>(r => { responder = r })
+    const [antes, depois] = [vi.fn(() => Promise.resolve('antes')), vi.fn(() => Promise.resolve('depois'))]
+    const tela = renderHook(({ ler }) => useDados(true, ler, 'os dias', carimbo), { initialProps: { ler: antes } })
+    await passar(INTERVALO)
+    tela.rerender({ ler: depois })
+    await passar(0)
+    await act(async () => responder('a'))
+    expect(tela.result.current.carga).toEqual({ fase: 'ok', valor: 'depois' })
+    expect(antes).toHaveBeenCalledTimes(1)
+  })
+
   it('sem carimbo, nada de relógio', async () => {
     const ler = vi.fn(() => Promise.resolve(1))
     renderHook(() => useDados(true, ler, 'os desejos'))

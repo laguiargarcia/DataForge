@@ -1,7 +1,11 @@
-import { useCallback, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Aviso } from '../Aviso'
 import { SemNinguem, useSessao } from '../sessao'
-import { useCasca } from '../voltar'
+import { ModuloDaTela, useCasca } from '../voltar'
+import { Cabecalho } from './Cabecalho'
+import { Folha } from './Folha'
+import { Hoje } from './Hoje'
+import { inicial } from './Linha'
 
 // A casca do ninho_calendario (df-8j22x.17, docs/architecture-v2/calendar.md, "The shell"): outra página do mesmo
 // build, em /calendario/, com nome e ícone próprios. Quem entra, a pergunta "Quem é você?" e o pedido ao servidor são
@@ -20,19 +24,20 @@ const ABAS: Aba[] = [
   { id: 'sem-data', rotulo: 'Sem data', icone: <path d="M4 13l2-8h12l2 8v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 13h5l1 3h4l1-3h5" /> },
 ]
 
-/** O nome da tela e, no canto, a inicial de quem entrou: a pessoa aparece por letra, nunca por cor de etiqueta. */
-function Cabecalho({ titulo, nome }: Readonly<{ titulo: string; nome: string }>) {
-  return (
-    <header className="max-w-[480px] mx-auto pt-[max(16px,env(safe-area-inset-top))] pb-2 px-[18px] flex items-center gap-1">
-      <h1 className="m-0 flex-1 min-w-0 font-titulo text-[27px] leading-[1.1] font-bold text-acento">{titulo}</h1>
-      <span className="size-11 shrink-0 grid place-items-center">
-        <span role="img" aria-label={nome} className="size-8 rounded-full bg-marca grid place-items-center text-[14px] leading-none font-bold">
-          {[...nome][0]?.toUpperCase()}
-        </span>
-      </span>
-    </header>
-  )
-}
+/** No canto de toda tela, a inicial de quem entrou: abre a conta. */
+const BotaoDaConta = ({ nome, aoTocar }: Readonly<{ nome: string; aoTocar: () => void }>) => (
+  <button type="button" aria-label={`Conta de ${nome}`} onClick={aoTocar} className="size-11 shrink-0 grid place-items-center">
+    <span className="size-8 rounded-full bg-marca grid place-items-center text-[14px] leading-none font-bold">{inicial(nome)}</span>
+  </button>
+)
+
+/** Quem entrou e o Trocar de pessoa: sem ele, um toque no nome errado prende quem abriu o app da tela de início. */
+const Conta = ({ nome, trocar, aoFechar }: Readonly<{ nome: string; trocar: () => void; aoFechar: () => void }>) => (
+  <Folha rotulo="Conta" aoFechar={aoFechar}>
+    <h2 className="m-0 mb-4 font-titulo text-[23px] leading-[1.15] font-bold text-acento break-words">{nome}</h2>
+    <button type="button" onClick={trocar} className="w-full h-[50px] rounded-full bg-cartao font-bold text-center">Trocar de pessoa</button>
+  </Folha>
+)
 
 function BarraDeAbas({ aberta, aoEscolher }: Readonly<{ aberta: string; aoEscolher: (id: string) => void }>) {
   return (
@@ -55,8 +60,15 @@ function BarraDeAbas({ aberta, aoEscolher }: Readonly<{ aberta: string; aoEscolh
 export function Casca() {
   const { carga, entrar, encerrar } = useSessao()
   const [aberta, setAberta] = useState(HOJE)
+  const [naConta, setNaConta] = useState(false)
   const eu = carga.fase === 'ok' ? carga.eu : null
   const dentro = eu?.modulos.includes(MODULO) ?? false
+  // A sessão acabou, por Trocar de pessoa ou por um 401: quem entrar depois começa em Hoje, com a conta fechada.
+  useEffect(() => {
+    if (dentro) return
+    setAberta(HOJE)
+    setNaConta(false)
+  }, [dentro])
   // O voltar do celular, como no ninho: de outra aba volta a Hoje, e de Hoje sai do app (src/voltar.ts).
   const irAHoje = useCallback(() => setAberta(HOJE), [])
   useCasca(dentro ? aberta : null, HOJE, irAHoje)
@@ -66,17 +78,28 @@ export function Casca() {
     return <Aviso texto={`${carga.eu.nome}, você ainda não tem acesso ao calendário.`}
       botao={{ rotulo: 'Trocar de pessoa', aoTocar: encerrar }} />
   }
+  const conta = <BotaoDaConta nome={carga.eu.nome} aoTocar={() => setNaConta(true)} />
   return (
-    <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto pb-[calc(64px+env(safe-area-inset-bottom))]">
+    // O corte de lado: o conteúdo que entra deslizando não alarga a página.
+    <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto overflow-x-clip pb-[calc(64px+env(safe-area-inset-bottom))]">
       {ABAS.map(({ id, rotulo }) => (
         <div key={id} hidden={id !== aberta}>
-          <Cabecalho titulo={rotulo} nome={carga.eu.nome} />
-          <main className="max-w-[480px] mx-auto px-[18px] pt-1">
-            <p className="m-0 px-4 py-[26px] rounded-[18px] bg-cartao text-secundario text-center">Nada por aqui ainda.</p>
-          </main>
+          <ModuloDaTela value={id}>
+            {id === HOJE ? <Hoje aberta={id === aberta} conta={conta} /> : (
+              <>
+                <Cabecalho titulo={rotulo}>{conta}</Cabecalho>
+                <main className="max-w-[480px] mx-auto px-[18px] pt-1">
+                  <p className="m-0 px-4 py-[26px] rounded-[18px] bg-cartao text-secundario text-center">Nada por aqui ainda.</p>
+                </main>
+              </>
+            )}
+          </ModuloDaTela>
         </div>
       ))}
       <BarraDeAbas aberta={aberta} aoEscolher={setAberta} />
+      {naConta && (
+        <ModuloDaTela value={aberta}><Conta nome={carga.eu.nome} trocar={encerrar} aoFechar={() => setNaConta(false)} /></ModuloDaTela>
+      )}
     </div>
   )
 }

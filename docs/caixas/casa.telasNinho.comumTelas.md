@@ -23,35 +23,37 @@ status: pronto
 ## What it does, and what not
 
 - **`pedir`** (`src/pedido.ts::pedir`): one `fetch` with the browser's session cookie, the
-  address (`api/...`) counted from the server's root (`::naRaiz`), so a page in another folder, the calendar's `/calendario/`, asks the same; JSON body (a `Blob` goes raw, with its own type: the PDF of a statement); a refusal throws `ErroPedido` with the server's `detail` or the HTTP status.
+  address (`api/...`) counted from the server's root (`::naRaiz`), so a page in another folder, the calendar's `/calendario/`, asks the same; JSON body (a `Blob` goes raw, with its own type: the PDF of a statement); a refusal throws `ErroPedido` with the server's `detail` or the HTTP status. With `prazo` (ms) it gives up on a server that does not answer; only the calendar's
+  creation passes one, because there the same request can be sent again.
 - **401.** Besides refusing, it calls the shell's listener so the screens give way to "Quem é você?"
   (`src/pedido.ts::aoFicarSemSessao`, `::pedir`).
 - **`segmento`** encodes an id as one path segment, `.` included (`src/pedido.ts::segmento`).
 - **`useDados`** (`src/dados.ts::useDados`): read while the screen is `aberta`, re-read when the page
-  becomes visible again and, with a `carimbo` (the Lista's), every `INTERVALO` (10 s) while visible when the
+  becomes visible again and, with a `carimbo` (the Lista's and the calendar's), every `INTERVALO` (10 s) while visible when the
   stamp changed: not while a change is on its way, and a failure there shows nothing (df-7xeyb);
   `alterar` = change then re-read, `tentar` after a failed first load. Used by
-  [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md) and the
-  admin's panel of the [shell](casa.telasNinho.casca.md);
+  [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md), the
+  [calendar](../architecture-v2/calendar.md) and the admin's panel of the [shell](casa.telasNinho.casca.md);
   [Finanças](casa.telasNinho.financasTelas.md) has its own loading.
 - **Holding the finger** (`src/segurar.ts::useSegurar`, df-66255, df-2cxyr): half a second still on an element
   fires an action (Finanças' row selection, the edit of a Compras list in its index); the click of the lifting
   finger is not a tap, and a finger that moves is scrolling.
 - **The phone's back** (`src/voltar.ts`, df-ezrzv): a screen calls `useVoltar(aberta, fechar)` for
   whatever it opens that has its own Voltar or Fechar (a list, a wish, an editor, a detail), and back
-  calls `fechar`, the last opened first; every change of the address goes through `mudarEndereco`.
+  calls `fechar`, the last opened first (one that returns `false` stays open: the calendar's sheet while it sends); every change of the address goes through `mudarEndereco`.
   The rules are the shell's: [Casca](casa.telasNinho.casca.md), "The phone's back".
 - **The people of the house** (`src/pessoas.ts::lerPessoas`, `GET /api/pessoas`, `{id, nome}` each): read by
   [Desejos](casa.telasNinho.desejosTelas.md) (whose a wish is) and [Finanças](casa.telasNinho.financasTelas.md)
-  (the admin's "De quem", read by the shell). The Bancos part of Finanças reads it too, to name whose each bank and account is (df-qrc49.11).
+  (the admin's "De quem", read by the shell). The Bancos part of Finanças reads it too, to name whose each bank and account is (df-qrc49.11), and the calendar, for the initial of whose an item is.
 - **The parts of a screen** (`src/partes.tsx`, df-75a62): the row of pills (`::LinhaDePartes`: it scrolls sideways when
   it does not fit, the open part kept in view) and `::useTrocaDePartes`, used by [Finanças](casa.telasNinho.financasTelas.md)
   and by Listas ([Casca](casa.telasNinho.casca.md)). Sliding the finger sideways on the content (at least 60 px, more
   across than down: `::ladoDoGesto`) opens the next part (finger to the left) or the previous one, never past the ends.
   It does nothing when it starts in a field or in something that already scrolls sideways, nor while the module has a
-  layer open (`src/voltar.ts::temCamada`: an open list, a detail, a part opened by the Ajustes). On any change of
+  layer open (`src/voltar.ts::temCamada`: an open list, a detail, a part opened by the Ajustes). The gesture (`src/partes.tsx::useDeslizar`) and the
+  entrance (`::entrarDeLado`) also serve the days of the [calendar](../architecture-v2/calendar.md), which has no parts. On any change of
   part the page goes back to the top and the content slides in from the side it came from (200 ms, none for
-  reduced motion; the shell clips the modules sideways, `overflow-x-clip` in `src/App.tsx`, so the sliding part
+  reduced motion; each shell clips its screens sideways, `overflow-x-clip` in `src/App.tsx` and `src/calendario/Casca.tsx`, so the sliding part
   never widens the page). Tests: `src/partes.test.tsx`, `e2e/tela.spec.ts` "deslizar o dedo de lado…".
 - **The index of lists** (`src/listas.tsx`, df-jck71.2), shared by [Compras](casa.telasNinho.listaTelas.md)
   and [Desejos](casa.telasNinho.desejosTelas.md): the page (`::IndiceDeListas`: sections, "+ Nova lista",
@@ -68,13 +70,13 @@ status: pronto
   and, with the keyboard open, just above it (`::folgaDoTeclado`, from `visualViewport`); the page leaves
   `::classeFolgaDoPolegar` at its end so the last row is not under it. Its height changes (Compras' suggestions
   come and go), so it publishes it as `--altura-do-polegar` on the screen, which that padding and the
-  Desfazer notice (below) read.
+  Desfazer notice (below) read. The calendar's sheet uses only the height of the keyboard (`::useFolgaDoTeclado`).
 - **Two taps** (`src/DoisToques.tsx::DoisToques`, df-szrn9, df-qrc49.9), for what has no Desfazer (Trocar de pessoa,
   disconnecting a bank): the first tap turns the button into its question ("Trocar?") in the alert tone and tells a
   screen reader what the second does; with no second tap within `::PRAZO_DO_SEGUNDO_TOQUE` (4 s) it goes back.
 - **Desfazer instead of confirming** (`src/desfazer.tsx::useDesfazer`, df-ah1t0): `oferecer(mensagem,
   desfazer, fazer?)` shows a notice above the bottom bar and what is near the thumb with "Desfazer" for `::DURACAO` (8 s); a new one
-  replaces it. The time stops while the pointer or the focus is on the notice, and a notice that appears from nothing
+  replaces it. Without `desfazer` the notice only says what happened, with no button (the calendar's "Criado para …"). The time stops while the pointer or the focus is on the notice, and a notice that appears from nothing
   never starts stopped (df-haihx). Without `fazer` the action is already done and undoing is the caller's: [Compras](casa.telasNinho.listaTelas.md)
   (clearing the bought items). With `fazer` the action waits (df-d0b9v): the screen only hides what it removes, and
   `fazer` runs once when the notice ends without Desfazer (time out, replaced, or the screen leaves), so Desfazer

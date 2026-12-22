@@ -109,6 +109,29 @@ describe('pedido', () => {
     parar()
   })
 
+  it('com prazo, um servidor que não responde vira uma recusa que se lê; sem prazo, espera', async () => {
+    const prazo = new AbortController()
+    const limite = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(prazo.signal)
+    vi.stubGlobal('fetch', vi.fn((_: string, opcoes: RequestInit) => new Promise((_, recusar) => {
+      opcoes.signal?.addEventListener('abort', () => recusar(opcoes.signal!.reason))
+    })))
+    const pedido = pedir('POST', 'api/x', {}, 5000)
+    prazo.abort()
+    await expect(pedido).rejects.toThrow('o servidor não respondeu a tempo')
+    expect(limite).toHaveBeenCalledExactlyOnceWith(5000)
+    const f = falso(new Response('{}', { status: 200 }))
+    await pedir('POST', 'api/x', {})
+    expect(f.mock.calls[0][1]?.signal).toBeUndefined()
+    limite.mockRestore()
+  })
+
+  it('com prazo, a recusa do servidor e a falta de rede seguem dizendo o que são', async () => {
+    falso(new Response(JSON.stringify({ detail: 'não pode' }), { status: 422 }))
+    await expect(pedir('POST', 'api/x', {}, 5000)).rejects.toMatchObject({ message: 'não pode', status: 422 })
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))))
+    await expect(pedir('POST', 'api/x', {}, 5000)).rejects.toThrow('Failed to fetch')
+  })
+
   it('segmento troca "/" e "."', () => {
     expect(segmento('../x')).toBe('%2E%2E%2Fx')
   })

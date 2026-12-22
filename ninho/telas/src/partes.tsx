@@ -24,29 +24,27 @@ function deOutro(alvo: EventTarget, tela: Element) {
   return false
 }
 
-/** O gesto e a entrada de uma parte: `conteudo` é o que entra deslizando, `gesto` vai no elemento que ouve o
- * dedo. Com uma camada aberta no módulo (uma lista, um detalhe, uma parte dos Ajustes; src/voltar.ts) o
- * gesto não troca nada. */
-export function useTrocaDePartes<T extends string>(partes: readonly Parte<T>[], atual: T, escolher: (id: T) => void) {
+/** Anima `el` e responde quando acabou: na hora, sem animação, fora de um navegador (o jsdom não tem `animate`) e para
+ * quem pede menos movimento. */
+export async function animar(el: HTMLElement | null, quadros: Keyframe[], opcoes: KeyframeAnimationOptions): Promise<void> {
+  if (!el?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  await el.animate(quadros, opcoes).finished.catch(() => undefined)   // cancelada também é acabada
+}
+
+/** O conteúdo que trocou volta ao alto e entra do lado de onde veio: 1 é o que vinha depois, -1 o que vinha antes. */
+export function entrarDeLado(el: HTMLElement | null, lado: number) {
+  window.scrollTo(0, 0)
+  // Anda pelo `left` de um relative, não por transform: um transform prenderia os fixos de dentro (o "+ Nova lista").
+  void animar(el, [{ position: 'relative', left: `${lado * 48}px`, opacity: 0 }, { position: 'relative', left: '0', opacity: 1 }],
+    { duration: 200, easing: 'ease-out' })
+}
+
+/** Deslizar o dedo de lado: o que vai no elemento que ouve o dedo. `andar` recebe 1 (a seguinte) ou -1 (a anterior).
+ * Com uma camada aberta no módulo (uma lista, um detalhe, uma parte dos Ajustes; src/voltar.ts) o gesto não faz nada. */
+export function useDeslizar(andar: (lado: number) => void) {
   const modulo = useContext(ModuloDaTela)
-  const conteudo = useRef<HTMLDivElement>(null)
   const inicio = useRef<{ x: number; y: number } | null>(null)
-  const indice = partes.findIndex(p => p.id === atual)
-  const anterior = useRef(indice)
-  useEffect(() => {
-    const de = anterior.current
-    anterior.current = indice
-    if (de === indice) return
-    window.scrollTo(0, 0)
-    const el = conteudo.current
-    // Sem animação fora de um navegador (o jsdom não tem `animate`) e para quem pede menos movimento.
-    if (de < 0 || indice < 0 || !el?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    // Anda pelo `left` de um relative, não por transform: um transform prenderia os fixos de dentro (o "+ Nova lista").
-    const lado = Math.sign(indice - de) * 48
-    el.animate([{ position: 'relative', left: `${lado}px`, opacity: 0 }, { position: 'relative', left: '0', opacity: 1 }],
-      { duration: 200, easing: 'ease-out' })
-  }, [indice])
-  const gesto = {
+  return {
     onTouchStart: (e: TouchEvent) => {
       const t = e.touches[0]
       inicio.current = e.touches.length === 1 && !deOutro(e.target, e.currentTarget) ? { x: t.clientX, y: t.clientY } : null
@@ -54,13 +52,31 @@ export function useTrocaDePartes<T extends string>(partes: readonly Parte<T>[], 
     onTouchEnd: (e: TouchEvent) => {
       const de = inicio.current
       inicio.current = null
-      if (!de || indice < 0 || temCamada(modulo)) return
+      if (!de || temCamada(modulo)) return
       const t = e.changedTouches[0]
       const lado = ladoDoGesto(t.clientX - de.x, t.clientY - de.y)
-      const vizinha = lado === 0 ? undefined : partes[indice + lado]
-      if (vizinha) escolher(vizinha.id)
+      if (lado !== 0) andar(lado)
     },
   }
+}
+
+/** O gesto e a entrada de uma parte: `conteudo` é o que entra deslizando, `gesto` vai no elemento que ouve o
+ * dedo e não passa das pontas. */
+export function useTrocaDePartes<T extends string>(partes: readonly Parte<T>[], atual: T, escolher: (id: T) => void) {
+  const conteudo = useRef<HTMLDivElement>(null)
+  const indice = partes.findIndex(p => p.id === atual)
+  const anterior = useRef(indice)
+  useEffect(() => {
+    const de = anterior.current
+    anterior.current = indice
+    if (de === indice) return
+    if (de < 0 || indice < 0) window.scrollTo(0, 0)   // de fora das partes, ou para fora delas: não há lado
+    else entrarDeLado(conteudo.current, Math.sign(indice - de))
+  }, [indice])
+  const gesto = useDeslizar(lado => {
+    const vizinha = indice < 0 ? undefined : partes[indice + lado]
+    if (vizinha) escolher(vizinha.id)
+  })
   return { conteudo, gesto }
 }
 

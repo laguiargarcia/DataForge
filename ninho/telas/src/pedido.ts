@@ -44,10 +44,7 @@ function opcoesDe(metodo: string, corpo: unknown): RequestInit {
 /** O endereço de um pedido, contado da raiz do servidor: a página pode estar noutra pasta (/calendario/). */
 export const naRaiz = (endereco: string) => `/${endereco}`
 
-/** Faz o pedido e devolve o corpo JSON (nada num 204); recusado, lança ErroPedido com a mensagem
- * do servidor (`detail`) ou, sem ela, o status. */
-export async function pedir<T>(metodo: string, endereco: string, corpo?: unknown): Promise<T> {
-  const opcoes = opcoesDe(metodo, corpo)
+async function fazer<T>(endereco: string, opcoes: RequestInit): Promise<T> {
   const feitoNa = epoca
   const r = await fetch(naRaiz(endereco), opcoes)
   if (!r.ok) {
@@ -56,4 +53,16 @@ export async function pedir<T>(metodo: string, endereco: string, corpo?: unknown
     throw new ErroPedido(typeof detalhe === 'string' ? detalhe : `Falha no pedido: HTTP ${r.status}`, r.status)
   }
   return (r.status === 204 ? undefined : await r.json()) as T
+}
+
+/** Faz o pedido e devolve o corpo JSON (nada num 204); recusado, lança ErroPedido com a mensagem
+ * do servidor (`detail`) ou, sem ela, o status. Com `prazo` (ms), desiste de um servidor que não responde: ele
+ * pode ter atendido, então só o usa quem pode mandar o mesmo de novo. */
+export async function pedir<T>(metodo: string, endereco: string, corpo?: unknown, prazo?: number): Promise<T> {
+  const opcoes = opcoesDe(metodo, corpo)
+  if (prazo === undefined) return fazer(endereco, opcoes)
+  const signal = AbortSignal.timeout(prazo)
+  return fazer<T>(endereco, { ...opcoes, signal }).catch((e: unknown) => {
+    throw signal.aborted ? new Error('o servidor não respondeu a tempo') : e
+  })
 }
