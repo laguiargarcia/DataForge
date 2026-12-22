@@ -9,6 +9,7 @@ identity sheet, so nobody has to open the image to know a colour or a font.
 | `logo-ninho.svg` | The logo: the drawing with the word "ninho" under it, sharp at any size (how it was made: below). |
 | `desenho-ninho.svg` | The drawing without the word, the same way: the source of the square icons. |
 | `desenho-ninho.png` | The drawing without the word, from Lucas (2026-11-24): 644 × 554 px, transparent background. It came as 2000 × 1200 on opaque black; the black was turned into transparency (brightness as opacity, so the soft edges of the branches stay) and the image cropped to the drawing. The source of both SVGs. |
+| `icone-calendario.svg` | The icon of the calendar app (`/calendario/`): `desenho-ninho.svg` inside a calendar sheet, on cream. It asks for the drawing by its name, so it opens only beside it. |
 | `identidade-visual-original.png` | The identity sheet as received (1920 × 1080): the logo, the two fonts and the three colours. The source of this file; do not edit it. |
 
 ## Logo
@@ -23,6 +24,9 @@ line, soft shapes, no hard corners.
   a square mark fits (an app icon), use the drawing without the word, on cream.
 - The screens' icons (`ninho/telas/public/icone-64.png`, the tab icon, and `icone-180.png`, the
   iPhone home-screen icon) are `desenho-ninho.svg` centred on cream at 86 % of the side.
+- The calendar's icons (`ninho/telas/public/calendario/`: `icone-64.png`, the tab; `icone-180.png`, the iPhone home screen;
+  `icone-192.png` and `icone-512.png`, the manifest) are `icone-calendario.svg` at each size: a calendar sheet in the brand
+  blue, drawn uneven like the logo, with the drawing on its page, so the two apps side by side are told apart.
 - **How the SVGs were made** (df-8x0m.23.28; the person who drew the logo has no vector). They are
   hybrid. The blue lines of `desenho-ninho.png` and the word "ninho", taken from
   `identidade-visual-original.png` where it is largest, were traced into vector shapes (vtracer,

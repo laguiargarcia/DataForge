@@ -300,7 +300,7 @@
       "title": "App no celular"
     },
     {
-      "description": "O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios e as telas Hoje, Semana, Mês e Sem data. Fora da barra de baixo do ninho",
+      "description": "O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios e as telas Hoje, Semana, Mês e Sem data. Fora da barra de baixo do ninho. Muda: as telas, hoje vazias, mostram e criam os itens",
       "id": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
       "kind": "componente",
       "links": [
@@ -310,13 +310,15 @@
         }
       ],
       "metadata": {
-        "bead": [
-          "df-8j22x.17",
-          "df-8j22x.18"
+        "bead": "df-8j22x.18",
+        "codigo": [
+          "ninho/telas/calendario",
+          "ninho/telas/public/calendario",
+          "ninho/telas/src/calendario"
         ]
       },
       "tags": [
-        "novo",
+        "muda",
         "servidoPelaProd"
       ],
       "technology": "React, TypeScript",
@@ -341,6 +343,8 @@
           "ninho/telas/src/index.css",
           "ninho/telas/src/App.tsx",
           "ninho/telas/src/TelaDeListas.tsx",
+          "ninho/telas/src/Aviso.tsx",
+          "ninho/telas/src/sessao.tsx",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/admin",
@@ -1958,6 +1962,29 @@
       "title": "Telas do ninho"
     },
     {
+      "description": "O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios, a pergunta \"Quem é você?\" do ninho e a barra das quatro telas (Hoje, Semana, Mês e Sem data), ainda vazias; quem não tem o módulo calendario vê um aviso. Fora da barra de baixo do ninho",
+      "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje",
+      "kind": "componente",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/architecture-v2/calendar.md"
+        }
+      ],
+      "metadata": {
+        "codigo": [
+          "ninho/telas/calendario",
+          "ninho/telas/public/calendario",
+          "ninho/telas/src/calendario"
+        ]
+      },
+      "tags": [
+        "servidoPelaProd"
+      ],
+      "technology": "React, TypeScript",
+      "title": "App do calendário"
+    },
+    {
       "description": "O app Android (Capacitor) que abre no celular dela as telas do servidor: a página de entrada pergunta uma vez o endereço do ninho na rede privada, espera ele responder e libera a WebView só para ele; ao abrir, pede ao app do Tailscale para conectar e oferece a tela de VPN do sistema. Instalado e em uso no aparelho dela desde 2026-12-14 (df-8x0m.23.8.3)",
       "id": "casaHoje.telasNinhoHoje.cascaAndroidHoje",
       "kind": "componente",
@@ -1997,6 +2024,8 @@
           "ninho/telas/src/index.css",
           "ninho/telas/src/App.tsx",
           "ninho/telas/src/TelaDeListas.tsx",
+          "ninho/telas/src/Aviso.tsx",
+          "ninho/telas/src/sessao.tsx",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/admin",
@@ -2303,12 +2332,13 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8j22x.17"
+        "codigo": [
+          "ninho/telas/src/calendario/main.tsx",
+          "ninho/telas/src/calendario/Casca.tsx"
+        ]
       },
       "source": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
-      "tags": [
-        "novo"
-      ],
+      "tags": [],
       "target": "casaAlvo.appCelularAlvo.cascaAlvo",
       "technology": null,
       "title": "Usa a pergunta de quem entra e a folha de estilo com as cores da identidade"
@@ -2319,11 +2349,11 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8j22x.17"
+        "bead": "df-8j22x.18"
       },
       "source": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
       "tags": [
-        "novo"
+        "muda"
       ],
       "target": "casaAlvo.appCelularAlvo.comumTelasAlvo",
       "technology": null,
@@ -2367,12 +2397,14 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8j22x.17"
+        "codigo": [
+          "ninho/telas/calendario/index.html",
+          "ninho/telas/src/calendario/main.tsx",
+          "ninho/telas/src/calendario/Casca.tsx"
+        ]
       },
       "source": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
-      "tags": [
-        "novo"
-      ],
+      "tags": [],
       "target": "casaAlvo.servidorAlvo.nucleoAlvo",
       "technology": null,
       "title": "Baixa a página e os arquivos dela (/calendario/); lê as pessoas da casa, entra, sai e lê quem entrou"
@@ -2386,6 +2418,7 @@
         "codigo": [
           "ninho/telas/src/App.tsx",
           "ninho/telas/src/TelaDeListas.tsx",
+          "ninho/telas/src/sessao.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/admin",
@@ -6070,6 +6103,56 @@
     },
     {
       "description": null,
+      "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.ninhoHoje.servidorHoje: Baixa a página e os arquivos dela (/calendario/); lê as pessoas da casa, entra, sai e lê quem entrou",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "chamada": "http",
+        "codigo": [
+          "ninho/telas/calendario/index.html",
+          "ninho/telas/src/calendario/main.tsx",
+          "ninho/telas/src/calendario/Casca.tsx"
+        ]
+      },
+      "source": "casaHoje.telasNinhoHoje.calendarioTelasHoje",
+      "tags": [],
+      "target": "casaHoje.ninhoHoje.servidorHoje",
+      "technology": null,
+      "title": "Baixa a página e os arquivos dela (/calendario/); lê as pessoas da casa, entra, sai e lê quem entrou"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.cascaHoje: Usa a pergunta de quem entra e a folha de estilo com as cores da identidade",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/telas/src/calendario/main.tsx",
+          "ninho/telas/src/calendario/Casca.tsx"
+        ]
+      },
+      "source": "casaHoje.telasNinhoHoje.calendarioTelasHoje",
+      "tags": [],
+      "target": "casaHoje.telasNinhoHoje.cascaHoje",
+      "technology": null,
+      "title": "Usa a pergunta de quem entra e a folha de estilo com as cores da identidade"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: De outra tela, volta a Hoje com o voltar do celular",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/telas/src/calendario/Casca.tsx"
+      },
+      "source": "casaHoje.telasNinhoHoje.calendarioTelasHoje",
+      "tags": [],
+      "target": "casaHoje.telasNinhoHoje.comumTelasHoje",
+      "technology": null,
+      "title": "De outra tela, volta a Hoje com o voltar do celular"
+    },
+    {
+      "description": null,
       "id": "casaHoje.telasNinhoHoje.cascaAndroidHoje -> casaHoje.ninhoHoje.servidorHoje: Pergunta se o ninho responde (/api/eu) e abre a página dele (/)",
       "kind": null,
       "links": [],
@@ -6111,6 +6194,7 @@
         "codigo": [
           "ninho/telas/src/App.tsx",
           "ninho/telas/src/TelaDeListas.tsx",
+          "ninho/telas/src/sessao.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/admin",

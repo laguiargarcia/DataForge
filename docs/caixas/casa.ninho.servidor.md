@@ -24,7 +24,8 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
   of those modules takes as its own (`ninho/servidor/campos.py`): the modules may not import each other.
 - Mounts the finance, list and wishlist routers behind their module (`app.py:85-90`); the finance
   routes and the work behind them are [Finanças](casa.ninho.financasNinho.md).
-- Serves the built screen `ninho/telas/dist` (not versioned; built by the deploy and CI) at `/` to anyone (`ninho/servidor/app.py::tela`).
+- Serves the built screens `ninho/telas/dist` (not versioned; built by the deploy and CI) to anyone: ninho's page at `/`, the
+  calendar's at `/calendario/` (`/calendario` redirects there), each asked again on every load (`no-cache`; `ninho/servidor/app.py::tela`).
 - Does not create people: only `python -m ninho pessoas` does
   (`ninho/__main__.py:1-7`, documented in `docs/architecture-v2/people-and-visibility.md`).
 - Never imports `dataforge` (`ninho/__init__.py:1-2`).

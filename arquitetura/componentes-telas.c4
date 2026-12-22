@@ -23,7 +23,7 @@ model {
       description 'A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta "Quem é você?" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, a escolha de quem são as finanças que a tela mostra e o painel de controle (src/admin), com o último backup e o último deploy'
       technology 'React, TypeScript'
       metadata {
-        codigo ['ninho/telas/index.html', 'ninho/telas/public', 'ninho/telas/src/main.tsx', 'ninho/telas/src/index.css', 'ninho/telas/src/App.tsx', 'ninho/telas/src/TelaDeListas.tsx', 'ninho/telas/src/Entrar.tsx', 'ninho/telas/src/eu.ts', 'ninho/telas/src/admin', 'ninho/telas/src/Ajustes.tsx']
+        codigo ['ninho/telas/index.html', 'ninho/telas/public', 'ninho/telas/src/main.tsx', 'ninho/telas/src/index.css', 'ninho/telas/src/App.tsx', 'ninho/telas/src/TelaDeListas.tsx', 'ninho/telas/src/Aviso.tsx', 'ninho/telas/src/sessao.tsx', 'ninho/telas/src/Entrar.tsx', 'ninho/telas/src/eu.ts', 'ninho/telas/src/admin', 'ninho/telas/src/Ajustes.tsx']
       }
     }
     comumTelasHoje = componente 'Comum às telas' {
@@ -33,6 +33,15 @@ model {
       technology 'React, TypeScript'
       metadata {
         codigo ['ninho/telas/src/pedido.ts', 'ninho/telas/src/dados.ts', 'ninho/telas/src/desfazer.tsx', 'ninho/telas/src/DoisToques.tsx', 'ninho/telas/src/Esqueleto.tsx', 'ninho/telas/src/Logo.tsx', 'ninho/telas/src/pessoas.ts', 'ninho/telas/src/listas.tsx', 'ninho/telas/src/partes.tsx', 'ninho/telas/src/quando.ts', 'ninho/telas/src/voltar.ts', 'ninho/telas/src/Canto.tsx', 'ninho/telas/src/segurar.ts']
+      }
+    }
+    calendarioTelasHoje = componente 'App do calendário' {
+      #servidoPelaProd
+      link ../docs/architecture-v2/calendar.md 'doc'
+      description 'O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios, a pergunta "Quem é você?" do ninho e a barra das quatro telas (Hoje, Semana, Mês e Sem data), ainda vazias; quem não tem o módulo calendario vê um aviso. Fora da barra de baixo do ninho'
+      technology 'React, TypeScript'
+      metadata {
+        codigo ['ninho/telas/calendario', 'ninho/telas/public/calendario', 'ninho/telas/src/calendario']
       }
     }
     listaTelasHoje = componente 'Tela da lista de compras' {
@@ -90,7 +99,17 @@ model {
   }
   casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê o backup e o deploy; dá às telas a engrenagem dos Ajustes; troca os tipos das Listas pela linha das partes e pelo deslizar' {
     metadata {
-      codigo ['ninho/telas/src/App.tsx', 'ninho/telas/src/TelaDeListas.tsx', 'ninho/telas/src/eu.ts', 'ninho/telas/src/Entrar.tsx', 'ninho/telas/src/admin', 'ninho/telas/src/Ajustes.tsx']
+      codigo ['ninho/telas/src/App.tsx', 'ninho/telas/src/TelaDeListas.tsx', 'ninho/telas/src/sessao.tsx', 'ninho/telas/src/eu.ts', 'ninho/telas/src/Entrar.tsx', 'ninho/telas/src/admin', 'ninho/telas/src/Ajustes.tsx']
+    }
+  }
+  casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Usa a pergunta de quem entra e a folha de estilo com as cores da identidade' {
+    metadata {
+      codigo ['ninho/telas/src/calendario/main.tsx', 'ninho/telas/src/calendario/Casca.tsx']
+    }
+  }
+  casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'De outra tela, volta a Hoje com o voltar do celular' {
+    metadata {
+      codigo ['ninho/telas/src/calendario/Casca.tsx']
     }
   }
   casaHoje.telasNinhoHoje.listaTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor, lê e relê as listas e os itens ao abrir e ao voltar, mostra o índice de listas e o Logo' {
@@ -135,6 +154,12 @@ model {
     metadata {
       chamada 'http'
       codigo ['ninho/telas/index.html', 'ninho/telas/src/eu.ts', 'ninho/telas/src/pedido.ts']
+    }
+  }
+  casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.ninhoHoje.servidorHoje 'Baixa a página e os arquivos dela (/calendario/); lê as pessoas da casa, entra, sai e lê quem entrou' {
+    metadata {
+      chamada 'http'
+      codigo ['ninho/telas/calendario/index.html', 'ninho/telas/src/calendario/main.tsx', 'ninho/telas/src/calendario/Casca.tsx']
     }
   }
   casaHoje.telasNinhoHoje.listaTelasHoje -> casaHoje.ninhoHoje.listaHoje 'Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens, leva os comprados ao histórico e desfaz (/api/lista)' {

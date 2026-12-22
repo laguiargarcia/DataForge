@@ -48,7 +48,7 @@ describe('lerEuOuNinguem', () => {
     const fetchFalso = vi.fn(async () => new Response(JSON.stringify({ id: 'p1', nome: 'ana', modulos: ['lista'], admin: false })))
     vi.stubGlobal('fetch', fetchFalso)
     expect(await lerEuOuNinguem()).toEqual({ id: 'p1', nome: 'ana', modulos: ['lista'], admin: false })
-    expect(fetchFalso).toHaveBeenCalledWith('api/eu', { method: 'GET' })
+    expect(fetchFalso).toHaveBeenCalledWith('/api/eu', { method: 'GET' })
   })
   it('sem sessão (401) não é erro: é ninguém', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ detail: 'sem sessão' }), { status: 401 })))
@@ -66,7 +66,7 @@ describe('entrar', () => {
     vi.stubGlobal('fetch', fetchFalso)
     expect(await entrar('ana')).toBe(true)
     const [url, opcoes] = fetchFalso.mock.calls[0]
-    expect([url, opcoes!.method, opcoes!.body]).toEqual(['api/entrar', 'POST', JSON.stringify({ nome: 'ana' })])
+    expect([url, opcoes!.method, opcoes!.body]).toEqual(['/api/entrar', 'POST', JSON.stringify({ nome: 'ana' })])
     expect(new Headers(opcoes!.headers).get('content-type')).toBe('application/json')
   })
   it.each([401, 422])('um %i é um nome que ninguém tem, e não avisa que a sessão caiu', async status => {
@@ -92,7 +92,7 @@ describe('trocarNome', () => {
     vi.stubGlobal('fetch', fetchFalso)
     expect(await trocarNome('Ana Clara')).toEqual(nova)
     const [url, opcoes] = fetchFalso.mock.calls[0]
-    expect([url, opcoes!.method, opcoes!.body]).toEqual(['api/eu/nome', 'PUT', JSON.stringify({ nome: 'Ana Clara' })])
+    expect([url, opcoes!.method, opcoes!.body]).toEqual(['/api/eu/nome', 'PUT', JSON.stringify({ nome: 'Ana Clara' })])
   })
   it('a recusa do servidor chega com o motivo dele', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ detail: 'já existe alguém com o nome beto' }), { status: 409 })))
@@ -105,6 +105,6 @@ describe('sair', () => {
     const fetchFalso = vi.fn(async () => new Response(null, { status: 204 }))
     vi.stubGlobal('fetch', fetchFalso)
     await sair()
-    expect(fetchFalso).toHaveBeenCalledWith('api/sair', { method: 'POST' })
+    expect(fetchFalso).toHaveBeenCalledWith('/api/sair', { method: 'POST' })
   })
 })

@@ -2,7 +2,7 @@
 // (POST /api/entrar e /api/sair). A casca lê quem entrou antes de montar as telas: a barra mostra só
 // os módulos da pessoa (docs/architecture-v2/people-and-visibility.md, "The session").
 
-import { ErroPedido, pedir } from './pedido'
+import { ErroPedido, naRaiz, pedir } from './pedido'
 
 /** `id` é o da pessoa em /api/pessoas: as Listas oferecem a ela o presente nas listas dos outros. `admin`: a marca de quem
  * administra o ninho, que abre o painel de controle (df-8x0m.23.6.8.9). */
@@ -20,7 +20,7 @@ export const lerEuOuNinguem = () =>
  * é do navegador: a página nunca o vê. Não passa por `pedir`: um 401 aqui é um nome que não há mais,
  * não uma sessão perdida. */
 export async function entrar(nome: string): Promise<boolean> {
-  const r = await fetch('api/entrar', {
+  const r = await fetch(naRaiz('api/entrar'), {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nome }),
   })
   if (r.ok) return true

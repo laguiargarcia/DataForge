@@ -21,8 +21,8 @@ needs ``desejos``. ``GET /api/eu`` says whose the session is and which modules t
 also in ``ninho.financas.rotas``, and how the last backup and deploy went, ``ninho.servidor.saude``)
 answer only to a person with the admin mark, 403 to anyone else.
 
-The same server hands out the built screen (``ninho/telas/dist``) at ``/`` to anyone: it holds no
-data, and the "who are you?" screen is part of it.
+The same server hands out the built screens (``ninho/telas/dist``) to anyone, ninho's page at ``/`` and the
+calendar's at ``/calendario/``: they hold no data, and the "who are you?" screen is part of each.
 """
 import logging
 import re
@@ -35,7 +35,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from ninho.desejos.rotas import rotas as rotas_desejos
@@ -175,17 +175,19 @@ def encerrar_sessao(request: Request, response: Response, conn: Annotated[sqlite
 
 
 @app.get("/{caminho:path}", include_in_schema=False)
-def tela(caminho: str) -> FileResponse:
-    """The built screen: its page at "/" and the files it asks for, open to anyone (the "who are you?"
-    screen is in it, and Safari asks for the home-screen icon without cookies). Declared last, so every
-    route above answers first; nothing outside the built folder is ever handed out."""
+def tela(caminho: str) -> Response:
+    """The built screens: ninho's page at "/", the calendar's at "/calendario/" and the files they ask for, open to
+    anyone (the "who are you?" screen is in each, and Safari asks for the home-screen icon without cookies).
+    Declared last, so every route above answers first; nothing outside the built folder is ever handed out."""
+    if caminho == "calendario":  # its page asks for its icons beside itself: the address needs the slash
+        return RedirectResponse("/calendario/")
     pasta = TELAS.resolve()
     try:
-        arquivo = (pasta / (caminho or "index.html")).resolve()
+        arquivo = (pasta / (f"{caminho}index.html" if caminho.endswith("/") or not caminho else caminho)).resolve()
     except ValueError:  # a path the file system cannot hold, such as one with a null byte
         arquivo = None
     if arquivo is None or caminho.startswith("api/") or not arquivo.is_relative_to(pasta) or not arquivo.is_file():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "não encontrado")
-    # The page names its files by the hash of their content; the page itself must be asked again.
+    # A page names its files by the hash of their content; the page itself must be asked again.
     cabecalhos = {"Cache-Control": "no-cache"} if arquivo.name == "index.html" else None
     return FileResponse(arquivo, headers=cabecalhos)

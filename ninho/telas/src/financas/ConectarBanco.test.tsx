@@ -45,12 +45,12 @@ describe('ConectarBanco', () => {
     const { aberto, widget } = connect()
     const { aoMudar, aoColetar } = await tocar(widget)
     await waitFor(() => expect(aberto.token).toBe('token-falso'))
-    expect(pedidos).toEqual(['POST api/financas/bancos/token {}'])   // sem retorno: a página de teste não é HTTPS
+    expect(pedidos).toEqual(['POST /api/financas/bancos/token {}'])   // sem retorno: a página de teste não é HTTPS
     expect((screen.getByRole('button') as HTMLButtonElement).disabled).toBe(true)
 
     aberto.avisos!.conectar(ITEM)
     expect((await screen.findByRole('status')).textContent).toBe('Banco conectado. Buscando os dados…')
-    expect(pedidos.slice(1)).toEqual([`POST api/financas/bancos {"item_id":"${ITEM}"}`, 'GET api/financas/aplicar/r1?esperar=20'])
+    expect(pedidos.slice(1)).toEqual([`POST /api/financas/bancos {"item_id":"${ITEM}"}`, 'GET /api/financas/aplicar/r1?esperar=20'])
     expect([aoMudar.mock.calls.length, aoColetar.mock.calls.length]).toEqual([1, 0])   // o banco já está na lista
     aberto.avisos!.fechar()   // fechar o Connect depois de conectar não desfaz nada
     expect(screen.getByRole('status').textContent).toContain('Buscando os dados')
@@ -139,7 +139,7 @@ describe('o que não chega ao fim', () => {
     const antes = pedidos.length
     fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Banco conectado.'))
-    expect(pedidos.slice(antes)).toEqual([`POST api/financas/bancos {"item_id":"${ITEM}"}`])
+    expect(pedidos.slice(antes)).toEqual([`POST /api/financas/bancos {"item_id":"${ITEM}"}`])
     expect(screen.getByRole('button', { name: 'Conectar um banco' })).toBeTruthy()
   })
 
@@ -170,7 +170,7 @@ describe('a volta do login do banco no celular', () => {
     const pedidos = servidor({ registro: () => json(200, { numero: 1, trocou: false, coleta: 'depois' }) })
     const { unmount } = render(<DaVolta aoMudar={vi.fn()} />)
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Banco conectado.'))
-    expect(pedidos).toEqual([`POST api/financas/bancos {"item_id":"${ITEM}"}`])
+    expect(pedidos).toEqual([`POST /api/financas/bancos {"item_id":"${ITEM}"}`])
     expect(voltouDoBanco()).toBe(false)
     unmount()
     render(<DaVolta aoMudar={vi.fn()} />)   // a tela montada de novo não registra outra vez

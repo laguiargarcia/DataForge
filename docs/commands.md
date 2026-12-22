@@ -881,8 +881,8 @@ is the shell: a bottom bar switches between the modules, each with its screen in
 (df-8x0m.23.20.2). The shell first asks `GET /api/eu` whose the session is (without one it asks "Quem é você?", one touch on a name): the bar shows, and the page
 mounts, only the modules that person has (df-8x0m.23.6.3; the browser test enters as a second person,
 list only, created by the skeleton from `NINHO_ESQUELETO_NOME_LISTA`). The Finanças screen: the month's summary and its transactions by day, correct one category or several at once, "Há edições
-não aplicadas", apply while following the run, reload. The server above hands out its built `dist/` at `/` to anyone, the page, its
-scripts and the icons alike: "Quem é você?" is in it, and Safari fetches the home-screen icon without
+não aplicadas", apply while following the run, reload. The server above hands out its built `dist/` at `/` to anyone, the pages (the calendar's, a second one with its own shell, at
+`/calendario/`: `docs/architecture-v2/calendar.md`), their scripts and the icons alike: "Quem é você?" is in them, and Safari fetches the home-screen icon without
 cookies (`ninho/servidor/app.py::tela`; df-8x0m.23.29). Finanças opens on the Resumo of today's month (df-ys7ut).
 Money comes as the route gives it (`amount_signed`, reais as a JSON number) and is rounded to
 centavos only on screen.

@@ -13,8 +13,9 @@ status: pronto
 ## What it does, and what not
 
 - One React + TypeScript + Vite + Tailwind front, sized for an iPhone, in `ninho/telas`. The ninho
-  server hands out its build `ninho/telas/dist` at `/` (`ninho/servidor/app.py::tela`;
-  `vite.config.ts:8` builds with `base: './'`).
+  server hands out its build `ninho/telas/dist` (`ninho/servidor/app.py::tela`). `vite.config.ts` builds two pages, with
+  `base: './'`: ninho's at `/` and the calendar's at `/calendario/`, an app with a shell of its own
+  ([calendar.md](../architecture-v2/calendar.md), "The shell").
 - Its parts are the boxes below: [Casca](casa.telasNinho.casca.md) (page, "Quem é você?", bar, Ajustes),
   [Comum às telas](casa.telasNinho.comumTelas.md) (request, read/re-read, Logo and the gear of the header) and one screen per
   module: [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md) (both parts of "Listas" in the bar),
