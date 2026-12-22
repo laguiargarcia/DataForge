@@ -46,7 +46,7 @@ One record with a type. Two questions give the type: does it take up time, and d
 - An item belongs to one person or to both. Both see and change everything, except what is hidden.
 - **Hidden:** the person who hides an item is the only one who sees it. For the other it does not
   exist: no route returns it, not even as "busy", its id answers 404, and the other's stamp does not move with it.
-  Only an item that is one's own alone can be hidden (422 otherwise). Whoever sees an item may also make it their own and hide it, as they may delete it (open: df-8j22x.38). The server does the hiding; a screen never receives an item it must not show.
+  Only an item that is one's own alone can be hidden (422 otherwise). Whoever sees an item may also make it their own and hide it, as they may delete it (Lucas, df-8j22x.38). The server does the hiding; a screen never receives an item it must not show.
 - An item has at most one tag and takes the tag's colour. Tags belong to the house: anyone makes, renames, recolours
   or deletes one, among the six colours of `ninho/telas/src/listas.tsx::CORES`. A tag's name is seen by
   both even when every item on it is hidden. Deleting a tag leaves its items without a colour.
