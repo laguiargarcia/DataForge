@@ -11,6 +11,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.routing import APIRoute
 
+from ninho.calendario import itens as calendario
 from ninho.calendario.rotas import rotas as rotas_calendario
 from ninho.desejos import desejos
 from ninho.desejos.rotas import rotas as rotas_desejos
@@ -95,7 +96,11 @@ DESEJOS = [("GET", "/api/desejos", None, 200),
            ("DELETE", "/api/desejos/listas/{lista}", None, 204)]
 CALENDARIO = [("GET", "/api/calendario/dias?de=2026-01-01&ate=2026-01-02", None, 200),
               ("GET", "/api/calendario/carimbo", None, 200),
-              ("POST", "/api/calendario/itens", {"tipo": "afazer", "titulo": "regar as plantas"}, 201)]
+              ("POST", "/api/calendario/itens", {"tipo": "afazer", "titulo": "regar as plantas"}, 201),
+              ("PATCH", "/api/calendario/itens/{afazer}", {"de": "2026-01-02"}, 200),
+              ("PUT", "/api/calendario/itens/{afazer}/feito", {"ocorrencia": "2026-01-01"}, 200),
+              ("DELETE", "/api/calendario/itens/{afazer}/feito?ocorrencia=2026-01-01", None, 200),
+              ("POST", "/api/calendario/desfazer", {"op_id": "{afazer}"}, 200)]
 ROTAS = ([("financas", *r) for r in FINANCAS] + [("lista", *r) for r in LISTA]
          + [("desejos", *r) for r in DESEJOS] + [("calendario", *r) for r in CALENDARIO])
 IDS = [f"{metodo} {caminho}" for _, metodo, caminho, *_ in ROTAS]
@@ -159,9 +164,9 @@ def servidor(banco, tmp_path, monkeypatch):
 
 def _pedir(servidor, banco, rota, auth):
     _, metodo, caminho, corpo, _ = rota
-    if "{" in caminho or "{" in str(corpo):   # an item, a wish of ana, a note and empty lists that exist, so the route answers its own success
+    if "{" in caminho or "{" in str(corpo):   # an item, a wish of ana, a note, empty lists and an afazer that exist, so the route answers its own success
         with banco_do_app.aberto(banco) as conn:
-            ana = pessoas.achar(conn, "ana")["id"]
+            ana, beto = (pessoas.achar(conn, nome)["id"] for nome in ("ana", "beto"))
             casa = desejos.Casa({ana: "ana"}, {ana})
             da_ana = next(lista["id"] for lista in desejos.listar_listas(conn, ana, casa) if lista["dono"] == ana)
             desejo = desejos.adicionar(conn, {"titulo": "livro", "lista_id": da_ana, "anotacoes": ["capa dura"]}, ana, casa)
@@ -169,7 +174,9 @@ def _pedir(servidor, banco, rota, auth):
                                                ana, casa)
             valores = {"id": itens.adicionar(conn, "leite", "ana")["id"], "desejo": desejo["id"],
                        "anotacao": desejo["anotacoes"][0]["id"], "lista": lista["id"],
-                       "compras": itens.criar_lista(conn, {"nome": "Farmácia", "icone": "F", "cor": "#f2c6c2"})["id"]}
+                       "compras": itens.criar_lista(conn, {"nome": "Farmácia", "icone": "F", "cor": "#f2c6c2"})["id"],
+                       "afazer": calendario.criar(conn, {"tipo": "afazer", "titulo": "pintar", "de": "2026-01-01", "dono": None},
+                                                  beto, {beto})["id"]}
             caminho = caminho.format(**valores)
             corpo = corpo and {k: v.format(**valores) if isinstance(v, str) else v for k, v in corpo.items()}
     if caminho.startswith("/api/financas/extratos?"):   # the upload: the raw PDF, not JSON

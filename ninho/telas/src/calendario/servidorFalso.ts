@@ -13,6 +13,10 @@ export class ServidorFalso {
   itens: Item[] = []
   quem: typeof RUI | null = RUI
   pedidos: string[] = []
+  /** O id de cada mudança pedida, na ordem, também das que `trocas` respondeu. */
+  ops: string[] = []
+  private readonly feitos = new Set<string>()
+  private readonly antes = new Map<string, { itens: Item[]; feitos: string[] }>()
   /** A resposta que troca a de um pedido ("POST /api/calendario/itens"), enquanto estiver aqui. */
   trocas = new Map<string, () => Response | Promise<Response>>()
   constructor(public hoje: string) {}
@@ -22,38 +26,84 @@ export class ServidorFalso {
     this.itens.push({ ...vazio, ...item })
   }
 
+  marcado(id: string, feito = true) {
+    if (feito) this.feitos.add(id)
+    else this.feitos.delete(id)
+  }
+
+  private doDia(i: Item, dia: string): ItemDoDia {
+    return { ...i, ocorrencia: i.de ?? dia, feito: this.feitos.has(i.id) }
+  }
+
+  private atrasados(): ItemDoDia[] {
+    return this.itens.filter(i => i.tipo === 'afazer' && i.ate !== null && i.ate < this.hoje && !this.feitos.has(i.id)).map(i => this.doDia(i, this.hoje))
+  }
+
+  /** Muda e guarda como era, para Desfazer. */
+  private mudar(op_id: string, acao: () => void, status = 200) {
+    this.antes.set(op_id, { itens: [...this.itens], feitos: [...this.feitos] })
+    acao()
+    return Response.json({ ...this.itens.at(-1), op_id }, { status })
+  }
+
+  private desfazer(op_id: string) {
+    const antes = this.antes.get(op_id)
+    if (!antes) return Response.json({ detail: 'essa mudança não existe' }, { status: 404 })
+    this.itens = antes.itens
+    this.feitos.clear()
+    for (const id of antes.feitos) this.feitos.add(id)
+    return Response.json({ op_id })
+  }
+
+  private mudarItem(pedido: string, corpo: { de?: string }, op_id: string) {
+    const [metodo, caminho] = pedido.split(' ')
+    const id = caminho.split('/')[4]
+    if (metodo === 'PATCH') {
+      return this.mudar(op_id, () => { this.itens = this.itens.map(i => (i.id === id ? { ...i, de: corpo.de ?? null, ate: corpo.de ?? null } : i)) })
+    }
+    return this.mudar(op_id, () => this.marcado(id, metodo === 'PUT'))
+  }
+
+  /** Um feito vem no dia em que se fez (aqui, hoje) e, sendo de um dia só, também no dele. */
+  private esta(i: Item, dia: string) {
+    if (i.de === null || i.ate === null) return false
+    if (this.feitos.has(i.id)) return dia === this.hoje || (i.de === i.ate && i.de === dia)
+    return i.de <= dia && dia <= ultimoDia(i.ate, i.fim)
+  }
+
   private dias(de: string, ate: string): Dia[] {
     const dias: Dia[] = []
     for (let dia = de; dia <= ate; dia = somar(dia, 1)) {
-      const doDia = this.itens.filter(i => i.de !== null && i.ate !== null && i.de <= dia && dia <= ultimoDia(i.ate, i.fim))
-      dias.push({ dia, itens: doDia.map((i): ItemDoDia => ({ ...i, ocorrencia: i.de ?? dia })) })
+      dias.push({ dia, itens: this.itens.filter(i => this.esta(i, dia)).map(i => this.doDia(i, dia)) })
     }
     return dias
-  }
-
-  private criar(item: NovoItem) {
-    this.novo(item)
-    return Response.json(this.itens.at(-1), { status: 201 })
   }
 
   fetch = async (url: string, opcoes?: RequestInit): Promise<Response> => {
     const [caminho, busca] = url.split('?')
     const pedido = `${opcoes?.method ?? 'GET'} ${caminho}`
     this.pedidos.push(pedido)
+    const corpo = JSON.parse(String(opcoes?.body ?? '{}')) as Partial<NovoItem> & { op_id?: string }
+    const op_id = corpo.op_id ?? corpo.id ?? new URLSearchParams(busca).get('op_id') ?? ''
+    if (op_id) this.ops.push(op_id)
     const troca = this.trocas.get(pedido)
     if (troca) return troca()
     switch (pedido) {
       case 'GET /api/eu': return this.quem ? Response.json(this.quem) : Response.json({ detail: 'sem sessão' }, { status: 401 })
       case 'GET /api/pessoas': return Response.json({ pessoas: PESSOAS })
-      case 'GET /api/calendario/carimbo': return Response.json({ carimbo: String(this.itens.length) })
+      case 'GET /api/calendario/carimbo': return Response.json({ carimbo: JSON.stringify([this.itens, [...this.feitos]]) })
       case 'GET /api/calendario/dias': {
         const p = new URLSearchParams(busca)
-        return Response.json({ hoje: this.hoje, dias: this.dias(p.get('de') ?? '', p.get('ate') ?? '') })
+        const [de, ate] = [p.get('de') ?? '', p.get('ate') ?? '']
+        const temHoje = de <= this.hoje && this.hoje <= ate
+        return Response.json({ hoje: this.hoje, dias: this.dias(de, ate), ...(temHoje ? { atrasados: this.atrasados() } : {}) })
       }
-      case 'POST /api/calendario/itens': return this.criar(JSON.parse(String(opcoes?.body)) as NovoItem)
+      case 'POST /api/calendario/itens': return this.mudar(op_id, () => this.novo(corpo as NovoItem), 201)
+      case 'POST /api/calendario/desfazer': return this.desfazer(op_id)
       case 'POST /api/entrar': this.quem = RUI; break
       case 'POST /api/sair': this.quem = null; break
     }
+    if (caminho.startsWith('/api/calendario/itens/')) return this.mudarItem(pedido, corpo as { de?: string }, op_id)
     return new Response(null, { status: 204 })
   }
 }

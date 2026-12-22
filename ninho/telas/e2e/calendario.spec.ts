@@ -2,7 +2,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test'
 import { login, soLista } from '../playwright.config'
 
 // O app do calendário (df-8j22x.17): a segunda página do build, em /calendario/, com a casca dela e a sessão do ninho; e a
-// tela Hoje (df-8j22x.18). O banco é um só na rodada: cada teste cria num dia seu, ou com títulos só dele.
+// tela Hoje (df-8j22x.18), com o feito e os atrasados (df-8j22x.20). O banco é um só na rodada: cada teste cria num dia seu, ou com títulos só dele.
 // Cada teste começa num navegador sem sessão. O 401 de quem ainda não entrou o Chromium escreve no console; qualquer
 // outro erro de console ou de página reprova o teste.
 let problemas: string[] = []
@@ -273,6 +273,84 @@ test('criado noutro dia, a tela abre no alto dele', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => history.state)).toBeNull()   // fechar a folha tirou a entrada dela do histórico
   await page.waitForTimeout(300)   // o navegador devolve a rolagem depois disso
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
+})
+
+/** Cria ontem um afazer, que hoje já está atrasado, e volta a hoje. */
+async function atrasar(page: Page, nome: string) {
+  await andar(page, 'anterior')
+  await criar(page, nome, aberta => aberta.getByRole('button', { name: 'Afazer' }).click())
+  await expect(naLista(page, 'A fazer', nome)).toBeVisible()
+  await page.getByRole('button', { name: 'Hoje', exact: true }).first().click()
+  await expect(naLista(page, 'Atrasados', nome)).toContainText('era para ontem')
+}
+
+test('um atrasado se marca, o aviso fica acima do "+" e Desfazer o devolve; marcado de novo, fica nos Feitos', async ({ page }) => {
+  await entrar(page)
+  await atrasar(page, so('Regar'))
+  const circulo = page.getByRole('checkbox', { name: so('Regar') })
+  await circulo.click()
+  await expect(circulo).toBeChecked()
+  const desfazer = page.getByRole('button', { name: 'Desfazer' })
+  await expect(page.getByRole('status')).toContainText('Feito')
+  await expect(naLista(page, 'Atrasados', so('Regar'))).toHaveCount(0)
+  const [aviso, mais] = await Promise.all([desfazer.boundingBox(), page.getByRole('button', { name: 'Criar', exact: true }).boundingBox()])
+  expect(aviso!.y + aviso!.height).toBeLessThanOrEqual(mais!.y)
+  await desfazer.click()
+  await expect(naLista(page, 'Atrasados', so('Regar'))).toContainText('era para ontem')
+  await expect(circulo).not.toBeChecked()
+
+  await circulo.click()
+  await expect(page.getByRole('status')).toContainText('Feito')
+  await page.reload()
+  await expect(circulo).toBeHidden()   // recolhido
+  await page.getByText(/^Feitos \(/).click()
+  await expect(naLista(page, 'Feitos', so('Regar'))).toBeVisible()
+  await expect(circulo).toBeChecked()
+})
+
+test('um atrasado se remarca para amanhã, e Desfazer o devolve com a data que tinha', async ({ page }) => {
+  await entrar(page)
+  await atrasar(page, so('Pintar'))
+  const remarcar = async () => {
+    await page.getByRole('button', { name: `Remarcar ${so('Pintar')}` }).click()
+    await page.getByRole('dialog', { name: 'Remarcar' }).getByRole('button', { name: 'Amanhã' }).click()
+    await expect(page.getByRole('status')).toContainText('Foi para amanhã')
+    await expect(naLista(page, 'Atrasados', so('Pintar'))).toHaveCount(0)
+  }
+  await remarcar()
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await expect(naLista(page, 'Atrasados', so('Pintar'))).toContainText('era para ontem')
+  await remarcar()
+  await andar(page, 'seguinte')
+  await expect(naLista(page, 'A fazer', so('Pintar'))).toBeVisible()
+})
+
+test('sem rede a marca não fica: a tela volta ao que era e diz', async ({ page }) => {
+  await entrar(page)
+  await atrasar(page, so('Varrer'))
+  await page.route('**/api/calendario/itens/*/feito', rota => rota.abort())
+  const circulo = page.getByRole('checkbox', { name: so('Varrer') })
+  await circulo.click()
+  await expect(page.getByRole('status')).toContainText(`Não foi possível marcar “${so('Varrer')}”`)
+  await expect(circulo).not.toBeChecked()
+  await expect(naLista(page, 'Atrasados', so('Varrer'))).toBeVisible()
+  problemas = problemas.filter(p => !p.includes('ERR_FAILED'))   // o pedido que se cortou aqui
+})
+
+test('em 320 px o atrasado de título comprido e a folha Remarcar cabem', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await entrar(page)
+  const nome = so('Levar o aspirador para a assistência técnica do bairro vizinho')
+  await atrasar(page, nome)
+  const cabe = () => page.evaluate(() => [...document.querySelectorAll('main *, dialog *')].every(e => e.getBoundingClientRect().right <= 320))
+  await expect.poll(cabe).toBe(true)   // o dia ainda entra de lado
+  await page.getByRole('button', { name: `Remarcar ${nome}` }).click()
+  const aberta = page.getByRole('dialog', { name: 'Remarcar' })
+  const dia = new Date()
+  dia.setDate(dia.getDate() + 40)
+  await aberta.getByLabel('Outro dia').fill(dia.toISOString().slice(0, 10))
+  await expect(aberta.getByRole('button', { name: /^Remarcar para/ })).toBeVisible()
+  await expect.poll(cabe).toBe(true)
 })
 
 // A língua do navegador, e não a da página, decide o formato do campo de hora: 22:58 ou 10:58 PM.

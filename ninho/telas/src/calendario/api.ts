@@ -1,7 +1,7 @@
 // Cliente das rotas do calendário (ninho/calendario/rotas.py). Um dia é "AAAA-MM-DD" e uma hora é "HH:MM",
 // os da casa: quem sabe que dia é hoje é o servidor, e o celular não faz conta de fuso.
 
-import { pedir as pedirAoServidor } from '../pedido'
+import { pedir as pedirAoServidor, segmento } from '../pedido'
 
 /** O compromisso ocupa um horário, o afazer se marca como feito, o lembrete só informa. */
 export type Tipo = 'compromisso' | 'afazer' | 'lembrete'
@@ -25,10 +25,17 @@ export type Item = {
 }
 
 /** Um item num dia: `ocorrencia` é o dia que dá nome à vez dele, o primeiro quando ele dura vários.
- * Ele vem em cada dia que toca; terminando às 00:00, o dia de `ate` não é um deles. */
-export type ItemDoDia = Item & { ocorrencia: string }
+ * Ele vem em cada dia que toca; terminando às 00:00, o dia de `ate` não é um deles. Um afazer `feito` vem no dia em que
+ * se fez e, quando é de um dia só, também no dele. */
+export type ItemDoDia = Item & { ocorrencia: string; feito: boolean }
 
 export type Dia = { dia: string; itens: ItemDoDia[] }
+
+/** O que uma leitura traz: os `atrasados` só quando hoje é um dos dias. */
+export type Leitura = { hoje: string; dias: Dia[]; atrasados?: ItemDoDia[] }
+
+/** Toda mudança tem um id, com que se desfaz; mandada de novo com o mesmo, vale uma vez. */
+export type Mudanca = { op_id: string }
 
 /** O que se manda para criar: sem `dono`, o item é de quem cria; sem `ate`, é de um dia só. O `id` feito
  * no celular é um UUID sem os traços: mandado de novo, o mesmo item vale uma vez. */
@@ -37,15 +44,29 @@ export type NovoItem = Pick<Item, 'tipo' | 'titulo'> & Partial<Omit<Item, 'tipo'
 /** O tamanho máximo do título (LIMITE em ninho/calendario/itens.py). */
 export const LIMITE = 200
 
-/** Quanto (ms) se espera a resposta de uma criação: a folha não fecha enquanto ela não vem. */
+/** Quanto (ms) se espera a resposta de uma mudança: a folha não fecha enquanto ela não vem. */
 export const ESPERA = 15_000
+
+/** Um UUID sem os traços. Não por randomUUID, que o navegador só dá a uma página https: por http nada se mudaria. */
+export const novoId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')
 
 const pedir = <T>(metodo: string, caminho: string, corpo?: unknown, prazo?: number) =>
   pedirAoServidor<T>(metodo, `api/calendario/${caminho}`, corpo, prazo)
 
-/** Os dias de <de> a <ate> (no máximo 42), cada um com os seus itens em ordem, e que dia é hoje na casa. */
+/** Os dias de <de> a <ate> (no máximo 42), cada um com os seus itens em ordem, os atrasados e que dia é hoje na casa. */
 export const lerDias = (de: string, ate: string) =>
-  pedir<{ hoje: string; dias: Dia[] }>('GET', `dias?${new URLSearchParams({ de, ate })}`)
-export const criar = (item: NovoItem) => pedir<Item>('POST', 'itens', item, ESPERA)
+  pedir<Leitura>('GET', `dias?${new URLSearchParams({ de, ate })}`)
+export const criar = (item: NovoItem) => pedir<Item & Mudanca>('POST', 'itens', item, ESPERA)
+/** Marca um afazer como feito, ou o desmarca. Se ele mudou de dia, o servidor recusa. */
+export const marcar = ({ id, ocorrencia }: ItemDoDia, feito: boolean, op_id: string) => {
+  const caminho = `itens/${segmento(id)}/feito`
+  return feito ? pedir<Mudanca>('PUT', caminho, { ocorrencia, op_id }, ESPERA)
+    : pedir<Mudanca>('DELETE', `${caminho}?${new URLSearchParams({ ocorrencia, op_id })}`, undefined, ESPERA)
+}
+/** Leva o item para um dia só. Um que já se fez, o servidor recusa. */
+export const remarcar = (id: string, de: string, op_id: string) =>
+  pedir<Item & Mudanca>('PATCH', `itens/${segmento(id)}`, { de, op_id }, ESPERA)
+/** Devolve o que a mudança trocou; se alguém mexeu no mesmo depois, o servidor recusa e nada muda. */
+export const desfazer = (op_id: string) => pedir<Mudanca>('POST', 'desfazer', { op_id }, ESPERA)
 /** Muda com qualquer mudança no que a pessoa vê: a tela relê só quando ele mudou. */
 export const lerCarimbo = () => pedir<{ carimbo: string }>('GET', 'carimbo').then(c => c.carimbo)

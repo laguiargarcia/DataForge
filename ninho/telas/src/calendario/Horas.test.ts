@@ -6,7 +6,7 @@ const DEPOIS = '2026-12-22'
 let n = 0
 const item = (inicio: string, fim: string, de = DIA, ate = DIA): ComHoras => {
   n += 1
-  return { id: String(n), tipo: 'compromisso', titulo: `c${n}`, de, ate, inicio, fim, dono: null, escondido: false, ocorrencia: de }
+  return { id: String(n), tipo: 'compromisso', titulo: `c${n}`, de, ate, inicio, fim, dono: null, escondido: false, ocorrencia: de, feito: false }
 }
 const colunas = (itens: ComHoras[]) => faixa(itens, DIA).blocos.map(b => `${b.coluna}/${b.colunas}`)
 

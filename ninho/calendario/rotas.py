@@ -2,6 +2,8 @@
 for people who have the module ``calendario``; here the calls of ``itens`` are only translated to HTTP. Every
 route hands the rules the person calling, so what comes back is what that person sees."""
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -28,28 +30,72 @@ class NovoItem(BaseModel, extra="forbid"):   # a misspelt field is 422, not sile
     escondido: StrictBool = False
 
 
-def _invalido(erro: itens.Invalido) -> HTTPException:
-    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(erro))
+class Remarcado(BaseModel, extra="forbid"):
+    de: str
+    ate: str | None = None      # not sent: the item is only on ``de``
+    op_id: str | None = None    # made on the phone
+
+
+class Feito(BaseModel, extra="forbid"):
+    ocorrencia: str
+    op_id: str | None = None
+
+
+class Desfeito(BaseModel, extra="forbid"):
+    op_id: str
+
+
+@contextmanager
+def _recusas() -> Iterator[None]:
+    """What the rules refuse, as HTTP."""
+    try:
+        yield
+    except itens.Invalido as erro:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(erro)) from erro
+    except itens.NaoExiste as erro:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(erro)) from erro
+    except itens.Conflito as erro:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(erro)) from erro
 
 
 @rotas.get("/dias")
 def dias(de: str, ate: str, conn: Conexao, quem: Pessoa) -> dict:
-    """Each day of the interval with its items, and what day today is."""
-    try:
+    """Each day of the interval with its items, the overdue ones when today is among them, and what day today is."""
+    with _recusas():
         return itens.dias(conn, de, ate, quem["id"])
-    except itens.Invalido as erro:
-        raise _invalido(erro) from erro
 
 
 @rotas.post("/itens", status_code=status.HTTP_201_CREATED)
 def criar(corpo: NovoItem, conn: Conexao, quem: Pessoa, com_calendario: ComCalendario) -> dict:
     """The new item; sent again with the same id, the one already saved."""
-    try:
+    with _recusas():
         return itens.criar(conn, corpo.model_dump(exclude_unset=True), quem["id"], com_calendario)
-    except itens.Invalido as erro:
-        raise _invalido(erro) from erro
-    except itens.Repetido as erro:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(erro)) from erro
+
+
+@rotas.patch("/itens/{id_}")
+def remarcar(id_: str, corpo: Remarcado, conn: Conexao, quem: Pessoa) -> dict:
+    """The item on other days."""
+    with _recusas():
+        return itens.remarcar(conn, id_, corpo.model_dump(), quem["id"])
+
+
+@rotas.put("/itens/{id_}/feito")
+def marcar(id_: str, corpo: Feito, conn: Conexao, quem: Pessoa) -> dict:
+    with _recusas():
+        return itens.marcar(conn, id_, corpo.model_dump(), True, quem["id"])
+
+
+@rotas.delete("/itens/{id_}/feito")
+def desmarcar(id_: str, ocorrencia: str, conn: Conexao, quem: Pessoa, op_id: str | None = None) -> dict:
+    with _recusas():
+        return itens.marcar(conn, id_, {"ocorrencia": ocorrencia, "op_id": op_id}, False, quem["id"])
+
+
+@rotas.post("/desfazer")
+def desfazer(corpo: Desfeito, conn: Conexao, quem: Pessoa) -> dict:
+    """What a change replaced is back; 409 when someone changed the same thing since."""
+    with _recusas():
+        return itens.desfazer(conn, corpo.op_id, quem["id"])
 
 
 @rotas.get("/carimbo")

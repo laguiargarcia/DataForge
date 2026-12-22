@@ -24,7 +24,7 @@ status: pronto
 
 - **`pedir`** (`src/pedido.ts::pedir`): one `fetch` with the browser's session cookie, the
   address (`api/...`) counted from the server's root (`::naRaiz`), so a page in another folder, the calendar's `/calendario/`, asks the same; JSON body (a `Blob` goes raw, with its own type: the PDF of a statement); a refusal throws `ErroPedido` with the server's `detail` or the HTTP status. With `prazo` (ms) it gives up on a server that does not answer; only the calendar's
-  creation passes one, because there the same request can be sent again.
+  changes pass one, because there the same request can be sent again.
 - **401.** Besides refusing, it calls the shell's listener so the screens give way to "Quem é você?"
   (`src/pedido.ts::aoFicarSemSessao`, `::pedir`).
 - **`segmento`** encodes an id as one path segment, `.` included (`src/pedido.ts::segmento`).
@@ -40,7 +40,7 @@ status: pronto
   finger is not a tap, and a finger that moves is scrolling.
 - **The phone's back** (`src/voltar.ts`, df-ezrzv): a screen calls `useVoltar(aberta, fechar)` for
   whatever it opens that has its own Voltar or Fechar (a list, a wish, an editor, a detail), and back
-  calls `fechar`, the last opened first (one that returns `false` stays open: the calendar's sheet while it sends); every change of the address goes through `mudarEndereco`.
+  calls `fechar`, the last opened first (one that returns `false` stays open: a sheet of the calendar while it sends); every change of the address goes through `mudarEndereco`.
   The rules are the shell's: [Casca](casa.telasNinho.casca.md), "The phone's back".
 - **The people of the house** (`src/pessoas.ts::lerPessoas`, `GET /api/pessoas`, `{id, nome}` each): read by
   [Desejos](casa.telasNinho.desejosTelas.md) (whose a wish is) and [Finanças](casa.telasNinho.financasTelas.md)
@@ -76,9 +76,9 @@ status: pronto
   screen reader what the second does; with no second tap within `::PRAZO_DO_SEGUNDO_TOQUE` (4 s) it goes back.
 - **Desfazer instead of confirming** (`src/desfazer.tsx::useDesfazer`, df-ah1t0): `oferecer(mensagem,
   desfazer, fazer?)` shows a notice above the bottom bar and what is near the thumb with "Desfazer" for `::DURACAO` (8 s); a new one
-  replaces it. Without `desfazer` the notice only says what happened, with no button (the calendar's "Criado para …"). The time stops while the pointer or the focus is on the notice, and a notice that appears from nothing
+  replaces it. Without `desfazer` the notice only says what happened, with no button (a mark of the calendar that failed). The time stops while the pointer or the focus is on the notice, and a notice that appears from nothing
   never starts stopped (df-haihx). Without `fazer` the action is already done and undoing is the caller's: [Compras](casa.telasNinho.listaTelas.md)
-  (clearing the bought items). With `fazer` the action waits (df-d0b9v): the screen only hides what it removes, and
+  (clearing the bought items) and the [calendar](../architecture-v2/calendar.md) (every change). With `fazer` the action waits (df-d0b9v): the screen only hides what it removes, and
   `fazer` runs once when the notice ends without Desfazer (time out, replaced, or the screen leaves), so Desfazer
   loses nothing, not even what another person wrote on the item; a page killed inside the 8 s keeps the item, and a
   refusal that comes after the screen left is not shown (the item is back the next time it opens). Used by

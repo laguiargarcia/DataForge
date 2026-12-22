@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { criar, lerCarimbo, lerDias, type Item } from './api'
+import { criar, desfazer, lerCarimbo, lerDias, marcar, remarcar, type Item, type ItemDoDia } from './api'
 
 const resposta = (status: number, corpo: unknown) => new Response(JSON.stringify(corpo), { status })
 
@@ -18,7 +18,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('api do calendário', () => {
   it('lê os dias do intervalo, com o hoje da casa', async () => {
-    const corpo = { hoje: '2026-03-10', dias: [{ dia: '2026-03-10', itens: [{ ...item, ocorrencia: '2026-03-10' }] }] }
+    const corpo = { hoje: '2026-03-10', dias: [{ dia: '2026-03-10', itens: [{ ...item, ocorrencia: '2026-03-10', feito: false }] }], atrasados: [] }
     const f = falso(resposta(200, corpo))
     expect(await lerDias('2026-03-10', '2026-03-10')).toEqual(corpo)
     expect(f.mock.calls[0][0]).toBe('/api/calendario/dias?de=2026-03-10&ate=2026-03-10')
@@ -31,6 +31,22 @@ describe('api do calendário', () => {
     expect(await criar(novo)).toEqual(item)
     expect(f.mock.calls[0][0]).toBe('/api/calendario/itens')
     expect(f.mock.calls[0][1]).toMatchObject({ method: 'POST', body: JSON.stringify(novo) })
+  })
+
+  it('marca, desmarca, remarca e desfaz, cada um com o id da mudança', async () => {
+    const f = falso(resposta(200, { op_id: 'o1' }))
+    vi.mocked(f).mockImplementation(async () => resposta(200, { op_id: 'o1' }))
+    const afazer: ItemDoDia = { ...item, tipo: 'afazer', ocorrencia: '2026-03-09', feito: false }
+    await marcar(afazer, true, 'o1')
+    await marcar(afazer, false, 'o2')
+    await remarcar('i1', '2026-03-12', 'o3')
+    await desfazer('o3')
+    expect(f.mock.calls.map(([url, opcoes]) => [opcoes?.method, url, opcoes?.body])).toEqual([
+      ['PUT', '/api/calendario/itens/i1/feito', '{"ocorrencia":"2026-03-09","op_id":"o1"}'],
+      ['DELETE', '/api/calendario/itens/i1/feito?ocorrencia=2026-03-09&op_id=o2', undefined],
+      ['PATCH', '/api/calendario/itens/i1', '{"de":"2026-03-12","op_id":"o3"}'],
+      ['POST', '/api/calendario/desfazer', '{"op_id":"o3"}'],
+    ])
   })
 
   it('lê o carimbo', async () => {

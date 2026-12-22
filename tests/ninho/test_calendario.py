@@ -1,4 +1,4 @@
-"""The calendar (df-8j22x.16, docs/architecture-v2/calendar.md): its routes under /api/calendario, behind the
+"""The calendar (df-8j22x.16, df-8j22x.20, docs/architecture-v2/calendar.md): its routes under /api/calendario, behind the
 login, saving in the app database named by NINHO_BANCO. Items and people are invented."""
 import json
 import sqlite3
@@ -17,8 +17,14 @@ from tests.ninho.conftest import ANA, BETO, IDS, Cliente
 
 DIA = "2026-03-10"
 ID = "0123456789abcdef0123456789abcdef"
+OP = "f" * 32
+TABELAS = {"calendario_itens", "calendario_feitos", "calendario_operacoes"}
 ROTAS = [("get", f"/api/calendario/dias?de={DIA}&ate={DIA}", None), ("get", "/api/calendario/carimbo", None),
-         ("post", "/api/calendario/itens", {"tipo": "afazer", "titulo": "regar as plantas"})]
+         ("post", "/api/calendario/itens", {"tipo": "afazer", "titulo": "regar as plantas"}),
+         ("patch", f"/api/calendario/itens/{ID}", {"de": DIA}),
+         ("put", f"/api/calendario/itens/{ID}/feito", {"ocorrencia": DIA}),
+         ("delete", f"/api/calendario/itens/{ID}/feito?ocorrencia={DIA}", None),
+         ("post", "/api/calendario/desfazer", {"op_id": ID})]
 
 
 @pytest.fixture
@@ -34,7 +40,9 @@ def _pedir_criar(calendario, auth=ANA, **pedido):
 def _criar(calendario, auth=ANA, **pedido):
     r = _pedir_criar(calendario, auth, **pedido)
     assert r.status_code == 201, r.text
-    return r.json()
+    item = r.json()
+    assert item.pop("op_id") == item["id"]
+    return item
 
 
 def _dias(calendario, de=DIA, ate=DIA, auth=ANA):
@@ -78,7 +86,7 @@ def test_cada_tipo_se_cria_e_se_le(calendario, pedido, lido):
     assert criado == {"id": criado["id"], "tipo": pedido["tipo"], "titulo": "consulta", "de": DIA, "dono": IDS["ana"],
                       "escondido": False} | lido
     assert len(criado["id"]) == 32
-    assert _dias(calendario) == [{"dia": DIA, "itens": [criado | {"ocorrencia": DIA}]}]
+    assert _dias(calendario) == [{"dia": DIA, "itens": [criado | {"ocorrencia": DIA, "feito": False}]}]
 
 
 def test_um_dia_sem_nada_vem_vazio_e_um_item_so_vem_no_dia_dele(calendario):
@@ -123,7 +131,7 @@ def test_um_compromisso_que_passa_da_meia_noite_vem_em_cada_dia_que_toca(calenda
     assert (criado["de"], criado["ate"], criado["inicio"], criado["fim"]) == (DIA, ate, "20:00", fim)
     lidos = _dias(calendario, "2026-03-09", "2026-03-13")
     assert [dia["dia"] for dia in lidos if dia["itens"]] == em
-    assert all(dia["itens"] == [criado | {"ocorrencia": DIA}] for dia in lidos if dia["itens"])
+    assert all(dia["itens"] == [criado | {"ocorrencia": DIA, "feito": False}] for dia in lidos if dia["itens"])
     assert [dia["dia"] for dia in _dias(calendario, ate, ate) if dia["itens"]] == [dia for dia in em if dia == ate]
 
 
@@ -227,7 +235,8 @@ def test_o_que_a_outra_pessoa_escondeu_nao_muda_um_byte_do_que_se_le(calendario,
 
     def lido(com_escondidos):
         with closing(sqlite3.connect(banco)) as conn:
-            conn.execute("DROP TABLE IF EXISTS calendario_itens")
+            for tabela in TABELAS:
+                conn.execute(f"DROP TABLE IF EXISTS {tabela}")
         for n, titulo in enumerate(("dentista", "mercado")):
             if com_escondidos:
                 _criar(calendario, BETO, id=f"{n:032x}", de=DIA, titulo="presente surpresa", escondido=True)
@@ -312,7 +321,7 @@ def test_as_tabelas_nascem_no_primeiro_uso_com_as_colunas_do_contrato(calendario
         tabelas = {nome for (nome,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'") if nome.startswith("calendario_")}
         conn.row_factory = sqlite3.Row
         linha = dict(conn.execute("SELECT * FROM calendario_itens").fetchone())
-    assert tabelas == {"calendario_itens", "calendario_feitos"}
+    assert tabelas == TABELAS
     assert (linha["fuso"], linha["origem"], linha["id_externo"]) == ("America/Sao_Paulo", "app", None)
     assert (linha["etiqueta_id"], linha["repeticao"]) == (None, None)
 
@@ -329,3 +338,447 @@ def test_um_item_vem_nos_dias_pedidos_que_sao_dele_e_em_nenhum_outro(periodo, pe
         lidos = itens.dias(conn, pedidos[0].isoformat(), pedidos[-1].isoformat(), "p1")["dias"]
     assert [d["dia"] for d in lidos] == [d.isoformat() for d in pedidos]
     assert [bool(d["itens"]) for d in lidos] == [de <= d <= ate for d in pedidos]
+
+
+# --- Done, overdue, another day and undo (df-8j22x.20) ---
+
+@pytest.fixture
+def relogio(monkeypatch):
+    """A clock the test moves: ``relogio(day, hour)``, in the time of the house (UTC-3)."""
+    def acertar(dia, hora=12):
+        instante = datetime.combine(date.fromisoformat(dia), datetime.min.time(), UTC) + timedelta(hours=hora + 3)
+        monkeypatch.setattr(itens, "_agora", lambda: instante)
+    acertar(DIA)
+    return acertar
+
+
+def _marcar(calendario, item, auth=ANA, **corpo):
+    return calendario.put(f"/api/calendario/itens/{item['id']}/feito", json={"ocorrencia": item["de"]} | corpo, auth=auth)
+
+
+def _desmarcar(calendario, item, auth=ANA, op_id=None):
+    params = {"ocorrencia": item["de"]} | ({"op_id": op_id} if op_id else {})
+    return calendario.delete(f"/api/calendario/itens/{item['id']}/feito", params=params, auth=auth)
+
+
+def _remarcar(calendario, item, auth=ANA, **corpo):
+    return calendario.patch(f"/api/calendario/itens/{item['id']}", json=corpo, auth=auth)
+
+
+def _desfazer(calendario, op_id, auth=ANA):
+    return calendario.post("/api/calendario/desfazer", json={"op_id": op_id}, auth=auth)
+
+
+def _op(resposta):
+    assert resposta.status_code == 200, resposta.text
+    return resposta.json()["op_id"]
+
+
+def _atrasados(calendario, auth=ANA, de=DIA, ate=DIA):
+    corpo = calendario.get(f"/api/calendario/dias?de={de}&ate={ate}", auth=auth).json()
+    return [i["titulo"] for i in corpo["atrasados"]] if "atrasados" in corpo else None
+
+
+def _feitos(calendario, de="2026-03-06", ate="2026-03-14"):
+    """In which days there is something done, and in which something still to do."""
+    lidos = _dias(calendario, de, ate)
+    return [[dia["dia"][-2:] for dia in lidos if any(i["feito"] is feito for i in dia["itens"])] for feito in (True, False)]
+
+
+def _linhas(conn):
+    return [conn.execute(comando).fetchall()
+            for comando in ("SELECT * FROM calendario_itens ORDER BY id", "SELECT * FROM calendario_feitos ORDER BY item_id, ocorrencia")]
+
+
+def _salvo(banco):
+    """Every row of the calendar but the changes themselves."""
+    with closing(sqlite3.connect(banco)) as conn:
+        return _linhas(conn)
+
+
+def test_atrasado_de_um_dia_e_de_periodo(calendario, relogio):
+    """Each from the day after its last one, the one that waits longest first, and with the date it always had."""
+    _criar(calendario, titulo="ontem", de="2026-03-09")
+    _criar(calendario, titulo="período", de="2026-03-05", ate="2026-03-08")
+    _criar(calendario, titulo="acaba hoje", de="2026-03-07", ate=DIA)
+    _criar(calendario, titulo="hoje", de=DIA)
+    _criar(calendario, titulo="sem data")
+    _criar(calendario, tipo="compromisso", titulo="consulta", de="2026-03-09")
+    _criar(calendario, tipo="lembrete", titulo="feira", de="2026-03-09")
+    assert _atrasados(calendario) == ["período", "ontem"]
+    assert _titulos(calendario) == {DIA: ["acaba hoje", "hoje"]}
+    relogio("2026-03-08")
+    assert _atrasados(calendario, ate="2026-03-10", de="2026-03-08") == []
+    relogio("2026-03-11")
+    corpo = calendario.get("/api/calendario/dias?de=2026-03-11&ate=2026-03-11", auth=ANA).json()
+    assert [(i["titulo"], i["de"], i["ate"], i["ocorrencia"], i["feito"]) for i in corpo["atrasados"]] == [
+        ("período", "2026-03-05", "2026-03-08", "2026-03-05", False), ("ontem", "2026-03-09", "2026-03-09", "2026-03-09", False),
+        ("acaba hoje", "2026-03-07", DIA, "2026-03-07", False), ("hoje", DIA, DIA, DIA, False)]
+
+
+@pytest.mark.parametrize(("de", "ate"), [("2026-03-11", "2026-03-12"), ("2026-03-08", "2026-03-09")])
+def test_os_atrasados_so_vem_com_hoje_entre_os_dias(calendario, relogio, de, ate):
+    _criar(calendario, de="2026-03-01")
+    assert _atrasados(calendario, de=de, ate=ate) is None
+
+
+@pytest.mark.parametrize(("periodo", "feito_em", "feito"), [
+    (("2026-03-10", "2026-03-10"), "2026-03-10", ["10"]),
+    (("2026-03-08", "2026-03-08"), "2026-03-10", ["08", "10"]),   # overdue: on its day and on the one it was done
+    (("2026-03-12", "2026-03-12"), "2026-03-10", ["12"]),         # done ahead of its day
+    (("2026-03-08", "2026-03-12"), "2026-03-10", ["10"]),         # a period leaves the other days
+    (("2026-03-07", "2026-03-08"), "2026-03-10", ["10"]),
+    (("2026-03-11", "2026-03-13"), "2026-03-10", ["11"]),
+])
+def test_em_que_dias_fica_um_afazer_feito(calendario, relogio, periodo, feito_em, feito):
+    item = _criar(calendario, de=periodo[0], ate=periodo[1])
+    relogio(feito_em, 23)   # already the next day in UTC
+    _op(_marcar(calendario, item))
+    assert _feitos(calendario) == [feito, []]
+    assert _atrasados(calendario) == []
+    relogio("2026-03-13")
+    assert _feitos(calendario) == [feito, []]   # and there it stays
+
+
+def test_feito_em_outra_semana_vem_so_no_dia_em_que_foi_feito(calendario, relogio):
+    """The item's own days are out of the interval asked for: the day it was done brings it."""
+    _op(_marcar(calendario, _criar(calendario, de="2026-02-01")))
+    assert _feitos(calendario, DIA, DIA) == [["10"], []]
+    assert _feitos(calendario, "2026-03-09", "2026-03-09") == [[], []]
+    assert _feitos(calendario, "2026-03-11", "2026-03-12") == [[], []]
+
+
+def test_desmarcar_devolve_o_afazer(calendario, relogio):
+    item = _criar(calendario, de="2026-03-09")
+    _op(_marcar(calendario, item))
+    assert _atrasados(calendario) == []
+    _op(_desmarcar(calendario, item, BETO))   # either person
+    assert _atrasados(calendario) == ["regar as plantas"]
+    assert _feitos(calendario) == [[], ["09"]]
+
+
+@pytest.mark.parametrize("tipo", ["compromisso", "lembrete"])
+def test_so_um_afazer_se_marca(calendario, tipo):
+    assert _marcar(calendario, _criar(calendario, tipo=tipo, de=DIA)).status_code == 422
+
+
+@pytest.mark.parametrize(("corpo", "status"), [
+    ({"ocorrencia": "2026-03-09"}, 409),   # the item moved since the screen read it
+    ({"ocorrencia": "ontem"}, 422), ({"ocorrencia": None}, 422), ({"op_id": "x"}, 422), ({"outro": 1}, 422)])
+def test_uma_marca_que_nao_vale_e_recusada_e_nada_fica(calendario, banco, corpo, status):
+    item = _criar(calendario, de=DIA)
+    antes = _salvo(banco)
+    assert _marcar(calendario, item, **corpo).status_code == status
+    assert _salvo(banco) == antes
+
+
+def test_remarcar_leva_o_item_a_outro_dia_ou_a_outros_dias(calendario, relogio):
+    item = _criar(calendario, de="2026-03-05", ate="2026-03-08")
+    r = _remarcar(calendario, item, de="2026-03-12")
+    assert r.json() == item | {"de": "2026-03-12", "ate": "2026-03-12", "op_id": _op(r)}
+    assert _atrasados(calendario) == []
+    assert _feitos(calendario) == [[], ["12"]]
+    _op(_remarcar(calendario, item, de="2026-03-12", ate="2026-03-13"))
+    assert _feitos(calendario) == [[], ["12", "13"]]
+
+
+@pytest.mark.parametrize("corpo", [{}, {"de": None}, {"de": "amanhã"}, {"de": DIA, "ate": "2026-03-09"}, {"de": DIA, "titulo": "x"},
+                                   {"de": DIA, "op_id": "x"}], ids=str)
+def test_um_dia_que_nao_vale_e_422_e_o_item_fica(calendario, banco, corpo):
+    item = _criar(calendario, de=DIA)
+    antes = _salvo(banco)
+    assert _remarcar(calendario, item, **corpo).status_code == 422
+    assert _salvo(banco) == antes
+
+
+def test_remarcar_um_compromisso_nao_deixa_o_fim_antes_do_inicio(calendario):
+    jantar = _criar(calendario, tipo="compromisso", de=DIA, ate="2026-03-11", inicio="20:00", fim="00:30")
+    assert _remarcar(calendario, jantar, de="2026-03-12").status_code == 422
+    assert _remarcar(calendario, jantar, de="2026-03-12", ate="2026-03-13").status_code == 200
+
+
+def test_o_que_a_outra_pessoa_ja_fez_nao_se_remarca(calendario, banco):
+    """With the sheet open on one phone the other marks it: moving it now would lose the mark in silence."""
+    item = _criar(calendario, de=DIA)
+    _op(_marcar(calendario, item, BETO))
+    antes = _salvo(banco)
+    r = _remarcar(calendario, item, de="2026-03-12")
+    assert (r.status_code, r.json()) == (409, {"detail": "o afazer já foi marcado como feito"})
+    assert _salvo(banco) == antes
+
+
+def _mudancas(calendario, item):
+    """Each kind of change to a saved afazer, by its name: what sends it with an op_id."""
+    return {"marcar": lambda op_id: _marcar(calendario, item, op_id=op_id),
+            "desmarcar": lambda op_id: _desmarcar(calendario, item, op_id=op_id),
+            "remarcar": lambda op_id: _remarcar(calendario, item, de="2026-03-12", op_id=op_id)}
+
+
+MUDANCAS = ["marcar", "desmarcar", "remarcar"]
+
+
+@pytest.mark.parametrize("qual", MUDANCAS)
+def test_desfazer_devolve_as_linhas_como_eram(calendario, banco, relogio, qual):
+    item = _criar(calendario, de="2026-03-05", ate="2026-03-08")
+    if qual == "desmarcar":
+        _op(_marcar(calendario, item, BETO))
+        relogio("2026-03-11")   # who marked it and when come back too
+    antes = _salvo(banco), _carimbo(calendario), _carimbo(calendario, BETO)
+    op_id = _op(_mudancas(calendario, item)[qual](None))
+    assert _salvo(banco) != antes[0]
+    assert _carimbo(calendario) != antes[1]
+    assert _carimbo(calendario, BETO) != antes[2]
+    assert _desfazer(calendario, op_id).json() == {"op_id": op_id}
+    assert (_salvo(banco), _carimbo(calendario), _carimbo(calendario, BETO)) == antes
+
+
+@pytest.mark.parametrize("qual", MUDANCAS)
+def test_o_mesmo_op_id_duas_vezes_vale_uma(calendario, banco, qual):
+    """Sent again after its answer was lost: also when the change was undone, or something else came, in between."""
+    item = _criar(calendario, de=DIA)
+    if qual == "desmarcar":
+        _op(_marcar(calendario, item))
+    inicio = _salvo(banco)
+    mandar = _mudancas(calendario, item)[qual]
+    assert _op(mandar(OP)) == OP
+    depois = _salvo(banco)
+    assert _op(mandar(OP)) == OP
+    assert _salvo(banco) == depois
+    _op(_desfazer(calendario, OP))
+    assert _op(mandar(OP)) == OP
+    assert _salvo(banco) == inicio
+
+
+def test_desfazer_duas_vezes_vale_uma(calendario, banco):
+    item = _criar(calendario, de=DIA)
+    op_id = _op(_marcar(calendario, item))
+    _op(_desfazer(calendario, op_id))
+    _op(_marcar(calendario, item, BETO))
+    antes = _salvo(banco)
+    assert _op(_desfazer(calendario, op_id)) == op_id   # the same undo again, not one of what beto did
+    assert _salvo(banco) == antes
+
+
+def test_um_op_id_de_outra_mudanca_e_409(calendario, banco):
+    item, outro = _criar(calendario, de=DIA), _criar(calendario, de=DIA)
+    _op(_marcar(calendario, item, op_id=OP))
+    antes = _salvo(banco)
+    assert _marcar(calendario, outro, op_id=OP).status_code == 409
+    assert _desmarcar(calendario, item, op_id=OP).status_code == 409
+    assert _remarcar(calendario, item, de=DIA, op_id=OP).status_code == 409
+    assert _salvo(banco) == antes
+
+
+def test_o_op_id_e_de_quem_fez_a_mudanca(calendario, banco):
+    """The other person neither undoes it nor learns that it is there."""
+    item = _criar(calendario, de=DIA)
+    _op(_marcar(calendario, item, op_id=OP))
+    antes = _salvo(banco)
+    assert _desfazer(calendario, OP, BETO).status_code == 404
+    assert _op(_desmarcar(calendario, item, BETO, op_id=OP)) == OP
+    assert _salvo(banco) != antes
+
+
+def _beto_remarca(calendario, item):
+    return _remarcar(calendario, item, BETO, de="2026-03-14")
+
+
+def _beto_marca(calendario, item):
+    return _marcar(calendario, item, BETO)
+
+
+def _beto_desmarca(calendario, item):
+    return _desmarcar(calendario, item, BETO)
+
+
+@pytest.mark.parametrize(("qual", "do_outro"), [
+    ("criar", [_beto_marca]), ("criar", [_beto_remarca]), ("marcar", [_beto_desmarca]), ("marcar", [_beto_desmarca, _beto_marca]),
+    ("marcar", [_beto_desmarca, _beto_remarca]), ("desmarcar", [_beto_marca]), ("desmarcar", [_beto_remarca]),
+    ("remarcar", [_beto_remarca]), ("remarcar", [_beto_marca])])
+def test_desfazer_nao_passa_por_cima_do_que_a_outra_pessoa_mudou_depois(calendario, banco, relogio, qual, do_outro):
+    item = _criar(calendario, de=DIA)
+    if qual == "desmarcar":
+        _op(_marcar(calendario, item))
+    op_id = item["id"] if qual == "criar" else _op(_mudancas(calendario, item)[qual](None))
+    relogio(DIA, 13)
+    for mudar in do_outro:
+        _op(mudar(calendario, _como_esta(banco, item)))
+    antes = _salvo(banco)
+    assert _desfazer(calendario, op_id).status_code == 409
+    assert _salvo(banco) == antes
+
+
+def _como_esta(banco, item):
+    """The item as it is saved now: the other person sees it on the day it has."""
+    with closing(sqlite3.connect(banco)) as conn:
+        return item | {"de": conn.execute("SELECT de FROM calendario_itens WHERE id = ?", (item["id"],)).fetchone()[0]}
+
+
+def test_desfazer_a_criacao_tira_o_item_e_manda_lo_de_novo_nao_o_traz(calendario, banco):
+    item = _criar(calendario, id=ID, de=DIA)
+    assert _op(_desfazer(calendario, item["id"])) == ID
+    assert _salvo(banco) == [[], []]
+    assert _pedir_criar(calendario, id=ID, de=DIA).status_code == 404
+    assert _salvo(banco) == [[], []]
+
+
+def test_a_criacao_mandada_de_novo_depois_de_o_outro_mudar_o_item_responde_como_ele_esta(calendario):
+    item = _criar(calendario, id=ID, de=DIA)
+    _op(_remarcar(calendario, item, BETO, de="2026-03-12"))
+    assert _criar(calendario, id=ID, de=DIA) == item | {"de": "2026-03-12", "ate": "2026-03-12"}
+
+
+@pytest.mark.parametrize("mudar", ["marcar", "desmarcar", "remarcar", "desfazer"])
+def test_a_mesma_mudanca_duas_vezes_ao_mesmo_tempo_vale_uma(banco, monkeypatch, mudar):
+    """As in the creation: each send waits for the other just before it writes, and the write transaction lets one in at a time."""
+    juntas = threading.Barrier(2, timeout=1)
+    com_calendario = {"p1"}
+    with banco_do_app.aberto(banco) as conn:
+        itens.criar(conn, {"id": ID, "tipo": "afazer", "titulo": "regar as plantas", "de": DIA}, "p1", com_calendario)
+        if mudar in ("desmarcar", "desfazer"):
+            itens.marcar(conn, ID, {"ocorrencia": DIA, "op_id": "a" * 32}, True, "p1")
+    acoes = {"marcar": lambda conn: itens.marcar(conn, ID, {"ocorrencia": DIA, "op_id": OP}, True, "p1"),
+             "desmarcar": lambda conn: itens.marcar(conn, ID, {"ocorrencia": DIA, "op_id": OP}, False, "p1"),
+             "remarcar": lambda conn: itens.remarcar(conn, ID, {"de": "2026-03-12", "op_id": OP}, "p1"),
+             "desfazer": lambda conn: itens.desfazer(conn, "a" * 32, "p1")}
+    agora = itens._agora
+
+    def agora_depois_da_outra():
+        with suppress(threading.BrokenBarrierError):
+            juntas.wait()
+        return agora()
+
+    monkeypatch.setattr(itens, "_agora", agora_depois_da_outra)
+    respostas: list[object] = []
+
+    def mandar():
+        with banco_do_app.aberto(banco) as conn:
+            try:
+                respostas.append(acoes[mudar](conn))
+            except Exception as erro:   # noqa: BLE001 -- handed to the main thread
+                respostas.append(erro)
+
+    envios = [threading.Thread(target=mandar) for _ in range(2)]
+    for envio in envios:
+        envio.start()
+    for envio in envios:
+        envio.join(timeout=30)
+    assert respostas[0] == respostas[1]
+    assert isinstance(respostas[0], dict)
+
+
+def test_uma_mudanca_velha_nao_se_desfaz_mais(calendario, relogio):
+    item = _criar(calendario, de=DIA)
+    op_id = _op(_marcar(calendario, item))
+    relogio("2026-04-08")
+    _criar(calendario)
+    assert _desfazer(calendario, op_id).status_code == 200
+    relogio("2026-05-20")
+    _criar(calendario)   # each change forgets the old ones
+    assert _desfazer(calendario, op_id).status_code == 404
+
+
+def _respostas(calendario, item_id, op_id):
+    """What beto gets from every route that names the item, or a change to it."""
+    item = {"id": item_id, "de": DIA}
+    return [(r.status_code, r.json()) for r in (
+        _marcar(calendario, item, BETO), _desmarcar(calendario, item, BETO), _remarcar(calendario, item, BETO, de=DIA),
+        _desfazer(calendario, op_id, BETO))]
+
+
+def test_no_que_esta_escondido_o_outro_nao_marca_nem_remarca_nem_desfaz(calendario, banco):
+    """The same answers as for an id that does not exist, and nothing changes."""
+    escondido = _criar(calendario, id=ID, de=DIA, titulo="presente surpresa", escondido=True)
+    _op(_marcar(calendario, escondido, op_id=OP))
+    antes = _salvo(banco)
+    respostas = _respostas(calendario, ID, OP)
+    assert [status for status, _ in respostas] == [404] * 4
+    assert respostas == _respostas(calendario, "e" * 32, "d" * 32)
+    assert _salvo(banco) == antes
+
+
+@pytest.mark.parametrize("qual", MUDANCAS)
+def test_o_que_foi_escondido_depois_da_mudanca_do_outro_e_404_para_ele(calendario, banco, qual):
+    """beto changed an item of ana and she hid it: neither undoing nor sending the change again tells him it is there."""
+    item = _criar(calendario, de=DIA)
+    if qual == "desmarcar":
+        _op(_marcar(calendario, item))
+    mandar = {"marcar": lambda: _marcar(calendario, item, BETO, op_id=OP), "desmarcar": lambda: _desmarcar(calendario, item, BETO, op_id=OP),
+              "remarcar": lambda: _remarcar(calendario, item, BETO, de="2026-03-12", op_id=OP)}[qual]
+    _op(mandar())
+    with closing(sqlite3.connect(banco)) as conn, conn:
+        conn.execute("UPDATE calendario_itens SET escondido_por = dono")
+    for r in (mandar(), _desfazer(calendario, OP, BETO)):
+        assert (r.status_code, r.json()) == (404, {"detail": "esse item não existe"})
+
+
+_DIA_PERTO = st.dates(date(2026, 3, 6), date(2026, 3, 14)).map(date.isoformat)
+_MUDANCA = st.tuples(st.sampled_from(["marcar", "desmarcar", "remarcar", "desfazer"]), _DIA_PERTO, st.integers(0, 9))
+
+
+def _mudar(conn, item_id, mudanca, eu, ops):
+    """One change of <eu> to the item, on the day it has; answers whether it was accepted."""
+    qual, dia, n = mudanca
+    try:
+        if qual == "desfazer":
+            itens.desfazer(conn, ops[n % len(ops)], eu)
+            return True
+        if qual == "remarcar":
+            ops.append(itens.remarcar(conn, item_id, {"de": dia}, eu)["op_id"])
+            return True
+        de = conn.execute("SELECT de FROM calendario_itens WHERE id = ?", (item_id,)).fetchone()
+        ops.append(itens.marcar(conn, item_id, {"ocorrencia": de[0] if de else dia}, qual == "marcar", eu)["op_id"])
+    except (itens.Conflito, itens.NaoExiste):
+        return False
+    return True
+
+
+@given(st.lists(st.tuples(_MUDANCA, st.sampled_from(["p1", "p2"])), max_size=8), _MUDANCA)
+def test_desfazer_a_ultima_mudanca_devolve_as_linhas_exatamente(antes, ultima):
+    """Whatever came before it, of either person; a change refused leaves everything as it was."""
+    with closing(sqlite3.connect(":memory:")) as conn:
+        item = itens.criar(conn, {"tipo": "afazer", "titulo": "pintar", "de": DIA}, "p1", {"p1", "p2"})
+        ops = {"p1": [item["id"]], "p2": [OP]}
+        for mudanca, quem in antes:
+            _mudar(conn, item["id"], mudanca, quem, ops[quem])
+        salvo = _linhas(conn)
+        ja = len(ops["p1"])
+        aceita = _mudar(conn, item["id"], ultima, "p1", ops["p1"])
+        if not aceita:
+            assert _linhas(conn) == salvo
+        elif len(ops["p1"]) > ja:
+            itens.desfazer(conn, ops["p1"][-1], "p1")
+            assert _linhas(conn) == salvo
+
+
+@given(st.lists(_MUDANCA, max_size=8), _DIA_PERTO)
+def test_nada_do_que_se_faz_num_item_escondido_chega_ao_outro(mudancas, de):
+    """At every step the other person reads the same days, overdue ones and stamp as if the item had never been."""
+    with closing(sqlite3.connect(":memory:")) as conn:
+        visivel = itens.criar(conn, {"tipo": "afazer", "titulo": "pintar", "de": "2026-03-07"}, "p1", {"p1", "p2"})
+        itens.marcar(conn, visivel["id"], {"ocorrencia": "2026-03-07"}, True, "p2")
+        antes = itens.dias(conn, "2026-03-06", "2026-03-14", "p2"), itens.carimbo(conn, "p2")
+        item = itens.criar(conn, {"tipo": "afazer", "titulo": "surpresa", "de": de, "escondido": True}, "p1", {"p1", "p2"})
+        ops = [item["id"]]
+        for mudanca in mudancas:
+            _mudar(conn, item["id"], mudanca, "p1", ops)
+            assert (itens.dias(conn, "2026-03-06", "2026-03-14", "p2"), itens.carimbo(conn, "p2")) == antes
+            assert _mudar(conn, item["id"], mudanca, "p2", list(ops)) is False
+
+
+@given(_DIA_PERTO, st.integers(0, 3), _DIA_PERTO, st.booleans(), _DIA_PERTO)
+def test_um_afazer_aberto_esta_no_dia_ou_atrasado_e_nunca_nos_dois(de, dura, hoje, feito, marcado_em):
+    """Never lost: from its first day on, today shows it, to do or overdue, until it is done."""
+    def meio_dia(dia):
+        return datetime.combine(date.fromisoformat(dia), datetime.min.time(), UTC) + timedelta(hours=15)
+
+    ate = (date.fromisoformat(de) + timedelta(days=dura)).isoformat()
+    with closing(sqlite3.connect(":memory:")) as conn, pytest.MonkeyPatch.context() as troca:
+        troca.setattr(itens, "_agora", lambda: meio_dia(marcado_em))
+        item = itens.criar(conn, {"tipo": "afazer", "titulo": "pintar", "de": de, "ate": ate}, "p1", {"p1"})
+        if feito:
+            itens.marcar(conn, item["id"], {"ocorrencia": de}, True, "p1")
+        troca.setattr(itens, "_agora", lambda: meio_dia(hoje))
+        lido = itens.dias(conn, hoje, hoje, "p1")
+    abertos = [i for i in lido["dias"][0]["itens"] if not i["feito"]]
+    assert (bool(abertos), bool(lido["atrasados"])) == (not feito and de <= hoje <= ate, not feito and ate < hoje)

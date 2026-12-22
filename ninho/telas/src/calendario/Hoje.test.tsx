@@ -3,7 +3,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { INTERVALO } from '../dados'
 import { ModuloDaTela } from '../voltar'
+import { ESPERA } from './api'
 import { Hoje } from './Hoje'
+import { TEMPO_DE_SAIR } from './marcar'
 import { completarOJsdom, ServidorFalso } from './servidorFalso'
 
 const HOJE = '2026-12-21'
@@ -143,7 +145,7 @@ describe('Hoje', () => {
     expect(await screen.findByText('Consulta')).toBeTruthy()
     expect(titulo()).toBe('Dom 26, 2027')
     expect(screen.getByText('dom, 26 de dezembro de 2027')).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toBe('Criado para dom 26 de dez de 2027')
+    expect(screen.getByRole('status').textContent).toContain('Criado para dom 26 de dez de 2027')
   })
 
   it('o que o outro cria aparece sem recarregar, quando o carimbo muda', async () => {
@@ -165,7 +167,7 @@ describe('Hoje', () => {
     fireEvent.click(folha.getByRole('button', { name: 'Criar' }))
     expect(await screen.findByText('Dentista')).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByRole('status').textContent).toBe('Criado para amanhã')
+    expect(screen.getByRole('status').textContent).toBe('Criado para amanhãDesfazer')
     expect(servidor.itens[0]).toMatchObject({ de: '2026-12-22', inicio: '09:00', fim: '10:00' })
   })
 
@@ -215,5 +217,226 @@ describe('Hoje', () => {
     tocar('Tentar de novo')
     expect(await screen.findByText('Dia livre')).toBeTruthy()
     expect(titulo()).toBe('Qua 30')
+  })
+})
+
+const circulo = (nome: string) => screen.getByRole('checkbox', { name: nome })
+const marcado = (nome: string) => circulo(nome).getAttribute('aria-checked')
+const aviso = () => screen.getByRole('status').textContent
+const foraDaRede = () => Promise.reject(new TypeError('sem rede'))
+const PUT = 'PUT /api/calendario/itens/1/feito'
+const quantos = (pedido: string) => servidor.pedidos.filter(p => p === pedido).length
+/** O tempo de a linha feita encher o círculo e sair. */
+const sair = () => act(() => vi.advanceTimersByTimeAsync(TEMPO_DE_SAIR + 50))
+
+describe('o afazer feito e o atrasado', () => {
+  beforeEach(() => servidor.novo({ tipo: 'afazer', titulo: 'Lixo' }))
+
+  it('o que passou do último dia fica em hoje, em Atrasados, com a data que tinha; no dia dele, em A fazer', async () => {
+    servidor.novo({ tipo: 'afazer', titulo: 'Pintar', de: '2026-12-17', ate: '2026-12-20' })
+    servidor.novo({ tipo: 'compromisso', titulo: 'Consulta', de: '2026-12-20', ate: '2026-12-20' })
+    servidor.novo({ tipo: 'lembrete', titulo: 'Feira', de: '2026-12-20', ate: '2026-12-20' })
+    abrir()
+    await screen.findByText('Pintar')
+    expect(screen.getAllByRole('list').map(l => l.getAttribute('aria-label'))).toEqual(['Atrasados', 'A fazer'])
+    expect(linhas('Atrasados')).toEqual(['Pintarera para ontemRRemarcar'])
+    expect(linhas('A fazer')).toEqual(['LixoR'])
+    tocar('Dia anterior')
+    expect(linhas('A fazer')).toEqual(['Pintarúltimo diaR'])
+    expect(screen.queryByRole('button', { name: /^Remarcar/ })).toBeNull()
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1)   // o compromisso e o lembrete não têm círculo
+  })
+
+  it('à meia-noite, com a tela aberta, o de hoje passa a atrasado', async () => {
+    abrir()
+    await screen.findByText('Lixo')
+    servidor.hoje = '2026-12-22'
+    vi.setSystemTime(new Date(2026, 11, 22, 0, 0, 5))
+    await act(() => vi.advanceTimersByTimeAsync(20_000))
+    await waitFor(() => expect(linhas('Atrasados')).toEqual(['Lixoera para ontemRRemarcar']))
+  })
+
+  it('o toque enche o círculo antes da resposta; depois a linha vai para os Feitos, recolhidos, e Desfazer a devolve', async () => {
+    abrir()
+    await screen.findByText('Lixo')
+    fireEvent.click(circulo('Lixo'))
+    expect(marcado('Lixo')).toBe('true')
+    expect(linhas('A fazer')).toEqual(['LixoR'])
+    await sair()
+    await waitFor(() => expect(aviso()).toBe('FeitoDesfazer'))
+    expect(screen.queryByRole('list', { name: 'A fazer' })).toBeNull()
+    expect(screen.getByText('Feitos (1)').closest('details')?.open).toBe(false)
+    tocar('Desfazer')
+    await waitFor(() => expect(linhas('A fazer')).toEqual(['LixoR']))
+    expect(marcado('Lixo')).toBe('false')
+    expect(screen.queryByText(/^Feitos/)).toBeNull()
+  })
+
+  it('o feito se desmarca no mesmo círculo', async () => {
+    servidor.marcado('1')
+    abrir()
+    await screen.findByText('Feitos (1)')
+    fireEvent.click(circulo('Lixo'))
+    await waitFor(() => expect(aviso()).toBe('De volta ao que faltaDesfazer'))
+    expect(linhas('A fazer')).toEqual(['LixoR'])
+    tocar('Desfazer')
+    expect(await screen.findByText('Feitos (1)')).toBeTruthy()
+  })
+
+  it('dois toques no círculo marcam uma vez', async () => {
+    abrir()
+    await screen.findByText('Lixo')
+    fireEvent.click(circulo('Lixo'))
+    fireEvent.click(circulo('Lixo'))
+    await sair()
+    expect(await screen.findByText('Feitos (1)')).toBeTruthy()
+    expect(servidor.pedidos.filter(p => p.endsWith('/feito'))).toEqual([PUT])
+  })
+
+  it('sem rede a linha volta ao que era e a tela diz, sem estragar outra marca que foi guardada', async () => {
+    servidor.novo({ tipo: 'afazer', titulo: 'Pão' })
+    abrir()
+    await screen.findByText('Lixo')
+    servidor.trocas.set(PUT, foraDaRede)
+    servidor.trocas.set('GET /api/calendario/dias', foraDaRede)
+    fireEvent.click(circulo('Lixo'))
+    fireEvent.click(circulo('Pão'))
+    expect([marcado('Lixo'), marcado('Pão')]).toEqual(['true', 'true'])
+    await sair()
+    await waitFor(() => expect(linhas('A fazer')).toEqual(['LixoR']))
+    expect(marcado('Lixo')).toBe('false')
+    expect(marcado('Pão')).toBe('true')
+    expect(screen.getByText('Feitos (1)')).toBeTruthy()
+  })
+
+  it('a falha diz qual não se marcou, e o círculo aceita outro toque', async () => {
+    abrir()
+    await screen.findByText('Lixo')
+    servidor.trocas.set(PUT, foraDaRede)
+    fireEvent.click(circulo('Lixo'))
+    await waitFor(() => expect(aviso()).toBe('Não foi possível marcar “Lixo”: sem rede'))
+    servidor.trocas.clear()
+    fireEvent.click(circulo('Lixo'))
+    await sair()
+    expect(await screen.findByText('Feitos (1)')).toBeTruthy()
+  })
+
+  it('um pedido que não volta desiste, e a linha volta ao que era', async () => {
+    abrir()
+    await screen.findByText('Lixo')
+    const prazo = new AbortController()
+    const limite = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(prazo.signal)
+    servidor.trocas.set(PUT, () => new Promise((_, recusar) => { prazo.signal.addEventListener('abort', () => recusar(new Error('abortado'))) }))
+    fireEvent.click(circulo('Lixo'))
+    await sair()
+    expect(limite).toHaveBeenCalledExactlyOnceWith(ESPERA)
+    expect(marcado('Lixo')).toBe('true')
+    prazo.abort()
+    await waitFor(() => expect(aviso()).toBe('Não foi possível marcar “Lixo”: o servidor não respondeu a tempo'))
+    expect(marcado('Lixo')).toBe('false')
+    limite.mockRestore()
+  })
+
+  it('uma leitura que chega com a marca no caminho não a apaga', async () => {
+    abrir()
+    await screen.findByText('Lixo')
+    let soltar = () => {}
+    servidor.trocas.set(PUT, () => new Promise<Response>(foi => { soltar = () => foi(Response.json({ op_id: 'x' })) }))
+    fireEvent.click(circulo('Lixo'))
+    servidor.novo({ tipo: 'lembrete', titulo: 'Do outro celular' })
+    await act(() => vi.advanceTimersByTimeAsync(INTERVALO))
+    expect(await screen.findByText('Do outro celular')).toBeTruthy()
+    expect(marcado('Lixo')).toBe('true')
+    servidor.marcado('1')
+    await act(async () => soltar())
+    await waitFor(() => expect(aviso()).toBe('FeitoDesfazer'))
+    expect(marcado('Lixo')).toBe('true')
+  })
+
+  it('desfazer recusado diz por quê e não se oferece de novo; sem rede, se oferece, e a mudança é a mesma', async () => {
+    abrir()
+    await screen.findByText('Lixo')
+    fireEvent.click(circulo('Lixo'))
+    await sair()
+    await waitFor(() => expect(aviso()).toBe('FeitoDesfazer'))
+    servidor.trocas.set('POST /api/calendario/desfazer', foraDaRede)
+    tocar('Desfazer')
+    await waitFor(() => expect(aviso()).toBe('Não foi possível desfazer: sem redeDesfazer'))
+    servidor.trocas.set('POST /api/calendario/desfazer', () => Response.json({ detail: 'o item mudou depois disso' }, { status: 409 }))
+    tocar('Desfazer')
+    await waitFor(() => expect(aviso()).toBe('Não foi possível desfazer: o item mudou depois disso'))
+    expect(new Set(servidor.ops).size).toBe(1)
+    expect(screen.getByText('Feitos (1)')).toBeTruthy()
+  })
+
+  it('o criado se desfaz', async () => {
+    abrir()
+    await screen.findByText('Lixo')
+    tocar('Criar')
+    const folha = within(screen.getByRole('dialog', { name: 'Criar' }))
+    fireEvent.change(folha.getByLabelText('Título'), { target: { value: 'Dentista' } })
+    fireEvent.click(folha.getByRole('button', { name: 'Criar' }))
+    await screen.findByText('Dentista')
+    tocar('Desfazer')
+    await waitFor(() => expect(screen.queryByText('Dentista')).toBeNull())
+    expect(screen.getByText('Lixo')).toBeTruthy()
+  })
+})
+
+describe('Remarcar', () => {
+  const PATCH = 'PATCH /api/calendario/itens/1'
+  const folha = () => within(screen.getByRole('dialog', { name: 'Remarcar' }))
+  const botoes = () => folha().getAllByRole('button').map(b => b.textContent).filter(Boolean)
+  const escolher = (nome: string) => fireEvent.click(folha().getByRole('button', { name: nome }))
+  const abrirFolha = async () => {
+    abrir()
+    await screen.findByText('Pintar')
+    tocar('Remarcar Pintar')
+  }
+  beforeEach(() => servidor.novo({ tipo: 'afazer', titulo: 'Pintar', de: '2026-12-17', ate: '2026-12-19' }))
+
+  it('leva o atrasado a outro dia, e Desfazer o devolve com a data que tinha', async () => {
+    await abrirFolha()
+    expect(botoes()).toEqual(['Hoje', 'Amanhã', 'Segunda, 28'])
+    escolher('Amanhã')
+    await waitFor(() => expect(aviso()).toBe('Foi para amanhãDesfazer'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(await screen.findByText('Dia livre')).toBeTruthy()
+    expect(servidor.itens[0]).toMatchObject({ de: '2026-12-22', ate: '2026-12-22' })
+    tocar('Desfazer')
+    await waitFor(() => expect(linhas('Atrasados')).toEqual(['Pintarera para sáb 19RRemarcar']))
+  })
+
+  it('num domingo, a segunda já é amanhã', async () => {
+    servidor.hoje = '2026-12-27'
+    vi.setSystemTime(new Date(2026, 11, 27, 9, 15))
+    await abrirFolha()
+    expect(botoes()).toEqual(['Hoje', 'Amanhã'])
+  })
+
+  it('outro dia só vai com o botão, e nunca para um que já passou', async () => {
+    await abrirFolha()
+    const campo = folha().getByLabelText('Outro dia')
+    fireEvent.change(campo, { target: { value: '2026-12-20' } })
+    expect(botoes()).toHaveLength(3)
+    fireEvent.change(campo, { target: { value: '2026-12-30' } })
+    expect(quantos(PATCH)).toBe(0)
+    escolher('Remarcar para qua 30')
+    await waitFor(() => expect(aviso()).toBe('Foi para qua 30Desfazer'))
+    expect(servidor.itens[0].de).toBe('2026-12-30')
+  })
+
+  it('dois toques mandam uma vez; a falha fica na folha, e de novo vai a mesma mudança', async () => {
+    await abrirFolha()
+    servidor.trocas.set(PATCH, foraDaRede)
+    escolher('Hoje')
+    fireEvent.click(folha().getByRole('button', { name: 'Amanhã' }))
+    expect((await folha().findByRole('alert')).textContent).toBe('Não foi possível remarcar: sem rede')
+    expect(quantos(PATCH)).toBe(1)
+    servidor.trocas.clear()
+    escolher('Hoje')
+    await waitFor(() => expect(linhas('A fazer')).toEqual(['PintarR']))
+    expect(servidor.ops).toHaveLength(2)
+    expect(new Set(servidor.ops).size).toBe(1)
   })
 })
