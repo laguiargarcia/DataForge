@@ -394,7 +394,9 @@ def componente(fqn, codigo=None, leaf=None):
 
 
 ESPELHO = model(
-    [componente("casaHoje.dfHoje.apiHoje", "dataforge/api"), componente("casaHoje.dfHoje.motorHoje", ["m.py"]),
+    [element("casaHoje"), element("casaHoje.dfHoje"), element("casaHoje.ninhoHoje"),
+     element("casaAlvo"), element("casaAlvo.dfAlvo"), element("casaAlvo.servidorAlvo"),
+     componente("casaHoje.dfHoje.apiHoje", "dataforge/api"), componente("casaHoje.dfHoje.motorHoje", ["m.py"]),
      componente("casaHoje.ninhoHoje.servidorHoje"), element("casaHoje.dbDataforgeHoje"),
      componente("casaAlvo.dfAlvo.apiAlvo", "dataforge/api"), componente("casaAlvo.dfAlvo.motorAlvo", ["m.py"]),
      componente("casaAlvo.dfAlvo.rotaTabelasAlvo", ["dataforge/api/routers/tables.py"], leaf="api"),
@@ -478,15 +480,41 @@ def test_a_target_component_out_of_step_with_its_today_twin_fails(change, proble
     assert marcas.problems(broken) == [f"casaAlvo.dfAlvo.motorAlvo: {problem}"]
 
 
-def test_a_marked_target_component_may_change_its_text_but_not_its_codigo():
+def test_a_changing_target_component_may_gain_technology_but_not_change_its_codigo():
     broken = json.loads(json.dumps(ESPELHO))
     motor = _componente_alvo(broken, "casaAlvo.dfAlvo.motorAlvo")
-    motor.update({"tags": ["muda"], "metadata": {"bead": "df-a.1", "codigo": ["outro.py"]}, "title": "novo",
-                  "technology": "Rust", "description": "o motor. Muda: roda em Rust"})
+    motor.update({"tags": ["muda"], "metadata": {"bead": "df-a.1", "codigo": ["outro.py"]}, 
+                  "technology": "Python, Rust", "description": "o motor. Muda: roda em Rust"})
     assert [p.split(": ", 1)[1].split(";")[0] for p in marcas.problems(broken)] == [
         "componente com codigo diferente do gêmeo de hoje casaHoje.dfHoje.motorHoje"]
     motor["metadata"]["codigo"] = ["m.py"]
     assert marcas.problems(broken) == []
+
+
+@pytest.mark.parametrize(("tag", "change", "problem"), [
+    ("muda", {"title": "outro"}, "título diferente do gêmeo de hoje casaHoje.dfHoje.motorHoje; em "
+                                 "arquitetura/componentes-alvo.c4, copie o título de hoje: 'motor'"),
+    ("muda", {"technology": "Rust, Python"},
+     "tecnologia diferente do gêmeo de hoje casaHoje.dfHoje.motorHoje; em arquitetura/componentes-alvo.c4, copie a "
+     "tecnologia de hoje no começo dela: technology 'Python'"),
+    ("sai", {"title": "outro"}, "título diferente do gêmeo de hoje casaHoje.dfHoje.motorHoje; em "
+                                "arquitetura/componentes-alvo.c4, copie o título de hoje: 'motor'"),
+    ("sai", {"description": "o motor. Muda: sai"},
+     "descrição diferente do gêmeo de hoje casaHoje.dfHoje.motorHoje; em arquitetura/componentes-alvo.c4, copie a "
+     "descrição de hoje: description 'o motor'"),
+    ("sai", {"technology": "Python, Rust"},
+     "tecnologia diferente do gêmeo de hoje casaHoje.dfHoje.motorHoje; em arquitetura/componentes-alvo.c4, copie a "
+     "tecnologia de hoje: technology 'Python'"),
+])
+def test_a_marked_target_component_keeps_the_texts_its_mark_does_not_change(tag, change, problem):
+    broken = json.loads(json.dumps(ESPELHO))
+    motor = _componente_alvo(broken, "casaAlvo.dfAlvo.motorAlvo")
+    motor.update({"tags": [tag], "metadata": {"bead": "df-a.1", "codigo": ["m.py"]}})
+    if tag == "muda":
+        motor["description"] = "o motor. Muda: roda em Rust"
+    assert marcas.problems(broken) == []
+    motor.update(change)
+    assert marcas.problems(broken) == [f"casaAlvo.dfAlvo.motorAlvo: componente #{tag} com {problem}"]
 
 
 def test_a_marked_recut_keeps_its_own_codigo():
@@ -559,20 +587,20 @@ def test_an_unmarked_target_component_without_a_today_twin_fails():
     assert marcas.problems(broken) == []
 
 
-@pytest.mark.parametrize("tag", ["muda", "sai"])
-def test_a_changed_or_leaving_target_component_without_a_today_twin_fails(tag):
+@pytest.mark.parametrize(("tag", "fix"), [
+    ("muda", "ponha #novo"),
+    ("sai", "ele já saiu do hoje, apague a caixa em arquitetura/componentes-alvo.c4")])
+def test_a_changed_or_leaving_target_component_without_a_today_twin_fails(tag, fix):
     """#muda and #sai say the component exists today, so it has a twin there."""
     broken = json.loads(json.dumps(ESPELHO))
     broken["elements"].append({**componente("casaAlvo.dfAlvo.fantasmaAlvo"), "tags": [tag],
                                "metadata": {"bead": "df-a.1"}})
     assert marcas.problems(broken) == [
         f"casaAlvo.dfAlvo.fantasmaAlvo: componente #{tag} sem gêmeo no hoje (o id com Hoje no lugar de Alvo, "
-        "ou GEMEOS); ponha #novo"]
+        f"ou GEMEOS); {fix}"]
 
 
 # df-rnomq: today changed and the target did not follow. ESPELHO has one twin of each kind.
-API_MOTOR = "casaHoje.dfHoje.apiHoje -> casaHoje.dfHoje.motorHoje"
-
 
 def espelho():
     return json.loads(json.dumps(ESPELHO))
@@ -587,9 +615,9 @@ def espelho():
      "conteiner de hoje sem par no alvo (o id com Alvo no lugar de Hoje, ou GEMEOS); acrescente em arquitetura/alvo.c4, "
      "dentro de casaAlvo, com #sai e o bead se vai sumir: caixaAlvo = conteiner 'casaHoje.caixaHoje' "
      "{ #servidoPelaProd link ../docs/x.md 'doc' }"),
-    ({**element("bancoHoje"), "kind": "sistemaExterno", "title": "d'água"},
+    ({**element("bancoHoje"), "kind": "sistemaExterno", "title": r"d'água\x"},
      "sistemaExterno de hoje sem par no alvo (o id com Alvo no lugar de Hoje, ou GEMEOS); acrescente em "
-     "arquitetura/alvo.c4, no topo, com #sai e o bead se vai sumir: bancoAlvo = sistemaExterno 'd\\'água'"),
+     "arquitetura/alvo.c4, no topo, com #sai e o bead se vai sumir: bancoAlvo = sistemaExterno 'd\\'água\\\\x'"),
 ])
 def test_a_box_of_today_without_a_twin_in_the_target_fails_with_the_text_to_paste(box, paste):
     broken = espelho()
@@ -605,25 +633,38 @@ def test_a_container_twin_passes_with_its_own_words_marked_or_not(tag):
     assert marcas.problems(model_) == []
 
 
-def test_a_new_container_that_exists_today_fails():
+@pytest.mark.parametrize(("pai", "arquivo"), [("", "alvo.c4"), (".df", "componentes-alvo.c4")])
+def test_a_new_container_or_database_that_exists_today_fails(pai, arquivo):
     broken = espelho()
-    broken["elements"] += [element("casaHoje.caixaHoje"), element("casaAlvo.caixaAlvo", ["novo"], {"bead": "df-a.1"})]
+    hoje, alvo = (f"casa{m}{pai and pai + m}.caixa{m}" for m in ("Hoje", "Alvo"))
+    broken["elements"] += [element(hoje), element(alvo, ["novo"], {"bead": "df-a.1"})]
     assert marcas.problems(broken) == [
-        "casaAlvo.caixaAlvo: #novo com gêmeo no hoje casaHoje.caixaHoje; a caixa já existe, ponha #muda ou tire a marca "
-        "em arquitetura/alvo.c4"]
+        f"{alvo}: #novo com gêmeo no hoje {hoje}; a caixa já existe, ponha #muda ou tire a marca em arquitetura/{arquivo}"]
+
+
+def test_a_box_that_today_has_in_another_container_fails():
+    """The twin is found by the last segment; its parent has to be the twin of today's parent."""
+    broken = espelho()
+    broken["elements"] += [componente("casaHoje.ninhoHoje.filaHoje"), componente("casaAlvo.dfAlvo.filaAlvo")]
+    assert marcas.problems(broken) == [
+        "casaAlvo.dfAlvo.filaAlvo: fora do lugar do gêmeo de hoje casaHoje.ninhoHoje.filaHoje; mova a caixa, com as setas "
+        "dela, para dentro de casaAlvo.servidorAlvo, em arquitetura/componentes-alvo.c4"]
 
 
 @pytest.mark.parametrize(("arrow", "paste"), [
     ({**relation("casaHoje.dfHoje.motorHoje", "casaHoje.dfHoje.apiHoje", metadata={"codigo": "m.py", "chamada": "http"}),
       "kind": "leitura"},
-     "arquitetura/componentes-alvo.c4, com #sai e o bead se vai sumir, ou acerte a que ficou com o título antigo: "
+     "arquitetura/componentes-alvo.c4, com #sai e o bead se vai sumir, ou acerte a que ficou com outro título "
+     "(a #novo que ficou pronta perde a marca e o bead): "
      "casaAlvo.dfAlvo.motorAlvo -[leitura]-> casaAlvo.dfAlvo.apiAlvo 'usa' "
      "{ metadata { codigo 'm.py' chamada 'http' } }"),
     (relation("casaHoje.dfHoje.apiHoje", "casaHoje.dfHoje.motorHoje", title="espera"),  # a second arrow of the pair
-     "arquitetura/componentes-alvo.c4, com #sai e o bead se vai sumir, ou acerte a que ficou com o título antigo: "
+     "arquitetura/componentes-alvo.c4, com #sai e o bead se vai sumir, ou acerte a que ficou com outro título "
+     "(a #novo que ficou pronta perde a marca e o bead): "
      "casaAlvo.dfAlvo.apiAlvo -> casaAlvo.dfAlvo.motorAlvo 'espera'"),
-    (relation("casaHoje.dbDataforgeHoje", "casaHoje.dfHoje", title="avisa"),  # dfHoje is no box here: the id it would have
-     "arquitetura/alvo.c4, com #sai e o bead se vai sumir, ou acerte a que ficou com o título antigo: "
+    (relation("casaHoje.dbDataforgeHoje", "casaHoje.dfHoje", title="avisa"),
+     "arquitetura/alvo.c4, com #sai e o bead se vai sumir, ou acerte a que ficou com outro título "
+     "(a #novo que ficou pronta perde a marca e o bead): "
      "casaAlvo.historicoAlvo -> casaAlvo.dfAlvo 'avisa'"),
 ])
 def test_an_arrow_of_today_without_a_twin_in_the_target_fails_with_the_text_to_paste(arrow, paste):
@@ -635,7 +676,6 @@ def test_an_arrow_of_today_without_a_twin_in_the_target_fails_with_the_text_to_p
 def test_a_container_arrow_pairs_with_one_of_another_title():
     """Rule 5: today's container arrow is a summary and the target's is the plan, in its own words."""
     model_ = espelho()
-    model_["elements"] += [element("casaHoje.dfHoje"), element("casaAlvo.dfAlvo")]
     model_["relations"].append(relation("casaHoje.dfHoje", "casaHoje.dbDataforgeHoje", title="resumo de hoje"))
     assert marcas.problems(model_) == []
     model_["relations"][-2].update({"tags": ["novo"], "metadata": {"bead": "df-a.1"}})
@@ -662,10 +702,67 @@ def test_a_retitled_component_arrow_of_today_fails_with_the_title_of_today():
         "'lê e grava' com codigo ['n.py']"]
 
 
-@pytest.mark.parametrize(("tag", "passes"), [("muda", True), ("sai", False), ("novo", False)])
-def test_only_a_changing_component_arrow_may_have_another_title_than_today(tag, passes):
-    assert [p.split(";")[0] for p in marcas.problems(_servidor_grava(tag))] == ([] if passes else [
-        "casaHoje.ninhoHoje.servidorHoje -> casaHoje.dbDataforgeHoje: lê e grava: seta de hoje sem par no alvo"])
+@pytest.mark.parametrize(("tag", "problem"), [
+    ("muda", []),
+    ("sai", ["casaAlvo.servidorAlvo.nucleoAlvo -> casaAlvo.historicoAlvo: grava: seta #sai sem par no hoje "
+             "(casaHoje.ninhoHoje.servidorHoje -> casaHoje.dbDataforgeHoje com o mesmo título)"]),
+    ("novo", ["casaHoje.ninhoHoje.servidorHoje -> casaHoje.dbDataforgeHoje: lê e grava: seta de hoje sem par no alvo"]),
+])
+def test_only_a_changing_component_arrow_may_have_another_title_than_today(tag, problem):
+    assert [p.split(";")[0] for p in marcas.problems(_servidor_grava(tag))] == problem
+
+
+def test_a_new_arrow_beside_a_changing_one_of_another_title_fails():
+    """One #muda arrow is the twin of one arrow of today, not of all of the pair."""
+    broken = _servidor_grava("muda")
+    broken["relations"].append(relation("casaHoje.ninhoHoje.servidorHoje", "casaHoje.dbDataforgeHoje", title="apaga"))
+    muda = "casaAlvo.servidorAlvo.nucleoAlvo -> casaAlvo.historicoAlvo: grava"
+    assert [p.split(";")[0] for p in marcas.problems(broken)] == [
+        f"casaHoje.ninhoHoje.servidorHoje -> casaHoje.dbDataforgeHoje: {title}: seta de hoje sem par no alvo (uma das 2 "
+        f"pode já ter par: {muda})" for title in ("lê e grava", "apaga")]
+
+
+@pytest.mark.parametrize(("ends", "arquivo"), [(("dfHoje.apiHoje", "dfAlvo.apiAlvo"), "componentes-alvo.c4"),
+                                               (("dfHoje", "dfAlvo"), "alvo.c4")])
+def test_a_new_arrow_that_today_already_has_is_replaced_by_the_one_of_today(ends, arquivo):
+    """The normal end of a mark: the message gives the arrow in place of the #novo one, not beside it
+    (two equal arrows stop modelo.py gerar)."""
+    model_ = espelho()
+    built = relation(f"casaHoje.{ends[0]}", "casaHoje.dbDataforgeHoje", metadata={"codigo": ["a.py"]})
+    novo = relation(f"casaAlvo.{ends[1]}", "casaAlvo.historicoAlvo", ["novo"], {"bead": "df-a.1"})
+    model_["relations"] = [*(r for r in model_["relations"] if r["id"] != novo["id"]), novo]
+    assert marcas.problems(model_) == []
+    model_["relations"].append(built)
+    assert marcas.problems(model_) == [
+        f"{novo['id']}: seta #novo que hoje já existe; em arquitetura/{arquivo}, troque-a pela de hoje, sem a marca e o "
+        f"bead: {novo['source']} -> {novo['target']} 'usa' {{ metadata {{ codigo ['a.py'] }} }}"]
+    novo.update({"tags": [], "metadata": {"codigo": ["a.py"]}})
+    assert marcas.problems(model_) == []
+
+
+@pytest.mark.parametrize(("tag", "ou"), [(None, "ponha a marca da mudança ou "), ("sai", "")])
+@pytest.mark.parametrize(("change", "problem"), [
+    ({"metadata": {"codigo": ["b.py"]}}, "codigo diferente do da seta de hoje {0}; em {1}, {2}copie o codigo de hoje: "
+                                         "codigo ['n.py']"),
+    ({"kind": "leitura"}, "kind diferente do da seta de hoje {0}; em {1}, {2}copie o kind de hoje: ->"),
+])
+def test_an_unmarked_or_leaving_component_arrow_has_the_codigo_and_kind_of_today(tag, ou, change, problem):
+    broken = espelho()
+    arrow = next(r for r in broken["relations"] if r["source"].endswith("nucleoAlvo"))
+    arrow.update(json.loads(json.dumps(change)))
+    if tag:
+        arrow["tags"] = [tag]
+        arrow["metadata"]["bead"] = "df-a.1"
+    hoje = "casaHoje.ninhoHoje.servidorHoje -> casaHoje.dbDataforgeHoje: grava"
+    problem = problem.format(hoje, "arquitetura/componentes-alvo.c4", ou)
+    assert marcas.problems(broken) == [f"{arrow['id']}: seta {'#sai' if tag else 'sem marca'} com {problem}"]
+
+
+def test_a_leaving_arrow_whose_end_already_left_today_is_to_be_deleted():
+    broken = espelho()
+    broken["relations"].append(relation("casaAlvo.dfAlvo.apiAlvo", "casaAlvo.velhoAlvo", ["sai"], {"bead": "df-a.1"}))
+    assert [p.split("; ")[1] for p in marcas.problems(broken)] == [
+        "a ponta já saiu do hoje, apague a seta em arquitetura/componentes-alvo.c4"]
 
 
 @pytest.mark.parametrize(("description", "right"), [
@@ -702,7 +799,7 @@ def test_every_box_and_arrow_of_the_versioned_model_is_missed_when_it_leaves_the
 
 @pytest.mark.parametrize("field", ["title", "description", "technology", "codigo"])
 def test_every_component_of_the_versioned_model_is_named_when_only_today_changes(field):
-    """Each field of each component; a #muda one may differ in title and technology."""
+    """Each field of each component, marked or not."""
     real = marcas.modelo.load()
     _, hoje, _ = marcas._twin_index(real)
     caixas, _ = marcas._pares_alvo(real, hoje)
@@ -712,5 +809,4 @@ def test_every_component_of_the_versioned_model_is_named_when_only_today_changes
         outro = {**e, "metadata": {"codigo": ["outro.py"]}} if field == "codigo" else {**e, field: "outro"}
         twin = caixas[e["id"]][0]
         found = marcas.problems({**real, "elements": [*real["elements"][:i], outro, *real["elements"][i + 1:]]})
-        livre = "muda" in twin["tags"] and field in ("title", "technology")
-        assert any(p.startswith(f"{twin['id']}: ") for p in found) != livre, e["id"]
+        assert any(p.startswith(f"{twin['id']}: ") for p in found), e["id"]

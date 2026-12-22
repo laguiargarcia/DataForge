@@ -96,15 +96,25 @@ vai sumir leva `#sai`. O que um par sem marca pode ter de diferente:
   (Regras do desenho, 5). O alvo escreve esses textos com as palavras dos contratos. Só as palavras podem diferir: um
   fato que ainda vai mudar leva marca também ali.
 - **Não pode:** o título, a descrição, a tecnologia e o `codigo` de um componente; e uma seta com ponta em
-  componente (o título, o `codigo` e ela existir). Uma diferença dessas sem marca é o alvo atrasado: quem
+  componente (o título, o `codigo`, o kind e ela existir). Uma diferença dessas sem marca é o alvo atrasado: quem
   muda a caixa ou a seta de hoje muda a do alvo na mesma mudança.
 
 O `marcas.py` cobra as duas coisas, o par e o que não pode diferir (df-rnomq), no pre-commit e no CI: o
 commit que muda só o hoje falha, e a mensagem diz a caixa ou a seta, o arquivo do alvo, o que difere e o
 texto de hoje para colar. O hook não escreve no `.c4`: quem cola é quem muda.
 
-Num componente `#muda`, a descrição é a de hoje seguida de `Muda: ...`, só com o que falta fazer; o que o código já faz não fica
-ali. A tag vem primeiro no corpo do elemento ou da seta.
+Com marca, um componente que existe continua preso ao de hoje, e o `codigo` é sempre o mesmo:
+
+| Marca | Título | Descrição | Tecnologia |
+| --- | --- | --- | --- |
+| sem marca, `#sai` | o de hoje | a de hoje | a de hoje |
+| `#muda` | o de hoje | a de hoje seguida de `Muda: ...` | começa pela de hoje; o que ela ganha vem no fim |
+
+O `Muda:` diz só o que falta fazer, também um título novo; o que o código já faz não fica ali. Uma seta
+`#sai` com ponta em componente é a de hoje, como a sem marca. Uma seta `#muda` tem título e `codigo` próprios:
+uma mudança no título ou no `codigo` da seta de hoje não é percebida, e quem a faz relê a `#muda`. Quando
+uma `#novo` fica pronta, a seta de hoje toma o lugar dela no alvo, sem a marca e o bead; numa caixa, a marca
+sai ou vira `#muda`. A tag vem primeiro no corpo do elemento ou da seta.
 Quando o bead fecha, a marca sai, ou passa para o bead que continua a mudança (um bead de decisão a
 passa para os beads de implementação que criou). A conferência tem duas metades, porque o CI não tem
 bd:
@@ -121,16 +131,17 @@ bd:
   (`casaAlvo.velhoHoje` é do alvo). A regra mora em `scripts/arquitetura/modelo.py` (`sistema`,
   `e_hoje`), a mesma que `componentes.py` usa. Os nós e as setas de deployment ficam fora dela: o
   id deles é do deployment, sem o sufixo de um modelo. E falha numa seta de componente do alvo (uma
-  ponta é componente) sem marca que não tem no hoje a gêmea: a seta entre os gêmeos das pontas (o
+  ponta é componente) sem marca ou `#sai` que não tem no hoje a gêmea: a seta entre os gêmeos das pontas (o
   último segmento do id com `Hoje` no lugar de `Alvo`, ou a exceção de `GEMEOS` em `marcas.py`),
-  com o mesmo título e o mesmo `codigo` (df-8x0m.23.47.20). Assim um rebase sobre uma mudança no
+  com o mesmo título, o mesmo `codigo` e o mesmo kind (df-8x0m.23.47.20). Assim um rebase sobre uma mudança no
   hoje não desencontra o espelho sem ninguém ver. As setas de contêiner ficam fora: pela regra 5 o
   hoje só tem a de um par de várias setas de componente, como resumo, e o alvo guarda as suas como
   o plano, com títulos que dizem o alvo. No outro sentido (df-rnomq), falha em toda caixa e toda seta do
   hoje sem par no alvo, também as de contêiner, com ou sem marca. O par de uma seta é a que liga os
-  gêmeos das pontas: com ponta em componente, a de mesmo título ou uma `#muda` de título próprio; sem, a
-  de qualquer título. Uma `#novo` não é par: diz que a seta ainda não existe. Uma caixa `#novo` com
-  gêmeo no hoje falha pelo mesmo motivo. E falha num componente `#muda` cuja descrição não é a de hoje seguida de `Muda: ...`.
+  gêmeos das pontas: com ponta em componente, a de mesmo título ou uma `#muda` de título próprio (uma para
+  cada seta de hoje); sem, a de qualquer título. Uma `#novo` não é par: diz que a seta ainda não existe, e a
+  que hoje já tem, com o mesmo título, falha, como a caixa `#novo` com gêmeo no hoje. Falha também numa caixa
+  dentro de outro pai que não o gêmeo do pai de hoje, e num componente fora da tabela acima.
 - `bd close <id>` (hook `scripts/beads/check.py`): recusa fechar um bead que o
   `arquitetura/modelo.json` do origin/main ainda marca, e pede para rever o `Muda:` junto com a marca. Para conferir tudo de uma vez, com bd:
   `python3 scripts/arquitetura/marcas.py --bd`.
@@ -170,8 +181,8 @@ Convenções:
   `marcas.py` confere (df-35s5): um componente do alvo que não é `#novo` tem gêmeo no hoje (sem
   marca, `#muda` e `#sai` dizem que ele existe hoje) e o mesmo `codigo` dele, salvo o
   re-corte da API (`RECORTES`: `rotaTabelasAlvo`, gêmeo do próprio `apiHoje`), cujo `codigo` é só a
-  parte do `codigo` do `apiHoje` que sai; os renomeados guardam o `codigo` de hoje; sem marca, também o mesmo título, a mesma
-  descrição e a mesma tecnologia, porque sem marca quer dizer que roda em prod como está. Um componente `#novo` não tem
+  parte do `codigo` do `apiHoje` que sai; os renomeados guardam o `codigo` de hoje; o título,
+  a descrição e a tecnologia seguem a tabela de "Marcas do alvo". Um componente `#novo` não tem
   `codigo` nem gêmeo no hoje (df-kvtn).
 - Nas vistas do alvo, uma aresta que junta setas de marcas diferentes pegaria a cor da regra de tag
   de uma delas: a vista dá, depois das regras de tag, a cor da seta daquele nível (`with { color }`)
