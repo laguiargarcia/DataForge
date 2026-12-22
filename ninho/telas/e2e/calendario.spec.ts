@@ -56,8 +56,11 @@ test('o voltar do celular leva de outra aba a Hoje', async ({ page }) => {
 
 test('quem não tem o módulo vê um aviso no lugar das abas e pode trocar de pessoa', async ({ page }) => {
   await page.goto('calendario/')
+  await expect(titulo(page, 'Quem é você?')).toBeVisible()
+  // Todas as pessoas do esqueleto têm o módulo: a resposta de quem não tem é trocada aqui.
+  await page.route('**/api/eu', rota => rota.fulfill({ json: { id: 'p9', nome: 'rui', modulos: ['lista'], admin: false } }))
   await escolher(page, soLista.nome)
-  await expect(page.getByText(`${soLista.nome}, você ainda não tem acesso ao calendário.`)).toBeVisible()
+  await expect(page.getByText('rui, você ainda não tem acesso ao calendário.')).toBeVisible()
   await expect(abas(page)).toHaveCount(0)
   await page.getByRole('button', { name: 'Trocar de pessoa', exact: true }).click()
   await expect(titulo(page, 'Quem é você?')).toBeVisible()
@@ -81,7 +84,7 @@ test('a página do calendário tem o nome, os ícones e o manifesto dela', async
 test('quem entrou pelo calendário já está no ninho em /, que segue com o nome e a barra dele', async ({ page }) => {
   await page.goto('calendario/')
   await escolher(page, soLista.nome)
-  await expect(page.getByText('você ainda não tem acesso ao calendário')).toBeVisible()
+  await expect(titulo(page, 'Hoje')).toBeVisible()
   await page.goto('')
   await expect(page).toHaveTitle('ninho')
   await expect(titulo(page, 'Compras')).toBeVisible()

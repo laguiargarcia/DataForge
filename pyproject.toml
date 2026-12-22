@@ -191,7 +191,7 @@ forbidden_modules = ["polars", "deltalake", "pypdf", "requests", "dotenv"]
 [[tool.importlinter.contracts]]
 name = "ninho modules do not import one another"
 type = "independence"
-modules = ["ninho.financas", "ninho.lista", "ninho.desejos"]
+modules = ["ninho.financas", "ninho.lista", "ninho.desejos", "ninho.calendario"]
 
 [[tool.importlinter.contracts]]
 name = "Core does not import the surfaces (CLI, API, GUI)"

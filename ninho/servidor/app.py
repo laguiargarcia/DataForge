@@ -17,7 +17,7 @@ people of the house, answers without a session: the screen asks "who are you?" w
 ``/api/`` route answers 401 without a live session. Each module answers only to a person who has it, 403 to
 anyone else: the finance router (``/api/financas``, ``ninho.financas.rotas``) needs ``financas``, the list's router (``/api/lista``,
 ``ninho.lista.rotas``) needs ``lista``, the wishlist's (``/api/desejos``, ``ninho.desejos.rotas``)
-needs ``desejos``. ``GET /api/eu`` says whose the session is and which modules they have. The ``/api/admin/`` routes (whose each account is,
+needs ``desejos``, the calendar's (``/api/calendario``, ``ninho.calendario.rotas``) needs ``calendario``. ``GET /api/eu`` says whose the session is and which modules they have. The ``/api/admin/`` routes (whose each account is,
 also in ``ninho.financas.rotas``, and how the last backup and deploy went, ``ninho.servidor.saude``)
 answer only to a person with the admin mark, 403 to anyone else.
 
@@ -38,6 +38,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
+from ninho.calendario.rotas import rotas as rotas_calendario
 from ninho.desejos.rotas import rotas as rotas_desejos
 from ninho.financas.rotas import APELIDO, CONTAS_E_DONOS, CORRECOES, DECISOES, DIVISOES, EXPLICACOES, LINK_DO_BANCO, REVISOES, rotas as rotas_financas, rotas_admin as rotas_contas
 from ninho.lista.rotas import rotas as rotas_lista
@@ -114,6 +115,7 @@ app.include_router(rotas_contas, dependencies=[Depends(exigir_admin)])
 app.include_router(rotas_saude, dependencies=[Depends(exigir_admin)])
 app.include_router(rotas_lista, dependencies=[Depends(exigir("lista"))])
 app.include_router(rotas_desejos, dependencies=[Depends(exigir("desejos"))])
+app.include_router(rotas_calendario, dependencies=[Depends(exigir("calendario"))])
 
 
 def _eu(pessoa: dict) -> dict:

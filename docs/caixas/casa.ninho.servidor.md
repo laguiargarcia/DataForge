@@ -16,13 +16,13 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
 
 - Opens and ends sessions (`POST /api/entrar`, `POST /api/sair`; `ninho/servidor/app.py::abrir_sessao`, `::encerrar_sessao`)
   and answers who is in, with their modules and whether they have the admin mark (`/api/eu`), and the people of the house (`/api/pessoas`, open without a session; `::eu`, `::pessoas_da_casa`). The person of the session changes their own name (`PUT /api/eu/nome`; `::trocar_de_nome`, `ninho/servidor/pessoas.py::renomear`).
-- A person may have the admin mark (`ninho/servidor/pessoas.py::definir_admin`, set by `python -m ninho pessoas admin <nome> [--tirar]`); a route only for the admin depends on `ninho/servidor/dependencias.py::exigir_admin` (403 for anyone else). The routes of the accounts' owners use it (`/api/admin/contas`, mounted behind it at `ninho/servidor/app.py:86`; the routes are `ninho/financas/rotas.py::contas_e_donos`, `::marcar_dono`; [finanças](casa.ninho.financasNinho.md)). So does `GET /api/admin/saude` (`ninho/servidor/saude.py`, df-fghwr): the backup job's `backup.json` (beside the pipeline's notices) and the deploy's `deploy.json` (`NINHO_DEPLOY`), as written, each `null` when missing or unreadable; only their known fields leave.
+- A person may have the admin mark (`ninho/servidor/pessoas.py::definir_admin`, set by `python -m ninho pessoas admin <nome> [--tirar]`); a route only for the admin depends on `ninho/servidor/dependencias.py::exigir_admin` (403 for anyone else). The routes of the accounts' owners use it (`/api/admin/contas`, mounted behind it at `ninho/servidor/app.py:114`; the routes are `ninho/financas/rotas.py::contas_e_donos`, `::marcar_dono`; [finanças](casa.ninho.financasNinho.md)). So does `GET /api/admin/saude` (`ninho/servidor/saude.py`, df-fghwr): the backup job's `backup.json` (beside the pipeline's notices) and the deploy's `deploy.json` (`NINHO_DEPLOY`), as written, each `null` when missing or unreadable; only their known fields leave.
 - Gives every module's route the person of the session, the module check and a connection to the
   app database (`ninho/servidor/dependencias.py::entrar`, `::exigir`, `::conexao`).
 - Holds the checks of the list fields the list and wishlist modules share (a colour `#rrggbb`, a
   true-or-false mark, a place in the order within ±1 000 000) and their error `Invalido`, which each
-  of those modules takes as its own (`ninho/servidor/campos.py`): the modules may not import each other.
-- Mounts the finance, list and wishlist routers behind their module (`app.py:85-90`); the finance
+  of those modules, and the calendar, takes as its own (`ninho/servidor/campos.py`): the modules may not import each other.
+- Mounts the finance, list, wishlist and calendar routers behind their module (`app.py:113-118`); the finance
   routes and the work behind them are [Finanças](casa.ninho.financasNinho.md).
 - Serves the built screens `ninho/telas/dist` (not versioned; built by the deploy and CI) to anyone: ninho's page at `/`, the
   calendar's at `/calendario/` (`/calendario` redirects there), each asked again on every load (`no-cache`; `ninho/servidor/app.py::tela`).
@@ -33,7 +33,7 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
 ## Rules and invariants
 
 - A module route answers 403 to a person without that module (`ninho/servidor/dependencias.py::exigir`).
-  The modules are `financas`, `lista`, `desejos` (`ninho/servidor/pessoas.py::MODULOS`); one written on
+  The modules are `financas`, `lista`, `desejos`, `calendario` (`ninho/servidor/pessoas.py::MODULOS`); one written on
   a person that the code no longer has is ignored (`::_pessoa`).
 - Without `NINHO_BANCO`, or with its folder missing, every `/api/` route answers 503 (the screen
   still opens, `tests/ninho/test_telas.py::test_a_tela_abre_sem_o_banco_do_app`;
@@ -76,9 +76,10 @@ pytest tests/ninho/test_esqueleto.py   # the server end to end on a synthetic ru
 | Arrow (`arquitetura/`) | Contract |
 | --- | --- |
 | Screens → here: `/`, `/api/entrar`, `/api/sair`, `/api/eu`, `/api/pessoas` | `docs/architecture-v2/people-and-visibility.md` |
-| Here → [Lista](casa.ninho.lista.md), [Desejos](casa.ninho.desejos.md), [Finanças](casa.ninho.financasNinho.md): mounts their routers | `docs/architecture-v2/server-modules.md` |
+| Here → [Lista](casa.ninho.lista.md), [Desejos](casa.ninho.desejos.md), [Finanças](casa.ninho.financasNinho.md), [calendar](../architecture-v2/calendar.md): mounts their routers | `docs/architecture-v2/server-modules.md` |
 | Lista → here: person of the session, connection (`dependencias`) | `docs/architecture-v2/server-modules.md` |
 | Desejos → here: person of the session, people of the house, who has the module, connection (`ninho/servidor/dependencias.py::com_modulo`) | `docs/architecture-v2/server-modules.md` |
+| Calendar → here: person of the session, who has the module, connection (`dependencias`), the error of a field (`campos`) | `docs/architecture-v2/calendar.md` |
 | Finanças → here: person of the session, connection (`dependencias`), the people with finances (`pessoas`), the app database's folder (`banco`) | `docs/architecture-v2/server-modules.md` |
 | CLI de pessoas → here: the rules of `pessoas` and the opening of `banco` | `docs/architecture-v2/people-and-visibility.md` |
 | Here → [ninho.db](casa.bancoNinho.md): `pessoas`, `sessoes` | `docs/architecture-v2/people-and-visibility.md` |

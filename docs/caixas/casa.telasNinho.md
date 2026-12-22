@@ -20,7 +20,8 @@ status: pronto
   [Comum às telas](casa.telasNinho.comumTelas.md) (request, read/re-read, Logo and the gear of the header) and one screen per
   module: [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md) (both parts of "Listas" in the bar),
   [Finanças](casa.telasNinho.financasTelas.md). The admin's control panel, with the last backup and the last deploy, is part
-  of the shell; whose each account is belongs to the Bancos part of Finanças.
+  of the shell; whose each account is belongs to the Bancos part of Finanças. The calendar's folder,
+  `src/calendario`, has its shell, with the screens still empty, and the client of its routes ([calendar](../architecture-v2/calendar.md)).
 - On Android the same screens open inside a Capacitor shell, `ninho/celular` (df-8x0m.23.8.3; why
   Capacitor: [mobile-client](../architecture-v2/mobile-client.md), "Decision"). The shell carries no
   screen of the app: its own start page (`www/`) asks once for the ninho address on the private
@@ -82,7 +83,7 @@ the tests the PR changed again and again (`e2e/mudados.mjs`, df-dht4f; commands.
 | --- | --- |
 | owner, other person → telas (use it on the phone; `arquitetura/componentes-telas.c4::donoHoje->cascaHoje`, `::outraHoje->cascaHoje`) | none |
 | telas → ninho (downloads the build, calls `/api` over HTTPS on Tailscale; `arquitetura/hoje.c4::telasNinhoHoje->ninhoHoje`) | [people-and-visibility](../architecture-v2/people-and-visibility.md), "The session"; each screen doc names its route's contract |
-| telas → modules (`/api/lista`, `/api/desejos`); `/api/financas` goes to the server core | each module's box doc, linked from the screen docs |
+| telas → modules (`/api/lista`, `/api/desejos`, `/api/calendario`); `/api/financas` goes to the server core | each module's box doc, linked from the screen docs |
 
 Target (`casaAlvo.appCelularAlvo`): the same front opened as an app from the home screen; the server
 reads and serves the build (`arquitetura/componentes-alvo.c4::nucleoAlvo->appCelularAlvo`) and the app reads and sends the

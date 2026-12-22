@@ -129,10 +129,10 @@ tests of `e2e/tela.spec.ts` "sem rede, apagar falha e a releitura também…" (o
 
 | Arrow | Contract |
 | --- | --- |
-| Casca (with the admin's panel), Compras, Desejos, Finanças → Comum (TS import) | none |
+| Casca (with the admin's panel), Compras, Desejos, Finanças, the calendar → Comum (TS import) | none |
 
 The model draws no HTTP arrow from this box: `pedido.ts` carries the HTTP calls of the other boxes,
-whose arrows leave the file that writes the route (`arquitetura/componentes-telas.c4:9`, and the arrows `::cascaHoje->servidorHoje`, `::listaTelasHoje->listaHoje`, `::desejosTelasHoje->desejosHoje`, `::desejosTelasHoje->servidorHoje`, `::financasTelasHoje->financasNinhoHoje`).
+whose arrows leave the file that writes the route (`arquitetura/componentes-telas.c4:9`, and the arrows `::cascaHoje->servidorHoje`, `::listaTelasHoje->listaHoje`, `::calendarioTelasHoje->calendarioHoje`, `::desejosTelasHoje->desejosHoje`, `::desejosTelasHoje->servidorHoje`, `::financasTelasHoje->financasNinhoHoje`).
 
 Target (`comumTelasAlvo`): the same; the [local copy](casa.appCelular.copiaLocal.md) sends its
 queue through `pedir` (df-8x0m.23.8).
