@@ -2,7 +2,8 @@
 df-ecs5f.2): ``pessoas.MODULOS`` (who may open it), the import-linter contract that keeps the modules
 from importing one another, the ``MODULOS`` of the bottom bar in ``App.tsx``, its package under
 ``ninho/`` and its screen folder under ``ninho/telas/src/``. An entry of the bar may join several modules
-(``de: [...]``, the Listas of Compras and Desejos): it counts as those. Each is read from its own file;
+(``de: [...]``, the Listas of Compras and Desejos): it counts as those. The calendar is out of the bar
+(``FORA_DA_BARRA``). Each is read from its own file;
 ``pessoas.MODULOS`` is the source, and a module missing from any other place fails naming it."""
 import re
 import tomllib
@@ -18,6 +19,9 @@ CONTRATO = "ninho modules do not import one another"
 PACOTES_QUE_NAO_SAO_MODULO = {"servidor"}
 # Screen folders that are not a module: the admin's control panel (soAdmin in App.tsx, no module to have).
 TELAS_QUE_NAO_SAO_MODULO = {"admin"}
+# Modules the bottom bar does not have: the calendar's screens are an app of their own, at /calendario/
+# (docs/architecture-v2/calendar.md, "The shell").
+FORA_DA_BARRA = {"calendario"}
 _LISTA_DO_APP = re.compile(r"const MODULOS: Modulo\[\] = \[(.*?)\n\]", re.DOTALL)
 _ITEM = re.compile(r"\{\s*id:\s*'(\w+)'([^}]*)\}")
 _DE = re.compile(r"de:\s*\[([^\]]*)\]")
@@ -49,9 +53,10 @@ def _telas() -> set[str]:
     return {p.name for p in (RAIZ / "ninho/telas/src").iterdir() if p.is_dir()} - TELAS_QUE_NAO_SAO_MODULO
 
 
+BARRA = "MODULOS da barra em ninho/telas/src/App.tsx (fora os soAdmin)"
 LUGARES = {
     f"o contrato '{CONTRATO}' do import-linter em pyproject.toml": _no_contrato,
-    "MODULOS da barra em ninho/telas/src/App.tsx (fora os soAdmin)": _na_barra,
+    BARRA: _na_barra,
     "os pacotes de ninho/ (ninho/<módulo>/__init__.py)": _pacotes,
     "as pastas de tela em ninho/telas/src/": _telas,
 }
@@ -59,6 +64,6 @@ LUGARES = {
 
 @pytest.mark.parametrize("lugar", sorted(LUGARES))
 def test_os_modulos_de_cada_lugar_sao_os_de_pessoas(lugar):
-    achados, esperados = LUGARES[lugar](), set(pessoas.MODULOS)
+    achados, esperados = LUGARES[lugar](), set(pessoas.MODULOS) - (FORA_DA_BARRA if lugar == BARRA else set())
     assert achados == esperados, (f"{lugar}: falta {sorted(esperados - achados)}, sobra {sorted(achados - esperados)} "
                                   "contra pessoas.MODULOS (ninho/servidor/pessoas.py); um módulo entra nos cinco lugares")

@@ -1,5 +1,5 @@
 """Shared by the ninho tests: the GetFinance workspace after the synthetic run, delivered to ana, and an
-app database with two invented people: ana, with every module, and beto, with the list and the wishlist."""
+app database with two invented people: ana, with every module, and beto, with every one but finances."""
 import os
 import shutil
 import subprocess
@@ -21,7 +21,7 @@ WORKSPACE = Path(__file__).resolve().parents[2] / finance_workspace.FOLDER
 ANA = "ana"
 BETO = "beto"
 AUTH = ANA
-MODULOS = {"ana": ["financas", "lista", "desejos"], "beto": ["lista", "desejos"]}
+MODULOS = {"ana": ["financas", "lista", "desejos", "calendario"], "beto": ["lista", "desejos", "calendario"]}
 # Fixed ids, so the synthetic run built once for the whole test run carries ana as the owner of its rows.
 IDS = {"ana": "p-ana-falsa", "beto": "p-beto-falso"}
 ESPERA_DO_DEMO = 900   # seconds a worker waits for the one that runs finance_demo: more than rodar_job's own 600, so a job that times out is what the waiters report

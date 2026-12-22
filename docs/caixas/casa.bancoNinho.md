@@ -1,6 +1,6 @@
 ---
 topic: "ninho.db"
-read_when: "When changing, backing up or inspecting the app database of ninho: people, sessions, the list and the wishlist"
+read_when: "When changing, backing up or inspecting the app database of ninho: people, sessions, the list, the wishlist and the calendar"
 code:
   - ninho/servidor/banco.py
 status: pronto
@@ -19,6 +19,7 @@ rebuilt.
 | `pessoas`, `sessoes` | [núcleo](casa.ninho.servidor.md) (`ninho/servidor/pessoas.py::_TABELA`, `ninho/servidor/sessoes.py::_TABELA`) |
 | `lista_listas`, `lista_itens` | [lista](casa.ninho.lista.md) (`ninho/lista/itens.py::_TABELA_LISTAS`, `::_TABELA`) |
 | `desejos_desejos`, `desejos_anotacoes`, `desejos_presentes`, `desejos_listas` | [desejos](casa.ninho.desejos.md) (`ninho/desejos/desejos.py::_TABELAS`, `::_TABELA_LISTAS`) |
+| `calendario_itens`, `calendario_feitos` | calendar (`ninho/calendario/itens.py::_TABELAS`; `docs/architecture-v2/calendar.md`) |
 | `financas_extratos_enviados`, `financas_divisoes` | [finanças](casa.ninho.financasNinho.md) (`ninho/financas/extratos.py::_TABELA`, `ninho/financas/divisoes.py::_TABELA`); not edits, the pipeline reads neither |
 
 - The finance edits are tables of this file too, each named `financas_<table>` (df-oh8va); the
@@ -57,7 +58,7 @@ people ana and beto; `test_pessoas.py` opens its own (`tests/ninho/test_pessoas.
 
 | Arrow (`arquitetura/`) | Contract |
 | --- | --- |
-| Núcleo, lista, desejos → here | `docs/architecture-v2/server-modules.md` (Tables) |
+| Núcleo, lista, desejos, calendário → here | `docs/architecture-v2/server-modules.md` (Tables) |
 | CLI de pessoas → here, without the server | `docs/architecture-v2/people-and-visibility.md` |
 | Backup job → here (read) | none written; `backup_dados.py::origem` |
 

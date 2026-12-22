@@ -9,8 +9,8 @@
 // - Seta HTTP: sai do componente que escreve a rota (eu.ts da casca, api.ts de cada módulo) e cita
 //   também o pedido.ts do comum, onde está o fetch de pedir; o entrar de eu.ts faz o seu fetch. Vai
 //   para o componente do servidor cujo código atende a rota: /api/lista, /api/desejos e /api/financas
-//   são routers de ninho/lista/rotas.py, ninho/desejos/rotas.py e ninho/financas/rotas.py, que o núcleo
-//   só inclui atrás da sessão; /api/eu, /api/entrar, /api/sair e /api/pessoas são rotas de
+//   são routers de ninho/lista/rotas.py, ninho/desejos/rotas.py e ninho/financas/rotas.py (e
+//   /api/calendario, de ninho/calendario/rotas.py), que o núcleo só inclui atrás da sessão; /api/eu, /api/entrar, /api/sair e /api/pessoas são rotas de
 //   ninho/servidor/app.py.
 // - A primeira ida a '/' é do navegador, pela seta da pessoa para a casca; os arquivos do build (ícones,
 //   script, estilo) a página, que é da casca, pede ao servidor: vão na seta da casca para o núcleo. A
@@ -42,6 +42,15 @@ model {
       technology 'React, TypeScript'
       metadata {
         codigo ['ninho/telas/src/lista']
+      }
+    }
+    calendarioTelasHoje = componente 'App do calendário' {
+      #servidoPelaProd
+      link ../docs/architecture-v2/calendar.md 'doc'
+      description 'O ninho_calendario, fora da barra de baixo do ninho: por ora só o cliente das rotas (api.ts), que nenhuma tela usa ainda'
+      technology 'TypeScript'
+      metadata {
+        codigo ['ninho/telas/src/calendario']
       }
     }
     desejosTelasHoje = componente 'Tela dos desejos' {
@@ -98,6 +107,11 @@ model {
       codigo ['ninho/telas/src/lista/api.ts', 'ninho/telas/src/lista/Lista.tsx', 'ninho/telas/src/lista/Indice.tsx']
     }
   }
+  casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor' {
+    metadata {
+      codigo ['ninho/telas/src/calendario/api.ts']
+    }
+  }
   casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor, lê e relê os desejos ao abrir e ao voltar, mostra o índice de listas e o Logo' {
     metadata {
       codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx', 'ninho/telas/src/desejos/MeusPresentes.tsx']
@@ -143,6 +157,12 @@ model {
       codigo ['ninho/telas/src/lista/api.ts', 'ninho/telas/src/pedido.ts']
     }
   }
+  casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.ninhoHoje.calendarioHoje 'Lê os dias, cria um item e lê o carimbo (/api/calendario)' {
+    metadata {
+      chamada 'http'
+      codigo ['ninho/telas/src/calendario/api.ts', 'ninho/telas/src/pedido.ts']
+    }
+  }
   casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.ninhoHoje.desejosHoje 'Lê, cria, edita e apaga desejos; anota e tira anotações; marca e desmarca presente (/api/desejos)' {
     metadata {
       chamada 'http'
@@ -182,6 +202,6 @@ views {
     title 'Hoje: componentes das telas do ninho'
     include *
     // Mostra cada chamada no componente do servidor que a atende, não no contêiner do servidor.
-    include casaHoje.ninhoHoje.servidorHoje, casaHoje.ninhoHoje.listaHoje, casaHoje.ninhoHoje.desejosHoje
+    include casaHoje.ninhoHoje.servidorHoje, casaHoje.ninhoHoje.listaHoje, casaHoje.ninhoHoje.calendarioHoje, casaHoje.ninhoHoje.desejosHoje
   }
 }
