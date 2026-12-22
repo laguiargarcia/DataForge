@@ -104,12 +104,12 @@ ends in each case, `tests/test_job_wiring.py`.
 | DataForge tasks → landing: launches `fetch` | [engine-interface.md](../architecture-v2/engine-interface.md); task launch in [engine](../subsystems/engine.md) |
 | landing → functions: loaded by `exec` | [scripts-conventions.md](../scripts-conventions.md) |
 | landing → Pluggy: HTTP | [getfinance-pluggy-integration.md](../getfinance-pluggy-integration.md) |
-| landing → lake: raw partition | none written yet; df-8x0m.23.10 will |
+| landing → lake: raw partition | [raw-and-sources.md](../architecture-v2/raw-and-sources.md) |
 | landing → mailbox and landing → statement folder (`fetch_extratos`) | [Caixa de e-mail](email.md), [Extratos em PDF](casa.extratos.md) |
-| Target: landing → outras fontes, "Busca dados" (`arquitetura/componentes-alvo.c4::landingAlvo->outrasFontesAlvo`, df-8x0m.23.10; [outrasFontes](outrasFontes.md)) | to be written in df-8x0m.23.10 |
+| Target: landing → outras fontes, "Busca dados" (`arquitetura/componentes-alvo.c4::landingAlvo->outrasFontesAlvo`, df-lxdb; [outrasFontes](outrasFontes.md)) | [raw-and-sources.md](../architecture-v2/raw-and-sources.md) |
 
 ## Target
 
 `landingAlvo`: raw only grows (no day partition rewritten: today a second fetch of the day rewrites
-the day's file with the fetch appended) and a second source enters the same way (df-8x0m.23.10, an
-open decision; builds on df-5exw.1). Not built yet.
+the day's file with the fetch appended, df-8x0m.23.78), and a second source enters by its own path
+(df-lxdb). Contract: [raw-and-sources.md](../architecture-v2/raw-and-sources.md). Not built yet.

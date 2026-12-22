@@ -60,4 +60,5 @@ the path of the app database the backup job zips (the `banco_app` connection, th
 
 ## Target
 
-Moves to `ninho/financas` with the module. The code already lives in `ninho/financas/pipeline`, registered as `GetFinance` in the checkout's folder registry (`workspaces.yaml` at the root, [compat](../subsystems/compat.md); df-8x0m.23.14.3); prod keeps the code in `workspaces/GetFinance`, which the deploy mirrors it into, and since 2026-12-10 its own files in `ninho-dados/financas`, named by prod's registry (df-8x0m.23.14.13.7) (docs/architecture-v2/migration-order.md, "Step 5 on prod").
+Same box as `casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo`; only the seed's reading of `config/edicao` leaves the
+pipeline (df-8x0m.23.77). The code already lives in `ninho/financas/pipeline`, registered as `GetFinance` in the checkout's folder registry (`workspaces.yaml` at the root, [compat](../subsystems/compat.md); df-8x0m.23.14.3); prod keeps the code in `workspaces/GetFinance`, which the deploy mirrors it into, and since 2026-12-10 its own files in `ninho-dados/financas`, named by prod's registry (df-8x0m.23.14.13.7) (docs/architecture-v2/migration-order.md, "Step 5 on prod").

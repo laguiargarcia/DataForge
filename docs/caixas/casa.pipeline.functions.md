@@ -1,6 +1,6 @@
 ---
 topic: "functions"
-read_when: "Working on the C4 box casaHoje.pipelineHoje.functionsHoje or the code it covers"
+read_when: "Working on the C4 box casaHoje.pipelineHoje.functionsHoje, casaAlvo.pipelineAlvo.functionsAlvo or the code it covers"
 code:
   - ninho/financas/pipeline/scripts/functions
 status: pronto

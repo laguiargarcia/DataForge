@@ -34,6 +34,6 @@ None known yet.
 
 | Arrow (target) | Contract |
 | --- | --- |
-| Compras → Cópia local | df-8x0m.23.8 |
+| Compras → Cópia local | [mobile-client](../architecture-v2/mobile-client.md), to build in df-4x4ht |
 | Cópia local → Comum às telas (`pedir`) | none |
-| Cópia local → [Lista de compras](casa.ninho.lista.md) | [server-modules](../architecture-v2/server-modules.md); the client contract is df-8x0m.23.8 |
+| Cópia local → [Lista de compras](casa.ninho.lista.md) | [server-modules](../architecture-v2/server-modules.md); [mobile-client](../architecture-v2/mobile-client.md) |

@@ -346,4 +346,4 @@ typed in the address. Commands: [commands.md, "The ninho screen"](../commands.md
 | Finanças → Comum às telas (TS import) | none |
 
 Target (`financasTelasAlvo`): the same arrow to the finance module
-(`arquitetura/componentes-alvo.c4::financasTelasAlvo->financasNinhoAlvo`); it covers what the deleted PC Finanças app had (df-8x0m.23.19); whether edits work offline is df-8x0m.23.8.
+(`arquitetura/componentes-alvo.c4::financasTelasAlvo->financasNinhoAlvo`); it covers what the deleted PC Finanças app had (df-8x0m.23.19); without a network it only reads the local copy, and edits and "aplicar" are off (df-4x4ht).

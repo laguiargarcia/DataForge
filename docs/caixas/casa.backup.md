@@ -1,6 +1,6 @@
 ---
 topic: "Zips do backup"
-read_when: "Working on the C4 box casaHoje.backupHoje or the code it covers"
+read_when: "Working on the C4 box casaHoje.backupHoje, casaAlvo.backupAlvo or the code it covers"
 code:
   - ninho/financas/pipeline/scripts/backup/backup_dados.py
   - ninho/financas/pipeline/jobs/backup

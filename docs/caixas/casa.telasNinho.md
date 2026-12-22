@@ -87,4 +87,5 @@ Target (`casaAlvo.appCelularAlvo`): the same front opened as an app from the hom
 reads and serves the build (`arquitetura/componentes-alvo.c4::nucleoAlvo->appCelularAlvo`) and the app reads and sends the
 queue of changes (`arquitetura/alvo.c4::appCelularAlvo->servidorAlvo`); with a
 [local copy and queue](casa.appCelular.copiaLocal.md);
-how it works offline is the open decision df-8x0m.23.8.
+how it works offline is decided in [mobile-client](../architecture-v2/mobile-client.md) and not built
+(df-4x4ht). The Android shell becomes a pure Kotlin app later (df-8x0m.23.8.2).

@@ -223,7 +223,7 @@
   },
   "elements": [
     {
-      "description": "Dispara os jobs (dataforge scheduled-run)",
+      "description": "Dispara o job diário e o backup (dataforge scheduled-run)",
       "id": "agendadorAlvo",
       "kind": "sistemaExterno",
       "links": [
@@ -253,7 +253,7 @@
       "title": "Agendador do Windows"
     },
     {
-      "description": "Quatro peças com contratos estreitos; o servidor e o DataForge rodam no PC da casa, o app no celular",
+      "description": "Quatro peças com contratos estreitos; o servidor e o DataForge rodam no PC da casa, em prod nativa no Windows, e o app no celular; a rede privada é a Tailscale",
       "id": "casaAlvo",
       "kind": "sistema",
       "links": [
@@ -272,7 +272,7 @@
       "title": "Sistema da casa"
     },
     {
-      "description": "As telas do ninho (ninho/telas), abertas como app na tela de início. Muda: cópia local do que mostra e fila de mudanças enviada ao servidor quando a rede volta. No Android, as mesmas telas dentro de uma casca Capacitor",
+      "description": "As telas do ninho: Quem é você?, lista de compras, desejos e finanças, com a identidade visual do ninho; no celular, abertas como app na tela de início. Muda: cópia local do que mostra e fila de mudanças enviada ao servidor quando a rede volta",
       "id": "casaAlvo.appCelularAlvo",
       "kind": "conteiner",
       "links": [
@@ -296,7 +296,7 @@
       "tags": [
         "muda"
       ],
-      "technology": "Web app instalada no iPhone; APK com casca Capacitor no Android",
+      "technology": "React, TypeScript; web app no navegador do celular, e no Android dentro de uma casca Capacitor",
       "title": "App no celular"
     },
     {
@@ -323,7 +323,7 @@
       "title": "App do calendário"
     },
     {
-      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta \"Quem é você?\" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, o painel de controle (src/admin), com o último backup e o último deploy. Muda: sem rede, saber quem entrou e abrir as telas (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)",
+      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta \"Quem é você?\" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, a escolha de quem são as finanças que a tela mostra e o painel de controle (src/admin), com o último backup e o último deploy. Muda: sem rede, saber quem entrou e abrir as telas (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)",
       "id": "casaAlvo.appCelularAlvo.cascaAlvo",
       "kind": "componente",
       "links": [
@@ -353,6 +353,31 @@
       ],
       "technology": "React, TypeScript",
       "title": "Casca"
+    },
+    {
+      "description": "O app Android (Capacitor) que abre no celular dela as telas do servidor: a página de entrada pergunta uma vez o endereço do ninho na rede privada, espera ele responder e libera a WebView só para ele; ao abrir, pede ao app do Tailscale para conectar e oferece a tela de VPN do sistema. Instalado e em uso no aparelho dela desde 2026-12-14 (df-8x0m.23.8.3). Muda: a casca Capacitor vira um app nativo em Kotlin puro (mobile-client.md, df-8x0m.23.8.2)",
+      "id": "casaAlvo.appCelularAlvo.cascaAndroidAlvo",
+      "kind": "componente",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/caixas/casa.telasNinho.md"
+        }
+      ],
+      "metadata": {
+        "bead": "df-8x0m.23.8.2",
+        "codigo": [
+          "ninho/celular/www",
+          "ninho/celular/android",
+          "ninho/celular/preparar.mjs",
+          "ninho/celular/testes"
+        ]
+      },
+      "tags": [
+        "muda"
+      ],
+      "technology": "Capacitor, Java",
+      "title": "Casca Android"
     },
     {
       "description": "O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista e os desejos usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, o canto do cabeçalho com a engrenagem que abre os Ajustes e o voltar para eles, e a leitura das pessoas da casa (/api/pessoas), que os desejos e as finanças usam, o índice de listas que Compras e Desejos dividem (a página, a linha, a lista nova e a edição) e o dia e a hora de um instante, que as finanças e o painel do admin mostram",
@@ -467,7 +492,26 @@
       "title": "Tela da lista de compras"
     },
     {
-      "description": "O que a pessoa digitou: usuários, lista, desejos, edições. Não se reconstrói: cópia semanal pelo job backup já em prod. Muda: na prod as edições moram no ninho.db desde 2026-12-07 (df-8x0m.23.14.11) e o edicao.db do workspace saiu da prod no mesmo dia (df-mqlg5.4); dev, CI e a demo também usam o banco do app (conexão banco_app); as tabelas das edições levam o prefixo financas_ (df-oh8va); falta a cópia fora deste disco. Os extratos em PDF moram numa pasta ao lado (extratosAlvo)",
+      "description": "Zip semanal de raw, ninho.db e extratos, fora de qualquer repositório; guarda os 8 mais novos. Ainda no mesmo disco (df-8x0m.19). Muda: a cópia vai para fora deste disco quando a v2 estiver estável (operations.md, df-8x0m.19)",
+      "id": "casaAlvo.backupAlvo",
+      "kind": "banco",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/caixas/casa.backup.md"
+        }
+      ],
+      "metadata": {
+        "bead": "df-8x0m.19"
+      },
+      "tags": [
+        "muda"
+      ],
+      "technology": "Pasta de zips, no mesmo disco",
+      "title": "Zips do backup"
+    },
+    {
+      "description": "O ninho.db, o que a pessoa digitou: pessoas e sessões, lista, desejos e as edições de finanças (categorias, regras, correções, explicações; tabelas financas_*), fora do repositório. Não se reconstrói: cópia semanal no job backup (backupAlvo). Os extratos moram numa pasta ao lado (extratosAlvo)",
       "id": "casaAlvo.bancoAppAlvo",
       "kind": "banco",
       "links": [
@@ -476,18 +520,15 @@
           "url": "../docs/architecture-v2/edits.md"
         }
       ],
-      "metadata": {
-        "bead": "df-8x0m.19"
-      },
+      "metadata": {},
       "tags": [
-        "muda",
         "servidoPelaProd"
       ],
       "technology": "SQLite",
       "title": "Banco do app"
     },
     {
-      "description": "Roda no PC da casa. Motor, agendador, histórico, CLI e tela de admin. Roda e termina; não serve dados nem conhece usuário",
+      "description": "Roda no PC da casa. Motor, agendador, histórico, CLI, API e tela de admin (Qt). Processos do mesmo código: segundo plano (API e bandeja), que sai sozinho sem janela admin nem job, tela de admin, CLI e o run destacado (run --detach). Roda e termina; não serve dados nem conhece usuário",
       "id": "casaAlvo.dataforgeAlvo",
       "kind": "conteiner",
       "links": [
@@ -504,7 +545,7 @@
         "codigo": "dataforge"
       },
       "tags": [],
-      "technology": "Python",
+      "technology": "Python, FastAPI, PySide6",
       "title": "DataForge (orquestrador)"
     },
     {
@@ -743,7 +784,24 @@
       "title": "Tipos de task"
     },
     {
-      "description": "Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Pasta do servidor ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). Gravam o servidor e a task fetch_extratos do pipeline, que guarda o OFX que o banco mandou por e-mail (df-maqba.4)",
+      "description": "Plugin do pytest que os testes do motor e os de um workspace carregam; não roda em prod",
+      "id": "casaAlvo.dataforgeAlvo.testesAlvo",
+      "kind": "componente",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/testing.md"
+        }
+      ],
+      "metadata": {
+        "codigo": "dataforge/testing.py"
+      },
+      "tags": [],
+      "technology": "Python, pytest, Hypothesis",
+      "title": "Plugin de testes"
+    },
+    {
+      "description": "Os PDFs e os OFX do banco: postos à mão na pasta pelo dono, enviados pela tela de finanças ou, os OFX, buscados na caixa de e-mail pela task fetch_extratos; não se refazem. Pasta ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35)",
       "id": "casaAlvo.extratosAlvo",
       "kind": "banco",
       "links": [
@@ -756,11 +814,11 @@
       "tags": [
         "servidoPelaProd"
       ],
-      "technology": "Pasta de arquivos (ninho-dados/extratos)",
+      "technology": "Pasta de arquivos (ninho-dados/extratos, ao lado do ninho.db, fora do workspace)",
       "title": "Extratos em PDF"
     },
     {
-      "description": "Escrito só pelo DataForge; o servidor sabe o estado de uma execução por run-state, nunca lê o arquivo",
+      "description": "As execuções (o global, com os runs dos jobs, e um por workspace, com cada task) e as agendas. Escrito só pelo DataForge; o servidor sabe o estado de uma execução por run-state, nunca lê o arquivo",
       "id": "casaAlvo.historicoAlvo",
       "kind": "banco",
       "links": [
@@ -777,7 +835,7 @@
       "title": "Histórico e agendas"
     },
     {
-      "description": "raw (só cresce), cleansed e publicado. Só o pipeline escreve. As tabelas publicadas são uma lista com esquema declarado, conferida ao fim de cada job que as escreve",
+      "description": "raw (só cresce), cleansed e curated das finanças. Só o pipeline escreve. As tabelas publicadas, parte do curated, são uma lista com esquema declarado, conferida ao fim de cada job que as escreve",
       "id": "casaAlvo.lagoAlvo",
       "kind": "banco",
       "links": [
@@ -794,7 +852,7 @@
       "title": "Lago"
     },
     {
-      "description": "As tasks dos jobs (finance_daily, refazer, backup), cada uma um processo lançado pelo DataForge, e o pacote de regras de edição e classificação, que o servidor também importa. Único escritor do lago. Muda: a semente das edições sai do pipeline, que só lê o banco do app (df-8x0m.23.77)",
+      "description": "As tasks dos jobs (finance_daily, coleta, refazer, backup), cada uma um processo lançado pelo DataForge, o que elas importam de ninho.financas (os pacotes regras e conferencias, que o servidor também importa, o pacote relatorio e a lista publicadas), e os arquivos que dizem o que o workspace roda: workspace.yaml, jobs, connections e config. Único escritor do lago. Muda: a semente das edições, que só o finance_demo roda, sai do pipeline, que só lê o banco do app (df-8x0m.23.77)",
       "id": "casaAlvo.pipelineAlvo",
       "kind": "conteiner",
       "links": [
@@ -820,7 +878,22 @@
       "title": "Pipeline do módulo finanças"
     },
     {
-      "description": "Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o banco do app, os achados das validações, os avisos pendentes e os extratos) e config/ (instituições, estabelecimentos e os CSV da semente das edições). Fica em ninho/financas/pipeline, achada pelo registro de pastas do DataForge",
+      "description": "Um JSON por validação com os achados suspeitos (só ids e datas), regravado a cada rodada; a task clear_findings esvazia a pasta no começo da rodada",
+      "id": "casaAlvo.pipelineAlvo.achadosAlvo",
+      "kind": "banco",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/caixas/casa.pipeline.achados.md"
+        }
+      ],
+      "metadata": {},
+      "tags": [],
+      "technology": "Pasta de JSON (data/validation)",
+      "title": "Achados das validações"
+    },
+    {
+      "description": "Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o banco do app, os achados das validações, os avisos pendentes e os extratos) e config/ (instituições, estabelecimentos e os CSV da semente das edições). A Definição do workspace, no DataForge, lê e escreve jobs e triggers; o DataForge, as tasks e o servidor os leem. Fica em ninho/financas/pipeline, achada pelo registro de pastas do DataForge; os triggers/ existem só na prod, fora do git",
       "id": "casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo",
       "kind": "banco",
       "links": [
@@ -906,7 +979,24 @@
       "title": "Regras de conferência e extrato"
     },
     {
-      "description": "Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava a partição do dia no raw. Muda: o raw só cresce (hoje cada busca regrava a partição do dia) (df-8x0m.23.78); outra fonte entra pelo seu próprio caminho (raw-and-sources.md)",
+      "description": "Biblioteca que toda task carrega por exec: cliente HTTP do Pluggy (com o .env), conexões do connections.yaml, leitura e gravação do raw (parquet) e do Delta e regras de validação",
+      "id": "casaAlvo.pipelineAlvo.functionsAlvo",
+      "kind": "componente",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/caixas/casa.pipeline.functions.md"
+        }
+      ],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/functions"
+      },
+      "tags": [],
+      "technology": "Python, requests, polars, deltalake",
+      "title": "functions"
+    },
+    {
+      "description": "Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava a partição do dia no raw. Task fetch_extratos: busca na caixa de e-mail o extrato em OFX que o banco mandou e o guarda na pasta de extratos. Muda: cada busca vira um arquivo novo do dia no raw; hoje a segunda busca do dia regrava o arquivo do dia com as duas, sem perder nada (raw-and-sources.md, df-8x0m.23.78)",
       "id": "casaAlvo.pipelineAlvo.landingAlvo",
       "kind": "componente",
       "links": [
@@ -924,6 +1014,21 @@
       ],
       "technology": "Python",
       "title": "landing"
+    },
+    {
+      "description": "ninho/financas/pipeline/scripts vista como arquivos, não como código que roda: a API do DataForge lista os .py dela para o editor de job e confere que o script de cada task existe. O código de cada .py é dos componentes do pipeline",
+      "id": "casaAlvo.pipelineAlvo.pastaScriptsAlvo",
+      "kind": "banco",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/caixas/casa.pipeline.pastaScripts.md"
+        }
+      ],
+      "metadata": {},
+      "tags": [],
+      "technology": "Pasta de arquivos .py",
+      "title": "Pasta dos scripts (scripts/)"
     },
     {
       "description": "A lista das tabelas do curated que o pipeline publica para o servidor, com o esquema declarado (colunas e tipos), a função que diz onde o lago difere dele e a task conferir_publicadas, que ao fim de cada job que escreve uma delas (finance_daily, refazer, finance_demo) a chama sobre todas e falha a rodada quando diferem",
@@ -944,7 +1049,7 @@
       "tags": [
         "servidoPelaProd"
       ],
-      "technology": "Python",
+      "technology": "Python, polars, deltalake",
       "title": "Tabelas publicadas"
     },
     {
@@ -1016,6 +1121,40 @@
       "title": "report"
     },
     {
+      "description": "Task fetch do finance_demo, que roda só no dev e no CI, nunca na prod: gera dados sintéticos no formato do Pluggy e grava no raw, sem credencial",
+      "id": "casaAlvo.pipelineAlvo.syntheticAlvo",
+      "kind": "componente",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/caixas/casa.pipeline.synthetic.md"
+        }
+      ],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/synthetic"
+      },
+      "tags": [],
+      "technology": "Python",
+      "title": "synthetic"
+    },
+    {
+      "description": "Task clear_findings: no começo da rodada, esvazia a pasta dos achados, para que só fiquem os das validações que rodaram. Task data_warnings: lê os achados suspeitos que as validações da rodada gravaram e sai 1 quando há algum. Task alert_failure: no fim de toda rodada, grava no mesmo arquivo o aviso da rodada que falhou (as tasks que falharam, que o motor diz em DATAFORGE_FAILED_TASKS) ou o limpa quando nada falhou, e então registra em data/avisos/ultima_rodada_boa.json quando essa rodada boa terminou. Task alert_warnings: grava esses achados como avisos pendentes em data/avisos/pendentes.jsonl (uma linha por checagem e regra, com contagem e dia, sem valor do dado) e assume a falha: a rodada termina success com o aviso gravado, e failed se o arquivo não pôde ser gravado",
+      "id": "casaAlvo.pipelineAlvo.validationAlvo",
+      "kind": "componente",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/caixas/casa.pipeline.validation.md"
+        }
+      ],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/validation"
+      },
+      "tags": [],
+      "technology": "Python",
+      "title": "validation"
+    },
+    {
       "description": "Roda no PC da casa. Único processo sempre ligado; conhece pessoas e sessões; serve as telas. Módulos: finanças, lista, desejos. Nunca roda pipeline nem escreve no lago. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)",
       "id": "casaAlvo.servidorAlvo",
       "kind": "conteiner",
@@ -1080,7 +1219,7 @@
       "title": "Lista de desejos"
     },
     {
-      "description": "O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace): lê as transações do mês e a versão aplicada no curated; lê e grava as correções no banco de edições, pelas regras do workspace; compara a versão das edições com a aplicada para dizer se há edição pendente; e pede ao DataForge, pela CLI, o job refazer que as aplica. Muda: faz o que o app Finanças do PC faz (categorias, regras, explicações, conferência, extratos; df-8x0m.23.19), e passa a ser o único escritor das edições; lê só as tabelas publicadas, por rotas de domínio (df-8x0m.23.45); cria as tabelas das edições e a semente de categorias e regras, que hoje o pipeline grava (edits.md, df-8x0m.23.77); cada pessoa vê só as contas dela (df-8x0m.23.6.8)",
+      "description": "O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace): lê as transações do mês e a versão aplicada no curated; lê no connections.yaml do workspace onde está o banco do app com as edições; nele, pelas regras do pacote ninho.financas.regras, lê as categorias, as correções e a versão das edições e grava as correções (cada gravação sobe a versão); compara essa versão com a aplicada no curated para dizer se há edição pendente; e pede ao DataForge (NINHO_DATAFORGE, senão o dataforge do mesmo Python, com o DATAFORGE_HOME dois níveis acima do workspace) o job refazer que as aplica. Muda: a semente de categorias e regras, que hoje o pipeline grava no finance_demo, passa para cá (edits.md, df-8x0m.23.77)",
       "id": "casaAlvo.servidorAlvo.financasNinhoAlvo",
       "kind": "componente",
       "links": [
@@ -1090,10 +1229,7 @@
         }
       ],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.77",
-          "df-8x0m.23.6.8"
-        ],
+        "bead": "df-8x0m.23.77",
         "codigo": [
           "ninho/financas",
           "ninho/banco.py"
@@ -2100,7 +2236,7 @@
       "title": "Tela da lista de compras"
     },
     {
-      "description": "Finanças, lista e desejos; administra o DataForge",
+      "description": "Administra o DataForge, o pipeline e o ninho no PC; usa a lista, os desejos e as finanças no celular",
       "id": "donoAlvo",
       "kind": "pessoa",
       "links": [
@@ -2128,6 +2264,21 @@
       "tags": [],
       "technology": null,
       "title": "Dono da casa"
+    },
+    {
+      "description": "A caixa do dono no Gmail, aonde chega o extrato em OFX que ele pede no app do banco; o pipeline só lê (IMAP)",
+      "id": "emailAlvo",
+      "kind": "sistemaExterno",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/caixas/email.md"
+        }
+      ],
+      "metadata": {},
+      "tags": [],
+      "technology": null,
+      "title": "Caixa de e-mail"
     },
     {
       "description": "A caixa do dono no Gmail, aonde chega o extrato em OFX que ele pede no app do banco; o pipeline só lê (IMAP)",
@@ -2164,7 +2315,7 @@
       "title": "Google Agenda"
     },
     {
-      "description": "Vê o que é compartilhado e o que é dela",
+      "description": "Usa a lista, os desejos e as finanças dela pelo celular; vê o que é compartilhado e o que é dela",
       "id": "outraAlvo",
       "kind": "pessoa",
       "links": [
@@ -2194,7 +2345,7 @@
       "title": "Outra pessoa da casa"
     },
     {
-      "description": "Segunda fonte de dados: o arquivo do banco (fatura PDF/OFX/CSV, extrato OFX/CSV), pelo seu próprio caminho, conciliado com o Pluggy",
+      "description": "Segunda fonte de dados: a fatura fechada do cartão no arquivo do banco (PDF, OFX ou CSV), pelo seu próprio caminho, conciliada com o Pluggy linha a linha",
       "id": "outrasFontesAlvo",
       "kind": "sistemaExterno",
       "links": [
@@ -2283,7 +2434,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo -> casaAlvo.servidorAlvo: Lê e envia a fila de mudanças (HTTPS pela Tailscale)",
+      "id": "casaAlvo.appCelularAlvo -> casaAlvo.servidorAlvo: Baixa o build (ninho/telas/dist) e chama /api (HTTPS pela Tailscale); passa a enviar a fila de mudanças",
       "kind": null,
       "links": [],
       "metadata": {
@@ -2295,7 +2446,7 @@
       ],
       "target": "casaAlvo.servidorAlvo",
       "technology": null,
-      "title": "Lê e envia a fila de mudanças (HTTPS pela Tailscale)"
+      "title": "Baixa o build (ninho/telas/dist) e chama /api (HTTPS pela Tailscale); passa a enviar a fila de mudanças"
     },
     {
       "description": null,
@@ -2463,6 +2614,20 @@
     },
     {
       "description": null,
+      "id": "casaAlvo.appCelularAlvo.cascaAndroidAlvo -> casaAlvo.servidorAlvo.nucleoAlvo: Pergunta se o ninho responde (/api/eu) e abre a página dele (/)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/celular/www/casca.js"
+      },
+      "source": "casaAlvo.appCelularAlvo.cascaAndroidAlvo",
+      "tags": [],
+      "target": "casaAlvo.servidorAlvo.nucleoAlvo",
+      "technology": null,
+      "title": "Pergunta se o ninho responde (/api/eu) e abre a página dele (/)"
+    },
+    {
+      "description": null,
       "id": "casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Envia a fila pelo pedido ao servidor quando a rede volta",
       "kind": null,
       "links": [],
@@ -2492,6 +2657,23 @@
       "target": "casaAlvo.servidorAlvo.listaAlvo",
       "technology": null,
       "title": "Envia a fila quando a rede volta (/api/lista)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.appCelularAlvo.desejosTelasAlvo -> casaAlvo.appCelularAlvo.cascaAlvo: Usa o tipo de quem entrou",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/telas/src/desejos/Desejos.tsx",
+          "ninho/telas/src/desejos/Listas.tsx"
+        ]
+      },
+      "source": "casaAlvo.appCelularAlvo.desejosTelasAlvo",
+      "tags": [],
+      "target": "casaAlvo.appCelularAlvo.cascaAlvo",
+      "technology": null,
+      "title": "Usa o tipo de quem entrou"
     },
     {
       "description": null,
@@ -2545,6 +2727,24 @@
       "target": "casaAlvo.servidorAlvo.nucleoAlvo",
       "technology": null,
       "title": "Lê as pessoas da casa (/api/pessoas)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.cascaAlvo: Usa o tipo de quem entrou: só o admin escolhe de quem são os dados, e só quem conectou um banco mexe nele",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/telas/src/financas/deQuem.ts",
+          "ninho/telas/src/financas/Bancos.tsx",
+          "ninho/telas/src/financas/Financas.tsx"
+        ]
+      },
+      "source": "casaAlvo.appCelularAlvo.financasTelasAlvo",
+      "tags": [],
+      "target": "casaAlvo.appCelularAlvo.cascaAlvo",
+      "technology": null,
+      "title": "Usa o tipo de quem entrou: só o admin escolhe de quem são os dados, e só quem conectou um banco mexe nele"
     },
     {
       "description": null,
@@ -2713,6 +2913,34 @@
     },
     {
       "description": null,
+      "id": "casaAlvo.dataforgeAlvo.agendamentoAlvo -> casaAlvo.dataforgeAlvo.compatAlvo: Pasta do DataForge e nomes válidos",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/scheduling.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.agendamentoAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.compatAlvo",
+      "technology": null,
+      "title": "Pasta do DataForge e nomes válidos"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.agendamentoAlvo -> casaAlvo.dataforgeAlvo.definicaoAlvo: Converte o cron de UTC para a hora local",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/scheduling.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.agendamentoAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.definicaoAlvo",
+      "technology": null,
+      "title": "Converte o cron de UTC para a hora local"
+    },
+    {
+      "description": null,
       "id": "casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.agendamentoAlvo: Registra e remove o trigger que a rota grava",
       "kind": null,
       "links": [],
@@ -2724,6 +2952,89 @@
       "target": "casaAlvo.dataforgeAlvo.agendamentoAlvo",
       "technology": null,
       "title": "Registra e remove o trigger que a rota grava"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.compatAlvo: Caminhos, banco e hosts permitidos",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/api"
+      },
+      "source": "casaAlvo.dataforgeAlvo.apiAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.compatAlvo",
+      "technology": null,
+      "title": "Caminhos, banco e hosts permitidos"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.definicaoAlvo: Lê e grava jobs e triggers",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "dataforge/api/routers/jobs.py",
+          "dataforge/api/routers/triggers.py",
+          "dataforge/api/routers/workspaces.py"
+        ]
+      },
+      "source": "casaAlvo.dataforgeAlvo.apiAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.definicaoAlvo",
+      "technology": null,
+      "title": "Lê e grava jobs e triggers"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.historicoRunsAlvo: Usa as tabelas e corrige órfãos",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "dataforge/api/__init__.py",
+          "dataforge/api/routers/executions.py",
+          "dataforge/api/routers/jobs.py",
+          "dataforge/api/routers/workspaces.py"
+        ]
+      },
+      "source": "casaAlvo.dataforgeAlvo.apiAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.historicoRunsAlvo",
+      "technology": null,
+      "title": "Usa as tabelas e corrige órfãos"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.instanciaAlvo: O /health, o registro das janelas, a conta dos jobs do servidor e o pedido de desligamento",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "dataforge/api/__init__.py",
+          "dataforge/api/routers/instance.py",
+          "dataforge/api/routers/jobs.py"
+        ]
+      },
+      "source": "casaAlvo.dataforgeAlvo.apiAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.instanciaAlvo",
+      "technology": null,
+      "title": "O /health, o registro das janelas, a conta dos jobs do servidor e o pedido de desligamento"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.motorAlvo: Roda o job pedido pela rota",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/api/routers/jobs.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.apiAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.motorAlvo",
+      "technology": null,
+      "title": "Roda o job pedido pela rota"
     },
     {
       "description": null,
@@ -2746,6 +3057,38 @@
     },
     {
       "description": null,
+      "id": "casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo: Confere que o workspace, o job e o trigger pedidos existem",
+      "kind": "leitura",
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "dataforge/api/routers/stream.py",
+          "dataforge/api/routers/jobs.py",
+          "dataforge/api/routers/triggers.py"
+        ]
+      },
+      "source": "casaAlvo.dataforgeAlvo.apiAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo",
+      "technology": null,
+      "title": "Confere que o workspace, o job e o trigger pedidos existem"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.pipelineAlvo.pastaScriptsAlvo: Lista os scripts do workspace para o editor de job e confere que o script de cada task existe",
+      "kind": "leitura",
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/api/routers/jobs.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.apiAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.pastaScriptsAlvo",
+      "technology": null,
+      "title": "Lista os scripts do workspace para o editor de job e confere que o script de cada task existe"
+    },
+    {
+      "description": null,
       "id": "casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.agendamentoAlvo: Registra os triggers (register-triggers) e as agendas dos jobs (schedule-sync); acha o comando do DataForge que lança o run destacado (run --detach)",
       "kind": null,
       "links": [],
@@ -2757,6 +3100,20 @@
       "target": "casaAlvo.dataforgeAlvo.agendamentoAlvo",
       "technology": null,
       "title": "Registra os triggers (register-triggers) e as agendas dos jobs (schedule-sync); acha o comando do DataForge que lança o run destacado (run --detach)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.apiAlvo: Sobe a API (serve); por HTTP pede o desligamento (stop) e avisa o fim de um scheduled-run",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/cli.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.cliAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.apiAlvo",
+      "technology": null,
+      "title": "Sobe a API (serve); por HTTP pede o desligamento (stop) e avisa o fim de um scheduled-run"
     },
     {
       "description": null,
@@ -2774,6 +3131,62 @@
     },
     {
       "description": null,
+      "id": "casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.definicaoAlvo: Carrega workspace, jobs, triggers e conexões",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/cli.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.cliAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.definicaoAlvo",
+      "technology": null,
+      "title": "Carrega workspace, jobs, triggers e conexões"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.guiAlvo: Abre a janela admin",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/cli.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.cliAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.guiAlvo",
+      "technology": null,
+      "title": "Abre a janela admin"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.historicoRunsAlvo: Usa as tabelas e corrige órfãos",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/cli.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.cliAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.historicoRunsAlvo",
+      "technology": null,
+      "title": "Usa as tabelas e corrige órfãos"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.instanciaAlvo: Acha ou inicia o DataForge da porta",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/cli.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.cliAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.instanciaAlvo",
+      "technology": null,
+      "title": "Acha ou inicia o DataForge da porta"
+    },
+    {
+      "description": null,
       "id": "casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.motorAlvo: Roda o job, pede o run destacado, lê o estado",
       "kind": null,
       "links": [],
@@ -2785,6 +3198,20 @@
       "target": "casaAlvo.dataforgeAlvo.motorAlvo",
       "technology": null,
       "title": "Roda o job, pede o run destacado, lê o estado"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.segundoPlanoAlvo: Roda o segundo plano (background)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/cli.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.cliAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.segundoPlanoAlvo",
+      "technology": null,
+      "title": "Roda o segundo plano (background)"
     },
     {
       "description": null,
@@ -2802,6 +3229,20 @@
     },
     {
       "description": null,
+      "id": "casaAlvo.dataforgeAlvo.compatAlvo -> casaAlvo.dataforgeAlvo.definicaoAlvo: Lê o YAML do registro de pastas de workspace",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/compat.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.compatAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.definicaoAlvo",
+      "technology": null,
+      "title": "Lê o YAML do registro de pastas de workspace"
+    },
+    {
+      "description": null,
       "id": "casaAlvo.dataforgeAlvo.compatAlvo -> casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo: Acha a pasta pelo registro (padrão workspaces/<nome>) e confere o workspace.yaml",
       "kind": "leitura",
       "links": [],
@@ -2813,6 +3254,20 @@
       "target": "casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo",
       "technology": null,
       "title": "Acha a pasta pelo registro (padrão workspaces/<nome>) e confere o workspace.yaml"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.definicaoAlvo -> casaAlvo.dataforgeAlvo.compatAlvo: Pasta dos gatilhos do workspace (na pasta de estado)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/parser.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.definicaoAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.compatAlvo",
+      "technology": null,
+      "title": "Pasta dos gatilhos do workspace (na pasta de estado)"
     },
     {
       "description": null,
@@ -2850,6 +3305,86 @@
     },
     {
       "description": null,
+      "id": "casaAlvo.dataforgeAlvo.guiAlvo -> casaAlvo.dataforgeAlvo.compatAlvo: Porta da API e pasta do perfil web",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "dataforge/gui/main_window.py",
+          "dataforge/gui/panels"
+        ]
+      },
+      "source": "casaAlvo.dataforgeAlvo.guiAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.compatAlvo",
+      "technology": null,
+      "title": "Porta da API e pasta do perfil web"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.guiAlvo -> casaAlvo.dataforgeAlvo.definicaoAlvo: Converte o cron na agenda",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/gui/panels/scheduler.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.guiAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.definicaoAlvo",
+      "technology": null,
+      "title": "Converte o cron na agenda"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.guiAlvo -> casaAlvo.dataforgeAlvo.historicoRunsAlvo: Hora UTC da próxima execução na agenda; os estados em que um run acabou",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "dataforge/gui/panels/scheduler.py",
+          "dataforge/gui/panels/jobs.py"
+        ]
+      },
+      "source": "casaAlvo.dataforgeAlvo.guiAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.historicoRunsAlvo",
+      "technology": null,
+      "title": "Hora UTC da próxima execução na agenda; os estados em que um run acabou"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.guiAlvo -> casaAlvo.dataforgeAlvo.instanciaAlvo: Acha ou inicia o servidor; batimento de presença",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "dataforge/gui/__init__.py",
+          "dataforge/gui/presence_client.py",
+          "dataforge/gui/server_lost_banner.py"
+        ]
+      },
+      "source": "casaAlvo.dataforgeAlvo.guiAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.instanciaAlvo",
+      "technology": null,
+      "title": "Acha ou inicia o servidor; batimento de presença"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.historicoRunsAlvo -> casaAlvo.dataforgeAlvo.compatAlvo: Workspaces e URLs dos bancos",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/orphans.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.historicoRunsAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.compatAlvo",
+      "technology": null,
+      "title": "Workspaces e URLs dos bancos"
+    },
+    {
+      "description": null,
       "id": "casaAlvo.dataforgeAlvo.historicoRunsAlvo -> casaAlvo.historicoAlvo: Cria o esquema; corrige runs órfãos",
       "kind": null,
       "links": [],
@@ -2864,6 +3399,94 @@
       "target": "casaAlvo.historicoAlvo",
       "technology": null,
       "title": "Cria o esquema; corrige runs órfãos"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.instanciaAlvo -> casaAlvo.dataforgeAlvo.apiAlvo: Pergunta quem tem a porta (GET /health)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/instance.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.instanciaAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.apiAlvo",
+      "technology": null,
+      "title": "Pergunta quem tem a porta (GET /health)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.instanciaAlvo -> casaAlvo.dataforgeAlvo.cliAlvo: Inicia o segundo plano destacado (dataforge background)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/instance.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.instanciaAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.cliAlvo",
+      "technology": null,
+      "title": "Inicia o segundo plano destacado (dataforge background)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.instanciaAlvo -> casaAlvo.dataforgeAlvo.compatAlvo: Porta, home e pasta de logs",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/instance.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.instanciaAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.compatAlvo",
+      "technology": null,
+      "title": "Porta, home e pasta de logs"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.instanciaAlvo -> casaAlvo.dataforgeAlvo.motorAlvo: Trava de arquivo (runlock) ao iniciar o segundo plano",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/instance.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.instanciaAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.motorAlvo",
+      "technology": null,
+      "title": "Trava de arquivo (runlock) ao iniciar o segundo plano"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.motorAlvo -> casaAlvo.dataforgeAlvo.cliAlvo: Lança o run pedido destacado (dataforge run-requested)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/run_request.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.motorAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.cliAlvo",
+      "technology": null,
+      "title": "Lança o run pedido destacado (dataforge run-requested)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.motorAlvo -> casaAlvo.dataforgeAlvo.compatAlvo: Banco, logs e caminho da trava",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "dataforge/engine.py",
+          "dataforge/run_request.py",
+          "dataforge/runlock.py"
+        ]
+      },
+      "source": "casaAlvo.dataforgeAlvo.motorAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.compatAlvo",
+      "technology": null,
+      "title": "Banco, logs e caminho da trava"
     },
     {
       "description": null,
@@ -2959,6 +3582,146 @@
       "target": "casaAlvo.dataforgeAlvo.apiAlvo",
       "technology": null,
       "title": "Hospeda a API numa thread (uvicorn dataforge.api:app)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.segundoPlanoAlvo -> casaAlvo.dataforgeAlvo.cliAlvo: Abre a janela admin destacada (dataforge gui)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/gui/background.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.segundoPlanoAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.cliAlvo",
+      "technology": null,
+      "title": "Abre a janela admin destacada (dataforge gui)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.segundoPlanoAlvo -> casaAlvo.dataforgeAlvo.compatAlvo: Porta da API e pasta de logs",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "dataforge/gui/background.py",
+          "dataforge/gui/daemon.py"
+        ]
+      },
+      "source": "casaAlvo.dataforgeAlvo.segundoPlanoAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.compatAlvo",
+      "technology": null,
+      "title": "Porta da API e pasta de logs"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.segundoPlanoAlvo -> casaAlvo.dataforgeAlvo.guiAlvo: Guarda do coletor e ícone da bandeja",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/gui/background.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.segundoPlanoAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.guiAlvo",
+      "technology": null,
+      "title": "Guarda do coletor e ícone da bandeja"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.segundoPlanoAlvo -> casaAlvo.dataforgeAlvo.instanciaAlvo: Usa o lançador de processo destacado, a regra de saída e o registro das janelas",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/gui/background.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.segundoPlanoAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.instanciaAlvo",
+      "technology": null,
+      "title": "Usa o lançador de processo destacado, a regra de saída e o registro das janelas"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.dataforgeAlvo.compatAlvo: URL do banco global e pasta de estado do workspace",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "dataforge/tasks/message/handler.py",
+          "dataforge/tasks/python_handler.py"
+        ]
+      },
+      "source": "casaAlvo.dataforgeAlvo.tasksAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.compatAlvo",
+      "technology": null,
+      "title": "URL do banco global e pasta de estado do workspace"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.dataforgeAlvo.definicaoAlvo: Modelos de job e task; carrega o job filho",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/tasks"
+      },
+      "source": "casaAlvo.dataforgeAlvo.tasksAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.definicaoAlvo",
+      "technology": null,
+      "title": "Modelos de job e task; carrega o job filho"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.dataforgeAlvo.historicoRunsAlvo: Tabelas do histórico",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "dataforge/tasks/python_handler.py",
+          "dataforge/tasks/error_handler.py",
+          "dataforge/tasks/message/handler.py"
+        ]
+      },
+      "source": "casaAlvo.dataforgeAlvo.tasksAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.historicoRunsAlvo",
+      "technology": null,
+      "title": "Tabelas do histórico"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.dataforgeAlvo.motorAlvo: A task job roda outro job",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/tasks/job_handler.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.tasksAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.motorAlvo",
+      "technology": null,
+      "title": "A task job roda outro job"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.historicoAlvo: Grava a linha da task",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "dataforge/tasks/python_handler.py",
+          "dataforge/tasks/error_handler.py",
+          "dataforge/tasks/message/handler.py"
+        ]
+      },
+      "source": "casaAlvo.dataforgeAlvo.tasksAlvo",
+      "tags": [],
+      "target": "casaAlvo.historicoAlvo",
+      "technology": null,
+      "title": "Grava a linha da task"
     },
     {
       "description": null,
@@ -3071,6 +3834,41 @@
     },
     {
       "description": null,
+      "id": "casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo.syntheticAlvo: Lança a task fetch do finance_demo (só dev e CI)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "dataforge/tasks/python_handler.py",
+          "ninho/financas/pipeline/jobs/finance_demo/job.yaml"
+        ]
+      },
+      "source": "casaAlvo.dataforgeAlvo.tasksAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.syntheticAlvo",
+      "technology": null,
+      "title": "Lança a task fetch do finance_demo (só dev e CI)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo.validationAlvo: Lança a task data_warnings",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "dataforge/tasks/python_handler.py",
+          "ninho/financas/pipeline/jobs/finance_daily/job.yaml",
+          "ninho/financas/pipeline/jobs/finance_demo/job.yaml"
+        ]
+      },
+      "source": "casaAlvo.dataforgeAlvo.tasksAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.validationAlvo",
+      "technology": null,
+      "title": "Lança a task data_warnings"
+    },
+    {
+      "description": null,
       "id": "casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo: Lança o script de cada task python como processo, com o .env do job",
       "kind": null,
       "links": [],
@@ -3085,31 +3883,63 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.pipelineAlvo -> casaAlvo.bancoAppAlvo: Lê as edições como entrada (abrir_leitura); o job backup copia",
-      "kind": "leitura",
+      "id": "casaAlvo.dataforgeAlvo.testesAlvo -> casaAlvo.dataforgeAlvo.compatAlvo: URL do banco",
+      "kind": null,
       "links": [],
-      "metadata": {},
-      "source": "casaAlvo.pipelineAlvo",
+      "metadata": {
+        "codigo": "dataforge/testing.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.testesAlvo",
       "tags": [],
-      "target": "casaAlvo.bancoAppAlvo",
+      "target": "casaAlvo.dataforgeAlvo.compatAlvo",
       "technology": null,
-      "title": "Lê as edições como entrada (abrir_leitura); o job backup copia"
+      "title": "URL do banco"
     },
     {
       "description": null,
-      "id": "casaAlvo.pipelineAlvo -> casaAlvo.extratosAlvo: Os jobs finance_daily e refazer leem os PDFs como entrada; o job backup copia",
+      "id": "casaAlvo.dataforgeAlvo.testesAlvo -> casaAlvo.dataforgeAlvo.historicoRunsAlvo: Banco de teste com o esquema",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/testing.py"
+      },
+      "source": "casaAlvo.dataforgeAlvo.testesAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.historicoRunsAlvo",
+      "technology": null,
+      "title": "Banco de teste com o esquema"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo -> casaAlvo.bancoAppAlvo: Lê categorias, regras, correções, explicações e decisões (abrir_leitura); o job backup copia; sai a semente que o finance_demo grava",
       "kind": "leitura",
+      "links": [],
+      "metadata": {
+        "bead": "df-8x0m.23.77"
+      },
+      "source": "casaAlvo.pipelineAlvo",
+      "tags": [
+        "muda"
+      ],
+      "target": "casaAlvo.bancoAppAlvo",
+      "technology": null,
+      "title": "Lê categorias, regras, correções, explicações e decisões (abrir_leitura); o job backup copia; sai a semente que o finance_demo grava"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo -> casaAlvo.extratosAlvo: A task fetch_extratos guarda o extrato que chegou por e-mail; os jobs finance_daily e refazer leem os extratos como entrada; o job backup copia",
+      "kind": null,
       "links": [],
       "metadata": {},
       "source": "casaAlvo.pipelineAlvo",
       "tags": [],
       "target": "casaAlvo.extratosAlvo",
       "technology": null,
-      "title": "Os jobs finance_daily e refazer leem os PDFs como entrada; o job backup copia"
+      "title": "A task fetch_extratos guarda o extrato que chegou por e-mail; os jobs finance_daily e refazer leem os extratos como entrada; o job backup copia"
     },
     {
       "description": null,
-      "id": "casaAlvo.pipelineAlvo -> casaAlvo.lagoAlvo: Grava raw, cleansed e publicado (único escritor); o job backup copia o raw",
+      "id": "casaAlvo.pipelineAlvo -> casaAlvo.lagoAlvo: Grava raw, cleansed e curated (único escritor), e cada busca passa a ser um arquivo novo do raw; o job backup copia o raw",
       "kind": null,
       "links": [],
       "metadata": {
@@ -3121,7 +3951,7 @@
       ],
       "target": "casaAlvo.lagoAlvo",
       "technology": null,
-      "title": "Grava raw, cleansed e publicado (único escritor); o job backup copia o raw"
+      "title": "Grava raw, cleansed e curated (único escritor), e cada busca passa a ser um arquivo novo do raw; o job backup copia o raw"
     },
     {
       "description": null,
@@ -3150,6 +3980,20 @@
       "target": "pluggyAlvo",
       "technology": null,
       "title": "Busca contas, transações, faturas e investimentos (task fetch do finance_daily)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.backupDadosAlvo -> casaAlvo.backupAlvo: Grava o zip semanal (job backup) e apaga os mais velhos",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/backup/backup_dados.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.backupDadosAlvo",
+      "tags": [],
+      "target": "casaAlvo.backupAlvo",
+      "technology": null,
+      "title": "Grava o zip semanal (job backup) e apaga os mais velhos"
     },
     {
       "description": null,
@@ -3195,6 +4039,23 @@
     },
     {
       "description": null,
+      "id": "casaAlvo.pipelineAlvo.backupDadosAlvo -> casaAlvo.pipelineAlvo.functionsAlvo: Carrega por exec: conexões; o registrar, também a gravação do backup.json",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/financas/pipeline/scripts/backup/backup_dados.py",
+          "ninho/financas/pipeline/scripts/backup/registrar_backup.py"
+        ]
+      },
+      "source": "casaAlvo.pipelineAlvo.backupDadosAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.functionsAlvo",
+      "technology": null,
+      "title": "Carrega por exec: conexões; o registrar, também a gravação do backup.json"
+    },
+    {
+      "description": null,
       "id": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.bancoAppAlvo: Lê as explicações (conferência de saldo), os apelidos dos investimentos (dim_investments) e os donos das contas (dim_accounts)",
       "kind": "leitura",
       "links": [],
@@ -3227,6 +4088,34 @@
     },
     {
       "description": null,
+      "id": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.pipelineAlvo.achadosAlvo: Grava os achados (validate)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/cleansed2curated"
+      },
+      "source": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.achadosAlvo",
+      "technology": null,
+      "title": "Grava os achados (validate)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo: Lê as instituições do config/",
+      "kind": "leitura",
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_accounts.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo",
+      "technology": null,
+      "title": "Lê as instituições do config/"
+    },
+    {
+      "description": null,
       "id": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.pipelineAlvo.conferenciasAlvo: Importa as conferências",
       "kind": null,
       "links": [],
@@ -3243,6 +4132,20 @@
       "target": "casaAlvo.pipelineAlvo.conferenciasAlvo",
       "technology": null,
       "title": "Importa as conferências"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.pipelineAlvo.functionsAlvo: Carrega por exec: leitura do raw, Delta, validação",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/cleansed2curated"
+      },
+      "source": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.functionsAlvo",
+      "technology": null,
+      "title": "Carrega por exec: leitura do raw, Delta, validação"
     },
     {
       "description": null,
@@ -3283,12 +4186,58 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.pipelineAlvo.landingAlvo -> casaAlvo.lagoAlvo: Grava a partição do dia no raw (parquet), que passa a só crescer",
+      "id": "casaAlvo.pipelineAlvo.functionsAlvo -> casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo: Lê as conexões do connections.yaml e acha por ele a raiz do workspace",
+      "kind": "leitura",
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/functions/functions.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.functionsAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo",
+      "technology": null,
+      "title": "Lê as conexões do connections.yaml e acha por ele a raiz do workspace"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.functionsAlvo -> casaAlvo.pipelineAlvo.regrasAlvo: Importa itens e edicao (lê os itens do Pluggy que a coleta percorre)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/functions/functions.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.functionsAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.regrasAlvo",
+      "technology": null,
+      "title": "Importa itens e edicao (lê os itens do Pluggy que a coleta percorre)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.landingAlvo -> casaAlvo.extratosAlvo: Guarda o extrato que chegou por e-mail (task fetch_extratos)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/landing/email2extratos.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.landingAlvo",
+      "tags": [],
+      "target": "casaAlvo.extratosAlvo",
+      "technology": null,
+      "title": "Guarda o extrato que chegou por e-mail (task fetch_extratos)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.landingAlvo -> casaAlvo.lagoAlvo: Grava a partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed e a task novidade lê raw.items; cada busca passa a ser um arquivo novo do dia",
       "kind": null,
       "links": [],
       "metadata": {
         "bead": "df-8x0m.23.78",
-        "codigo": "ninho/financas/pipeline/scripts/landing/landing2raw.py"
+        "codigo": [
+          "ninho/financas/pipeline/scripts/landing/landing2raw.py",
+          "ninho/financas/pipeline/scripts/landing/email2extratos.py",
+          "ninho/financas/pipeline/scripts/landing/novidade.py"
+        ]
       },
       "source": "casaAlvo.pipelineAlvo.landingAlvo",
       "tags": [
@@ -3296,7 +4245,54 @@
       ],
       "target": "casaAlvo.lagoAlvo",
       "technology": null,
-      "title": "Grava a partição do dia no raw (parquet), que passa a só crescer"
+      "title": "Grava a partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed e a task novidade lê raw.items; cada busca passa a ser um arquivo novo do dia"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.landingAlvo -> casaAlvo.pipelineAlvo.conferenciasAlvo: Importa o leitor do extrato (task fetch_extratos)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/landing/email2extratos.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.landingAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.conferenciasAlvo",
+      "technology": null,
+      "title": "Importa o leitor do extrato (task fetch_extratos)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.landingAlvo -> casaAlvo.pipelineAlvo.functionsAlvo: Carrega por exec: cliente Pluggy, gravação do raw, validação",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/financas/pipeline/scripts/landing/landing2raw.py",
+          "ninho/financas/pipeline/scripts/landing/email2extratos.py",
+          "ninho/financas/pipeline/scripts/landing/novidade.py",
+          "ninho/financas/pipeline/scripts/landing/rede.py"
+        ]
+      },
+      "source": "casaAlvo.pipelineAlvo.landingAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.functionsAlvo",
+      "technology": null,
+      "title": "Carrega por exec: cliente Pluggy, gravação do raw, validação"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.landingAlvo -> emailAlvo: Busca os extratos em OFX que o banco mandou (task fetch_extratos do finance_daily; IMAP, só leitura)",
+      "kind": "leitura",
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/landing/email2extratos.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.landingAlvo",
+      "tags": [],
+      "target": "emailAlvo",
+      "technology": null,
+      "title": "Busca os extratos em OFX que o banco mandou (task fetch_extratos do finance_daily; IMAP, só leitura)"
     },
     {
       "description": null,
@@ -3349,6 +4345,34 @@
     },
     {
       "description": null,
+      "id": "casaAlvo.pipelineAlvo.publicadasAlvo -> casaAlvo.pipelineAlvo.functionsAlvo: Carrega por exec: conexões",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/validation/conferir_publicadas.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.publicadasAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.functionsAlvo",
+      "technology": null,
+      "title": "Carrega por exec: conexões"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.raw2cleansedAlvo -> casaAlvo.bancoAppAlvo: Lê as decisões da pessoa sobre a fila (julgar)",
+      "kind": "leitura",
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.raw2cleansedAlvo",
+      "tags": [],
+      "target": "casaAlvo.bancoAppAlvo",
+      "technology": null,
+      "title": "Lê as decisões da pessoa sobre a fila (julgar)"
+    },
+    {
+      "description": null,
       "id": "casaAlvo.pipelineAlvo.raw2cleansedAlvo -> casaAlvo.extratosAlvo: Lê os PDFs (task transform_extrato)",
       "kind": "leitura",
       "links": [],
@@ -3374,6 +4398,20 @@
       "target": "casaAlvo.lagoAlvo",
       "technology": null,
       "title": "Lê o raw (parquet) e o cleansed, grava o cleansed (Delta)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.raw2cleansedAlvo -> casaAlvo.pipelineAlvo.achadosAlvo: Grava os achados (validate)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed"
+      },
+      "source": "casaAlvo.pipelineAlvo.raw2cleansedAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.achadosAlvo",
+      "technology": null,
+      "title": "Grava os achados (validate)"
     },
     {
       "description": null,
@@ -3408,23 +4446,62 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.pipelineAlvo.reportAlvo -> casaAlvo.bancoAppAlvo: Lê categorias, regras e correções (classify); a semente das edições sai do pipeline",
-      "kind": "leitura",
+      "id": "casaAlvo.pipelineAlvo.raw2cleansedAlvo -> casaAlvo.pipelineAlvo.functionsAlvo: Carrega por exec: leitura do raw, Delta, validação",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed"
+      },
+      "source": "casaAlvo.pipelineAlvo.raw2cleansedAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.functionsAlvo",
+      "technology": null,
+      "title": "Carrega por exec: leitura do raw, Delta, validação"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.raw2cleansedAlvo -> casaAlvo.pipelineAlvo.regrasAlvo: Importa edicao (lê as decisões da pessoa)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.raw2cleansedAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.regrasAlvo",
+      "technology": null,
+      "title": "Importa edicao (lê as decisões da pessoa)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.reportAlvo -> casaAlvo.bancoAppAlvo: A semente cria as tabelas e grava categorias e regras do config/edicao quando vazias, a cada finance_demo; não roda na prod",
+      "kind": null,
       "links": [],
       "metadata": {
         "bead": "df-8x0m.23.77",
-        "codigo": [
-          "ninho/financas/pipeline/scripts/report/classify.py",
-          "ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py"
-        ]
+        "codigo": "ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py"
       },
       "source": "casaAlvo.pipelineAlvo.reportAlvo",
       "tags": [
-        "muda"
+        "sai"
       ],
       "target": "casaAlvo.bancoAppAlvo",
       "technology": null,
-      "title": "Lê categorias, regras e correções (classify); a semente das edições sai do pipeline"
+      "title": "A semente cria as tabelas e grava categorias e regras do config/edicao quando vazias, a cada finance_demo; não roda na prod"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.reportAlvo -> casaAlvo.bancoAppAlvo: Lê categorias, regras e correções (classify)",
+      "kind": "leitura",
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/report/classify.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.reportAlvo",
+      "tags": [],
+      "target": "casaAlvo.bancoAppAlvo",
+      "technology": null,
+      "title": "Lê categorias, regras e correções (classify)"
     },
     {
       "description": null,
@@ -3442,6 +4519,83 @@
       "target": "casaAlvo.lagoAlvo",
       "technology": null,
       "title": "Lê e regrava o curated (Delta)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.reportAlvo -> casaAlvo.pipelineAlvo.achadosAlvo: Grava os achados (validate)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/report/classify.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.reportAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.achadosAlvo",
+      "technology": null,
+      "title": "Grava os achados (validate)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.reportAlvo -> casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo: A semente lê os CSV do config/edicao (só no finance_demo)",
+      "kind": "leitura",
+      "links": [],
+      "metadata": {
+        "bead": "df-8x0m.23.77",
+        "codigo": "ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.reportAlvo",
+      "tags": [
+        "sai"
+      ],
+      "target": "casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo",
+      "technology": null,
+      "title": "A semente lê os CSV do config/edicao (só no finance_demo)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.reportAlvo -> casaAlvo.pipelineAlvo.conferenciasAlvo: Importa os nomes dos estados da conferência de saldo",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/relatorio/report_lib.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.reportAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.conferenciasAlvo",
+      "technology": null,
+      "title": "Importa os nomes dos estados da conferência de saldo"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.reportAlvo -> casaAlvo.pipelineAlvo.functionsAlvo: Carrega por exec: Delta, validação, conexões",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/financas/pipeline/scripts/report/classify.py",
+          "ninho/financas/pipeline/scripts/report/report_curated.py",
+          "ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py"
+        ]
+      },
+      "source": "casaAlvo.pipelineAlvo.reportAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.functionsAlvo",
+      "technology": null,
+      "title": "Carrega por exec: Delta, validação, conexões"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.reportAlvo -> casaAlvo.pipelineAlvo.publicadasAlvo: Importa o esquema declarado de report_investimentos_holdings",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/relatorio/report_lib.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.reportAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.publicadasAlvo",
+      "technology": null,
+      "title": "Importa o esquema declarado de report_investimentos_holdings"
     },
     {
       "description": null,
@@ -3465,7 +4619,72 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.servidorAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve (único escritor)",
+      "id": "casaAlvo.pipelineAlvo.syntheticAlvo -> casaAlvo.lagoAlvo: Grava o raw sintético (parquet; finance_demo, só dev e CI)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/synthetic/generate_synthetic_data.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.syntheticAlvo",
+      "tags": [],
+      "target": "casaAlvo.lagoAlvo",
+      "technology": null,
+      "title": "Grava o raw sintético (parquet; finance_demo, só dev e CI)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.syntheticAlvo -> casaAlvo.pipelineAlvo.functionsAlvo: Carrega por exec: gravação do raw",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/synthetic/generate_synthetic_data.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.syntheticAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.functionsAlvo",
+      "technology": null,
+      "title": "Carrega por exec: gravação do raw"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.validationAlvo -> casaAlvo.pipelineAlvo.achadosAlvo: Esvazia a pasta no começo da rodada (clear_findings) e lê os achados (read_findings)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/financas/pipeline/scripts/validation/clear_findings.py",
+          "ninho/financas/pipeline/scripts/validation/data_warnings.py",
+          "ninho/financas/pipeline/scripts/validation/alert_warnings.py"
+        ]
+      },
+      "source": "casaAlvo.pipelineAlvo.validationAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.achadosAlvo",
+      "technology": null,
+      "title": "Esvazia a pasta no começo da rodada (clear_findings) e lê os achados (read_findings)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.validationAlvo -> casaAlvo.pipelineAlvo.functionsAlvo: Carrega por exec: limpeza e leitura dos achados e gravação dos avisos pendentes",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/financas/pipeline/scripts/validation/clear_findings.py",
+          "ninho/financas/pipeline/scripts/validation/data_warnings.py",
+          "ninho/financas/pipeline/scripts/validation/alert_warnings.py",
+          "ninho/financas/pipeline/scripts/validation/alert_failure.py"
+        ]
+      },
+      "source": "casaAlvo.pipelineAlvo.validationAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.functionsAlvo",
+      "technology": null,
+      "title": "Carrega por exec: limpeza e leitura dos achados e gravação dos avisos pendentes"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.servidorAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve: pessoas, sessões, lista, desejos e as edições de finanças (na prod, único escritor)",
       "kind": null,
       "links": [],
       "metadata": {},
@@ -3473,7 +4692,7 @@
       "tags": [],
       "target": "casaAlvo.bancoAppAlvo",
       "technology": null,
-      "title": "Lê e escreve (único escritor)"
+      "title": "Lê e escreve: pessoas, sessões, lista, desejos e as edições de finanças (na prod, único escritor)"
     },
     {
       "description": null,
@@ -3489,7 +4708,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.servidorAlvo -> casaAlvo.extratosAlvo: Grava o PDF enviado e lista os guardados",
+      "id": "casaAlvo.servidorAlvo -> casaAlvo.extratosAlvo: Grava o extrato enviado e lista os guardados",
       "kind": null,
       "links": [],
       "metadata": {},
@@ -3497,7 +4716,7 @@
       "tags": [],
       "target": "casaAlvo.extratosAlvo",
       "technology": null,
-      "title": "Grava o PDF enviado e lista os guardados"
+      "title": "Grava o extrato enviado e lista os guardados"
     },
     {
       "description": null,
@@ -3513,7 +4732,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.servidorAlvo -> casaAlvo.pipelineAlvo: Importa o pacote de regras de edição e classificação",
+      "id": "casaAlvo.servidorAlvo -> casaAlvo.pipelineAlvo: Importa os pacotes de regras e de conferência; lê o connections.yaml e confere o workspace.yaml",
       "kind": null,
       "links": [],
       "metadata": {},
@@ -3521,7 +4740,7 @@
       "tags": [],
       "target": "casaAlvo.pipelineAlvo",
       "technology": null,
-      "title": "Importa o pacote de regras de edição e classificação"
+      "title": "Importa os pacotes de regras e de conferência; lê o connections.yaml e confere o workspace.yaml"
     },
     {
       "description": null,
@@ -3620,7 +4839,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve as edições (único escritor)",
+      "id": "casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve as edições: categorias, regras, correções e explicações; passa a gravar também a semente delas",
       "kind": null,
       "links": [],
       "metadata": {
@@ -3636,7 +4855,7 @@
       ],
       "target": "casaAlvo.bancoAppAlvo",
       "technology": null,
-      "title": "Lê e escreve as edições (único escritor)"
+      "title": "Lê e escreve as edições: categorias, regras, correções e explicações; passa a gravar também a semente delas"
     },
     {
       "description": null,
@@ -3679,6 +4898,24 @@
       "target": "casaAlvo.lagoAlvo",
       "technology": null,
       "title": "Só leitura, pelas tabelas publicadas"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo: Lê no connections.yaml onde estão o banco do app (as edições) e o arquivo de avisos pendentes do pipeline, e lê esse arquivo; confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace",
+      "kind": "leitura",
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/banco.py",
+          "ninho/financas/avisos.py",
+          "ninho/financas/rotas.py"
+        ]
+      },
+      "source": "casaAlvo.servidorAlvo.financasNinhoAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo",
+      "technology": null,
+      "title": "Lê no connections.yaml onde estão o banco do app (as edições) e o arquivo de avisos pendentes do pipeline, e lê esse arquivo; confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace"
     },
     {
       "description": null,
@@ -6411,6 +7648,20 @@
     },
     {
       "description": null,
+      "id": "donoAlvo -> casaAlvo.dataforgeAlvo.segundoPlanoAlvo: Abre a janela admin e encerra o DataForge pela bandeja",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/gui/background.py"
+      },
+      "source": "donoAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.segundoPlanoAlvo",
+      "technology": null,
+      "title": "Abre a janela admin e encerra o DataForge pela bandeja"
+    },
+    {
+      "description": null,
       "id": "donoAlvo -> casaAlvo.dataforgeAlvo: Administra pela tela de admin e pela CLI",
       "kind": null,
       "links": [],
@@ -6531,31 +7782,25 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.6.8"
+        "codigo": "ninho/telas/index.html"
       },
       "source": "outraAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.appCelularAlvo.cascaAlvo",
       "technology": null,
       "title": "Usa a lista e os desejos pelo celular"
     },
     {
       "description": null,
-      "id": "outraAlvo -> casaAlvo.appCelularAlvo: Usa a lista e os desejos pelo celular",
+      "id": "outraAlvo -> casaAlvo.appCelularAlvo: Usa a lista, os desejos e as finanças dela pelo celular",
       "kind": null,
       "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.6.8"
-      },
+      "metadata": {},
       "source": "outraAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.appCelularAlvo",
       "technology": null,
-      "title": "Usa a lista e os desejos pelo celular"
+      "title": "Usa a lista, os desejos e as finanças dela pelo celular"
     },
     {
       "description": null,
@@ -6600,7 +7845,7 @@
   },
   "views": [
     {
-      "description": "Só o que muda e o que o liga; o resto segue como em hoje-componentes-telas",
+      "description": "O que já roda, sem marca, e o que ainda muda, com marca; o de hoje sozinho está em hoje-componentes-telas",
       "id": "alvo-componentes-app-celular",
       "links": [],
       "steps": [],
@@ -6610,7 +7855,7 @@
       "viewOf": "casaAlvo.appCelularAlvo"
     },
     {
-      "description": "Só o que muda e o que o liga; o resto segue como em hoje-componentes-dataforge",
+      "description": "O que já roda, sem marca, e o que ainda muda, com marca; o de hoje sozinho está em hoje-componentes-dataforge. Quase todo componente usa o Compat (caminhos, banco, porta); essas setas estão no modelo e ficam fora desta vista",
       "id": "alvo-componentes-dataforge",
       "links": [],
       "steps": [],
@@ -6620,7 +7865,7 @@
       "viewOf": "casaAlvo.dataforgeAlvo"
     },
     {
-      "description": "Só o que muda e o que o liga; o resto segue como em hoje-componentes-pipeline",
+      "description": "O que já roda, sem marca, e o que ainda muda, com marca; o de hoje sozinho está em hoje-componentes-pipeline. Toda task carrega functions; essas setas estão no modelo e ficam fora desta vista",
       "id": "alvo-componentes-pipeline",
       "links": [],
       "steps": [],
@@ -6630,7 +7875,7 @@
       "viewOf": "casaAlvo.pipelineAlvo"
     },
     {
-      "description": "Só o que muda e o que o liga; o resto segue como em hoje-componentes-ninho",
+      "description": "O que já roda, sem marca, e o que ainda muda, com marca; o de hoje sozinho está em hoje-componentes-ninho",
       "id": "alvo-componentes-servidor",
       "links": [],
       "steps": [],

@@ -24,7 +24,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/caixas/casa.backup.md | Zips do backup | Working on the C4 box casaHoje.backupHoje or the code it covers |
+| docs/caixas/casa.backup.md | Zips do backup | Working on the C4 box casaHoje.backupHoje, casaAlvo.backupAlvo or the code it covers |
 
 #### Banco do app
 
@@ -87,26 +87,26 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
 | docs/caixas/casa.pipeline.md | Pipeline GetFinance, Pipeline do módulo finanças | Working on the C4 box casaHoje.pipelineHoje, casaAlvo.pipelineAlvo or the code it covers |
-| docs/caixas/casa.pipeline.achados.md | Achados das validações | Working on the C4 box casaHoje.pipelineHoje.achadosHoje or the code it covers |
+| docs/caixas/casa.pipeline.achados.md | Achados das validações | Working on the C4 box casaHoje.pipelineHoje.achadosHoje, casaAlvo.pipelineAlvo.achadosAlvo or the code it covers |
 | docs/caixas/casa.pipeline.arquivosWorkspace.md | Arquivos do workspace: workspace.yaml, jobs, conexões e config | Working on the C4 box casaHoje.pipelineHoje.arquivosWorkspaceHoje, casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo or the code it covers |
 | docs/caixas/casa.pipeline.backupDados.md | backup | Working on the C4 box casaHoje.pipelineHoje.backupDadosHoje, casaAlvo.pipelineAlvo.backupDadosAlvo or the code it covers |
 | docs/caixas/casa.pipeline.cleansed2curated.md | cleansed2curated | Working on the C4 box casaHoje.pipelineHoje.cleansed2curatedHoje, casaAlvo.pipelineAlvo.cleansed2curatedAlvo or the code it covers |
 | docs/caixas/casa.pipeline.conferencias.md | Regras de conferência e extrato | Working on the C4 box casaHoje.pipelineHoje.conferenciasHoje, casaAlvo.pipelineAlvo.conferenciasAlvo or the code it covers |
-| docs/caixas/casa.pipeline.functions.md | functions | Working on the C4 box casaHoje.pipelineHoje.functionsHoje or the code it covers |
+| docs/caixas/casa.pipeline.functions.md | functions | Working on the C4 box casaHoje.pipelineHoje.functionsHoje, casaAlvo.pipelineAlvo.functionsAlvo or the code it covers |
 | docs/caixas/casa.pipeline.landing.md | landing | Working on the C4 box casaHoje.pipelineHoje.landingHoje, casaAlvo.pipelineAlvo.landingAlvo or the code it covers |
-| docs/caixas/casa.pipeline.pastaScripts.md | Pasta dos scripts (scripts/) | Working on the C4 box casaHoje.pipelineHoje.pastaScriptsHoje or the code it covers |
+| docs/caixas/casa.pipeline.pastaScripts.md | Pasta dos scripts (scripts/) | Working on the C4 box casaHoje.pipelineHoje.pastaScriptsHoje, casaAlvo.pipelineAlvo.pastaScriptsAlvo or the code it covers |
 | docs/caixas/casa.pipeline.publicadas.md | Tabelas publicadas | Working on the C4 box casaHoje.pipelineHoje.publicadasHoje or casaAlvo.pipelineAlvo.publicadasAlvo or the code it covers |
 | docs/caixas/casa.pipeline.raw2cleansed.md | raw2cleansed | Working on the C4 box casaHoje.pipelineHoje.raw2cleansedHoje, casaAlvo.pipelineAlvo.raw2cleansedAlvo or the code it covers |
 | docs/caixas/casa.pipeline.regras.md | Regras de edição e classificação | Working on the C4 box casaHoje.pipelineHoje.regrasHoje, casaAlvo.pipelineAlvo.regrasAlvo or the code it covers |
 | docs/caixas/casa.pipeline.report.md | report | Working on the C4 box casaHoje.pipelineHoje.reportHoje, casaAlvo.pipelineAlvo.reportAlvo or the code it covers |
-| docs/caixas/casa.pipeline.synthetic.md | synthetic | Working on the C4 box casaHoje.pipelineHoje.syntheticHoje or the code it covers |
-| docs/caixas/casa.pipeline.validation.md | validation | Working on the C4 box casaHoje.pipelineHoje.validationHoje or the code it covers |
+| docs/caixas/casa.pipeline.synthetic.md | synthetic | Working on the C4 box casaHoje.pipelineHoje.syntheticHoje, casaAlvo.pipelineAlvo.syntheticAlvo or the code it covers |
+| docs/caixas/casa.pipeline.validation.md | validation | Working on the C4 box casaHoje.pipelineHoje.validationHoje, casaAlvo.pipelineAlvo.validationAlvo or the code it covers |
 
 #### Telas do ninho
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/caixas/casa.telasNinho.md | App no celular, Telas do ninho, Casca Android | When changing anything a person sees in the ninho on the phone (Quem é você?, Compras, Desejos, Finanças), its build (ninho/telas/dist, not versioned), or the ninho visual identity |
+| docs/caixas/casa.telasNinho.md | App no celular, Casca Android, Telas do ninho | When changing anything a person sees in the ninho on the phone (Quem é você?, Compras, Desejos, Finanças), its build (ninho/telas/dist, not versioned), or the ninho visual identity |
 | docs/architecture-v2/mobile-client.md | App no celular | Deciding what the ninho app is on each phone (web on the iPhone, the Capacitor shell on Android, Kotlin later), building the Android shell, asking how a phone reaches the ninho server over the private network, or making a screen work without a network (the local copy, the queue, conflicts) |
 | docs/caixas/casa.telasNinho.casca.md | Casca | When changing the 'Quem é você?' entry screen, who-is-in, the bottom bar, the Ajustes page and what is in it, the Trocar de pessoa button, the ?tela= address, the Listas module that joins Compras and Desejos, the admin's control panel, what the phone's back undoes, or adding a module screen |
 | docs/caixas/casa.telasNinho.comumTelas.md | Comum às telas | When changing how a ninho screen calls the server, reacts to a 401 or a refusal, reads and re-reads its data, shows it loading, applies an optimistic change, offers Desfazer, shows the logo and the gear of the Ajustes, writes a date and time, closes what it opened with the phone's back, fires an action on a held finger, switches between the parts of a screen (the row and sliding the finger), or the index of lists that Compras and Desejos share |
@@ -120,7 +120,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | --- | --- | --- |
 | docs/caixas/agendador.md | Agendador do Windows | Working on the C4 box agendadorHoje, agendadorAlvo or the code it covers |
 | docs/architecture-v2/people-and-visibility.md | Dono da casa, Outra pessoa da casa | Changing how a person says who they are (the session), adding a person, deciding which module or which data a person sees, marking data as someone's or shared, saying which bank account is whose or what the admin sees, or building anything that depends on who is using the app (the wishlist's three parts, the surprise gift) |
-| docs/caixas/email.md | Caixa de e-mail | Working on the C4 box emailHoje or the code it covers |
+| docs/caixas/email.md | Caixa de e-mail | Working on the C4 box emailHoje, emailAlvo or the code it covers |
 | docs/architecture-v2/calendar.md | Google Agenda | Building or changing anything of the calendar (the module calendario, /api/calendario, the /calendario/ screens), asking how an item, a repetition, a tag or a hidden item works, or bringing Google Calendar in |
 | docs/caixas/outrasFontes.md | Outras fontes | Working on the C4 box outrasFontesAlvo or the code it covers |
 | docs/getfinance-pluggy-integration.md | Pluggy | When working on the GetFinance ETL or Pluggy integration; onboarding a new bank/account, debugging the GetFinance fetch, or when Pluggy item/account IDs change after a reconnect |

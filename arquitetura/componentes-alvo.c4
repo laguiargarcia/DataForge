@@ -4,18 +4,12 @@
 // alvo"); sem marca, roda em prod como está.
 //
 // O que entra (as razões estão nas notas do bead, lote A do revisor):
-// - Só (a) o que tem marca, (b) o que docs/architecture-v2/README.md, um contrato de docs/architecture-v2 ou um bead de
-//   decisão nomeia no alvo, e (c) o mínimo que liga (a) e (b). Sem caixa ou seta no alvo: segue como
-//   no hoje (vistas hoje-componentes-*). As regras 3, 4, 7 e 8 do checker não valem no alvo
-//   (README): um espelho inteiro do hoje ficaria solto do código e ficaria falso em silêncio.
+// - O hoje inteiro (cada caixa e cada seta dele, df-xcs17) mais o que os contratos de docs/architecture-v2
+//   planejam: o que some do hoje, some daqui na mesma mudança; o que ainda vai sumir leva #sai.
+// - Num componente #muda, a descrição é a de hoje seguida de "Muda: ...", só com o que falta fazer.
 // - Um componente que existe tem o id de hoje com o sufixo Alvo e o mesmo codigo; uma seta que existe
 //   e não muda, o mesmo título e codigo. Exceção: dois ids, porque o do hoje com Alvo já é de um
 //   contêiner ou banco do alvo.c4 (servidorHoje é nucleoAlvo; historicoHoje, historicoRunsAlvo).
-// - Os zips do backup não têm caixa no alvo (README): a seta de hoje para eles fica fora. Os extratos em
-//   PDF têm (extratosAlvo, em alvo.c4: a pasta ninho-dados/extratos, df-8x0m.23.35): o servidor grava,
-//   a task transform_extrato e o backup leem. O ninho.db é o banco do app.
-// - O que saiu do DataForge saiu do hoje e do alvo: a hospedagem de apps, a janela do app e o atalho
-//   (df-8x0m.23.62), a rota genérica de tabelas e as leituras Delta (df-8x0m.23.63).
 // - Uma aresta de vista que junta relações com marcas diferentes pegaria a cor da regra de tag: cada
 //   vista dá, depois das regras de tag, a cor (e o título, quando falta) da marca da seta daquele nível.
 model {
@@ -116,6 +110,14 @@ model {
         codigo ['dataforge/scheduling.py']
       }
     }
+    testesAlvo = componente 'Plugin de testes' {
+      link ../docs/testing.md 'doc'
+      description 'Plugin do pytest que os testes do motor e os de um workspace carregam; não roda em prod'
+      technology 'Python, pytest, Hypothesis'
+      metadata {
+        codigo ['dataforge/testing.py']
+      }
+    }
   }
 
   extend casaAlvo.servidorAlvo {
@@ -140,10 +142,10 @@ model {
     financasNinhoAlvo = componente 'Finanças' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.ninho.financasNinho.md 'doc'
-      description 'O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace): lê as transações do mês e a versão aplicada no curated; lê e grava as correções no banco de edições, pelas regras do workspace; compara a versão das edições com a aplicada para dizer se há edição pendente; e pede ao DataForge, pela CLI, o job refazer que as aplica. Muda: faz o que o app Finanças do PC faz (categorias, regras, explicações, conferência, extratos; df-8x0m.23.19), e passa a ser o único escritor das edições; lê só as tabelas publicadas, por rotas de domínio (df-8x0m.23.45); cria as tabelas das edições e a semente de categorias e regras, que hoje o pipeline grava (edits.md, df-8x0m.23.77); cada pessoa vê só as contas dela (df-8x0m.23.6.8)'
+      description 'O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace): lê as transações do mês e a versão aplicada no curated; lê no connections.yaml do workspace onde está o banco do app com as edições; nele, pelas regras do pacote ninho.financas.regras, lê as categorias, as correções e a versão das edições e grava as correções (cada gravação sobe a versão); compara essa versão com a aplicada no curated para dizer se há edição pendente; e pede ao DataForge (NINHO_DATAFORGE, senão o dataforge do mesmo Python, com o DATAFORGE_HOME dois níveis acima do workspace) o job refazer que as aplica. Muda: a semente de categorias e regras, que hoje o pipeline grava no finance_demo, passa para cá (edits.md, df-8x0m.23.77)'
       technology 'Python, polars, deltalake, SQLite'
       metadata {
-        bead ['df-8x0m.23.77', 'df-8x0m.23.6.8']
+        bead 'df-8x0m.23.77'
         codigo ['ninho/financas', 'ninho/banco.py']
       }
     }
@@ -179,11 +181,21 @@ model {
     cascaAlvo = componente 'Casca' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.casca.md 'doc'
-      description 'A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta "Quem é você?" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, o painel de controle (src/admin), com o último backup e o último deploy. Muda: sem rede, saber quem entrou e abrir as telas (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)'
+      description 'A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta "Quem é você?" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, a escolha de quem são as finanças que a tela mostra e o painel de controle (src/admin), com o último backup e o último deploy. Muda: sem rede, saber quem entrou e abrir as telas (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)'
       technology 'React, TypeScript'
       metadata {
         bead 'df-4x4ht'
         codigo ['ninho/telas/index.html', 'ninho/telas/public', 'ninho/telas/src/main.tsx', 'ninho/telas/src/index.css', 'ninho/telas/src/App.tsx', 'ninho/telas/src/TelaDeListas.tsx', 'ninho/telas/src/Entrar.tsx', 'ninho/telas/src/eu.ts', 'ninho/telas/src/admin', 'ninho/telas/src/Ajustes.tsx']
+      }
+    }
+    cascaAndroidAlvo = componente 'Casca Android' {
+      #muda
+      link ../docs/caixas/casa.telasNinho.md 'doc'
+      description 'O app Android (Capacitor) que abre no celular dela as telas do servidor: a página de entrada pergunta uma vez o endereço do ninho na rede privada, espera ele responder e libera a WebView só para ele; ao abrir, pede ao app do Tailscale para conectar e oferece a tela de VPN do sistema. Instalado e em uso no aparelho dela desde 2026-12-14 (df-8x0m.23.8.3). Muda: a casca Capacitor vira um app nativo em Kotlin puro (mobile-client.md, df-8x0m.23.8.2)'
+      technology 'Capacitor, Java'
+      metadata {
+        bead 'df-8x0m.23.8.2'
+        codigo ['ninho/celular/www', 'ninho/celular/android', 'ninho/celular/preparar.mjs', 'ninho/celular/testes']
       }
     }
     comumTelasAlvo = componente 'Comum às telas' {
@@ -246,7 +258,7 @@ model {
   extend casaAlvo.pipelineAlvo {
     arquivosWorkspaceAlvo = banco 'Arquivos do workspace: workspace.yaml, jobs, conexões e config' {
       link ../docs/caixas/casa.pipeline.arquivosWorkspace.md 'doc'
-      description 'Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o banco do app, os achados das validações, os avisos pendentes e os extratos) e config/ (instituições, estabelecimentos e os CSV da semente das edições). Fica em ninho/financas/pipeline, achada pelo registro de pastas do DataForge'
+      description 'Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o banco do app, os achados das validações, os avisos pendentes e os extratos) e config/ (instituições, estabelecimentos e os CSV da semente das edições). A Definição do workspace, no DataForge, lê e escreve jobs e triggers; o DataForge, as tasks e o servidor os leem. Fica em ninho/financas/pipeline, achada pelo registro de pastas do DataForge; os triggers/ existem só na prod, fora do git'
       technology 'YAML e CSV'
       metadata {
         codigo ['ninho/financas/pipeline/workspace.yaml', 'ninho/financas/pipeline/jobs', 'ninho/financas/pipeline/connections', 'ninho/financas/pipeline/config']
@@ -282,7 +294,7 @@ model {
     landingAlvo = componente 'landing' {
       #muda
       link ../docs/caixas/casa.pipeline.landing.md 'doc'
-      description 'Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava a partição do dia no raw. Muda: o raw só cresce (hoje cada busca regrava a partição do dia) (df-8x0m.23.78); outra fonte entra pelo seu próprio caminho (raw-and-sources.md)'
+      description 'Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava a partição do dia no raw. Task fetch_extratos: busca na caixa de e-mail o extrato em OFX que o banco mandou e o guarda na pasta de extratos. Muda: cada busca vira um arquivo novo do dia no raw; hoje a segunda busca do dia regrava o arquivo do dia com as duas, sem perder nada (raw-and-sources.md, df-8x0m.23.78)'
       technology 'Python'
       metadata {
         bead 'df-8x0m.23.78'
@@ -321,10 +333,44 @@ model {
       #servidoPelaProd
       link ../docs/caixas/casa.pipeline.publicadas.md 'doc'
       description 'A lista das tabelas do curated que o pipeline publica para o servidor, com o esquema declarado (colunas e tipos), a função que diz onde o lago difere dele e a task conferir_publicadas, que ao fim de cada job que escreve uma delas (finance_daily, refazer, finance_demo) a chama sobre todas e falha a rodada quando diferem'
-      technology 'Python'
+      technology 'Python, polars, deltalake'
       metadata {
         codigo ['ninho/financas/publicadas/__init__.py', 'ninho/financas/pipeline/scripts/validation/conferir_publicadas.py']
       }
+    }
+    syntheticAlvo = componente 'synthetic' {
+      link ../docs/caixas/casa.pipeline.synthetic.md 'doc'
+      description 'Task fetch do finance_demo, que roda só no dev e no CI, nunca na prod: gera dados sintéticos no formato do Pluggy e grava no raw, sem credencial'
+      technology 'Python'
+      metadata {
+        codigo ['ninho/financas/pipeline/scripts/synthetic']
+      }
+    }
+    validationAlvo = componente 'validation' {
+      link ../docs/caixas/casa.pipeline.validation.md 'doc'
+      description 'Task clear_findings: no começo da rodada, esvazia a pasta dos achados, para que só fiquem os das validações que rodaram. Task data_warnings: lê os achados suspeitos que as validações da rodada gravaram e sai 1 quando há algum. Task alert_failure: no fim de toda rodada, grava no mesmo arquivo o aviso da rodada que falhou (as tasks que falharam, que o motor diz em DATAFORGE_FAILED_TASKS) ou o limpa quando nada falhou, e então registra em data/avisos/ultima_rodada_boa.json quando essa rodada boa terminou. Task alert_warnings: grava esses achados como avisos pendentes em data/avisos/pendentes.jsonl (uma linha por checagem e regra, com contagem e dia, sem valor do dado) e assume a falha: a rodada termina success com o aviso gravado, e failed se o arquivo não pôde ser gravado'
+      technology 'Python'
+      metadata {
+        codigo ['ninho/financas/pipeline/scripts/validation']
+      }
+    }
+    functionsAlvo = componente 'functions' {
+      link ../docs/caixas/casa.pipeline.functions.md 'doc'
+      description 'Biblioteca que toda task carrega por exec: cliente HTTP do Pluggy (com o .env), conexões do connections.yaml, leitura e gravação do raw (parquet) e do Delta e regras de validação'
+      technology 'Python, requests, polars, deltalake'
+      metadata {
+        codigo ['ninho/financas/pipeline/scripts/functions']
+      }
+    }
+    pastaScriptsAlvo = banco 'Pasta dos scripts (scripts/)' {
+      link ../docs/caixas/casa.pipeline.pastaScripts.md 'doc'
+      description 'ninho/financas/pipeline/scripts vista como arquivos, não como código que roda: a API do DataForge lista os .py dela para o editor de job e confere que o script de cada task existe. O código de cada .py é dos componentes do pipeline'
+      technology 'Pasta de arquivos .py'
+    }
+    achadosAlvo = banco 'Achados das validações' {
+      link ../docs/caixas/casa.pipeline.achados.md 'doc'
+      description 'Um JSON por validação com os achados suspeitos (só ids e datas), regravado a cada rodada; a task clear_findings esvazia a pasta no começo da rodada'
+      technology 'Pasta de JSON (data/validation)'
     }
   }
 
@@ -444,6 +490,215 @@ model {
       codigo ['dataforge/scheduling.py']
     }
   }
+  casaAlvo.dataforgeAlvo.agendamentoAlvo -> casaAlvo.dataforgeAlvo.compatAlvo 'Pasta do DataForge e nomes válidos' {
+    metadata {
+      codigo ['dataforge/scheduling.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.agendamentoAlvo -> casaAlvo.dataforgeAlvo.definicaoAlvo 'Converte o cron de UTC para a hora local' {
+    metadata {
+      codigo ['dataforge/scheduling.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.compatAlvo 'Caminhos, banco e hosts permitidos' {
+    metadata {
+      codigo ['dataforge/api']
+    }
+  }
+  casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.definicaoAlvo 'Lê e grava jobs e triggers' {
+    metadata {
+      codigo ['dataforge/api/routers/jobs.py', 'dataforge/api/routers/triggers.py', 'dataforge/api/routers/workspaces.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.historicoRunsAlvo 'Usa as tabelas e corrige órfãos' {
+    metadata {
+      codigo ['dataforge/api/__init__.py', 'dataforge/api/routers/executions.py', 'dataforge/api/routers/jobs.py', 'dataforge/api/routers/workspaces.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.instanciaAlvo 'O /health, o registro das janelas, a conta dos jobs do servidor e o pedido de desligamento' {
+    metadata {
+      codigo ['dataforge/api/__init__.py', 'dataforge/api/routers/instance.py', 'dataforge/api/routers/jobs.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.motorAlvo 'Roda o job pedido pela rota' {
+    metadata {
+      codigo ['dataforge/api/routers/jobs.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.apiAlvo -[leitura]-> casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo 'Confere que o workspace, o job e o trigger pedidos existem' {
+    metadata {
+      codigo ['dataforge/api/routers/stream.py', 'dataforge/api/routers/jobs.py', 'dataforge/api/routers/triggers.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.apiAlvo -[leitura]-> casaAlvo.pipelineAlvo.pastaScriptsAlvo 'Lista os scripts do workspace para o editor de job e confere que o script de cada task existe' {
+    metadata {
+      codigo ['dataforge/api/routers/jobs.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.apiAlvo 'Sobe a API (serve); por HTTP pede o desligamento (stop) e avisa o fim de um scheduled-run' {
+    metadata {
+      codigo ['dataforge/cli.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.definicaoAlvo 'Carrega workspace, jobs, triggers e conexões' {
+    metadata {
+      codigo ['dataforge/cli.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.guiAlvo 'Abre a janela admin' {
+    metadata {
+      codigo ['dataforge/cli.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.historicoRunsAlvo 'Usa as tabelas e corrige órfãos' {
+    metadata {
+      codigo ['dataforge/cli.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.instanciaAlvo 'Acha ou inicia o DataForge da porta' {
+    metadata {
+      codigo ['dataforge/cli.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.segundoPlanoAlvo 'Roda o segundo plano (background)' {
+    metadata {
+      codigo ['dataforge/cli.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.compatAlvo -> casaAlvo.dataforgeAlvo.definicaoAlvo 'Lê o YAML do registro de pastas de workspace' {
+    metadata {
+      codigo ['dataforge/compat.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.definicaoAlvo -> casaAlvo.dataforgeAlvo.compatAlvo 'Pasta dos gatilhos do workspace (na pasta de estado)' {
+    metadata {
+      codigo ['dataforge/parser.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.guiAlvo -> casaAlvo.dataforgeAlvo.compatAlvo 'Porta da API e pasta do perfil web' {
+    metadata {
+      codigo ['dataforge/gui/main_window.py', 'dataforge/gui/panels']
+    }
+  }
+  casaAlvo.dataforgeAlvo.guiAlvo -> casaAlvo.dataforgeAlvo.definicaoAlvo 'Converte o cron na agenda' {
+    metadata {
+      codigo ['dataforge/gui/panels/scheduler.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.guiAlvo -> casaAlvo.dataforgeAlvo.historicoRunsAlvo 'Hora UTC da próxima execução na agenda; os estados em que um run acabou' {
+    metadata {
+      codigo ['dataforge/gui/panels/scheduler.py', 'dataforge/gui/panels/jobs.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.guiAlvo -> casaAlvo.dataforgeAlvo.instanciaAlvo 'Acha ou inicia o servidor; batimento de presença' {
+    metadata {
+      codigo ['dataforge/gui/__init__.py', 'dataforge/gui/presence_client.py', 'dataforge/gui/server_lost_banner.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.historicoRunsAlvo -> casaAlvo.dataforgeAlvo.compatAlvo 'Workspaces e URLs dos bancos' {
+    metadata {
+      codigo ['dataforge/orphans.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.instanciaAlvo -> casaAlvo.dataforgeAlvo.apiAlvo 'Pergunta quem tem a porta (GET /health)' {
+    metadata {
+      codigo ['dataforge/instance.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.instanciaAlvo -> casaAlvo.dataforgeAlvo.cliAlvo 'Inicia o segundo plano destacado (dataforge background)' {
+    metadata {
+      codigo ['dataforge/instance.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.instanciaAlvo -> casaAlvo.dataforgeAlvo.compatAlvo 'Porta, home e pasta de logs' {
+    metadata {
+      codigo ['dataforge/instance.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.instanciaAlvo -> casaAlvo.dataforgeAlvo.motorAlvo 'Trava de arquivo (runlock) ao iniciar o segundo plano' {
+    metadata {
+      codigo ['dataforge/instance.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.motorAlvo -> casaAlvo.dataforgeAlvo.cliAlvo 'Lança o run pedido destacado (dataforge run-requested)' {
+    metadata {
+      codigo ['dataforge/run_request.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.motorAlvo -> casaAlvo.dataforgeAlvo.compatAlvo 'Banco, logs e caminho da trava' {
+    metadata {
+      codigo ['dataforge/engine.py', 'dataforge/run_request.py', 'dataforge/runlock.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.segundoPlanoAlvo -> casaAlvo.dataforgeAlvo.cliAlvo 'Abre a janela admin destacada (dataforge gui)' {
+    metadata {
+      codigo ['dataforge/gui/background.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.segundoPlanoAlvo -> casaAlvo.dataforgeAlvo.compatAlvo 'Porta da API e pasta de logs' {
+    metadata {
+      codigo ['dataforge/gui/background.py', 'dataforge/gui/daemon.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.segundoPlanoAlvo -> casaAlvo.dataforgeAlvo.guiAlvo 'Guarda do coletor e ícone da bandeja' {
+    metadata {
+      codigo ['dataforge/gui/background.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.segundoPlanoAlvo -> casaAlvo.dataforgeAlvo.instanciaAlvo 'Usa o lançador de processo destacado, a regra de saída e o registro das janelas' {
+    metadata {
+      codigo ['dataforge/gui/background.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.dataforgeAlvo.compatAlvo 'URL do banco global e pasta de estado do workspace' {
+    metadata {
+      codigo ['dataforge/tasks/message/handler.py', 'dataforge/tasks/python_handler.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.dataforgeAlvo.definicaoAlvo 'Modelos de job e task; carrega o job filho' {
+    metadata {
+      codigo ['dataforge/tasks']
+    }
+  }
+  casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.dataforgeAlvo.historicoRunsAlvo 'Tabelas do histórico' {
+    metadata {
+      codigo ['dataforge/tasks/python_handler.py', 'dataforge/tasks/error_handler.py', 'dataforge/tasks/message/handler.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.dataforgeAlvo.motorAlvo 'A task job roda outro job' {
+    metadata {
+      codigo ['dataforge/tasks/job_handler.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.historicoAlvo 'Grava a linha da task' {
+    metadata {
+      codigo ['dataforge/tasks/python_handler.py', 'dataforge/tasks/error_handler.py', 'dataforge/tasks/message/handler.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo.syntheticAlvo 'Lança a task fetch do finance_demo (só dev e CI)' {
+    metadata {
+      codigo ['dataforge/tasks/python_handler.py', 'ninho/financas/pipeline/jobs/finance_demo/job.yaml']
+    }
+  }
+  casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo.validationAlvo 'Lança a task data_warnings' {
+    metadata {
+      codigo [
+        'dataforge/tasks/python_handler.py',
+        'ninho/financas/pipeline/jobs/finance_daily/job.yaml',
+        'ninho/financas/pipeline/jobs/finance_demo/job.yaml'
+      ]
+    }
+  }
+  casaAlvo.dataforgeAlvo.testesAlvo -> casaAlvo.dataforgeAlvo.compatAlvo 'URL do banco' {
+    metadata {
+      codigo ['dataforge/testing.py']
+    }
+  }
+  casaAlvo.dataforgeAlvo.testesAlvo -> casaAlvo.dataforgeAlvo.historicoRunsAlvo 'Banco de teste com o esquema' {
+    metadata {
+      codigo ['dataforge/testing.py']
+    }
+  }
   casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo.publicadasAlvo 'Lança a conferência ao fim de cada job que escreve uma tabela publicada' {
     metadata {
       codigo [
@@ -495,7 +750,7 @@ model {
       codigo ['ninho/financas/aplicar.py']
     }
   }
-  casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.bancoAppAlvo 'Lê e escreve as edições (único escritor)' {
+  casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.bancoAppAlvo 'Lê e escreve as edições: categorias, regras, correções e explicações; passa a gravar também a semente delas' {
     #muda
     metadata {
       bead 'df-8x0m.23.77'
@@ -525,6 +780,11 @@ model {
   casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.pipelineAlvo.regrasAlvo 'Importa o pacote de regras de edição e classificação' {
     metadata {
       codigo ['ninho/banco.py', 'ninho/financas/bancos.py', 'ninho/financas/donos.py', 'ninho/financas/edicoes.py', 'ninho/financas/investimentos.py', 'ninho/financas/revisoes.py']
+    }
+  }
+  casaAlvo.servidorAlvo.financasNinhoAlvo -[leitura]-> casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo 'Lê no connections.yaml onde estão o banco do app (as edições) e o arquivo de avisos pendentes do pipeline, e lê esse arquivo; confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace' {
+    metadata {
+      codigo ['ninho/banco.py', 'ninho/financas/avisos.py', 'ninho/financas/rotas.py']
     }
   }
   casaAlvo.servidorAlvo.listaAlvo -> casaAlvo.bancoAppAlvo 'Lê e escreve os itens da lista' {
@@ -639,6 +899,11 @@ model {
       codigo ['ninho/telas/src/TelaDeListas.tsx']
     }
   }
+  casaAlvo.appCelularAlvo.cascaAndroidAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Pergunta se o ninho responde (/api/eu) e abre a página dele (/)' {
+    metadata {
+      codigo ['ninho/celular/www/casca.js']
+    }
+  }
   casaAlvo.appCelularAlvo.desejosTelasAlvo -> casaAlvo.servidorAlvo.desejosAlvo 'Lê, cria, edita e apaga desejos; anota e tira anotações; marca e desmarca presente (/api/desejos)' {
     metadata {
       codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/pedido.ts']
@@ -654,6 +919,11 @@ model {
       codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx', 'ninho/telas/src/desejos/MeusPresentes.tsx']
     }
   }
+  casaAlvo.appCelularAlvo.desejosTelasAlvo -> casaAlvo.appCelularAlvo.cascaAlvo 'Usa o tipo de quem entrou' {
+    metadata {
+      codigo ['ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx']
+    }
+  }
   casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo 'Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos, as conexões de banco e o que mudou; pede o aplicar e o acompanha (/api/financas); o admin lista as contas publicadas e diz de quem é cada uma (/api/admin/contas)' {
     metadata {
       codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/pedido.ts']
@@ -667,6 +937,11 @@ model {
   casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular, sabe do dedo segurado' {
     metadata {
       codigo ['ninho/telas/src/financas/Linha.tsx', 'ninho/telas/src/financas/Bancos.tsx', 'ninho/telas/src/financas/conectar.ts', 'ninho/telas/src/financas/ConectarBanco.tsx', 'ninho/telas/src/financas/api.ts', 'ninho/telas/src/financas/aplicar.ts', 'ninho/telas/src/financas/extratosLogica.ts', 'ninho/telas/src/financas/Financas.tsx', 'ninho/telas/src/financas/deQuem.ts', 'ninho/telas/src/financas/avisosLogica.ts', 'ninho/telas/src/financas/Categorias.tsx', 'ninho/telas/src/financas/Conferencia.tsx', 'ninho/telas/src/financas/Extratos.tsx', 'ninho/telas/src/financas/Investimentos.tsx', 'ninho/telas/src/financas/Resumo.tsx', 'ninho/telas/src/financas/Transacoes.tsx', 'ninho/telas/src/financas/Historico.tsx', 'ninho/telas/src/financas/Mes.tsx']
+    }
+  }
+  casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.cascaAlvo 'Usa o tipo de quem entrou: só o admin escolhe de quem são os dados, e só quem conectou um banco mexe nele' {
+    metadata {
+      codigo ['ninho/telas/src/financas/deQuem.ts', 'ninho/telas/src/financas/Bancos.tsx', 'ninho/telas/src/financas/Financas.tsx']
     }
   }
   casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.servidorAlvo.listaAlvo 'Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens, leva os comprados ao histórico e desfaz (/api/lista)' {
@@ -744,11 +1019,11 @@ model {
       codigo ['ninho/financas/conferencias/conferencia_saldo.py', 'ninho/financas/conferencias/julgamento.py', 'ninho/financas/conferencias/lancamentos_suspeitos.py']
     }
   }
-  casaAlvo.pipelineAlvo.landingAlvo -> casaAlvo.lagoAlvo 'Grava a partição do dia no raw (parquet), que passa a só crescer' {
+  casaAlvo.pipelineAlvo.landingAlvo -> casaAlvo.lagoAlvo 'Grava a partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed e a task novidade lê raw.items; cada busca passa a ser um arquivo novo do dia' {
     #muda
     metadata {
       bead 'df-8x0m.23.78'
-      codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py']
+      codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py', 'ninho/financas/pipeline/scripts/landing/email2extratos.py', 'ninho/financas/pipeline/scripts/landing/novidade.py']
     }
   }
   casaAlvo.pipelineAlvo.landingAlvo -> pluggyAlvo 'Busca contas, transações, faturas e investimentos (task fetch do finance_daily)' {
@@ -771,11 +1046,16 @@ model {
       codigo ['ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py', 'ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed_extrato.py']
     }
   }
-  casaAlvo.pipelineAlvo.reportAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Lê categorias, regras e correções (classify); a semente das edições sai do pipeline' {
-    #muda
+  casaAlvo.pipelineAlvo.reportAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Lê categorias, regras e correções (classify)' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/report/classify.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.reportAlvo -> casaAlvo.bancoAppAlvo 'A semente cria as tabelas e grava categorias e regras do config/edicao quando vazias, a cada finance_demo; não roda na prod' {
+    #sai
     metadata {
       bead 'df-8x0m.23.77'
-      codigo ['ninho/financas/pipeline/scripts/report/classify.py', 'ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py']
+      codigo ['ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py']
     }
   }
   casaAlvo.pipelineAlvo.reportAlvo -> casaAlvo.lagoAlvo 'Lê e regrava o curated (Delta)' {
@@ -793,6 +1073,137 @@ model {
       codigo ['ninho/financas/publicadas/__init__.py']
     }
   }
+  casaAlvo.pipelineAlvo.backupDadosAlvo -> casaAlvo.backupAlvo 'Grava o zip semanal (job backup) e apaga os mais velhos' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.backupDadosAlvo -> casaAlvo.pipelineAlvo.functionsAlvo 'Carrega por exec: conexões; o registrar, também a gravação do backup.json' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py', 'ninho/financas/pipeline/scripts/backup/registrar_backup.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.pipelineAlvo.achadosAlvo 'Grava os achados (validate)' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/cleansed2curated']
+    }
+  }
+  casaAlvo.pipelineAlvo.cleansed2curatedAlvo -[leitura]-> casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo 'Lê as instituições do config/' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_accounts.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.pipelineAlvo.functionsAlvo 'Carrega por exec: leitura do raw, Delta, validação' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/cleansed2curated']
+    }
+  }
+  casaAlvo.pipelineAlvo.functionsAlvo -[leitura]-> casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo 'Lê as conexões do connections.yaml e acha por ele a raiz do workspace' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/functions/functions.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.functionsAlvo -> casaAlvo.pipelineAlvo.regrasAlvo 'Importa itens e edicao (lê os itens do Pluggy que a coleta percorre)' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/functions/functions.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.landingAlvo -> casaAlvo.extratosAlvo 'Guarda o extrato que chegou por e-mail (task fetch_extratos)' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/landing/email2extratos.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.landingAlvo -> casaAlvo.pipelineAlvo.conferenciasAlvo 'Importa o leitor do extrato (task fetch_extratos)' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/landing/email2extratos.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.landingAlvo -> casaAlvo.pipelineAlvo.functionsAlvo 'Carrega por exec: cliente Pluggy, gravação do raw, validação' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py', 'ninho/financas/pipeline/scripts/landing/email2extratos.py', 'ninho/financas/pipeline/scripts/landing/novidade.py', 'ninho/financas/pipeline/scripts/landing/rede.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.landingAlvo -[leitura]-> emailAlvo 'Busca os extratos em OFX que o banco mandou (task fetch_extratos do finance_daily; IMAP, só leitura)' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/landing/email2extratos.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.publicadasAlvo -> casaAlvo.pipelineAlvo.functionsAlvo 'Carrega por exec: conexões' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/validation/conferir_publicadas.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.raw2cleansedAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Lê as decisões da pessoa sobre a fila (julgar)' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.raw2cleansedAlvo -> casaAlvo.pipelineAlvo.achadosAlvo 'Grava os achados (validate)' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/raw2cleansed']
+    }
+  }
+  casaAlvo.pipelineAlvo.raw2cleansedAlvo -> casaAlvo.pipelineAlvo.functionsAlvo 'Carrega por exec: leitura do raw, Delta, validação' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/raw2cleansed']
+    }
+  }
+  casaAlvo.pipelineAlvo.raw2cleansedAlvo -> casaAlvo.pipelineAlvo.regrasAlvo 'Importa edicao (lê as decisões da pessoa)' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.reportAlvo -> casaAlvo.pipelineAlvo.achadosAlvo 'Grava os achados (validate)' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/report/classify.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.reportAlvo -> casaAlvo.pipelineAlvo.conferenciasAlvo 'Importa os nomes dos estados da conferência de saldo' {
+    metadata {
+      codigo ['ninho/financas/relatorio/report_lib.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.reportAlvo -> casaAlvo.pipelineAlvo.functionsAlvo 'Carrega por exec: Delta, validação, conexões' {
+    metadata {
+      codigo [
+        'ninho/financas/pipeline/scripts/report/classify.py',
+        'ninho/financas/pipeline/scripts/report/report_curated.py',
+        'ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py'
+      ]
+    }
+  }
+  casaAlvo.pipelineAlvo.reportAlvo -> casaAlvo.pipelineAlvo.publicadasAlvo 'Importa o esquema declarado de report_investimentos_holdings' {
+    metadata {
+      codigo ['ninho/financas/relatorio/report_lib.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.syntheticAlvo -> casaAlvo.lagoAlvo 'Grava o raw sintético (parquet; finance_demo, só dev e CI)' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/synthetic/generate_synthetic_data.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.syntheticAlvo -> casaAlvo.pipelineAlvo.functionsAlvo 'Carrega por exec: gravação do raw' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/synthetic/generate_synthetic_data.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.validationAlvo -> casaAlvo.pipelineAlvo.achadosAlvo 'Esvazia a pasta no começo da rodada (clear_findings) e lê os achados (read_findings)' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/validation/clear_findings.py', 'ninho/financas/pipeline/scripts/validation/data_warnings.py', 'ninho/financas/pipeline/scripts/validation/alert_warnings.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.validationAlvo -> casaAlvo.pipelineAlvo.functionsAlvo 'Carrega por exec: limpeza e leitura dos achados e gravação dos avisos pendentes' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/validation/clear_findings.py', 'ninho/financas/pipeline/scripts/validation/data_warnings.py', 'ninho/financas/pipeline/scripts/validation/alert_warnings.py', 'ninho/financas/pipeline/scripts/validation/alert_failure.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.reportAlvo -[leitura]-> casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo 'A semente lê os CSV do config/edicao (só no finance_demo)' {
+    #sai
+    metadata {
+      bead 'df-8x0m.23.77'
+      codigo ['ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py']
+    }
+  }
   casaAlvo.pipelineAlvo.landingAlvo -> outrasFontesAlvo 'Busca dados' {
     #novo
     metadata {
@@ -804,6 +1215,11 @@ model {
   agendadorAlvo -> casaAlvo.dataforgeAlvo.cliAlvo 'dataforge scheduled-run'
   donoAlvo -> casaAlvo.dataforgeAlvo.cliAlvo 'Administra pela CLI'
   donoAlvo -> casaAlvo.dataforgeAlvo.guiAlvo 'Administra pela tela de admin'
+  donoAlvo -> casaAlvo.dataforgeAlvo.segundoPlanoAlvo 'Abre a janela admin e encerra o DataForge pela bandeja' {
+    metadata {
+      codigo ['dataforge/gui/background.py']
+    }
+  }
   donoAlvo -> casaAlvo.servidorAlvo.pessoasCliAlvo 'Cria pessoas e troca módulos pela CLI no PC (python -m ninho pessoas)' {
     metadata {
       codigo ['ninho/__main__.py']
@@ -815,9 +1231,8 @@ model {
     }
   }
   outraAlvo -> casaAlvo.appCelularAlvo.cascaAlvo 'Usa a lista e os desejos pelo celular' {
-    #muda
     metadata {
-      bead 'df-8x0m.23.6.8'
+      codigo ['ninho/telas/index.html']
     }
   }
 }
@@ -825,7 +1240,7 @@ model {
 views {
   view alvo-componentes-dataforge of casaAlvo.dataforgeAlvo {
     title 'Alvo v2: componentes do DataForge'
-    description 'Só o que muda e o que o liga; o resto segue como em hoje-componentes-dataforge'
+    description 'O que já roda, sem marca, e o que ainda muda, com marca; o de hoje sozinho está em hoje-componentes-dataforge. Quase todo componente usa o Compat (caminhos, banco, porta); essas setas estão no modelo e ficam fora desta vista'
     include *
     include casaAlvo.dataforgeAlvo.* -> * where tag is #novo with {
       color green
@@ -867,16 +1282,20 @@ views {
     include casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo with {
       color gray
     }
-    // A Definição lê e escreve os arquivos do workspace, um elemento do pipeline.
-    include casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo
+    exclude * -> casaAlvo.dataforgeAlvo.compatAlvo
+    // A Definição lê e escreve os arquivos do workspace, um elemento do pipeline; o Compat e a API os leem,
+    // e a API lista a pasta dos scripts. As leituras do servidor estão na vista dele.
+    include casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo, casaAlvo.pipelineAlvo.pastaScriptsAlvo
+    exclude casaAlvo.servidorAlvo.* -> casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo
   }
   view alvo-componentes-servidor of casaAlvo.servidorAlvo {
     title 'Alvo v2: componentes do servidor da casa'
-    description 'Só o que muda e o que o liga; o resto segue como em hoje-componentes-ninho'
+    description 'O que já roda, sem marca, e o que ainda muda, com marca; o de hoje sozinho está em hoje-componentes-ninho'
     include *
     // Mostra cada chamada das telas na tela que a faz, e as setas para o pipeline e o DataForge no
     // componente que elas atingem; as setas internas desses vizinhos ficam nas vistas deles.
     include casaAlvo.pipelineAlvo.regrasAlvo, casaAlvo.dataforgeAlvo.cliAlvo
+    include casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo, casaAlvo.appCelularAlvo.cascaAndroidAlvo
     include casaAlvo.appCelularAlvo.cascaAlvo, casaAlvo.appCelularAlvo.calendarioTelasAlvo, casaAlvo.appCelularAlvo.listaTelasAlvo, casaAlvo.appCelularAlvo.desejosTelasAlvo, casaAlvo.appCelularAlvo.financasTelasAlvo, casaAlvo.appCelularAlvo.copiaLocalAlvo
     include casaAlvo.servidorAlvo.* -> * where tag is #novo with {
       color green
@@ -914,7 +1333,7 @@ views {
   }
   view alvo-componentes-app-celular of casaAlvo.appCelularAlvo {
     title 'Alvo v2: componentes do app no celular'
-    description 'Só o que muda e o que o liga; o resto segue como em hoje-componentes-telas'
+    description 'O que já roda, sem marca, e o que ainda muda, com marca; o de hoje sozinho está em hoje-componentes-telas'
     include *
     // Mostra cada chamada no componente do servidor que a atende; as setas internas do servidor ficam
     // na vista dele.
@@ -953,7 +1372,7 @@ views {
   }
   view alvo-componentes-pipeline of casaAlvo.pipelineAlvo {
     title 'Alvo v2: componentes do pipeline do módulo finanças'
-    description 'Só o que muda e o que o liga; o resto segue como em hoje-componentes-pipeline'
+    description 'O que já roda, sem marca, e o que ainda muda, com marca; o de hoje sozinho está em hoje-componentes-pipeline. Toda task carrega functions; essas setas estão no modelo e ficam fora desta vista'
     include *
     // As regras de tag trazem as tasks do DataForge para a vista: as setas de lançar cada task saem delas.
     include casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo.*
@@ -987,5 +1406,18 @@ views {
       color red
       border dotted
     }
+    // Quem de fora lê os arquivos do workspace fica nas vistas dele, menos a Definição, que lê e escreve
+    // (como em hoje-componentes-pipeline).
+    exclude
+      casaAlvo.dataforgeAlvo.compatAlvo -> casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo,
+      casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.pipelineAlvo.*
+    exclude casaAlvo.pipelineAlvo.* -> casaAlvo.pipelineAlvo.functionsAlvo
+    // O report lê as edições no banco do app (classify) e, só no finance_demo, a semente o grava: a leitura sai
+    // da vista e a aresta diz as duas, na cor do que muda (como em hoje-componentes-pipeline).
+    include casaAlvo.pipelineAlvo.reportAlvo -> casaAlvo.bancoAppAlvo with {
+      title 'Lê categorias, regras e correções (classify); sai a semente, que hoje as grava no finance_demo'
+      color amber
+    }
+    exclude casaAlvo.pipelineAlvo.reportAlvo -> casaAlvo.bancoAppAlvo where kind is leitura
   }
 }

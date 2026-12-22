@@ -8,7 +8,7 @@ Desenhos C4 do sistema, em texto, versionados aqui. Fonte do conteúdo: `docs/ar
 | `hoje-contexto`, `hoje-conteineres` | `hoje.c4` | O que roda em prod hoje. Muda quando a prod muda. |
 | `hoje-componentes-dataforge`, `-ninho`, `-telas`, `-pipeline` | `componentes-<conteiner>.c4` | Os componentes de cada contêiner de hoje (nível 3), com as setas conferidas no código (abaixo). |
 | `alvo-contexto`, `alvo-conteineres` | `alvo.c4` | O alvo v2 (quatro peças). As marcas `novo`, `muda` e `sai` dizem o que difere de hoje (abaixo). |
-| `alvo-componentes-dataforge`, `-servidor`, `-app-celular`, `-pipeline` | `componentes-alvo.c4` | Os componentes do alvo nos contêineres que ficam: o que tem marca, o que as fontes do alvo nomeiam e o mínimo que os liga (abaixo). |
+| `alvo-componentes-dataforge`, `-servidor`, `-app-celular`, `-pipeline` | `componentes-alvo.c4` | Os componentes do alvo nos contêineres que ficam: os de hoje, sem marca, e o que ainda muda, com marca (abaixo). |
 | `index` | `alvo.c4` | Só os dois sistemas, hoje e alvo, como entrada. |
 | `fluxo-*` | `fluxos.c4` | Os fluxos principais de hoje, passo a passo, cada um ligado ao seu teste de ponta a ponta (abaixo). |
 | `implantacao` | `implantacao.c4` | Onde roda cada contêiner de hoje: o PC da casa (prod nativa no Windows, dev no WSL do mesmo PC), o CI no GitHub Actions (Ubuntu e Windows) e o celular. Fonte: docs/commands.md ("Setup"); rótulos genéricos, nenhum caminho real. As setas da vista são as da implantação (deploy, push); as dos contêineres ficam nas vistas deles. |
@@ -87,11 +87,11 @@ servidorAlvo = conteiner 'Servidor da casa (ninho)' {
 }
 ```
 
-Sem marca: já roda em prod como está. O que some de hoje e não fica desenhado no alvo: o banco
-`ninho.db`, que vira o banco do app, e os zips do backup, citados na descrição dele
-(com os beads dele). Os extratos em PDF têm caixa própria no alvo, `extratosAlvo`, a pasta
-`ninho-dados/extratos` ao lado do banco do app (df-8x0m.23.35); a seta do backend que grava o PDF
-some com o backend, e quem grava no alvo é o servidor. A tag vem primeiro no corpo do elemento ou da seta.
+Sem marca: já roda em prod como está. Toda caixa e toda seta de hoje tem par no alvo (df-xcs17), e a que
+vai sumir leva `#sai`. "Difere" é o que ainda vai mudar: um contêiner ou banco que os contratos chamam
+por outro nome (`ninho.db` é o Banco do app) não leva marca só por isso. Num componente `#muda`, a
+descrição é a de hoje seguida de `Muda: ...`, só com o que falta fazer; o que o código já faz não fica
+ali. A tag vem primeiro no corpo do elemento ou da seta.
 Quando o bead fecha, a marca sai, ou passa para o bead que continua a mudança (um bead de decisão a
 passa para os beads de implementação que criou). A conferência tem duas metades, porque o CI não tem
 bd:
@@ -139,9 +139,9 @@ Convenções:
   `alvo-componentes-<conteiner>` por contêiner que fica. Um só porque o alvo é um plano, lido e
   revisto de uma vez, e as suas setas cruzam os contêineres (o que sai de um entra noutro); cada
   arquivo do hoje é dono do código de um contêiner, o do alvo não é cobrado pelas regras 3, 4, 7
-  e 8. O alvo desenha só (a) o que tem marca, (b) o que `docs/architecture-v2/README.md`, um contrato de
-  `docs/architecture-v2/` ou um bead de decisão nomeia no alvo, e (c) o mínimo que liga (a) e (b).
-  Sem caixa ou seta no alvo: segue como no hoje (vistas `hoje-componentes-*`). Os contêineres que
+  e 8. O alvo desenha o hoje inteiro, cada caixa e cada seta dele, mais o que `docs/architecture-v2/` ou um
+  bead de decisão planeja, com marca. Quem muda uma caixa ou seta de hoje muda a do alvo na mesma
+  mudança: uma diferença sem marca é o alvo atrasado (df-xcs17). Os contêineres que
   saem inteiros ficam só no `alvo.c4`, sem componentes. Um componente que existe tem o id de hoje
   com o sufixo `Alvo` e o mesmo `codigo`; um componente `#novo` não tem `codigo`. Exceções: dois
   ids, quando o de hoje com `Alvo` já é de um contêiner ou banco do alvo (`servidorHoje` é
