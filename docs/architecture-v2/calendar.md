@@ -26,7 +26,7 @@ One record with a type. Two questions give the type: does it take up time, and d
 
 | Type | Takes up time | Has a done box | When |
 | --- | --- | --- | --- |
-| `compromisso` | yes | no, it passes by itself | a day with a start and an end time |
+| `compromisso` | yes | no, it passes by itself | a day with a start and an end time, or whole days with neither |
 | `afazer` | no | yes | a day, a period, or no date at all |
 | `lembrete` | no | no, it only informs | a day or a period |
 
@@ -37,7 +37,7 @@ One record with a type. Two questions give the type: does it take up time, and d
 - An item belongs to one person or to both. Both see and change everything, except what is hidden.
 - **Hidden:** the person who hides an item is the only one who sees it. For the other it does not
   exist: no route returns it, not even as "busy", its id answers 404, and the other's stamp does not move with it.
-  The server does the hiding; a screen never receives an item it must not show.
+  Only an item that is one's own alone can be hidden (422 otherwise): hiding never takes from the other something of theirs. The server does the hiding; a screen never receives an item it must not show.
 - An item has at most one tag and takes the tag's colour. Tags belong to the house: anyone makes, renames, recolours
   or deletes one, among the six colours of `ninho/telas/src/listas.tsx::CORES`. A tag's name is seen by
   both even when every item on it is hidden. Deleting a tag leaves its items without a colour.
@@ -50,15 +50,16 @@ One record with a type. Two questions give the type: does it take up time, and d
 - The rule is stored as an RRULE text (every N days, weeks on chosen days, months or years, with an
   optional last day), and the server expands it (`python-dateutil`); the phone only receives the days asked for.
 - A day that a month does not have becomes the month's last: rent on the 31st falls on 30 April, a
-  29 February on the 28th. In RRULE that is `BYMONTHDAY=28,29,30,31;BYSETPOS=-1`; a plain
-  `BYMONTHDAY=31` skips the month.
+  29 February on the 28th. A plain `BYMONTHDAY=31` skips the month, so for a day above 28 the rule lists every day
+  from 28 to it and takes the last: `BYMONTHDAY=28,29,30;BYSETPOS=-1` for the 30th, one more for the 31st, and
+  `BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1` for a yearly 29 February.
 - Weeks start on Sunday (`WKST=SU`), which matters for "every 2 weeks".
-- An occurrence is named by the day the rule gives it, even after it moved. Done marks, steps and
-  exceptions hang on that day.
+- An occurrence is named by the day the rule gives it. Done marks, steps and exceptions hang on that day.
 - Changing or deleting an occurrence asks for the reach. **Só este**: the occurrence leaves the series and,
   when changed, becomes an item of its own. **Este e os próximos**: the series ends the day before and a new one starts there.
-  **Todos**: the series itself changes. No reach changes what was marked done before.
-- An overdue series shows once, its latest missed occurrence, and not at all when today's is already open.
+  **Todos**: the series itself changes. No reach deletes a done mark; one on a day the changed rule no longer gives stops showing.
+- An overdue series shows once: only its last occurrence before today counts, and none when the series has one today, done or
+  not. So marking it done never brings up an older one.
 - **Depois de feito** (afazer only) is not a rule: marking it done moves the item to that day plus N days.
 
 ### Time
@@ -78,6 +79,7 @@ In the app database, with the module's prefix, created on first use:
 | `calendario_passos`, `calendario_passos_feitos` | the steps of an afazer, and which are done in each occurrence |
 | `calendario_etiquetas` | the tags |
 | `calendario_operacoes` | what each change replaced, by its `op_id` |
+| `calendario_google` | each person's authorization and how far the last pull got (with Google, df-8j22x.31) |
 
 ### Routes
 
@@ -85,7 +87,8 @@ Under `/api/calendario/`, behind the session and the module `calendario`:
 
 - `GET /dias?de&ate`: for each day (at most 42, a month's grid), its items already expanded and in order; the
   overdue ones when today is among the days; and what day today is. The three dated screens read only this.
-- `GET /sem-data`, `GET /busca?q`, `GET /etiquetas`, `GET /carimbo` (what changes when something the person sees changes).
+- `GET /sem-data`, `GET /busca?q`, `GET /etiquetas`, `GET /carimbo` (changes when something the person
+  sees changes: an open screen re-reads on it, so what one phone makes shows on the other).
 - `POST /itens`, `PATCH` and `DELETE /itens/{id}` (with the reach and the occurrence when it repeats),
   `PUT` and `DELETE /itens/{id}/feito`, and the routes of steps and tags.
 - **Every write takes or makes an `op_id`** and answers it. The same one sent twice is applied once, and
@@ -115,7 +118,7 @@ Phone only; no PC layout.
 
 - Marks: filled is a compromisso, outlined an afazer, a dot a lembrete.
 - "+" on every screen asks title, type and when; the rest is under "Mais opções".
-- The filter is Todos, Meus or the other person. Seen through the other, the hours come first (when they are busy), then the
+- The filter, on every screen, is Todos, Meus or the other person; an item of both shows in all three. Seen through the other, the hours come first (when they are busy), then the
   to-dos; reminders fold into one line.
 - The person shows as an initial, never by colour: the colour is the tag's.
 - Each person chooses whether the app opens in Hoje, Semana or Mês; the phone keeps it.
@@ -127,7 +130,7 @@ The first version shows what the phone already had and turns off creating and ch
 ### Google, last
 
 Events only, pulled, with the read-only scope: nothing is ever created or changed there (df-8j22x.31, df-8j22x.32). An
-event comes in as a compromisso with Google's mark, or as a lembrete when it lasts whole days and is marked free. Only what Google does not
+event comes in as a compromisso with Google's mark. The server pulls when a screen asks and the last pull is some minutes old. Only what Google does not
 have can be changed here, the tag and the hiding, and both survive the next pull; any other change is 409.
 
 ## Owners
@@ -166,12 +169,15 @@ Lucas, 2026-12-21, each in its bead:
 - The four screens and navigation modelled on well-known apps (Google Calendar, Fantastical, Things, Todoist): df-8j22x.14.
 - The shell, what works without a network, and Google last: df-8j22x.15.
 
-The session's choices, open to change when building shows better: RRULE expanded on the server, the `op_id` behind
-undo, the second page in the same build, and steps that start over at each repetition (ask Lucas in df-8j22x.27).
+The session's choices, not Lucas's, open to change when building shows better: RRULE expanded on the server, the `op_id`
+behind undo, the second page in the same build, only one's own item can be hidden, a day the month lacks becomes its last,
+"só este" makes the changed occurrence an item of its own, a series with an occurrence today shows no overdue one, tags
+are changed by anyone, and steps start over at each repetition (ask Lucas in df-8j22x.27). To ask in df-8j22x.31: whether a
+whole-day event marked free in Google (a birthday, a holiday) should come in as a lembrete.
 
 ## Order of construction
 
 1. One item end to end, in use on the phones: df-8j22x.16, .17, .18, .19.
-2. Done and overdue (.20), editing and hiding (.21), Semana and Mês (.22), Sem data (.23).
+2. In this order: done and overdue (.20), editing, hiding and the filter (.21), Semana and Mês (.22), Sem data (.23).
 3. Tags (.24), repetition (.25, .26), steps (.27), search and settings (.28).
-4. Without a network (.29), Android (.30), and Google at the end (.31, .32).
+4. Without a network (.29, after the common part that df-4x4ht splits), Android (.30), and Google at the end (.31, .32).
