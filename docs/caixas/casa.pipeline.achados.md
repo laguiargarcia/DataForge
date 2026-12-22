@@ -1,6 +1,6 @@
 ---
 topic: "Achados das validações"
-read_when: "Working on the C4 box casaHoje.pipelineHoje.achadosHoje or the code it covers"
+read_when: "Working on the C4 box casaHoje.pipelineHoje.achadosHoje, casaAlvo.pipelineAlvo.achadosAlvo or the code it covers"
 code:
   - ninho/financas/pipeline/connections/connections.yaml
 status: pronto

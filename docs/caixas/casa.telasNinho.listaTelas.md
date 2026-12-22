@@ -78,4 +78,4 @@ releitura que falha mantém os itens…" (a failed re-read keeps the items; a st
 | Compras → Comum às telas (TS import) | none |
 
 Target (`listaTelasAlvo`): offline, it shows the [local copy](casa.appCelular.copiaLocal.md) and
-queues the changes (df-8x0m.23.8).
+queues the changes (df-4x4ht).

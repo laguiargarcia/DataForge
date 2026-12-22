@@ -5,15 +5,19 @@
 model {
   donoAlvo = pessoa 'Dono da casa' {
     link ../docs/architecture-v2/people-and-visibility.md 'doc'
-    description 'Finanças, lista e desejos; administra o DataForge'
+    description 'Administra o DataForge, o pipeline e o ninho no PC; usa a lista, os desejos e as finanças no celular'
   }
   outraAlvo = pessoa 'Outra pessoa da casa' {
     link ../docs/architecture-v2/people-and-visibility.md 'doc'
-    description 'Vê o que é compartilhado e o que é dela'
+    description 'Usa a lista, os desejos e as finanças dela pelo celular; vê o que é compartilhado e o que é dela'
   }
   pluggyAlvo = sistemaExterno 'Pluggy' {
     link ../docs/getfinance-pluggy-integration.md 'doc'
     description 'Provedor de dados bancários'
+  }
+  emailAlvo = sistemaExterno 'Caixa de e-mail' {
+    link ../docs/caixas/email.md 'doc'
+    description 'A caixa do dono no Gmail, aonde chega o extrato em OFX que ele pede no app do banco; o pipeline só lê (IMAP)'
   }
   googleAgendaAlvo = sistemaExterno 'Google Agenda' {
     #novo
@@ -26,67 +30,75 @@ model {
   outrasFontesAlvo = sistemaExterno 'Outras fontes' {
     #novo
     link ../docs/caixas/outrasFontes.md 'doc'
-    description 'Segunda fonte de dados: o arquivo do banco (fatura PDF/OFX/CSV, extrato OFX/CSV), pelo seu próprio caminho, conciliado com o Pluggy'
+    description 'Segunda fonte de dados: a fatura fechada do cartão no arquivo do banco (PDF, OFX ou CSV), pelo seu próprio caminho, conciliada com o Pluggy linha a linha'
     metadata {
       bead 'df-lxdb'
     }
   }
   agendadorAlvo = sistemaExterno 'Agendador do Windows' {
     link ../docs/caixas/agendador.md 'doc'
-    description 'Dispara os jobs (dataforge scheduled-run)'
+    description 'Dispara o job diário e o backup (dataforge scheduled-run)'
   }
 
   casaAlvo = sistema 'Sistema da casa' {
     link ../docs/architecture-v2/README.md 'doc'
     link ../docs/architecture-v2/migration-order.md 'doc extra'
-    description 'Quatro peças com contratos estreitos; o servidor e o DataForge rodam no PC da casa, o app no celular'
+    description 'Quatro peças com contratos estreitos; o servidor e o DataForge rodam no PC da casa, em prod nativa no Windows, e o app no celular; a rede privada é a Tailscale'
 
     appCelularAlvo = conteiner 'App no celular' {
       #muda
       link ../docs/caixas/casa.telasNinho.md 'doc'
       link ../docs/architecture-v2/mobile-client.md 'doc extra'
-      technology 'Web app instalada no iPhone; APK com casca Capacitor no Android'
-      description 'As telas do ninho (ninho/telas), abertas como app na tela de início. Muda: cópia local do que mostra e fila de mudanças enviada ao servidor quando a rede volta. No Android, as mesmas telas dentro de uma casca Capacitor'
+      technology 'React, TypeScript; web app no navegador do celular, e no Android dentro de uma casca Capacitor'
+      description 'As telas do ninho: Quem é você?, lista de compras, desejos e finanças, com a identidade visual do ninho; no celular, abertas como app na tela de início. Muda: cópia local do que mostra e fila de mudanças enviada ao servidor quando a rede volta'
       metadata {
         bead ['df-4x4ht']
         codigo ['ninho/telas', 'ninho/identidade', 'ninho/celular']
       }
     }
     servidorAlvo = conteiner 'Servidor da casa (ninho)' {
+      #muda
       link ../docs/architecture-v2/server-modules.md 'doc'
       link ../docs/architecture-v2/operations.md 'doc extra'
-      description 'Roda no PC da casa. Único processo sempre ligado; conhece pessoas e sessões; serve as telas. Módulos: finanças, lista, desejos, calendário. Nunca roda pipeline nem escreve no lago. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)'
+      description 'Roda no PC da casa. Único processo sempre ligado; conhece pessoas e sessões; serve as telas. Módulos: finanças, lista, desejos, calendário. Nunca roda pipeline nem escreve no lago. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md). Muda: passa a gravar a semente das edições (df-8x0m.23.77)'
       technology 'Python, FastAPI'
       metadata {
+        bead 'df-8x0m.23.77'
         codigo ['ninho']
       }
     }
     bancoAppAlvo = banco 'Banco do app' {
-      #muda #servidoPelaProd
+      #servidoPelaProd
       link ../docs/architecture-v2/edits.md 'doc'
-      description 'O que a pessoa digitou: usuários, lista, desejos, calendário, edições. Não se reconstrói: cópia semanal pelo job backup já em prod. Muda: na prod as edições moram no ninho.db desde 2026-12-07 (df-8x0m.23.14.11) e o edicao.db do workspace saiu da prod no mesmo dia (df-mqlg5.4); dev, CI e a demo também usam o banco do app (conexão banco_app); as tabelas das edições levam o prefixo financas_ (df-oh8va); falta a cópia fora deste disco. Os extratos em PDF moram numa pasta ao lado (extratosAlvo)'
+      description 'O ninho.db, o que a pessoa digitou: pessoas e sessões, lista, desejos, calendário e as edições de finanças (categorias, regras, correções, explicações; tabelas financas_*), fora do repositório. Não se reconstrói: cópia semanal no job backup (backupAlvo). Os extratos moram numa pasta ao lado (extratosAlvo)'
       technology 'SQLite'
-      metadata {
-        bead 'df-8x0m.19'
-      }
     }
     extratosAlvo = banco 'Extratos em PDF' {
       #servidoPelaProd
       link ../docs/caixas/casa.extratos.md 'doc'
-      description 'Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Pasta do servidor ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). Gravam o servidor e a task fetch_extratos do pipeline, que guarda o OFX que o banco mandou por e-mail (df-maqba.4)'
-      technology 'Pasta de arquivos (ninho-dados/extratos)'
+      description 'Os PDFs e os OFX do banco: postos à mão na pasta pelo dono, enviados pela tela de finanças ou, os OFX, buscados na caixa de e-mail pela task fetch_extratos; não se refazem. Pasta ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35)'
+      technology 'Pasta de arquivos (ninho-dados/extratos, ao lado do ninho.db, fora do workspace)'
+    }
+    backupAlvo = banco 'Zips do backup' {
+      #muda
+      link ../docs/caixas/casa.backup.md 'doc'
+      description 'Zip semanal de raw, ninho.db e extratos, fora de qualquer repositório; guarda os 8 mais novos. Ainda no mesmo disco (df-8x0m.19). Muda: a cópia vai para fora deste disco quando a v2 estiver estável (operations.md, df-8x0m.19)'
+      technology 'Pasta de zips, no mesmo disco'
+      metadata {
+        bead 'df-8x0m.19'
+      }
     }
     lagoAlvo = banco 'Lago' {
       #servidoPelaProd
       link ../docs/architecture-v2/published-tables.md 'doc'
-      description 'raw (só cresce), cleansed e publicado. Só o pipeline escreve. As tabelas publicadas são uma lista com esquema declarado, conferida ao fim de cada job que as escreve'
+      description 'raw (só cresce), cleansed e curated das finanças. Só o pipeline escreve. As tabelas publicadas, parte do curated, são uma lista com esquema declarado, conferida ao fim de cada job que as escreve'
       technology 'Parquet (raw), Delta Lake (cleansed, curated)'
     }
     dataforgeAlvo = conteiner 'DataForge (orquestrador)' {
       link ../docs/architecture.md 'doc'
       link ../docs/architecture-v2/engine-scope.md 'doc extra'
-      description 'Roda no PC da casa. Motor, agendador, histórico, CLI e tela de admin. Roda e termina; não serve dados nem conhece usuário'
-      technology 'Python'
+      description 'Roda no PC da casa. Motor, agendador, histórico, CLI, API e tela de admin (Qt). Processos do mesmo código: segundo plano (API e bandeja), que sai sozinho sem janela admin nem job, tela de admin, CLI e o run destacado (run --detach). Roda e termina; não serve dados nem conhece usuário'
+      technology 'Python, FastAPI, PySide6'
       metadata {
         codigo ['dataforge']
       }
@@ -94,7 +106,7 @@ model {
     pipelineAlvo = conteiner 'Pipeline do módulo finanças' {
       #muda
       link ../docs/caixas/casa.pipeline.md 'doc'
-      description 'As tasks dos jobs (finance_daily, refazer, backup), cada uma um processo lançado pelo DataForge, e o pacote de regras de edição e classificação, que o servidor também importa. Único escritor do lago. Muda: a semente das edições sai do pipeline, que só lê o banco do app (df-8x0m.23.77)'
+      description 'As tasks dos jobs (finance_daily, coleta, refazer, backup), cada uma um processo lançado pelo DataForge, o que elas importam de ninho.financas (os pacotes regras e conferencias, que o servidor também importa, o pacote relatorio e a lista publicadas), e os arquivos que dizem o que o workspace roda: workspace.yaml, jobs, connections e config. Único escritor do lago. Muda: a semente das edições, que só o finance_demo roda, sai do pipeline, que só lê o banco do app (df-8x0m.23.77)'
       technology 'Python, polars, deltalake; um processo por task, lançado pelo DataForge'
       metadata {
         bead 'df-8x0m.23.77'
@@ -104,19 +116,14 @@ model {
     historicoAlvo = banco 'Histórico e agendas' {
       #servidoPelaProd
       link ../docs/subsystems/db.md 'doc'
-      description 'Escrito só pelo DataForge; o servidor sabe o estado de uma execução por run-state, nunca lê o arquivo'
+      description 'As execuções (o global, com os runs dos jobs, e um por workspace, com cada task) e as agendas. Escrito só pelo DataForge; o servidor sabe o estado de uma execução por run-state, nunca lê o arquivo'
       technology 'SQLite (dataforge.db)'
     }
   }
 
   donoAlvo -> casaAlvo.appCelularAlvo 'Usa a lista, os desejos e as finanças pelo celular'
-  outraAlvo -> casaAlvo.appCelularAlvo 'Usa a lista e os desejos pelo celular' {
-    #muda
-    metadata {
-      bead 'df-8x0m.23.6.8'
-    }
-  }
-  casaAlvo.appCelularAlvo -> casaAlvo.servidorAlvo 'Lê e envia a fila de mudanças (HTTPS pela Tailscale)' {
+  outraAlvo -> casaAlvo.appCelularAlvo 'Usa a lista, os desejos e as finanças dela pelo celular'
+  casaAlvo.appCelularAlvo -> casaAlvo.servidorAlvo 'Baixa o build (ninho/telas/dist) e chama /api (HTTPS pela Tailscale); passa a enviar a fila de mudanças' {
     #muda
     metadata {
       bead 'df-4x4ht'
@@ -127,20 +134,30 @@ model {
   agendadorAlvo -> casaAlvo.dataforgeAlvo 'dataforge scheduled-run'
   casaAlvo.dataforgeAlvo -> agendadorAlvo 'Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)'
 
-  casaAlvo.servidorAlvo -> casaAlvo.bancoAppAlvo 'Lê e escreve (único escritor)'
-  casaAlvo.servidorAlvo -> casaAlvo.extratosAlvo 'Grava o PDF enviado e lista os guardados'
+  casaAlvo.servidorAlvo -> casaAlvo.bancoAppAlvo 'Lê e escreve: pessoas, sessões, lista, desejos, calendário e as edições de finanças (na prod, único escritor); passa a gravar também a semente delas' {
+    #muda
+    metadata {
+      bead 'df-8x0m.23.77'
+    }
+  }
+  casaAlvo.servidorAlvo -> casaAlvo.extratosAlvo 'Grava o extrato enviado e lista os guardados'
   casaAlvo.servidorAlvo -[leitura]-> casaAlvo.lagoAlvo 'Só leitura, pelas tabelas publicadas'
   casaAlvo.servidorAlvo -> casaAlvo.dataforgeAlvo 'Pede o job e acompanha pela interface pública (run --detach / run-state --wait)'
   casaAlvo.dataforgeAlvo -> casaAlvo.historicoAlvo 'Lê e escreve (único escritor)'
   casaAlvo.dataforgeAlvo -> casaAlvo.pipelineAlvo 'Lê workspace.yaml, conexões, jobs e scripts da pasta de código (job editado na prod some no próximo deploy); acha gatilhos, histórico do workspace e .env na pasta de estado e edita os gatilhos; lança cada task como processo Python com DATAFORGE_WORKSPACE_STATE'
-  casaAlvo.pipelineAlvo -> casaAlvo.lagoAlvo 'Grava raw, cleansed e publicado (único escritor); o job backup copia o raw' {
+  casaAlvo.pipelineAlvo -> casaAlvo.lagoAlvo 'Grava raw, cleansed e curated (único escritor), e cada busca passa a ser um arquivo novo do raw; o job backup copia o raw' {
     #muda
     metadata {
       bead 'df-8x0m.23.78'
     }
   }
-  casaAlvo.pipelineAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Lê as edições como entrada (abrir_leitura); o job backup copia'
-  casaAlvo.pipelineAlvo -[leitura]-> casaAlvo.extratosAlvo 'Os jobs finance_daily e refazer leem os PDFs como entrada; o job backup copia'
+  casaAlvo.pipelineAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Lê categorias, regras, correções, explicações e decisões (abrir_leitura); o job backup copia; sai a semente que o finance_demo grava' {
+    #muda
+    metadata {
+      bead 'df-8x0m.23.77'
+    }
+  }
+  casaAlvo.pipelineAlvo -> casaAlvo.extratosAlvo 'A task fetch_extratos guarda o extrato que chegou por e-mail; os jobs finance_daily e refazer leem os extratos como entrada; o job backup copia'
   casaAlvo.pipelineAlvo -> pluggyAlvo 'Busca contas, transações, faturas e investimentos (task fetch do finance_daily)'
   casaAlvo.pipelineAlvo -> outrasFontesAlvo 'Busca dados' {
     #novo
@@ -154,12 +171,13 @@ model {
       bead 'df-8j22x.31'
     }
   }
-  casaAlvo.servidorAlvo -> casaAlvo.pipelineAlvo 'Importa o pacote de regras de edição e classificação'
+  casaAlvo.servidorAlvo -> casaAlvo.pipelineAlvo 'Importa os pacotes de regras e de conferência; lê o connections.yaml e confere o workspace.yaml'
 }
 
 views {
   view alvo-contexto of casaAlvo {
     title 'Alvo v2: contexto'
+    include emailAlvo
     include casaAlvo, donoAlvo, outraAlvo, pluggyAlvo, googleAgendaAlvo, outrasFontesAlvo, agendadorAlvo
     include * -> * where tag is #novo with {
       color green
@@ -197,6 +215,7 @@ views {
   }
   view alvo-conteineres of casaAlvo {
     title 'Alvo v2: contêineres'
+    include emailAlvo
     include casaAlvo.*, donoAlvo, outraAlvo, pluggyAlvo, googleAgendaAlvo, outrasFontesAlvo, agendadorAlvo
     include * -> * where tag is #novo with {
       color green
@@ -226,21 +245,31 @@ views {
     // Depois das regras de tag: as setas de contêiner levam a cor da sua marca, não a de uma seta de
     // componente juntada nelas (componentes-alvo.c4, cabeçalho).
     include casaAlvo.dataforgeAlvo -> casaAlvo.pipelineAlvo with {
-      color amber
+      color gray
     }
     include casaAlvo.dataforgeAlvo -> agendadorAlvo with {
       color gray
     }
     include casaAlvo.servidorAlvo -> casaAlvo.bancoAppAlvo with {
-      color gray
+      color amber
     }
     include casaAlvo.pipelineAlvo -> casaAlvo.bancoAppAlvo with {
-      color gray
+      color amber
     }
-    // Depois do include acima, que traria de volta todas as setas do par: a leitura dos arquivos do
-    // workspace pelo Compat, junto das setas comuns, deixaria pontilhada a seta dataforge -> pipeline,
-    // cujo título já diz que o DataForge lê o workspace.yaml (como em hoje.c4).
-    exclude casaAlvo.dataforgeAlvo.compatAlvo -> casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo
+    // Depois dos includes acima, que trariam de volta todas as setas do par: as leituras dos arquivos e dos
+    // scripts do workspace, junto das setas comuns, deixariam pontilhadas as setas dataforge -> pipeline e
+    // servidor -> pipeline, cujos títulos já as dizem (como em hoje.c4).
+    exclude
+      casaAlvo.dataforgeAlvo.compatAlvo -> casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo,
+      casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo,
+      casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.pipelineAlvo.pastaScriptsAlvo,
+      casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo
+    // As leituras dos extratos, junto da gravação da fetch_extratos, também.
+    exclude
+      casaAlvo.pipelineAlvo.raw2cleansedAlvo -> casaAlvo.extratosAlvo,
+      casaAlvo.pipelineAlvo.backupDadosAlvo -> casaAlvo.extratosAlvo
+    // No banco do app é o contrário: fica a leitura, e sai da vista a gravação da semente, que o título diz que sai.
+    exclude casaAlvo.pipelineAlvo.reportAlvo -> casaAlvo.bancoAppAlvo where tag is #sai
   }
 }
 

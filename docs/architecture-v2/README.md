@@ -55,8 +55,8 @@ package with the business rules and the routes of its screens. In the target all
   on to be up); the DataForge UI may shrink, but stays as an admin screen matching what runs; the list
   lives in the same app as finances (open-source code or embedding was acceptable;
   `server-modules.md` chose to build it inside ninho; the calendar became an app of its own on 2026-12-21, df-8j22x); the list is shared by both, and inside finances each person
-  sees only their own (Lucas, 2026-12-01; where the owner's mark lives is open, df-8x0m.23.6.8,
-  `people-and-visibility.md`).
+  sees only their own (Lucas, 2026-12-01; the owner's mark is per account, in the app database: `people-and-visibility.md`,
+  "Finances per person").
 
 ## How to read them
 
@@ -88,7 +88,7 @@ A file exists once its contract is written; a missing file means its bead holds 
 | `engine-scope.md` | What leaves DataForge, where does each part go, and what do the admin screen and API become? | df-8x0m.23.3 | |
 | `published-tables.md` | Which tables does the pipeline publish to the server, where is their schema declared, and who checks it? | df-8x0m.23.4 | (the visibility rule enters later, df-8x0m.23.6) |
 | `edits.md` | What is the app database, how does the pipeline read the finance edits, and where do the business rules live? | df-8x0m.23.5 | |
-| `people-and-visibility.md` | Who logs in, how, and what does each person see in the data? | df-8x0m.23.6 | (where the owner's mark lives inside finances is open, df-8x0m.23.6.8) |
+| `people-and-visibility.md` | Who logs in, how, and what does each person see in the data? | df-8x0m.23.6 | |
 | `server-modules.md` | What is a module of the server, what is common to all, and is the list built, adapted or embedded? | df-8x0m.23.7 | |
 | `mobile-client.md` | Is there one front for phone and PC, what works without a network, and how does the Android phone join the private network? | df-8x0m.23.8 | |
 | `operations.md` | How does the server stay on, how does a deploy stop and start it, how do dev and prod differ, and who is told when the pipeline fails? (The backup off this disk is put off: df-8x0m.19.) | df-8x0m.23.9 | |

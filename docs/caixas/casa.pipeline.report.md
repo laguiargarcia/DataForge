@@ -107,5 +107,5 @@ functions the `report` task calls are the package `ninho/financas/relatorio` (df
 
 ## Target
 
-`reportAlvo`: the seed leaves the pipeline, which only reads the app database (df-8x0m.23.14,
+`reportAlvo`: the seed leaves the pipeline, which only reads the app database (df-8x0m.23.77,
 [edits.md](../architecture-v2/edits.md) "What crosses"). Not built yet.

@@ -92,4 +92,6 @@ pytest tests/ninho/test_desejos.py   # fake people ana and beto, tests/ninho/con
 
 ## Target
 
-Same box as `casaAlvo.servidorAlvo.desejosAlvo`, unchanged.
+Same box as `casaAlvo.servidorAlvo.desejosAlvo`. What is left: it accepts an id made on the phone and keeps the
+`op_id` of each change it applied, for the queue of changes made without a network (df-4x4ht,
+[mobile-client](../architecture-v2/mobile-client.md)).

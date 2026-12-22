@@ -315,8 +315,5 @@ the demo, the apply's job `refazer`, so every row is hers (`tests/ninho/conftest
 
 ## Target
 
-Same box as `casaAlvo.servidorAlvo.financasNinhoAlvo`. Planned: the only writer of the edits (the PC app
-was deleted, df-8x0m.23.61); reads published tables through domain
-routes (df-8x0m.23.45); imports the rules as a package and creates the edits tables and seed from
-its own package, not the workspace's, and `NINHO_WORKSPACE` changes when the workspace moves to `ninho/financas` (df-8x0m.23.14); asks the job by name, the workspace registered in the engine's folder registry; what each
-person sees (df-8x0m.23.6).
+Same box as `casaAlvo.servidorAlvo.financasNinhoAlvo`. What is left: it also writes the seed of categories,
+rules and owners of the demo's accounts, which today a pipeline task writes, only in `finance_demo` (df-8x0m.23.77, [edits.md](../architecture-v2/edits.md)).

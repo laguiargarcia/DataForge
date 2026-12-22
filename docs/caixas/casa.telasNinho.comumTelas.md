@@ -135,4 +135,4 @@ The model draws no HTTP arrow from this box: `pedido.ts` carries the HTTP calls 
 whose arrows leave the file that writes the route (`arquitetura/componentes-telas.c4:9`, and the arrows `::cascaHoje->servidorHoje`, `::listaTelasHoje->listaHoje`, `::calendarioTelasHoje->calendarioHoje`, `::desejosTelasHoje->desejosHoje`, `::desejosTelasHoje->servidorHoje`, `::financasTelasHoje->financasNinhoHoje`).
 
 Target (`comumTelasAlvo`): the same; the [local copy](casa.appCelular.copiaLocal.md) sends its
-queue through `pedir` (df-8x0m.23.8).
+queue through `pedir` (df-4x4ht).

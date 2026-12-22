@@ -64,5 +64,6 @@ people ana and beto; `test_pessoas.py` opens its own (`tests/ninho/test_pessoas.
 
 ## Target
 
-Becomes part of the one app database (box `bancoAppAlvo`, doc `docs/architecture-v2/edits.md`),
-together with the finance edits (df-8x0m.23.14).
+Same file as the box `casaAlvo.bancoAppAlvo` (contract `docs/architecture-v2/edits.md`), which already holds
+the finance edits. What is left is outside it: the copy off this disk (df-8x0m.19) and the seed, which leaves
+the pipeline (df-8x0m.23.77).
