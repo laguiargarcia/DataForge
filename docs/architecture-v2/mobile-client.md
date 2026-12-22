@@ -149,7 +149,7 @@ Lucas, 2026-12-14 (df-8x0m.23.8, after the study df-8x67l):
 - **Finanças keeps a local copy** (df-8x0m.23.8.5): without a network it shows the finance data kept
   on the phone; edits and "aplicar" still need the network.
 - **What goes into the queue**: the shopping list first, then the wishes; finance edits and "aplicar" need
-  the network. The calendar left ninho on 2026-12-21; what it does without a network is open (df-8j22x.6).
+  the network. The calendar left ninho on 2026-12-21; its first version only shows without a network ([calendar.md](calendar.md)).
 
 From the routes of today, not a choice of that day: a change to an item that was deleted is refused
 (the routes answer 404), so a deletion stands over a later edit.

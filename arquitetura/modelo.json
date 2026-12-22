@@ -300,6 +300,29 @@
       "title": "App no celular"
     },
     {
+      "description": "O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios e as telas Hoje, Semana, Mês e Sem data. Fora da barra de baixo do ninho",
+      "id": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
+      "kind": "componente",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/architecture-v2/calendar.md"
+        }
+      ],
+      "metadata": {
+        "bead": [
+          "df-8j22x.17",
+          "df-8j22x.18"
+        ]
+      },
+      "tags": [
+        "novo",
+        "servidoPelaProd"
+      ],
+      "technology": "React, TypeScript",
+      "title": "App do calendário"
+    },
+    {
       "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta \"Quem é você?\" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, o painel de controle (src/admin), com o último backup e o último deploy. Muda: sem rede, saber quem entrou e abrir as telas (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)",
       "id": "casaAlvo.appCelularAlvo.cascaAlvo",
       "kind": "componente",
@@ -1012,6 +1035,30 @@
       "tags": [],
       "technology": "Python, FastAPI",
       "title": "Servidor da casa (ninho)"
+    },
+    {
+      "description": "Rotas /api/calendario e as regras dos itens (compromisso, afazer ou lembrete, num registro só com tipo), da repetição, das etiquetas e do item escondido, que a outra pessoa nunca recebe, nas tabelas calendario_* do ninho.db; por último, puxa os eventos do Google, só leitura",
+      "id": "casaAlvo.servidorAlvo.calendarioAlvo",
+      "kind": "componente",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/architecture-v2/calendar.md"
+        }
+      ],
+      "metadata": {
+        "bead": [
+          "df-8j22x.16",
+          "df-8j22x.25",
+          "df-8j22x.31"
+        ]
+      },
+      "tags": [
+        "novo",
+        "servidoPelaProd"
+      ],
+      "technology": "Python, FastAPI, SQLite, python-dateutil",
+      "title": "Calendário"
     },
     {
       "description": "Rotas /api/desejos e as regras dos desejos, das anotações (um endereço http ou https inteiro é link) e do presente surpresa, que o dono do desejo nunca vê, nas tabelas desejos_* do ninho.db, criadas no primeiro uso",
@@ -2098,6 +2145,25 @@
       "title": "Caixa de e-mail"
     },
     {
+      "description": "As agendas do Google de cada pessoa: o calendário da casa só puxa os eventos, nunca cria nem muda nada lá",
+      "id": "googleAgendaAlvo",
+      "kind": "sistemaExterno",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/architecture-v2/calendar.md"
+        }
+      ],
+      "metadata": {
+        "bead": "df-8j22x.31"
+      },
+      "tags": [
+        "novo"
+      ],
+      "technology": null,
+      "title": "Google Agenda"
+    },
+    {
       "description": "Vê o que é compartilhado e o que é dela",
       "id": "outraAlvo",
       "kind": "pessoa",
@@ -2230,6 +2296,86 @@
       "target": "casaAlvo.servidorAlvo",
       "technology": null,
       "title": "Lê e envia a fila de mudanças (HTTPS pela Tailscale)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.cascaAlvo: Usa a pergunta de quem entra e a folha de estilo com as cores da identidade",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "bead": "df-8j22x.17"
+      },
+      "source": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
+      "tags": [
+        "novo"
+      ],
+      "target": "casaAlvo.appCelularAlvo.cascaAlvo",
+      "technology": null,
+      "title": "Usa a pergunta de quem entra e a folha de estilo com as cores da identidade"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor, lê e relê os dados, desfaz e usa as cores das listas",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "bead": "df-8j22x.17"
+      },
+      "source": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
+      "tags": [
+        "novo"
+      ],
+      "target": "casaAlvo.appCelularAlvo.comumTelasAlvo",
+      "technology": null,
+      "title": "Pede ao servidor, lê e relê os dados, desfaz e usa as cores das listas"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo: Lê a cópia local quando não há rede",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "bead": "df-8j22x.29"
+      },
+      "source": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
+      "tags": [
+        "novo"
+      ],
+      "target": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
+      "technology": null,
+      "title": "Lê a cópia local quando não há rede"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.servidorAlvo.calendarioAlvo: Lê os dias, cria, muda, marca e desfaz (/api/calendario)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "bead": "df-8j22x.18"
+      },
+      "source": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
+      "tags": [
+        "novo"
+      ],
+      "target": "casaAlvo.servidorAlvo.calendarioAlvo",
+      "technology": null,
+      "title": "Lê os dias, cria, muda, marca e desfaz (/api/calendario)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.servidorAlvo.nucleoAlvo: Baixa a página e os arquivos dela (/calendario/); lê as pessoas da casa, entra, sai e lê quem entrou",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "bead": "df-8j22x.17"
+      },
+      "source": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
+      "tags": [
+        "novo"
+      ],
+      "target": "casaAlvo.servidorAlvo.nucleoAlvo",
+      "technology": null,
+      "title": "Baixa a página e os arquivos dela (/calendario/); lê as pessoas da casa, entra, sai e lê quem entrou"
     },
     {
       "description": null,
@@ -3379,6 +3525,70 @@
     },
     {
       "description": null,
+      "id": "casaAlvo.servidorAlvo -> googleAgendaAlvo: Puxa os eventos das agendas de cada pessoa, só leitura",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "bead": "df-8j22x.31"
+      },
+      "source": "casaAlvo.servidorAlvo",
+      "tags": [
+        "novo"
+      ],
+      "target": "googleAgendaAlvo",
+      "technology": null,
+      "title": "Puxa os eventos das agendas de cada pessoa, só leitura"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.servidorAlvo.calendarioAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve os itens, o que foi feito, as etiquetas e os passos",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "bead": "df-8j22x.16"
+      },
+      "source": "casaAlvo.servidorAlvo.calendarioAlvo",
+      "tags": [
+        "novo"
+      ],
+      "target": "casaAlvo.bancoAppAlvo",
+      "technology": null,
+      "title": "Lê e escreve os itens, o que foi feito, as etiquetas e os passos"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.servidorAlvo.calendarioAlvo -> casaAlvo.servidorAlvo.nucleoAlvo: Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "bead": "df-8j22x.16"
+      },
+      "source": "casaAlvo.servidorAlvo.calendarioAlvo",
+      "tags": [
+        "novo"
+      ],
+      "target": "casaAlvo.servidorAlvo.nucleoAlvo",
+      "technology": null,
+      "title": "Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.servidorAlvo.calendarioAlvo -> googleAgendaAlvo: Puxa os eventos das agendas de cada pessoa, só leitura",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "bead": "df-8j22x.31"
+      },
+      "source": "casaAlvo.servidorAlvo.calendarioAlvo",
+      "tags": [
+        "novo"
+      ],
+      "target": "googleAgendaAlvo",
+      "technology": null,
+      "title": "Puxa os eventos das agendas de cada pessoa, só leitura"
+    },
+    {
+      "description": null,
       "id": "casaAlvo.servidorAlvo.desejosAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve os desejos, as anotações e os presentes",
       "kind": null,
       "links": [],
@@ -3601,6 +3811,22 @@
       "target": "casaAlvo.bancoAppAlvo",
       "technology": null,
       "title": "Lê e escreve pessoas e sessões"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.servidorAlvo.nucleoAlvo -> casaAlvo.servidorAlvo.calendarioAlvo: Inclui o router /api/calendario (só para quem tem o módulo calendario)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "bead": "df-8j22x.16"
+      },
+      "source": "casaAlvo.servidorAlvo.nucleoAlvo",
+      "tags": [
+        "novo"
+      ],
+      "target": "casaAlvo.servidorAlvo.calendarioAlvo",
+      "technology": null,
+      "title": "Inclui o router /api/calendario (só para quem tem o módulo calendario)"
     },
     {
       "description": null,

@@ -15,6 +15,14 @@ model {
     link ../docs/getfinance-pluggy-integration.md 'doc'
     description 'Provedor de dados bancários'
   }
+  googleAgendaAlvo = sistemaExterno 'Google Agenda' {
+    #novo
+    link ../docs/architecture-v2/calendar.md 'doc'
+    description 'As agendas do Google de cada pessoa: o calendário da casa só puxa os eventos, nunca cria nem muda nada lá'
+    metadata {
+      bead 'df-8j22x.31'
+    }
+  }
   outrasFontesAlvo = sistemaExterno 'Outras fontes' {
     #novo
     link ../docs/caixas/outrasFontes.md 'doc'
@@ -140,13 +148,19 @@ model {
       bead 'df-lxdb'
     }
   }
+  casaAlvo.servidorAlvo -> googleAgendaAlvo 'Puxa os eventos das agendas de cada pessoa, só leitura' {
+    #novo
+    metadata {
+      bead 'df-8j22x.31'
+    }
+  }
   casaAlvo.servidorAlvo -> casaAlvo.pipelineAlvo 'Importa o pacote de regras de edição e classificação'
 }
 
 views {
   view alvo-contexto of casaAlvo {
     title 'Alvo v2: contexto'
-    include casaAlvo, donoAlvo, outraAlvo, pluggyAlvo, outrasFontesAlvo, agendadorAlvo
+    include casaAlvo, donoAlvo, outraAlvo, pluggyAlvo, googleAgendaAlvo, outrasFontesAlvo, agendadorAlvo
     include * -> * where tag is #novo with {
       color green
     }
@@ -183,7 +197,7 @@ views {
   }
   view alvo-conteineres of casaAlvo {
     title 'Alvo v2: contêineres'
-    include casaAlvo.*, donoAlvo, outraAlvo, pluggyAlvo, outrasFontesAlvo, agendadorAlvo
+    include casaAlvo.*, donoAlvo, outraAlvo, pluggyAlvo, googleAgendaAlvo, outrasFontesAlvo, agendadorAlvo
     include * -> * where tag is #novo with {
       color green
     }
