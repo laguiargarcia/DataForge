@@ -34,6 +34,6 @@ None known yet.
 
 | Arrow (target) | Contract |
 | --- | --- |
-| Compras, Agenda → Cópia local | df-8x0m.23.8 |
+| Compras → Cópia local | df-8x0m.23.8 |
 | Cópia local → Comum às telas (`pedir`) | none |
-| Cópia local → [Lista de compras](casa.ninho.lista.md), [Agenda](casa.servidor.agenda.md) | [server-modules](../architecture-v2/server-modules.md); the client contract is df-8x0m.23.8 |
+| Cópia local → [Lista de compras](casa.ninho.lista.md) | [server-modules](../architecture-v2/server-modules.md); the client contract is df-8x0m.23.8 |

@@ -92,11 +92,11 @@ status: pronto
   only the parts of the modules she has (with one, no row). Both stay mounted, only the open one shows. `?tipo=` keeps
   the part (absent: the first she has), outside the history. Switching parts, by the row or by sliding the finger
   sideways, is the shared one of [Comum às telas](casa.telasNinho.comumTelas.md), "The parts of a screen".
-- The bottom bar holds only the modules that are not `soAdmin` (df-kzeez): Finanças, Listas and
-  Agenda fit without scrolling from the 320 px iPhone up (pills of `px-3`). It slides
+- The bottom bar holds only the modules that are not `soAdmin` (df-kzeez): Finanças and
+  Listas fit without scrolling from the 320 px iPhone up (pills of `px-3`). It slides
   (df-8x0m.23.76): each module item has at least its natural width and a fixed 16 px label; nothing
   shrinks to fit. While the items fit they share the spare width, so a person with one or two modules
-  sees them spread as before. When they do not fit (the 320 px iPhone), the list of modules scrolls
+  sees them spread as before. When they do not fit, the list of modules scrolls
   sideways by touch, with its scrollbar hidden and a fade (a mask, `src/index.css::.barra-deslizante`)
   on each edge that hides items, only on that edge.
 - The bar brings an item fully into view, clear of the fade, when its screen opens, when it gets the
@@ -166,7 +166,7 @@ and icons test "a página servida mostra o logo do ninho e tem os ícones da ide
 | Casca → ninho server (`/`, `/api/entrar`, `/api/sair`, `/api/eu`) | [people-and-visibility](../architecture-v2/people-and-visibility.md), "The session" |
 | Casca (the panel) → ninho server (`/api/admin/saude`) | none; `ninho/servidor/saude.py` |
 | Casca → Comum às telas (request, 401, Logo, the gear's context) | none; TS import |
-| Casca → Compras, Desejos (both inside Listas), Agenda, Finanças (mounts them) | none; TS import |
+| Casca → Compras, Desejos (both inside Listas), Finanças (mounts them) | none; TS import |
 | Desejos → Casca (the `Eu` type) | none; TS import |
 | The owner and the other person → Casca: open the page on the phone (`arquitetura/componentes-telas.c4::donoHoje->cascaHoje`, `::outraHoje->cascaHoje`) | [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 

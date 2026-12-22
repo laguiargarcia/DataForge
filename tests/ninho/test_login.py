@@ -13,7 +13,6 @@ from fastapi.routing import APIRoute
 
 from ninho.desejos import desejos
 from ninho.desejos.rotas import rotas as rotas_desejos
-from ninho.agenda.rotas import rotas as rotas_agenda
 from ninho.financas import aplicar, avisos, bancos, divisoes, edicoes, extratos, investimentos, leitura, pluggy, revisoes
 from ninho.financas.rotas import rotas as rotas_financas
 from ninho.lista import itens
@@ -93,20 +92,19 @@ DESEJOS = [("GET", "/api/desejos", None, 200),
            ("POST", "/api/desejos/listas", {"nome": "livros", "icone": "L", "cor": "#addcaa", "dono": None}, 201),
            ("PATCH", "/api/desejos/listas/{lista}", {"fixada": True}, 200),
            ("DELETE", "/api/desejos/listas/{lista}", None, 204)]
-AGENDA = [("GET", "/api/agenda/eventos", None, 200)]
 ROTAS = ([("financas", *r) for r in FINANCAS] + [("lista", *r) for r in LISTA]
-         + [("desejos", *r) for r in DESEJOS] + [("agenda", *r) for r in AGENDA])
+         + [("desejos", *r) for r in DESEJOS])
 IDS = [f"{metodo} {caminho}" for _, metodo, caminho, *_ in ROTAS]
 PESSOAS = {"ana": ANA, "beto": BETO}
 
 
 @pytest.fixture
 def servidor(banco, tmp_path, monkeypatch):
-    """The server with ana on finances only and beto on the list, the wishlist and the agenda, and the
-    finance calls stubbed."""
+    """The server with ana on finances only and beto on the list and the wishlist, and the finance calls
+    stubbed."""
     with banco_do_app.aberto(banco) as conn:
         pessoas.definir_modulos(conn, "ana", ["financas"])
-        pessoas.definir_modulos(conn, "beto", ["lista", "desejos", "agenda"])
+        pessoas.definir_modulos(conn, "beto", ["lista", "desejos"])
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     (workspace / "workspace.yaml").write_text("name: GetFinance\n", encoding="utf-8")
@@ -178,8 +176,8 @@ def _pedir(servidor, banco, rota, auth):
 
 def test_a_lista_de_rotas_do_teste_e_a_do_servidor():
     """A new route of a module must join ROTAS, or it would escape the checks below."""
-    modulos = [rota for rota in [*rotas_financas.routes, *rotas_lista.routes, *rotas_desejos.routes, *rotas_agenda.routes] if isinstance(rota, APIRoute)
-               and rota.path.startswith(("/api/financas/", "/api/lista/", "/api/desejos", "/api/agenda/"))]
+    modulos = [rota for rota in [*rotas_financas.routes, *rotas_lista.routes, *rotas_desejos.routes] if isinstance(rota, APIRoute)
+               and rota.path.startswith(("/api/financas/", "/api/lista/", "/api/desejos"))]
     do_servidor = sorted((rota.path, metodo) for rota in modulos for metodo in rota.methods)
     cobertas = sorted({(rota.path, metodo) for rota in modulos for _, metodo, caminho, *_ in ROTAS if metodo in rota.methods
                        and rota.path_regex.match(re.sub(r"\{\w+\}", "x", caminho.split("?")[0]))})
@@ -219,7 +217,7 @@ def test_cada_rota_da_401_sem_sessao(servidor, banco, auth, rota):
     assert "www-authenticate" not in r.headers   # nothing that makes a browser show its own box
 
 
-@pytest.mark.parametrize(("quem", "modulos"), [("ana", ["financas"]), ("beto", ["lista", "desejos", "agenda"])])
+@pytest.mark.parametrize(("quem", "modulos"), [("ana", ["financas"]), ("beto", ["lista", "desejos"])])
 def test_eu_diz_o_id_o_nome_e_os_modulos(servidor, banco, quem, modulos):
     r = servidor.get("/api/eu", auth=PESSOAS[quem])
     assert r.status_code == 200

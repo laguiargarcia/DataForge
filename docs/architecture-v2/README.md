@@ -17,8 +17,8 @@ contract does not name.
 
 | Piece | What it is | What it never does |
 | --- | --- | --- |
-| **House server** (ninho, `ninho/`) | The only process always on and the only one that knows people and sessions. Modules: finances, list, calendar, wishes (`server-modules.md`). Serves phones and the PC the same way. | Run a pipeline itself; write to the lake. |
-| **App database** | Everything a person typed: people, list, calendar, the finance edits (`edits.md`). Beside it, in the same backup, the folder of the bank statement PDFs a person sends (`ninho-dados/extratos`; df-8x0m.23.35). It cannot be rebuilt, so it is the one that needs a real backup. | Hold anything the pipeline can compute again. |
+| **House server** (ninho, `ninho/`) | The only process always on and the only one that knows people and sessions. Modules: finances, list, wishes (`server-modules.md`). Serves phones and the PC the same way. | Run a pipeline itself; write to the lake. |
+| **App database** | Everything a person typed: people, list, wishes, the finance edits (`edits.md`). Beside it, in the same backup, the folder of the bank statement PDFs a person sends (`ninho-dados/extratos`; df-8x0m.23.35). It cannot be rebuilt, so it is the one that needs a real backup. | Hold anything the pipeline can compute again. |
 | **Lake** | The pipeline's tables: raw in Parquet, today and in the target (Lucas, 2026-11-30, df-sgo8), which in the target only grows; cleansed and curated in Delta Lake, rebuilt from raw (except `fact_investment_position`, which accumulates); the published tables are the curated ones the server reads (`published-tables.md`). | Take a write from the server. |
 | **DataForge** (`dataforge/`) | A generic orchestrator and nothing else: engine, scheduler, run history, CLI, an admin screen. It runs and ends. | Serve product data, host an app, know a user. |
 
@@ -52,9 +52,9 @@ package with the business rules and the routes of its screens. In the target all
   repository later. Data, names, local config and keys stay out of the repository.
 - **Also decided by Lucas (2026-11-23):** Excel leaves every design, the screens are the only
   report; prod stays on native Windows and the Task Scheduler fires the jobs (WSL cannot be counted
-  on to be up); the DataForge UI may shrink, but stays as an admin screen matching what runs; list
-  and calendar live in the same app as finances (open-source code or embedding was acceptable;
-  `server-modules.md` chose to build them inside ninho, and the calendar starts without Google); list and calendar are shared by both, and inside finances each person
+  on to be up); the DataForge UI may shrink, but stays as an admin screen matching what runs; the list
+  lives in the same app as finances (open-source code or embedding was acceptable;
+  `server-modules.md` chose to build it inside ninho; the calendar became an app of its own on 2026-12-21, df-8j22x); the list is shared by both, and inside finances each person
   sees only their own (Lucas, 2026-12-01; where the owner's mark lives is open, df-8x0m.23.6.8,
   `people-and-visibility.md`).
 
@@ -89,7 +89,7 @@ A file exists once its contract is written; a missing file means its bead holds 
 | `published-tables.md` | Which tables does the pipeline publish to the server, where is their schema declared, and who checks it? | df-8x0m.23.4 | (the visibility rule enters later, df-8x0m.23.6) |
 | `edits.md` | What is the app database, how does the pipeline read the finance edits, and where do the business rules live? | df-8x0m.23.5 | |
 | `people-and-visibility.md` | Who logs in, how, and what does each person see in the data? | df-8x0m.23.6 | (where the owner's mark lives inside finances is open, df-8x0m.23.6.8) |
-| `server-modules.md` | What is a module of the server, what is common to all, and are list and calendar built, adapted or embedded? | df-8x0m.23.7 | |
+| `server-modules.md` | What is a module of the server, what is common to all, and is the list built, adapted or embedded? | df-8x0m.23.7 | |
 | `mobile-client.md` | Is there one front for phone and PC, what works without a network, and how does the Android phone join the private network? | df-8x0m.23.8 | |
 | `operations.md` | How does the server stay on, how does a deploy stop and start it, how do dev and prod differ, and who is told when the pipeline fails? (The backup off this disk is put off: df-8x0m.19.) | df-8x0m.23.9 | |
 | `raw-and-sources.md` | How does raw only grow, what is a source, and how does a second one come in? | df-8x0m.23.10 | |

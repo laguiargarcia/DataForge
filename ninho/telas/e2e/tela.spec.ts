@@ -2480,7 +2480,7 @@ test('todo campo das telas tem a Quicksand de 16 px ou mais, para o Safari do iP
     await page.waitForLoadState('networkidle')
     expect(await camposPequenos(page), parte).toEqual([])
   }
-  for (const endereco of ['?tela=listas', '?tela=listas&tipo=desejos', '?tela=agenda', '?tela=admin']) {
+  for (const endereco of ['?tela=listas', '?tela=listas&tipo=desejos', '?tela=admin']) {
     await page.goto(endereco)
     await page.waitForLoadState('networkidle')
     expect(await camposPequenos(page), endereco).toEqual([])

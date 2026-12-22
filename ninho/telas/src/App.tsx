@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type RefObject } from 'react'
 import { Painel } from './admin/Painel'
-import { Agenda } from './agenda/Agenda'
 import { Ajustes } from './Ajustes'
 import { AjustesDaCasca, type Ajustes as DosAjustes } from './Canto'
 import { Entrar } from './Entrar'
@@ -34,7 +33,6 @@ type Carga = { fase: 'carregando' } | { fase: 'fora' } | { fase: 'erro'; mensage
 const MODULOS: Modulo[] = [
   { id: 'financas', rotulo: 'Finanças', Tela: Financas },
   { id: 'listas', rotulo: 'Listas', Tela: TelaDeListas, de: ['lista', 'desejos'] },
-  { id: 'agenda', rotulo: 'Agenda', Tela: Agenda },
   { id: 'admin', rotulo: 'Painel', Tela: Painel, soAdmin: true },
 ]
 

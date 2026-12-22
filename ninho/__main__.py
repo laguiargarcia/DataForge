@@ -1,6 +1,5 @@
-"""The ninho command, run on the server machine: ``python -m ninho pessoas <criar|modulos|admin|sair|listar>``
-``python -m ninho financas <contas-sem-dono|triagem> <nome>`` and
-``python -m ninho agenda <autorizar|agendas|marcar|desmarcar|contas>``.
+"""The ninho command, run on the server machine: ``python -m ninho pessoas <criar|modulos|admin|sair|listar>`` and
+``python -m ninho financas <contas-sem-dono|triagem> <nome>``.
 
 The only way to create a person, with no password (docs/architecture-v2/people-and-visibility.md). The
 app database is ``--banco`` or ``NINHO_BANCO``.
@@ -14,18 +13,13 @@ app database is ``--banco`` or ``NINHO_BANCO``.
 published transactions that pass the criteria of docs/caixas/casa.ninho.financasNinho.md and leaves the
 rest in the queue. It prints counts only; the detail goes to the report, which holds real values, so a
 path inside a git repository is refused.
-
-``agenda`` authorizes a person's Google account and marks which calendars enter ninho and whose each
-one is (docs/caixas/casa.servidor.agenda.md). It never prints a secret, a code or a token.
 """
 import argparse
 import os
-import secrets
 import sqlite3
 import sys
 from pathlib import Path
 
-from ninho.agenda import contas, google
 from ninho.financas import donos, edicoes, leitura, pastas, revisoes
 from ninho.servidor import banco, pessoas
 
@@ -94,18 +88,6 @@ def _parser() -> argparse.ArgumentParser:
     triagem.add_argument("--relatorio", required=True,
                          help="o arquivo do relatório, sobrescrito se existir (tem valores reais: fora de qualquer repositório git)")
     triagem.add_argument("--workspace", help="a pasta do workspace GetFinance (padrão: NINHO_WORKSPACE; o lago fica em NINHO_FINANCAS_ESTADO, se definida)")
-    agenda = grupos.add_parser("agenda", help="as agendas do Google").add_subparsers(dest="acao", required=True)
-    autorizar = agenda.add_parser("autorizar", parents=[comum], help="autoriza a conta do Google da pessoa (só leitura)")
-    autorizar.add_argument("nome")
-    autorizar.add_argument("arquivo", help="o JSON do cliente OAuth do tipo App para computador, do console do Google")
-    autorizar.add_argument("--porta", type=int, default=0, help="a porta deste computador que recebe a volta do navegador (padrão: uma livre)")
-    agenda.add_parser("agendas", parents=[comum], help="mostra as agendas que a conta da pessoa vê e a marca de cada uma").add_argument("nome")
-    marcar = agenda.add_parser("marcar", parents=[comum], help="faz uma agenda entrar no ninho, de uma pessoa ou do conjunto")
-    marcar.add_argument("nome", help="a pessoa cuja conta lê a agenda")
-    marcar.add_argument("id_agenda")
-    marcar.add_argument("de_quem", help=f"o nome da pessoa dona da agenda, ou '{contas.CONJUNTO}'")
-    agenda.add_parser("desmarcar", parents=[comum], help="tira uma agenda do ninho").add_argument("id_agenda")
-    agenda.add_parser("contas", parents=[comum], help="mostra quem autorizou e quando, sem segredo nem token")
     return raiz
 
 
@@ -183,85 +165,9 @@ def _pessoa(conn: sqlite3.Connection, nome: str) -> dict:
     return pessoa
 
 
-def _nomes(conn: sqlite3.Connection) -> dict[str, str]:
-    return {p["id"]: p["nome"] for p in pessoas.listar(conn)}
-
-
-def _credenciais(conn: sqlite3.Connection, pessoa: dict) -> dict:
-    dados = contas.credenciais(conn, pessoa["id"])
-    if dados is None:
-        raise Erro(f"{pessoa['nome']} ainda não autorizou a conta do Google: rode agenda autorizar primeiro")
-    return dados
-
-
-def _autorizar(conn: sqlite3.Connection, args: argparse.Namespace) -> None:
-    pessoa = _pessoa(conn, args.nome)
-    client_id, segredo = contas.ler_cliente(Path(args.arquivo))
-    estado = secrets.token_urlsafe(24)
-
-    def mostrar(redirect: str) -> None:
-        print("Abra o link abaixo no navegador, copiado inteiro (um terminal pode cortar o fim), e autorize:")
-        print(google.url_de_autorizacao(client_id, redirect, estado), flush=True)
-
-    codigo, redirect = contas.esperar_volta(args.porta, estado, mostrar)
-    contas.guardar_conta(conn, pessoa["id"], client_id, segredo, google.trocar_codigo(client_id, segredo, codigo, redirect))
-    print(f"autorizada: a conta do Google de {pessoa['nome']}")
-
-
-def _agendas(conn: sqlite3.Connection, args: argparse.Namespace) -> None:
-    pessoa = _pessoa(conn, args.nome)
-    dados = _credenciais(conn, pessoa)
-    token = google.acesso(dados["client_id"], dados["client_secret"], dados["refresh_token"])
-    marcadas = {f["id_agenda"]: f["de_quem"] for f in contas.fontes(conn)}
-    nomes = _nomes(conn)
-    for agenda in google.agendas(token):
-        de_quem = marcadas.get(agenda["id"])
-        marca = "não entra" if de_quem is None else f"entra, de {nomes.get(de_quem, de_quem)}"
-        print(f"{agenda['id']}\t{agenda['nome']}\t{agenda['papel']}\t{marca}")
-
-
-def _marcar(conn: sqlite3.Connection, args: argparse.Namespace) -> None:
-    conta = _pessoa(conn, args.nome)
-    de_quem = contas.CONJUNTO if args.de_quem.strip().casefold() == contas.CONJUNTO else _pessoa(conn, args.de_quem)["id"]
-    dados = _credenciais(conn, conta)
-    token = google.acesso(dados["client_id"], dados["client_secret"], dados["refresh_token"])
-    achada = next((a for a in google.agendas(token) if a["id"] == args.id_agenda), None)
-    if achada is None:
-        raise Erro("a conta dessa pessoa não vê essa agenda (veja as ids com agenda agendas); nada mudou")
-    contas.marcar_fonte(conn, achada["id"], conta["id"], achada["nome"], de_quem)
-    print(f"marcada: {achada['nome']} (de {args.de_quem.strip()})")
-
-
-def _executar_agenda(args: argparse.Namespace) -> None:
-    try:
-        _agenda(args)
-    except google.ErroGoogle as erro:
-        raise Erro(f"{erro}; nada mudou") from erro
-
-
-def _agenda(args: argparse.Namespace) -> None:
-    with banco.aberto(_arquivo(args.banco)) as conn:
-        if args.acao == "autorizar":
-            _autorizar(conn, args)
-        elif args.acao == "agendas":
-            _agendas(conn, args)
-        elif args.acao == "marcar":
-            _marcar(conn, args)
-        elif args.acao == "desmarcar":
-            contas.desmarcar_fonte(conn, args.id_agenda)
-            print("agenda desmarcada")
-        else:
-            nomes = _nomes(conn)
-            feitas = contas.contas(conn)
-            print("\n".join(f"{nomes.get(c['pessoa'], '(pessoa apagada)')}\t{c['autorizado_em']}" for c in feitas)
-                  if feitas else "nenhuma conta autorizada")
-
-
 def _executar(args: argparse.Namespace) -> None:
     if args.grupo == "financas":
         (_triagem if args.acao == "triagem" else _contas_sem_dono)(args)
-    elif args.grupo == "agenda":
-        _executar_agenda(args)
     else:
         _executar_pessoas(args)
 
@@ -289,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
     except pessoas.Ausente as erro:
         print(f"erro: ninguém com o nome {erro}", file=sys.stderr)
         return 1
-    except (Erro, contas.ErroConta, pessoas.Invalido, pessoas.Repetido) as erro:
+    except (Erro, pessoas.Invalido, pessoas.Repetido) as erro:
         print(f"erro: {erro}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

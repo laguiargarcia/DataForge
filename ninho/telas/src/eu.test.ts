@@ -12,7 +12,7 @@ describe('permitidos', () => {
     expect(permitidos(CASCA, { id: 'id-beto', nome: 'beto', modulos: ['lista'], admin: false })).toEqual([{ id: 'lista' }])
   })
   it('ignora um módulo que a casca não conhece e aceita pessoa sem módulo', () => {
-    expect(permitidos(CASCA, { id: 'id-ana', nome: 'ana', modulos: ['agenda'], admin: false })).toEqual([])
+    expect(permitidos(CASCA, { id: 'id-ana', nome: 'ana', modulos: ['inexistente'], admin: false })).toEqual([])
     expect(permitidos(CASCA, { id: 'id-ana', nome: 'ana', modulos: [], admin: false })).toEqual([])
   })
   it('um módulo que junta módulos do servidor aparece para quem tem algum deles', () => {

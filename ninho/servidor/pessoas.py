@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 
 from ninho.servidor import sessoes
 
-MODULOS = ("financas", "lista", "desejos", "agenda")
+MODULOS = ("financas", "lista", "desejos")
 LIMITE_NOME = 50
 
 # Opens a write transaction at once, so what it reads cannot change before it writes.
@@ -99,7 +99,8 @@ def modulos_validos(modulos: list[str]) -> list[str]:
 
 def _pessoa(linha: tuple) -> dict:
     id_, nome, modulos, criada_em, admin = linha
-    return {"id": id_, "nome": nome, "modulos": modulos.split(",") if modulos else [], "criada_em": criada_em,
+    # A module that left the code may still be written on a person (the agenda, df-8j22x.2): nobody has it.
+    return {"id": id_, "nome": nome, "modulos": [m for m in modulos.split(",") if m in MODULOS], "criada_em": criada_em,
             "admin": bool(admin)}
 
 
