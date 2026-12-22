@@ -1083,6 +1083,7 @@ def test_a_close_is_refused_while_origin_main_still_marks_the_bead(marked_main):
     assert len(found) == 1
     assert "casaAlvo.app" in found[0]
     assert "arquitetura/alvo.c4" in found[0]
+    assert "sai do 'Muda:'" in found[0]  # df-rnomq: the text is reviewed with the mark
 
 
 def test_the_mark_counts_even_for_a_dropped_bead_but_not_with_the_waiver(marked_main):
