@@ -37,10 +37,10 @@ function servidor(rotas: Record<string, () => Response | Promise<Response>>) {
   return f
 }
 
-const LER = 'GET api/financas/transacoes'
-const EDICOES = 'GET api/financas/edicoes'
-const APLICAR = 'POST api/financas/aplicar'
-const ANDAMENTO = 'GET api/financas/aplicar/r1?esperar=20'
+const LER = 'GET /api/financas/transacoes'
+const EDICOES = 'GET /api/financas/edicoes'
+const APLICAR = 'POST /api/financas/aplicar'
+const ANDAMENTO = 'GET /api/financas/aplicar/r1?esperar=20'
 const exec = (state: string, extra: Partial<Execucao> = {}): Execucao => ({ run_id: 'r1', state, finished_at: null, ...extra })
 
 function mostrar(pessoa: string | null = null) {
@@ -131,7 +131,7 @@ describe('Transacoes: o aplicar', () => {
     expect(screen.getByText('Mercado Central')).toBeTruthy()   // o que estava na tela fica até a resposta
     await act(async () => releitura.responder(new Response()))
     expect(await screen.findByText('Padaria Nova')).toBeTruthy()
-    expect(pedidos.mock.calls.map(([url]) => url)).toEqual(['api/financas/transacoes', 'api/financas/edicoes', 'api/financas/transacoes', 'api/financas/edicoes'])
+    expect(pedidos.mock.calls.map(([url]) => url)).toEqual(['/api/financas/transacoes', '/api/financas/edicoes', '/api/financas/transacoes', '/api/financas/edicoes'])
   })
 
   it('a execução que falha mostra a tarefa e o motivo no lugar da pendência, e tentar de novo pede outra', async () => {
@@ -150,7 +150,7 @@ describe('Transacoes: o aplicar', () => {
     expect(andamento()).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
-    await vi.waitFor(() => expect(f.mock.calls.filter(([url, o]) => o?.method === 'POST' && url === 'api/financas/aplicar')).toHaveLength(2))
+    await vi.waitFor(() => expect(f.mock.calls.filter(([url, o]) => o?.method === 'POST' && url === '/api/financas/aplicar')).toHaveLength(2))
   })
 
   it('o pedido recusado diz que o aplicar não começou', async () => {
@@ -171,7 +171,7 @@ describe('Transacoes: o aplicar', () => {
     servidor({
       [LER]: () => Response.json({ transacoes: [transacao] }),
       [EDICOES]: () => Response.json(edicoes(true)),
-      'GET api/financas/aplicar/r1?esperar=0': () => execucao.promessa,
+      'GET /api/financas/aplicar/r1?esperar=0': () => execucao.promessa,
     })
     mostrar()
     expect(andamento()?.textContent).toBe('Aplicando…')
@@ -182,8 +182,8 @@ describe('Transacoes: o aplicar', () => {
   it('com os dados de outra pessoa, avisa a pendência mas não oferece aplicar nem segue o aplicar guardado', async () => {
     localStorage.setItem('ninho.aplicar.run_id', 'r1')
     servidor({
-      'GET api/financas/transacoes?pessoa=p2': () => Response.json({ transacoes: [transacao] }),
-      'GET api/financas/edicoes?pessoa=p2': () => Response.json(edicoes(true)),
+      'GET /api/financas/transacoes?pessoa=p2': () => Response.json({ transacoes: [transacao] }),
+      'GET /api/financas/edicoes?pessoa=p2': () => Response.json(edicoes(true)),
     })
     mostrar('p2')
     expect(await screen.findByText('Há edições não aplicadas')).toBeTruthy()
@@ -196,7 +196,7 @@ describe('Transacoes: o aplicar', () => {
 describe('Transacoes: os dias e o lote', () => {
   const b: Transacao = { ...transacao, id: 'b', description_normalized: 'Farmácia', amount_signed: 4.5 }
   const c: Transacao = { ...transacao, id: 'c', date: '2026-06-29', description_normalized: 'Padaria', amount_signed: -1 }
-  const CORRECOES = 'api/financas/correcoes'
+  const CORRECOES = '/api/financas/correcoes'
   const categorias = [
     { subcategoria: 'Mercado', categoria: 'Essencial', tipo: 'saida' },
     { subcategoria: 'Saúde', categoria: 'Essencial', tipo: 'saida' },
@@ -274,7 +274,7 @@ describe('Transacoes: os dias e o lote', () => {
 
     const aviso = await screen.findByRole('region', { name: 'Lote' })
     expect(aviso.textContent).toContain('2 transações mudadas para Saúde.')
-    expect(document.activeElement).toBe(aviso)   // o leitor de tela lê o aviso, e o foco não cai no começo da página
+    await vi.waitFor(() => expect(document.activeElement).toBe(aviso))   // o leitor de tela lê o aviso, e o foco não cai no começo da página
     expect(gravados).toEqual(['PUT a Saúde', 'PUT b Saúde'])
     expect(screen.queryByRole('region', { name: 'Seleção' })).toBeNull()
     expect(screen.getAllByText('→ Saúde (falta aplicar)')).toHaveLength(2)
@@ -374,8 +374,8 @@ describe('Transacoes: os dias e o lote', () => {
 
   it('com os dados de outra pessoa não há seleção: nem o botão, nem o dedo segurado', async () => {
     servidor({
-      'GET api/financas/transacoes?pessoa=p2': () => Response.json({ transacoes: [transacao] }),
-      'GET api/financas/edicoes?pessoa=p2': () => Response.json(edicoes(false)),
+      'GET /api/financas/transacoes?pessoa=p2': () => Response.json({ transacoes: [transacao] }),
+      'GET /api/financas/edicoes?pessoa=p2': () => Response.json(edicoes(false)),
     })
     mostrar('p2')
     fireEvent.pointerDown(await screen.findByText('Mercado Central'))
@@ -469,7 +469,7 @@ describe('Transacoes: revisar (df-8ghce.6, df-uyqru)', () => {
   const a: Transacao = { ...transacao, revisado: false }
   const b: Transacao = { ...transacao, id: 'b', description_normalized: 'Farmácia', revisado: true }
   const c: Transacao = { ...transacao, id: 'c', description_normalized: 'Padaria', revisado: false }
-  const REVISOES = 'api/financas/revisoes'
+  const REVISOES = '/api/financas/revisoes'
   const linha = (nome: string) => screen.getByRole('button', { name: new RegExp(nome) })
   const contagem = () => screen.getByText(/^\d+ transaç(ão|ões)$/).textContent
   const soNaoRevisadas = () => {
@@ -578,7 +578,7 @@ describe('Transacoes: revisar (df-8ghce.6, df-uyqru)', () => {
     fireEvent.click(linha('Mercado Central'))
     fireEvent.click(screen.getByRole('button', { name: 'Revisado' }))
     const aviso = await screen.findByRole('region', { name: 'Lote' })
-    expect(document.activeElement).toBe(aviso)
+    await vi.waitFor(() => expect(document.activeElement).toBe(aviso))   // o foco vem num efeito, depois de o aviso aparecer
     ;(document.activeElement as HTMLElement).blur()
     fireEvent.click(linha('Padaria'))
     fireEvent.click(screen.getByRole('button', { name: 'Revisado' }))
@@ -663,7 +663,7 @@ describe('Transacoes: revisar (df-8ghce.6, df-uyqru)', () => {
     servidor({
       [LER]: () => Response.json({ transacoes: [a] }),
       [EDICOES]: () => (segurarLeituras ? new Promise<Response>(r => { leituras.push(r) }) : lidas([])),
-      'PUT api/financas/correcoes': () => Response.json({ transacao_id: 'a', subcategoria: 'Saúde' }),
+      'PUT /api/financas/correcoes': () => Response.json({ transacao_id: 'a', subcategoria: 'Saúde' }),
     })
     const { rerender } = render(<Transacoes pessoa={null} visivel aoAplicar={vi.fn()} gravacoes={0} coletas={0} />)
     await screen.findByText('Mercado Central')
@@ -699,7 +699,7 @@ describe('Transacoes: revisar (df-8ghce.6, df-uyqru)', () => {
 
   it('as contas sem dono não oferecem o filtro "Só não revisadas"', async () => {
     servidor({
-      'GET api/financas/transacoes?pessoa=sem-dono': () => Response.json({ transacoes: [a] }),
+      'GET /api/financas/transacoes?pessoa=sem-dono': () => Response.json({ transacoes: [a] }),
     })
     mostrar('sem-dono')
     await screen.findByText('Mercado Central')
@@ -710,8 +710,8 @@ describe('Transacoes: revisar (df-8ghce.6, df-uyqru)', () => {
 
   it('com os dados de outra pessoa o filtro vale e não há controle de revisar', async () => {
     servidor({
-      'GET api/financas/transacoes?pessoa=p2': () => Response.json({ transacoes: [a, b] }),
-      'GET api/financas/edicoes?pessoa=p2': () => Response.json(edicoes(false)),
+      'GET /api/financas/transacoes?pessoa=p2': () => Response.json({ transacoes: [a, b] }),
+      'GET /api/financas/edicoes?pessoa=p2': () => Response.json(edicoes(false)),
     })
     mostrar('p2')
     await screen.findByText('Mercado Central')

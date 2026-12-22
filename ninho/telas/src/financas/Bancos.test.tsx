@@ -30,8 +30,8 @@ function servidor(lista: () => Dados, escrita = () => resposta(204), donos: () =
   const pedidos: string[] = []
   const f = vi.fn(async (caminho: string, opcoes?: RequestInit) => {
     const metodo = opcoes?.method ?? 'GET'
-    if (metodo === 'GET' && caminho === 'api/pessoas') return resposta(200, { pessoas: PESSOAS })
-    if (metodo === 'GET' && caminho === 'api/admin/contas') {
+    if (metodo === 'GET' && caminho === '/api/pessoas') return resposta(200, { pessoas: PESSOAS })
+    if (metodo === 'GET' && caminho === '/api/admin/contas') {
       const lidos = donos()
       return lidos instanceof Response ? lidos : resposta(200, lidos)
     }
@@ -85,12 +85,12 @@ describe('Bancos', () => {
     atual = banco({ estado: 'atualizado', parado_aceito: true })
     fireEvent.click(interruptor)
     await waitFor(() => expect((screen.getByRole('switch') as HTMLInputElement).checked).toBe(true))
-    expect(pedidos).toEqual(['PUT api/financas/bancos/1/parado {"parado":true}'])
+    expect(pedidos).toEqual(['PUT /api/financas/bancos/1/parado {"parado":true}'])
     await waitFor(() => expect(aoLer).toHaveBeenLastCalledWith(false))   // sai num efeito, depois de a lista aparecer
     await waitFor(() => expect((screen.getByRole('switch') as HTMLInputElement).disabled).toBe(false))
     fireEvent.click(screen.getByRole('switch'))
     await waitFor(() => expect(pedidos).toHaveLength(2))
-    expect(pedidos[1]).toBe('PUT api/financas/bancos/1/parado {"parado":false}')
+    expect(pedidos[1]).toBe('PUT /api/financas/bancos/1/parado {"parado":false}')
   })
 
   it('o Desconectar só pede ao servidor no segundo toque, e a conexão sai da lista', async () => {
@@ -102,7 +102,7 @@ describe('Bancos', () => {
     lista = dados()
     fireEvent.click(screen.getByRole('button', { name: 'Desconectar?' }))
     expect(await screen.findByText('Nenhum banco conectado.')).toBeTruthy()
-    expect(pedidos).toEqual(['DELETE api/financas/bancos/1'])
+    expect(pedidos).toEqual(['DELETE /api/financas/bancos/1'])
   })
 
   it('a recusa do servidor fica no cartão do banco, que continua na lista', async () => {
@@ -158,7 +158,7 @@ describe('de quem é cada conta', () => {
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
     // A conta vai no corpo, nunca no caminho, que o log de acesso guarda.
     expect(pedidos.filter(p => p.startsWith('PUT'))).toEqual([
-      'PUT api/admin/contas {"account_uuid":"c-1","pessoa_id":"p-beto"}', 'PUT api/admin/contas {"account_uuid":"c-1","pessoa_id":null}'])
+      'PUT /api/admin/contas {"account_uuid":"c-1","pessoa_id":"p-beto"}', 'PUT /api/admin/contas {"account_uuid":"c-1","pessoa_id":null}'])
   })
 
   it('a conta que nenhum banco trouxe fica num cartão do admin, com "Sem dono", e a recusa do servidor aparece ali', async () => {
@@ -171,7 +171,7 @@ describe('de quem é cada conta', () => {
     expect([[...seletor.options].map(o => o.text), seletor.value]).toEqual([['Sem dono', 'Ana', 'Beto'], ''])
     fireEvent.change(seletor, { target: { value: 'p-beto' } })
     expect((await within(cartao).findByRole('alert')).textContent).toBe('essa pessoa não existe')
-    expect(pedidos.filter(p => p.startsWith('PUT'))).toEqual(['PUT api/admin/contas {"account_uuid":"c-9","pessoa_id":"p-beto"}'])
+    expect(pedidos.filter(p => p.startsWith('PUT'))).toEqual(['PUT /api/admin/contas {"account_uuid":"c-9","pessoa_id":"p-beto"}'])
   })
 
   it('a conta de um banco já desconectado volta a quem o conectou: sem "Sem dono", e escolher essa pessoa tira a marca', async () => {
@@ -181,7 +181,7 @@ describe('de quem é cada conta', () => {
     const seletor = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'De quem é Conta Solta' })
     expect([[...seletor.options].map(o => o.text), seletor.value]).toEqual([['Ana', 'Beto'], 'p-ana'])
     fireEvent.change(seletor, { target: { value: 'p-beto' } })
-    await waitFor(() => expect(pedidos).toEqual(['PUT api/admin/contas {"account_uuid":"c-9","pessoa_id":null}']))
+    await waitFor(() => expect(pedidos).toEqual(['PUT /api/admin/contas {"account_uuid":"c-9","pessoa_id":null}']))
   })
 
   it('sem a leitura dos donos o admin segue com os bancos e o Conectar um banco, e a parte diz o que faltou', async () => {
@@ -200,7 +200,7 @@ describe('de quem é cada conta', () => {
     const linhas = within(await screen.findByRole('list', { name: 'Contas de Banco Falso' })).getAllByRole('listitem')
     expect(linhas.map(l => l.textContent)).toEqual(['Conta Falsa', 'Cartão FalsoDe Ana'])
     expect(screen.queryByRole('combobox')).toBeNull()
-    expect(vi.mocked(fetch).mock.calls.map(([caminho]) => caminho).sort()).toEqual(['api/financas/bancos', 'api/pessoas'])
+    expect(vi.mocked(fetch).mock.calls.map(([caminho]) => caminho).sort()).toEqual(['/api/financas/bancos', '/api/pessoas'])
   })
 })
 
@@ -217,9 +217,9 @@ describe('atualizar agora', () => {
   function servidorDaEspera(listas: Dados[], coleta: () => Response = () => resposta(202, { run_id: 'r', motivo: null })) {
     const coletas: string[] = []
     vi.stubGlobal('fetch', vi.fn(async (caminho: string, opcoes?: RequestInit) => {
-      if (caminho === 'api/pessoas') return resposta(200, { pessoas: PESSOAS })
-      if (caminho === 'api/admin/contas') return resposta(200, { contas: [], pendente: false })
-      if (caminho.startsWith('api/financas/aplicar/')) return resposta(200, { run_id: 'r', state: 'success', finished_at: '2026-12-10T15:00:00' })
+      if (caminho === '/api/pessoas') return resposta(200, { pessoas: PESSOAS })
+      if (caminho === '/api/admin/contas') return resposta(200, { contas: [], pendente: false })
+      if (caminho.startsWith('/api/financas/aplicar/')) return resposta(200, { run_id: 'r', state: 'success', finished_at: '2026-12-10T15:00:00' })
       if ((opcoes?.method ?? 'GET') === 'GET') return resposta(200, listas.length > 1 ? listas.shift()! : listas[0])
       coletas.push(`${opcoes?.method} ${caminho} ${opcoes?.body}`)
       return coleta()
@@ -245,7 +245,7 @@ describe('atualizar agora', () => {
     expect(coletas).toEqual([])   // a primeira pausa ainda não passou
     await vi.advanceTimersByTimeAsync(PAUSA)
     expect(await screen.findByText('Atualizado.')).toBeTruthy()
-    expect(coletas).toEqual(['POST api/financas/coleta {"origem":"banco"}'])
+    expect(coletas).toEqual(['POST /api/financas/coleta {"origem":"banco"}'])
     expect(aoColetar).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(screen.getAllByRole('listitem')[0].textContent).toContain('Atualizado em 10/12 às 15:00'))
   })
@@ -295,11 +295,11 @@ describe('atualizar agora', () => {
     lista = dados(banco({ link: true }))
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Trocar o link do Meu Pluggy' }))
-    expect(pedidos).toEqual(['PUT api/financas/bancos/1/conexao {"link":"https://passport.pluggy.ai/connections/falsa-0001"}'])
+    expect(pedidos).toEqual(['PUT /api/financas/bancos/1/conexao {"link":"https://passport.pluggy.ai/connections/falsa-0001"}'])
     lista = dados(banco({}))
     fireEvent.click(screen.getByRole('button', { name: 'Tirar o link' }))
     await screen.findByRole('button', { name: 'Colar o link do Meu Pluggy' })
-    expect(pedidos[1]).toBe('PUT api/financas/bancos/1/conexao {"link":null}')
+    expect(pedidos[1]).toBe('PUT /api/financas/bancos/1/conexao {"link":null}')
   })
 
   it('o link que o servidor recusa fica dito no cartão, com o campo ainda aberto', async () => {

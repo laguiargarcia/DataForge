@@ -55,7 +55,7 @@ describe('Linha', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Categoria' }), { target: { value: 'Saúde' } })
     fireEvent.click(salvar)
     await vi.waitFor(() => expect(gravado).toHaveBeenCalledOnce())
-    expect(f).toHaveBeenCalledWith('api/financas/correcoes',
+    expect(f).toHaveBeenCalledWith('/api/financas/correcoes',
       expect.objectContaining({ method: 'PUT', body: JSON.stringify({ transacao_id: 'a', subcategoria: 'Saúde' }) }))
   })
 
@@ -75,7 +75,7 @@ describe('Linha', () => {
     expect(screen.getByText('→ Saúde (falta aplicar)')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Desfazer correção' }))
     await vi.waitFor(() => expect(gravado).toHaveBeenCalledOnce())
-    expect(f).toHaveBeenCalledWith('api/financas/correcoes',
+    expect(f).toHaveBeenCalledWith('/api/financas/correcoes',
       expect.objectContaining({ method: 'DELETE', body: JSON.stringify({ transacao_id: 'a' }) }))
   })
 

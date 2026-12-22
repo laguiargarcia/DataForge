@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type RefObject } from 'react'
 import { Painel } from './admin/Painel'
 import { Ajustes } from './Ajustes'
+import { Aviso } from './Aviso'
 import { AjustesDaCasca, type Ajustes as DosAjustes } from './Canto'
-import { Entrar } from './Entrar'
-import { Esqueleto } from './Esqueleto'
-import { lerEuOuNinguem, permitidos, sair, telaAberta, type Eu } from './eu'
+import { permitidos, telaAberta, type Eu } from './eu'
 import { voltouDoBanco } from './financas/conectar'
 import { opcoesDeQuem, useDeQuem, VistaDaCasca } from './financas/deQuem'
 import { Financas } from './financas/Financas'
-import { aoFicarSemSessao, sessaoMudou } from './pedido'
+import { SemNinguem, useSessao } from './sessao'
 import { TelaDeListas } from './TelaDeListas'
 import { ModuloDaTela, mudarEndereco, useCasca, useVoltar } from './voltar'
 
@@ -20,7 +19,7 @@ import { ModuloDaTela, mudarEndereco, useCasca, useVoltar } from './voltar'
 // A casca pergunta quem entrou antes de montar qualquer tela: só os módulos da pessoa aparecem na
 // barra e só as telas deles são montadas (df-8x0m.23.6.3). Sem sessão (ninguém entrou, ela venceu ou
 // foi encerrada, o que qualquer pedido descobre por um 401), a casca tira as telas e pergunta
-// "Quem é você?" (src/Entrar.tsx, df-szrn9). A barra só tem os módulos (df-kzeez): o Painel do admin (`soAdmin`, pela marca de
+// "Quem é você?" (src/sessao.tsx, src/Entrar.tsx, df-szrn9). A barra só tem os módulos (df-kzeez): o Painel do admin (`soAdmin`, pela marca de
 // admin, não por um módulo da pessoa; df-8x0m.23.6.8.9), as partes de Finanças de pouco uso e o "Trocar de pessoa",
 // que encerra a sessão deste aparelho (df-8x0m.23.31.5), ficam nos Ajustes (src/Ajustes.tsx), que a
 // engrenagem do cabeçalho de cada tela abre (src/Canto.tsx). Uma tela marca uma parte dos Ajustes que pede
@@ -28,7 +27,6 @@ import { ModuloDaTela, mudarEndereco, useCasca, useVoltar } from './voltar'
 
 // `de`: os módulos do servidor que abrem a tela, quando não é só o dela (as Listas juntam Compras e Desejos).
 type Modulo = { id: string; rotulo: string; Tela: ComponentType<{ aberta: boolean; escolhida: boolean; eu: Eu }>; soAdmin?: boolean; de?: readonly string[] }
-type Carga = { fase: 'carregando' } | { fase: 'fora' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; eu: Eu }
 
 const MODULOS: Modulo[] = [
   { id: 'financas', rotulo: 'Finanças', Tela: Financas },
@@ -37,21 +35,6 @@ const MODULOS: Modulo[] = [
 ]
 
 const telaPedida = () => new URLSearchParams(location.search).get('tela')
-
-function Aviso({ texto, botao }: Readonly<{ texto: string; botao?: { rotulo: string; aoTocar: () => void } }>) {
-  return (
-    <main className="min-h-dvh bg-fundo font-sans text-[16px] text-texto px-4 pt-[max(24px,env(safe-area-inset-top))]">
-      <div className="max-w-[480px] mx-auto rounded-[14px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
-        <p className="m-0 break-words">{texto}</p>
-        {botao && (
-          <button type="button" onClick={botao.aoTocar} className="h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold">
-            {botao.rotulo}
-          </button>
-        )}
-      </div>
-    </main>
-  )
-}
 
 /** Quanto (px) um item fica longe da borda da lista ao ser trazido à vista: livre do esmaecido (index.css). */
 const FOLGA = 32
@@ -121,7 +104,8 @@ function ListaDeslizante({ modulos, tela, aoEscolher }: Readonly<{ modulos: Modu
 }
 
 export function App() {
-  const [carga, setCarga] = useState<Carga>({ fase: 'carregando' })
+  const sessao = useSessao()
+  const carga = sessao.carga
   // A volta do login de um banco no celular recarrega a página com o id no endereço (src/financas/conectar.ts): a
   // casca abre os Bancos, que registram a conexão, e o id sai do endereço.
   const [escolhida, setEscolhida] = useState(() => (voltouDoBanco() ? 'financas' : telaPedida()))
@@ -137,26 +121,16 @@ export function App() {
     return novas
   }), [])
 
-  const entrar = useCallback(() => {
-    sessaoMudou()
+  const entrar = () => {
     setAlertas(new Set())
-    setCarga({ fase: 'carregando' })
-    lerEuOuNinguem().then(eu => setCarga(eu ? { fase: 'ok', eu } : { fase: 'fora' }),
-      (e: unknown) => setCarga({ fase: 'erro', mensagem: e instanceof Error ? e.message : String(e) }))
-  }, [])
-  useEffect(entrar, [entrar])
-  // Só quem está dentro pode ficar sem sessão: enquanto a casca pergunta quem entrou, é a resposta
-  // dessa pergunta que decide.
-  useEffect(() => aoFicarSemSessao(() => setCarga(c => (c.fase === 'ok' ? { fase: 'fora' } : c))), [])
+    sessao.entrar()
+  }
 
   const vista = useDeQuem(carga.fase === 'ok' ? carga.eu : null)
   const [ajustes, setAjustes] = useState(false)
   const [pedida, setPedida] = useState<DosAjustes['parte']>(() => (voltouDoBanco() ? { id: 'bancos', vez: 1 } : null))
-  // A tela sai na hora, com ou sem resposta do servidor (sem rede, a sessão fica lá até vencer ou
-  // ser encerrada), e não leva a tela nem o mês desta pessoa para quem entrar depois.
+  // Quem sai não leva a sua tela nem o seu mês para quem entrar depois.
   const encerrar = () => {
-    sair().catch(() => undefined)
-    sessaoMudou()
     setEscolhida(null)
     setAjustes(false)
     setPedida(null)
@@ -164,7 +138,7 @@ export function App() {
     vista.escolher(null)
     // As chaves, copiadas antes: apagar enquanto o iterador do endereço anda pularia algumas.
     mudarEndereco(endereco => { for (const chave of new Set(endereco.keys())) endereco.delete(chave) })
-    setCarga({ fase: 'fora' })
+    sessao.encerrar()
   }
 
   const modulos = carga.fase === 'ok' ? permitidos(MODULOS, carga.eu) : []
@@ -212,15 +186,7 @@ export function App() {
     setAjustes(false)
   }
 
-  if (carga.fase === 'carregando') {
-    return (
-      <main className="min-h-dvh bg-fundo px-4 pt-[max(24px,env(safe-area-inset-top))]">
-        <Esqueleto className="max-w-[480px] mx-auto rounded-[14px] bg-cartao" />
-      </main>
-    )
-  }
-  if (carga.fase === 'fora') return <Entrar aoEntrar={entrar} />
-  if (carga.fase === 'erro') return <Aviso texto={`Não foi possível saber quem entrou: ${carga.mensagem}`} botao={{ rotulo: 'Tentar de novo', aoTocar: entrar }} />
+  if (carga.fase !== 'ok') return <SemNinguem carga={carga} aoEntrar={entrar} />
   if (tela === null) {
     return <Aviso texto={`${carga.eu.nome}, você ainda não tem acesso a nenhuma parte do ninho.`}
       botao={{ rotulo: 'Trocar de pessoa', aoTocar: encerrar }} />
@@ -235,7 +201,7 @@ export function App() {
         <Ajustes nome={eu.nome} financas={financas} painel={modulos.some(m => m.id === 'admin')} alertas={alertas}
           verComo={eu.admin && financas ? { opcoes: opcoesDeQuem(eu, vista.pessoas ?? null, vista.deQuem), valor: vista.deQuem ?? '', escolher: valor => vista.escolher(valor || null) } : undefined}
           fechar={() => setAjustes(false)} abrirParte={abrirParte} abrirPainel={abrirPainel} sair={encerrar}
-          aoRenomear={novo => setCarga({ fase: 'ok', eu: novo })} />
+          aoRenomear={sessao.renomear} />
       )}
       {/* As telas ficam montadas e só a aberta aparece: trocar de módulo não perde o que a outra tinha
           (uma lista aberta, um aplicar em curso); Finanças volta, por escolha, ao Resumo do mês de hoje. Com os

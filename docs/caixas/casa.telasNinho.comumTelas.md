@@ -22,8 +22,8 @@ status: pronto
 
 ## What it does, and what not
 
-- **`pedir`** (`src/pedido.ts::pedir`): one `fetch` with the browser's session cookie, relative
-  addresses, JSON body (a `Blob` goes raw, with its own type: the PDF of a statement); a refusal throws `ErroPedido` with the server's `detail` or the HTTP status.
+- **`pedir`** (`src/pedido.ts::pedir`): one `fetch` with the browser's session cookie, the
+  address (`api/...`) counted from the server's root (`::naRaiz`), so a page in another folder, the calendar's `/calendario/`, asks the same; JSON body (a `Blob` goes raw, with its own type: the PDF of a statement); a refusal throws `ErroPedido` with the server's `detail` or the HTTP status.
 - **401.** Besides refusing, it calls the shell's listener so the screens give way to "Quem é você?"
   (`src/pedido.ts::aoFicarSemSessao`, `::pedir`).
 - **`segmento`** encodes an id as one path segment, `.` included (`src/pedido.ts::segmento`).
