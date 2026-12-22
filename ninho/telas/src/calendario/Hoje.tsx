@@ -1,28 +1,33 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { useDados } from '../dados'
+import { mensagem, useDados } from '../dados'
 import { useDesfazer } from '../desfazer'
 import { Esqueleto } from '../Esqueleto'
 import { classeBotao } from '../listas'
 import { entrarDeLado, useDeslizar } from '../partes'
 import { lerPessoas, type Pessoa } from '../pessoas'
-import { lerCarimbo, lerDias, type Dia, type Item, type ItemDoDia } from './api'
+import { ErroPedido } from '../pedido'
+import { desfazer, lerCarimbo, lerDias, type Item, type ItemDoDia, type Leitura, type Mudanca } from './api'
 import { Cabecalho } from './Cabecalho'
 import { Criar } from './Criar'
 import { curto, diaLongo, doAparelho, entre, somar, tituloDoDia } from './dias'
+import { useFocoQueFica } from './foco'
 import { Horas, type ComHoras } from './Horas'
 import { Linha } from './Linha'
+import { useMarcar } from './marcar'
+import { Remarcar } from './Remarcar'
 
 // A tela Hoje (df-8j22x.18): um dia por vez, os lembretes, o que há a fazer e os horários, com o dia inteiro acima da faixa das
 // horas. As setas e o dedo para o lado trocam o dia; o "+" e uma hora vazia criam. Relê quando o carimbo muda (src/dados.ts):
-// o que se cria num celular aparece no outro. Fica para as próximas: o feito e os atrasados (df-8j22x.20), abrir um item
-// e o filtro (df-8j22x.21).
+// o que se cria num celular aparece no outro. O afazer se marca no círculo e vai para os Feitos, recolhidos no fim; o que passou
+// do dia fica em hoje, em Atrasados, com Remarcar; e o aviso de cada mudança a desfaz (df-8j22x.20). Fica para a próxima:
+// abrir um item e o filtro (df-8j22x.21).
 
 const VOLTA = 7               // dias lidos de cada lado do dia à vista: o vizinho já está na mão quando o dedo passa
 const INICIO = '09:00'        // a que horas começa um compromisso criado pelo "+"
 const TIQUE = 20_000
 const ATE_O_DIA_VIRAR = 30_000   // de quanto em quanto tempo relê com o dia do servidor diferente do do aparelho
 
-type Dados = { hoje: string; dias: Dia[]; pessoas: Pessoa[] }
+type Dados = Leitura & { pessoas: Pessoa[] }
 
 const lerEmVolta = (dia: string) => lerDias(somar(dia, -VOLTA), somar(dia, VOLTA))
 
@@ -50,12 +55,18 @@ function useRelogio(aberta: boolean) {
 /** O compromisso que toma o dia: sem horas, ou com horas que começaram antes e acabam depois dele. */
 const tomaODia = (i: ItemDoDia, dia: string) => i.inicio === null || (i.de !== null && i.ate !== null && i.de < dia && i.ate > dia)
 
-/** Os itens de um dia nas partes da tela, cada uma na ordem do servidor. */
-export function partesDoDia(itens: readonly ItemDoDia[], dia: string) {
+/** Os itens de um dia nas partes da tela, cada uma na ordem do servidor. O que passou do último dia só é atrasado em `hoje`; o que
+ * se acabou de marcar (`fica`) ainda está no lugar de antes. */
+function partesDoDia(itens: readonly ItemDoDia[], dia: string, hoje: string, fica: (i: ItemDoDia) => boolean) {
   const compromissos = itens.filter(i => i.tipo === 'compromisso')
+  const afazeres = itens.filter(i => i.tipo === 'afazer')
+  const abertos = afazeres.filter(i => !i.feito || fica(i))
+  const atrasou = (i: ItemDoDia) => dia === hoje && i.ate !== null && i.ate < hoje
   return {
+    atrasados: abertos.filter(atrasou),
     lembretes: itens.filter(i => i.tipo === 'lembrete'),
-    afazeres: itens.filter(i => i.tipo === 'afazer'),
+    aFazer: abertos.filter(i => !atrasou(i)),
+    feitos: afazeres.filter(i => i.feito && !fica(i)),
     inteiros: compromissos.filter(i => tomaODia(i, dia)),
     comHoras: compromissos.filter((i): i is ComHoras => !tomaODia(i, dia)),
   }
@@ -67,36 +78,65 @@ const Seta = ({ rotulo, traco, aoTocar }: Readonly<{ rotulo: string; traco: stri
   </button>
 )
 
+/** O que não se conseguiu marcar ou desfazer, com a tela rolada ou não. */
+const Falhas = ({ falhas, aoFechar }: Readonly<{ falhas: ReadonlyMap<string, string>; aoFechar: () => void }>) => (
+  <div className="max-w-[444px] mx-auto mt-2 rounded-[18px] bg-alerta-fundo pl-4 pr-1 py-1 flex items-center gap-1 text-alerta">
+    <div role="alert" className="flex-1 min-w-0 py-2 max-h-[30dvh] overflow-y-auto">
+      {[...falhas].map(([qual, texto]) => <p key={qual} className="m-0 [overflow-wrap:anywhere]">{texto}</p>)}
+    </div>
+    <button type="button" onClick={aoFechar} className="h-11 px-3 shrink-0 font-semibold underline">Fechar</button>
+  </div>
+)
+
 type DiaProps = Readonly<{
   itens: readonly ItemDoDia[]; dia: string; hoje: string; pessoas: readonly Pessoa[]; minuto: number; criarNaHora: (inicio: string) => void
+  alternar: (item: ItemDoDia) => void; estaSaindo: (item: ItemDoDia) => boolean; remarcar: (item: ItemDoDia) => void
 }>
 
-function UmDia({ itens, dia, hoje, pessoas, minuto, criarNaHora }: DiaProps) {
+function UmDia({ itens, dia, hoje, pessoas, minuto, criarNaHora, alternar, estaSaindo, remarcar }: DiaProps) {
   if (itens.length === 0) return <p className="m-0 p-5 rounded-[18px] bg-cartao text-secundario text-center">Dia livre</p>
-  const { lembretes, afazeres, inteiros, comHoras } = partesDoDia(itens, dia)
-  const lista = (rotulo: string, linhas: readonly ItemDoDia[]) => linhas.length > 0 && (
+  const { atrasados, lembretes, aFazer, inteiros, comHoras, feitos } = partesDoDia(itens, dia, hoje, estaSaindo)
+  const lista = (rotulo: string, linhas: readonly ItemDoDia[], aoRemarcar?: (item: ItemDoDia) => void) => linhas.length > 0 && (
     <ul aria-label={rotulo} className="m-0 p-0 list-none rounded-[18px] bg-cartao overflow-hidden">
-      {linhas.map(i => <Linha key={i.id} item={i} dia={dia} hoje={hoje} pessoas={pessoas} />)}
+      {linhas.map(i => (
+        <Linha key={i.id} item={i} dia={dia} hoje={hoje} pessoas={pessoas} aoAlternar={alternar} aoRemarcar={aoRemarcar} saindo={estaSaindo(i)} />
+      ))}
     </ul>
   )
-  const classeTitulo = 'm-0 px-1 text-[14px] font-bold text-secundario'
+  const classeTitulo = 'm-0 px-1 text-[14px] font-bold'
   return (
     <>
-      {lista('Lembretes', lembretes)}
-      {afazeres.length > 0 && (
+      {atrasados.length > 0 && (
         <section className="grid gap-[7px]">
-          <h2 className={classeTitulo}>A fazer</h2>
-          {lista('A fazer', afazeres)}
+          <h2 className={`${classeTitulo} text-alerta`}>Atrasados</h2>
+          {lista('Atrasados', atrasados, remarcar)}
+        </section>
+      )}
+      {lista('Lembretes', lembretes)}
+      {aFazer.length > 0 && (
+        <section className="grid gap-[7px]">
+          <h2 className={`${classeTitulo} text-secundario`}>A fazer</h2>
+          {lista('A fazer', aFazer)}
         </section>
       )}
       {inteiros.length + comHoras.length > 0 && (
         <section className="grid gap-[7px]">
-          <h2 className={classeTitulo}>Horários</h2>
+          <h2 className={`${classeTitulo} text-secundario`}>Horários</h2>
           {lista('Dia inteiro', inteiros)}
           {comHoras.length > 0 && (
             <Horas itens={comHoras} dia={dia} hoje={hoje} pessoas={pessoas} agora={dia === hoje ? minuto : null} aoTocarNaHora={criarNaHora} />
           )}
         </section>
+      )}
+      {feitos.length > 0 && (
+        <details key={dia} className="group">
+          <summary className={`${classeTitulo} min-h-11 flex items-center gap-1.5 text-secundario list-none cursor-pointer [&::-webkit-details-marker]:hidden`}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+              className="motion-safe:transition-transform group-open:rotate-90"><path d="M9 5l7 7-7 7" /></svg>
+            Feitos ({feitos.length})
+          </summary>
+          {lista('Feitos', feitos)}
+        </details>
       )}
     </>
   )
@@ -115,10 +155,35 @@ export function Hoje({ aberta, conta }: Props) {
   const ler = useCallback(() => lerDados(escolhido, relogio.dia), [escolhido, relogio.dia])
   const { carga, falha, reler, tentar } = useDados(aberta, ler, 'o calendário', lerCarimbo)
   const { aviso, oferecer } = useDesfazer()
+  const [remarcando, setRemarcando] = useState<ItemDoDia | null>(null)
   const dados = carga.fase === 'ok' ? carga.valor : null
   const hoje = dados?.hoje ?? null
   const dia = escolhido ?? hoje
-  const itens = dados?.dias.find(d => d.dia === dia)?.itens
+
+  // Uma resposta chega, e o aviso se toca, com a tela talvez noutro dia: relê-se o que está à vista agora, não o de quando se pediu.
+  const relerDeAgora = useRef(reler)
+  useEffect(() => { relerDeAgora.current = reler }, [reler])
+  const relerAgora = useCallback((manterFalha?: boolean) => relerDeAgora.current(manterFalha), [])
+
+  // O que falhou fica à vista até a pessoa o fechar ou tentar de novo: o aviso de outra mudança não o tira.
+  const [falhas, setFalhas] = useState<ReadonlyMap<string, string>>(new Map())
+  const falhar = (qual: string, texto?: string) =>
+    setFalhas(f => new Map([...f].filter(([outra]) => outra !== qual).concat(texto ? [[qual, texto]] : [])))
+
+  /** Diz o que mudou e oferece desfazer. Sem resposta do servidor, desfazer se oferece de novo; recusado (alguém mexeu no item
+   * depois), não. */
+  const avisar = (texto: string, ops: readonly string[] = []) => oferecer(texto, ops.length === 0 ? undefined : () => {
+    const qual = ops.join(' ')
+    falhar(qual)
+    desfazer(ops).then(() => relerAgora(), (e: unknown) => {
+      falhar(qual, `Não foi possível desfazer: ${mensagem(e)}`)
+      if (!(e instanceof ErroPedido && e.status < 500)) avisar(texto, ops)
+      return relerAgora(true)
+    })
+  })
+  const { alternar, comMarca, estaSaindo } = useMarcar({ lido: dados, reler: relerAgora, avisar, falhar })
+  const doDia = dados?.dias.find(d => d.dia === dia)?.itens
+  const itens = doDia && [...(dia === hoje ? dados?.atrasados ?? [] : []), ...doDia].map(comMarca)
 
   // O relógio do servidor atrás do daqui: à meia-noite a leitura ainda disse o dia velho, e o carimbo não muda quando ele vira.
   const desacertado = hoje !== null && hoje !== relogio.dia
@@ -132,6 +197,7 @@ export function Hoje({ aberta, conta }: Props) {
   const andar = (n: number) => { if (dia) irPara(somar(dia, n)) }
   const gesto = useDeslizar(andar)
   const conteudo = useRef<HTMLDivElement>(null)
+  const foco = useFocoQueFica(conteudo, dia)
   const anterior = useRef<string | null>(null)
   useEffect(() => {
     const de = anterior.current
@@ -139,18 +205,25 @@ export function Hoje({ aberta, conta }: Props) {
     if (de && dia && de !== dia) entrarDeLado(conteudo.current, dia > de ? 1 : -1)
   }, [dia])
 
-  const aoCriar = (item: Item) => {
+  const aoRemarcar = (novo: string, ops: readonly string[]) => {
+    setRemarcando(null)
+    if (hoje) avisar(`Foi para ${curto(novo, hoje)}`, ops)
+    void relerAgora()
+  }
+
+  const aoCriar = (item: Item & Mudanca) => {
     setCriando(null)
     if (!item.de || !hoje) return
-    oferecer(`Criado para ${curto(item.de, hoje)}`)
-    if (item.de === dia) void reler()
+    avisar(`Criado para ${curto(item.de, hoje)}`, [item.op_id])
+    if (item.de === dia) void relerAgora()
     else irPara(item.de)   // o outro dia relê sozinho
   }
 
   return (
     // O aviso de criado fica acima do "+", que ocupa este tanto a partir da barra.
     <div className="[--altura-do-polegar:76px]">
-      <Cabecalho titulo={dia && hoje ? tituloDoDia(dia, hoje) : 'Hoje'} sub={dia && hoje ? diaLongo(dia, hoje) : undefined}>
+      <Cabecalho titulo={dia && hoje ? tituloDoDia(dia, hoje) : 'Hoje'} sub={dia && hoje ? diaLongo(dia, hoje) : undefined}
+        aviso={falhas.size > 0 && <Falhas falhas={falhas} aoFechar={() => setFalhas(new Map())} />}>
         {dia && dia !== hoje && (
           <button type="button" onClick={() => setEscolhido(null)} className="h-11 px-1.5 shrink-0 text-[14px] font-bold text-acento">Hoje</button>
         )}
@@ -159,7 +232,7 @@ export function Hoje({ aberta, conta }: Props) {
         {conta}
       </Cabecalho>
       <main {...gesto} className="min-h-[calc(100dvh-150px)] max-w-[480px] mx-auto px-[18px] pt-1 pb-[110px]">
-        <div ref={conteudo} className="grid gap-3.5 content-start">
+        <div ref={conteudo} {...foco} className="grid gap-3.5 content-start outline-none">
           {falha && (
             <div role="alert" className="rounded-[18px] bg-alerta-fundo px-4 py-3 text-alerta">
               <p className="m-0 break-words">{falha}</p>
@@ -174,7 +247,8 @@ export function Hoje({ aberta, conta }: Props) {
           )}
           {carga.fase !== 'erro' && !itens && !falha && <Esqueleto className="rounded-[18px] bg-cartao" />}
           {itens && dia && hoje && dados && (
-            <UmDia itens={itens} dia={dia} hoje={hoje} pessoas={dados.pessoas} minuto={relogio.minuto} criarNaHora={setCriando} />
+            <UmDia itens={itens} dia={dia} hoje={hoje} pessoas={dados.pessoas} minuto={relogio.minuto} criarNaHora={setCriando}
+              alternar={alternar} estaSaindo={estaSaindo} remarcar={setRemarcando} />
           )}
         </div>
       </main>
@@ -184,9 +258,10 @@ export function Hoje({ aberta, conta }: Props) {
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         </button>
       )}
-      {criando !== null && dia && hoje && (
-        <Criar dia={dia} inicio={criando} hoje={hoje} aoCriar={aoCriar} aoFechar={() => setCriando(null)} />
+      {criando !== null && dia && (
+        <Criar dia={dia} inicio={criando} aoCriar={aoCriar} aoFechar={() => setCriando(null)} />
       )}
+      {remarcando && hoje && <Remarcar item={remarcando} hoje={hoje} aoRemarcar={aoRemarcar} aoFechar={() => setRemarcando(null)} />}
       {aviso}
     </div>
   )

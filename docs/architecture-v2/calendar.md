@@ -15,8 +15,9 @@ status: pronto
 A starting plan, not a frozen spec (see `README.md`). `ninho_calendario` is one phone app that does
 what Google Calendar and Google Tasks do in two: the hours of the day and what is left to do, on the
 same screen. It is a module of the house server like the others ([server-modules.md](server-modules.md))
-with a shell of its own. Built so far: the server creates an item and answers the days and the stamp (df-8j22x.16), and
-the front has the shell (df-8j22x.17) and the screen Hoje, which shows a day and creates an item (df-8j22x.18); Semana, Mês and
+with a shell of its own. Built so far: the server creates an item and answers the days and the stamp (df-8j22x.16), marks an afazer done, reschedules
+and undoes (df-8j22x.20); the front has the shell (df-8j22x.17) and the screen Hoje, which shows a day, creates an item
+(df-8j22x.18), marks, reschedules an overdue one and undoes (df-8j22x.20); Semana, Mês and
 Sem data are still empty. What each route takes and answers today: `docs/commands.md`, "The calendar". The rest is in the children of df-8j22x.
 
 The screens were approved by Lucas as a prototype with invented data:
@@ -39,7 +40,9 @@ One record with a type. Two questions give the type: does it take up time, and d
 - **There is no deadline field.** "Until Friday" is a period that ends on Friday. An afazer of a period
   shows in Hoje on every day of it, discreet, highlighted on the last one, and leaves when done.
 - An afazer not done by its last day is **overdue**: it stays in Hoje, under Atrasados, until someone
-  marks, moves or deletes it. Its date never changes by itself.
+  marks, moves or deletes it. Its date never changes by itself. A compromisso and a lembrete are never overdue.
+- An afazer that is **done** shows on the day it was done (its first day, when it was done before it) and, when it is of a single
+  day, also on that day: one of yesterday done today is in both (`ninho/calendario/itens.py::_periodos`). The other days of a period no longer show it. The day it was done is the day in the house.
 - An item belongs to one person or to both. Both see and change everything, except what is hidden.
 - **Hidden:** the person who hides an item is the only one who sees it. For the other it does not
   exist: no route returns it, not even as "busy", its id answers 404, and the other's stamp does not move with it.
@@ -96,7 +99,7 @@ In the app database, with the module's prefix, created on first use:
 Under `/api/calendario/`, behind the session and the module `calendario`:
 
 - `GET /dias?de&ate`: for each day (at most 42, a month's grid), its items already expanded and in order; the
-  overdue ones when today is among the days; and what day today is. The three dated screens read only this.
+  overdue ones (`atrasados`, the one that waits longest first) only when today is among the days; and what day today is. The three dated screens read only this.
 - `GET /sem-data`, `GET /busca?q`, `GET /etiquetas`, `GET /carimbo` (changes when something the person
   sees changes: an open screen re-reads on it, so what one phone makes shows on the other).
 - `POST /itens`, `PATCH` and `DELETE /itens/{id}` (with the reach and the occurrence when it repeats),
@@ -104,6 +107,26 @@ Under `/api/calendario/`, behind the session and the module `calendario`:
 - **Every write takes or makes an `op_id`** and answers it. The same one sent twice is applied once, and
   `POST /desfazer` with it puts the rows back as they were, or answers 409 when they changed since. This is the
   same `op_id` the queue without a network needs ([mobile-client.md](mobile-client.md)).
+- `PATCH` takes only the days for now (`de`, `ate`): the other fields are df-8j22x.21, and leaving the date out, df-8j22x.23. An
+  afazer with no date cannot be marked yet (df-8j22x.23): the mark hangs on a day.
+
+### Undo
+
+How a change is kept and undone (`ninho/calendario/operacoes.py`):
+
+- Two changes to the same item: the last to reach the server wins. Undoing is the exception, because it brings back an older state:
+  it never goes over a newer change, of either person. It answers 409, touches nothing, and the screen says so.
+- What counts as changed since: for a mark, that same mark, or the item now on another day; for a creation or a new day, the item
+  and all its marks. So undoing a creation or a move is refused once the other person has marked the item.
+- An afazer already done does not move (409): the mark hangs on its day, and the other person may have just made it. A mark sent for
+  a day the item no longer has is 409 too: the screen that sent it was showing the old day.
+- Marking one already done keeps who marked it first and when. The answer says it changed nothing (`mudou` false), the same each time
+  that `op_id` is sent, and the screen offers no undo for it.
+- An `op_id` belongs to who made the change: the other person gets 404 for it. With another change it is 409. The `op_id` of a
+  creation is the item's id.
+- Sent again after it was undone, a change is not applied again; undoing twice undoes once.
+- An item hidden after the other person changed it is 404 for that person, for undoing and for sending the change again too.
+- A change is kept for 30 days (`operacoes.py::GUARDADA`); an older one can no longer be undone.
 
 ### The shell
 
@@ -138,11 +161,28 @@ Hoje as built (`ninho/telas/src/calendario/Hoje.tsx::Hoje`):
   changes, when the page comes back to view and at midnight (`ninho/telas/src/dados.ts::useDados`), then every half a minute while the
   server's today is not the phone's. The phone's date only guesses which days to ask for first: what today is comes in the answer. A
   day of another year says its year (`dias.ts::curto`, `::diaLongo`). The now line does use the phone's clock (`dias.ts::doAparelho`).
-- Order: reminders, A fazer, Horários. In Horários the compromissos that take the whole day come first, as rows, also one with
+- Order: Atrasados, reminders, A fazer, Horários, Feitos. In Horários the compromissos that take the whole day come first, as rows, also one with
   hours that began before the day and ends after it. Below them, the strip of the hours (`Horas.tsx::Horas`), drawn only when
   something has hours that day: those that overlap go side by side (`::faixa`), and one that passes midnight takes in each day only
   the part that is of that day. Tapping an empty hour creates a compromisso that starts there.
-- "+" opens the sheet (`Criar.tsx::Criar`, in `Folha.tsx::Folha`): title, type and when. "Dia inteiro" swaps the hours of a
+- Atrasados shows only today, each with the day it was for ("era para ontem") and Remarcar; on its own past day the same afazer is
+  under A fazer. Feitos is collapsed at the end, with how many there are, and closes again when the day changes.
+- An afazer has a circle (`Linha.tsx::Linha`). A tap fills it at once, before the answer; the row stays a moment and then goes to
+  Feitos, where the same circle takes the mark away. A second tap while the change is on its way does nothing. If it fails, or no answer comes
+  within `api.ts::ESPERA`, the circle goes back and a message under the title says which one and why (`marcar.ts::useMarcar`). It stays, whatever other
+  notice comes, until the person closes it or taps that circle again. An undo that fails is said there too.
+- When the row that has the focus leaves, the focus goes to the circle now in its place, or the last of that list, or the title of
+  Feitos (`foco.ts::useFocoQueFica`). A tap that left no focus on the row moves none.
+- Remarcar opens a sheet (`Remarcar.tsx::Remarcar`): Hoje, Amanhã, the next Monday (not on a Sunday, when it is Amanhã) and another
+  day, never one that passed. It takes the item to that one day, also when it was of a period. It has no "Sem data" until the
+  screen that shows those exists (df-8j22x.23): the item would vanish.
+  The same day tapped again after no answer is the same change; after another day it is a new one. The notice says the day the server
+  answered, and its Desfazer undoes every change that sheet sent, last to first, skipping one that never arrived (404): a
+  change whose answer was lost does not hide the date the item had. If one is refused, it stops there and says why (`api.ts::desfazer`).
+- Every change ends in the notice with Desfazer (`ninho/telas/src/desfazer.tsx::useDesfazer`), above the "+". An undo that got no
+  answer is offered again; one the server refused is not.
+- "+" opens the sheet (`Criar.tsx::Criar`, in `Folha.tsx::Folha`): title, type and when, with no shortcut to a day (Lucas took them out in use, df-8j22x.36). The keyboard comes up with
+  it, so the sheet starts in its place instead of sliding up: with the field still off the screen, the iPhone pushes everything up (df-8j22x.35). "Dia inteiro" swaps the hours of a
   compromisso for De and Até, which an afazer and a lembrete always have. Moving the start hour moves the end with it and keeps
   the duration (`Criar.tsx::comInicio`). An end hour that is not after the start is on the next day: the
   sheet says so and sends that day as `ate` (`Criar.tsx::itemDe`), because the server does not guess it. The item goes without
@@ -180,20 +220,20 @@ have can be changed here, the tag and the hiding, and both survive the next pull
 
 Written with each piece, by the bead that builds it:
 
-- `tests/ninho/test_calendario.py`: the three types, periods, the whole day, the house's today and the hidden item.
-  Still to come: overdue, undo, and the property that no route gives the other person the title or the id of a hidden item.
+- `tests/ninho/test_calendario.py`: the three types, periods, the whole day, the house's today, overdue, done, a new day, undo (also against the other
+  person's change and at the same time) and the hidden item; as properties, undoing gives back the rows exactly, nothing done to a hidden item
+  reaches the other person, and an afazer not done is always on today's screen from its first day on.
 - `tests/ninho/test_calendario_repeticao.py`: expanding a range equals joining its days one by one; "este e os
   próximos" changes nothing before it; undo gives the same series back.
 - `tests/ninho/test_rotas_protegidas.py` and `test_modulos_amarrados.py` cover it as a module; the second one lets this module
   be out of the ninho's bottom bar, because its screens are in another shell.
 - `ninho/telas/e2e/calendario.spec.ts`: the screens in a real browser at phone size (the shell and Hoje: creating the three
-  types, the other phone, several days, past midnight, the finger and the sheet). The tests beside the code in
+  types, the other phone, several days, past midnight, the finger, the sheet, and marking, undoing and rescheduling an overdue one). The tests beside the code in
   `ninho/telas/src/calendario/` cover the day arithmetic, the strip and each piece against a fake server (`servidorFalso.ts`).
 
 ## Left to the implementer
 
-Names of columns and of files inside the module, how the exceptions are stored, how long `calendario_operacoes` keeps a
-change, and how the hour grid is drawn. No calendar library: the prototype needed none.
+Names of columns and of files inside the module, how the exceptions are stored, and how the hour grid is drawn. No calendar library: the prototype needed none.
 
 ## Decision
 

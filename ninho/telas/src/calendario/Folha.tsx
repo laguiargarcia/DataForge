@@ -32,10 +32,11 @@ export function Folha({ rotulo, aoFechar, presa = false, foco, children }: Props
     const antes = document.activeElement
     const pagina = document.documentElement
     if (!dialogo.current?.open) dialogo.current?.showModal()
-    foco?.current?.focus()
+    // No iPhone, o teclado que abre com o campo ainda fora da tela empurra tudo para cima: com foco, a folha já nasce no lugar.
+    foco?.current?.focus({ preventScroll: true })
     pagina.style.overflow = 'hidden'   // a tela de trás não rola com o dedo na folha
     void animar(veu.current, [{ opacity: 0 }, { opacity: 1 }], { duration: 250 })
-    void animar(folha.current, [{ transform: 'translateY(100%)' }, { transform: 'none' }],
+    if (!foco) void animar(folha.current, [{ transform: 'translateY(100%)' }, { transform: 'none' }],
       { duration: 380, easing: 'cubic-bezier(.2,.9,.25,1)' })
     return () => {
       pagina.style.overflow = ''

@@ -24,6 +24,9 @@ const doAno = (dia: string, hoje: string, junta = ' de ') => (dia.slice(0, 4) ==
 /** "seg, 21 de dezembro" ou, noutro ano, "sáb, 2 de janeiro de 2027". */
 export const diaLongo = (dia: string, hoje: string) => `${diaCurto(dia).replace(' ', ', ')} de ${mes(dia)}${doAno(dia, hoje)}`
 
+/** A primeira segunda-feira depois do dia. */
+export const proximaSegunda = (dia: string) => somar(dia, (8 - data(dia).getUTCDay()) % 7 || 7)
+
 const PERTO = new Map([[-1, 'ontem'], [0, 'hoje'], [1, 'amanhã']])
 
 /** Um dia dito a partir de hoje: "amanhã", "sáb 26", noutro mês "sáb 28 de nov" ou, noutro ano, "sáb 2 de jan de 2027". */

@@ -1,6 +1,7 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { mensagem } from '../dados'
-import { criar, LIMITE, type Item, type NovoItem, type Tipo } from './api'
+import { criar, LIMITE, novoId, type Item, type Mudanca, type NovoItem, type Tipo } from './api'
+import { Campo, Fileira } from './campos'
 import { diaCurto, entre, hora, minutos, somar } from './dias'
 import { Folha } from './Folha'
 
@@ -12,8 +13,6 @@ export type Rascunho = {
   titulo: string; tipo: Tipo; de: string; ate: string; diaInteiro: boolean; inicio: string; fim: string
 }
 
-/** Um UUID sem os traços. Não por randomUUID, que o navegador só dá a uma página https: por http o "+" não abriria. */
-const novoId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')
 const maior = (a: string, b: string) => (a > b ? a : b)
 
 /** Um compromisso de uma hora no dia, a começar em `inicio`. */
@@ -39,22 +38,6 @@ export function itemDe(r: Rascunho): NovoItem {
 const TIPOS: { tipo: Tipo; rotulo: string }[] = [
   { tipo: 'compromisso', rotulo: 'Compromisso' }, { tipo: 'afazer', rotulo: 'Afazer' }, { tipo: 'lembrete', rotulo: 'Lembrete' },
 ]
-const ATALHOS = [{ rotulo: 'Hoje', dias: 0 }, { rotulo: 'Amanhã', dias: 1 }, { rotulo: 'Em 7 dias', dias: 7 }]
-
-// Sem o ícone do relógio, que num celular não abre nada a mais que o próprio campo e, numa tela estreita, comia o fim da hora.
-const classeCampo = 'h-10 px-2 rounded-[11px] bg-faixa text-texto [&[type=time]::-webkit-calendar-picker-indicator]:hidden'
-
-const Fileira = ({ children }: Readonly<{ children: ReactNode }>) => (
-  <div className="flex flex-wrap items-center gap-2.5 rounded-[16px] bg-cartao px-3.5 py-[5px] min-h-[50px]">{children}</div>
-)
-
-type CampoProps = Readonly<{ rotulo: string; tipo: 'date' | 'time'; valor: string; min?: string; mudar: (valor: string) => void }>
-
-/** Um campo de dia ou de hora. Apagá-lo não vale: sem dia ou sem hora não há o que criar. */
-const Campo = ({ rotulo, tipo, valor, min, mudar }: CampoProps) => (
-  <input type={tipo} aria-label={rotulo} value={valor} min={min} required className={classeCampo}
-    onChange={e => { if (e.target.value) mudar(e.target.value) }} />
-)
 
 type QuandoProps = Readonly<{ rascunho: Rascunho; mudar: (parte: Partial<Rascunho>) => void }>
 
@@ -105,12 +88,11 @@ function Quando({ rascunho, mudar }: QuandoProps) {
 type Props = Readonly<{
   /** O dia e a hora em que o item começa, até a pessoa mudar. */
   dia: string; inicio: string
-  hoje: string
-  aoCriar: (item: Item) => void
+  aoCriar: (item: Item & Mudanca) => void
   aoFechar: () => void
 }>
 
-export function Criar({ dia, inicio, hoje, aoCriar, aoFechar }: Props) {
+export function Criar({ dia, inicio, aoCriar, aoFechar }: Props) {
   const [rascunho, setRascunho] = useState(() => comecar(dia, inicio))
   const [enviando, setEnviando] = useState(false)
   const [falha, setFalha] = useState<string | null>(null)
@@ -146,18 +128,6 @@ export function Criar({ dia, inicio, hoje, aoCriar, aoFechar }: Props) {
               {rotulo}
             </button>
           ))}
-        </fieldset>
-        <fieldset aria-label="Quando" className="m-0 p-0 min-w-0 flex flex-wrap gap-[7px]">
-          {ATALHOS.map(({ rotulo, dias }) => {
-            const deste = somar(hoje, dias)
-            return (
-              <button key={rotulo} type="button" aria-pressed={rascunho.de === deste}
-                onClick={() => mudar({ de: deste, ate: somar(deste, entre(rascunho.de, rascunho.ate)) })}
-                className={`h-11 px-[15px] rounded-full font-semibold ${rascunho.de === deste ? 'bg-marca shadow-[inset_0_0_0_2px_var(--color-texto)]' : 'bg-cartao'}`}>
-                {rotulo}
-              </button>
-            )
-          })}
         </fieldset>
         <Quando rascunho={rascunho} mudar={mudar} />
         {falha && <p role="alert" className="m-0 rounded-[16px] bg-alerta-fundo px-4 py-3 text-alerta break-words">Não foi possível criar: {falha}</p>}

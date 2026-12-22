@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { curto, diaLongo, doAparelho, entre, hora, horario, minutos, somar, tituloDoDia } from './dias'
+import { curto, diaLongo, doAparelho, entre, hora, horario, minutos, proximaSegunda, somar, tituloDoDia } from './dias'
 
 const HOJE = '2026-12-21'   // segunda
 
@@ -18,6 +18,9 @@ describe('as contas de dia', () => {
     expect(curto('2026-11-28', HOJE)).toBe('sáb 28 de nov')
     expect([-1, 0, 1, 5].map(n => tituloDoDia(somar(HOJE, n), HOJE))).toEqual(['Ontem', 'Hoje', 'Amanhã', 'Sáb 26'])
     expect(diaLongo(HOJE, HOJE)).toBe('seg, 21 de dezembro')
+  })
+  it('a próxima segunda vem sempre depois do dia, também numa segunda', () => {
+    expect([0, 1, 5, 6, 7].map(n => proximaSegunda(somar(HOJE, n)))).toEqual(['2026-12-28', '2026-12-28', '2026-12-28', '2026-12-28', '2027-01-04'])
   })
   it('noutro ano, o dia diz o ano, também no mesmo mês', () => {
     expect(curto('2027-01-02', HOJE)).toBe('sáb 2 de jan de 2027')
