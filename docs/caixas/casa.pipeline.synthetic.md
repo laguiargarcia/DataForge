@@ -1,6 +1,6 @@
 ---
 topic: "synthetic"
-read_when: "Working on the C4 box casaHoje.pipelineHoje.syntheticHoje or the code it covers"
+read_when: "Working on the C4 box casaHoje.pipelineHoje.syntheticHoje, casaAlvo.pipelineAlvo.syntheticAlvo or the code it covers"
 code:
   - ninho/financas/pipeline/scripts/synthetic
 status: pronto

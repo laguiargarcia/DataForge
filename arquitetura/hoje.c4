@@ -6,7 +6,7 @@ model {
   }
   outraHoje = pessoa 'Outra pessoa da casa' {
     link ../docs/architecture-v2/people-and-visibility.md 'doc'
-    description 'Usa a lista de compras e os desejos pelo celular'
+    description 'Usa a lista de compras, os desejos e as finanças dela pelo celular'
   }
   pluggyHoje = sistemaExterno 'Pluggy' {
     link ../docs/getfinance-pluggy-integration.md 'doc'
@@ -43,7 +43,7 @@ model {
     }
     ninhoHoje = conteiner 'Servidor ninho' {
       link ../docs/architecture-v2/server-modules.md 'doc'
-      description 'Sessão por pessoa (sem senha), lista de compras, lista de desejos, calendário e correção de categorias; a CLI de pessoas (python -m ninho pessoas) abre o ninho.db direto. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)'
+      description 'Sessão por pessoa (sem senha), lista de compras, lista de desejos, calendário e finanças, cada pessoa com as suas; a CLI de pessoas (python -m ninho pessoas) abre o ninho.db direto. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)'
       technology 'Python, FastAPI'
       metadata {
         codigo ['ninho']
@@ -51,7 +51,7 @@ model {
     }
     telasNinhoHoje = conteiner 'Telas do ninho' {
       link ../docs/caixas/casa.telasNinho.md 'doc'
-      description 'As telas do ninho: Quem é você?, lista de compras, desejos e correções de finanças, com a identidade visual do ninho'
+      description 'As telas do ninho: Quem é você?, lista de compras, desejos e finanças, cada pessoa com as suas, com a identidade visual do ninho'
       technology 'React, TypeScript; web app no navegador do celular, e no Android dentro de uma casca Capacitor'
       metadata {
         codigo ['ninho/telas', 'ninho/identidade', 'ninho/celular']

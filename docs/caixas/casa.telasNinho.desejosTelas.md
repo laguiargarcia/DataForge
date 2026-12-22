@@ -83,4 +83,5 @@ antes de os desejos da lista chegarem…" (an Enter before the load) and "nas Li
 | Desejos → [ninho server](casa.ninho.servidor.md) (`/api/pessoas`) | [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 | Desejos → Comum às telas, Casca (`Eu`) | none; TS import |
 
-Target (`desejosTelasAlvo`): the same.
+Target (`desejosTelasAlvo`): without a network it shows the [local copy](casa.appCelular.copiaLocal.md) and
+queues its changes (df-4x4ht).

@@ -1,6 +1,6 @@
 ---
 topic: "Caixa de e-mail"
-read_when: "Working on the C4 box emailHoje or the code it covers"
+read_when: "Working on the C4 box emailHoje, emailAlvo or the code it covers"
 code:
   - ninho/financas/pipeline/scripts/landing/email2extratos.py
 status: pronto

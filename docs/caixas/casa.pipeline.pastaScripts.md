@@ -1,6 +1,6 @@
 ---
 topic: "Pasta dos scripts (scripts/)"
-read_when: "Working on the C4 box casaHoje.pipelineHoje.pastaScriptsHoje or the code it covers"
+read_when: "Working on the C4 box casaHoje.pipelineHoje.pastaScriptsHoje, casaAlvo.pipelineAlvo.pastaScriptsAlvo or the code it covers"
 code:
   - ninho/financas/pipeline/scripts
 status: pronto
@@ -52,4 +52,4 @@ The API side is `tests/test_jobs_crud.py::test_scripts_lists_nested_sorted`,
 
 ## Target
 
-No box in the target model; the folder moves with the workspace to `ninho/financas` (df-8x0m.23.14).
+Same box as `casaAlvo.pipelineAlvo.pastaScriptsAlvo`, unchanged: the folder is already under `ninho/financas`.

@@ -1,6 +1,6 @@
 ---
 topic: "validation"
-read_when: "Working on the C4 box casaHoje.pipelineHoje.validationHoje or the code it covers"
+read_when: "Working on the C4 box casaHoje.pipelineHoje.validationHoje, casaAlvo.pipelineAlvo.validationAlvo or the code it covers"
 code:
   - ninho/financas/pipeline/scripts/validation
 status: pronto
