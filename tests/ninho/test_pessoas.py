@@ -142,6 +142,16 @@ def test_modulo_desconhecido_e_recusado(conn):
     assert pessoas.listar(conn)[0]["modulos"] == ["lista"]
 
 
+def test_modulo_gravado_que_saiu_do_codigo_nao_e_de_ninguem(conn):
+    """A database from when ninho had the agenda (df-8j22x.2): the module is still written on the person,
+    who keeps the ones the code knows."""
+    pessoas.criar(conn, "ana", ["lista"])
+    conn.execute("UPDATE pessoas SET modulos = 'lista,agenda' WHERE nome = 'ana'")
+    assert pessoas.achar(conn, "ana")["modulos"] == ["lista"]
+    assert pessoas.listar(conn)[0]["modulos"] == ["lista"]
+    assert pessoas.definir_modulos(conn, "ana", ["financas"])["modulos"] == ["financas"]
+
+
 def test_definir_modulos_de_inexistente(conn):
     with pytest.raises(pessoas.Ausente):
         pessoas.definir_modulos(conn, "beto", ["lista"])

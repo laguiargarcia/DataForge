@@ -1,5 +1,5 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
-import { login, soAgenda, soLista } from '../playwright.config'
+import { login, soDesejos, soLista } from '../playwright.config'
 import { abrirNoMes, mes, MES, semColeta } from './financas'
 
 // "De quem" nas Finanças (df-8x0m.23.6.8.10): o admin (a pessoa do login, no esqueleto) escolhe, nos Ajustes
@@ -77,7 +77,7 @@ test('o admin troca a pessoa: as Transações e o Resumo passam a ser os dela, a
   await expect(paraAsSuas(page)).toHaveCount(0)
   await abrirAjustes(page)
   await expect(deQuem(page)).toHaveValue('')
-  await expect(deQuem(page).locator('option')).toHaveText([`${login.nome} (você)`, soLista.nome, 'caio', soAgenda.nome, 'Sem dono'])
+  await expect(deQuem(page).locator('option')).toHaveText([`${login.nome} (você)`, soLista.nome, soDesejos.nome, 'Sem dono'])
   await fecharAjustes(page)
 
   const feitos = pedidos(page)

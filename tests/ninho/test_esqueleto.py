@@ -130,7 +130,7 @@ def test_o_esqueleto_le_corrige_aplica_e_mostra_o_resultado(esqueleto):
         http.headers["Cookie"] = f"{sessoes.COOKIE}={entrada.cookies[sessoes.COOKIE]}"
         http.cookies.clear()
         eu = http.get("/api/eu").json()
-        assert (eu["nome"], eu["modulos"]) == (ANA, ["financas", "lista", "desejos", "agenda"])
+        assert (eu["nome"], eu["modulos"]) == (ANA, ["financas", "lista", "desejos"])
         # The demo's accounts are hers, someone the house knows (df-8x0m.23.6.8.14).
         assert eu["id"] in {p["id"] for p in http.get("/api/pessoas").json()["pessoas"]}
         assert {c["pessoa_id"] for c in http.get("/api/admin/contas").json()["contas"]} == {eu["id"]}
@@ -235,15 +235,6 @@ def test_as_outras_pessoas_do_esqueleto_tem_um_modulo_cada(tmp_path, monkeypatch
     assert criadas == [(ANA, modulo.pessoas.MODULOS, True), (BETO, ("lista",), False), ("caio", ("desejos",), False),
                        ("entregue", tmp_path, tmp_path / "ninho.db")]   # the demo, once every person exists
     assert not any(v.startswith("NINHO_ESQUELETO_") for v in os.environ)
-
-
-def test_a_pessoa_da_agenda_tem_so_a_agenda(tmp_path, monkeypatch):
-    """The agenda screen's browser test uses a person who has only that module (df-8x0m.23.21.6)."""
-    modulo, criadas = _main_sem_subir(tmp_path, monkeypatch, "esqueleto_com_agenda")
-    monkeypatch.setenv("NINHO_ESQUELETO_NOME_AGENDA", "dani")
-    assert modulo.main(["--home", str(tmp_path)]) == 0
-    assert criadas == [(ANA, modulo.pessoas.MODULOS, True), ("dani", ("agenda",), False),
-                       ("entregue", tmp_path, tmp_path / "ninho.db")]
 
 
 @pytest.mark.parametrize("caso", [

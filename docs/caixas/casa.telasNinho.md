@@ -1,6 +1,6 @@
 ---
 topic: "Telas do ninho / App no celular"
-read_when: "When changing anything a person sees in the ninho on the phone (Quem é você?, Compras, Desejos, Agenda, Finanças), its build (ninho/telas/dist, not versioned), or the ninho visual identity"
+read_when: "When changing anything a person sees in the ninho on the phone (Quem é você?, Compras, Desejos, Finanças), its build (ninho/telas/dist, not versioned), or the ninho visual identity"
 code:
   - ninho/celular
   - ninho/identidade
@@ -18,7 +18,7 @@ status: pronto
 - Its parts are the boxes below: [Casca](casa.telasNinho.casca.md) (page, "Quem é você?", bar, Ajustes),
   [Comum às telas](casa.telasNinho.comumTelas.md) (request, read/re-read, Logo and the gear of the header) and one screen per
   module: [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md) (both parts of "Listas" in the bar),
-  [Agenda](casa.telasNinho.agendaTelas.md), [Finanças](casa.telasNinho.financasTelas.md). The admin's control panel, with the last backup and the last deploy, is part
+  [Finanças](casa.telasNinho.financasTelas.md). The admin's control panel, with the last backup and the last deploy, is part
   of the shell; whose each account is belongs to the Bancos part of Finanças.
 - On Android the same screens open inside a Capacitor shell, `ninho/celular` (df-8x0m.23.8.3; why
   Capacitor: [mobile-client](../architecture-v2/mobile-client.md), "Decision"). The shell carries no
@@ -33,8 +33,8 @@ status: pronto
   Tailscale once (`ninho/celular/android/app/src/main/java/app/ninho/casa/RedePlugin.java`). The iPhone keeps opening the screens in Safari.
 - Every screen follows the visual identity in `ninho/identidade/README.md` (logo, colours, fonts,
   what is still open); where its colours and fonts live in the code: [the shell](casa.telasNinho.casca.md), "Page".
-- It keeps no local copy of the data: the screens read the server and need the network (Lista, Desejos and
-  Agenda: `src/dados.ts:3-6`; offline is the target, below). Only the run id of an apply stays on the
+- It keeps no local copy of the data: the screens read the server and need the network (Lista and
+  Desejos: `src/dados.ts:3-6`; offline is the target, below). Only the run id of an apply stays on the
   device, in `localStorage` (`src/financas/Transacoes.tsx::Transacoes`).
 
 ## Rules and invariants
@@ -81,10 +81,10 @@ the tests the PR changed again and again (`e2e/mudados.mjs`, df-dht4f; commands.
 | --- | --- |
 | owner, other person → telas (use it on the phone; `arquitetura/componentes-telas.c4::donoHoje->cascaHoje`, `::outraHoje->cascaHoje`) | none |
 | telas → ninho (downloads the build, calls `/api` over HTTPS on Tailscale; `arquitetura/hoje.c4::telasNinhoHoje->ninhoHoje`) | [people-and-visibility](../architecture-v2/people-and-visibility.md), "The session"; each screen doc names its route's contract |
-| telas → modules (`/api/lista`, `/api/desejos`, `/api/agenda`); `/api/financas` goes to the server core | each module's box doc, linked from the screen docs |
+| telas → modules (`/api/lista`, `/api/desejos`); `/api/financas` goes to the server core | each module's box doc, linked from the screen docs |
 
 Target (`casaAlvo.appCelularAlvo`): the same front opened as an app from the home screen; the server
 reads and serves the build (`arquitetura/componentes-alvo.c4::nucleoAlvo->appCelularAlvo`) and the app reads and sends the
 queue of changes (`arquitetura/alvo.c4::appCelularAlvo->servidorAlvo`); with a
-[local copy and queue](casa.appCelular.copiaLocal.md) that the [agenda screen](casa.telasNinho.agendaTelas.md) will read too;
+[local copy and queue](casa.appCelular.copiaLocal.md);
 how it works offline is the open decision df-8x0m.23.8.

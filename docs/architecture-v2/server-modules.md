@@ -1,7 +1,7 @@
 ---
-topic: Server-modules contract (what a module of the ninho house server is, what all modules share, how list and calendar are made)
-read_when: Adding a module to ninho (list, calendar, a fourth one), moving the finance routes, deciding where a module's tables, routes or screen go, or asking whether list and calendar are built or adopted
-related_issues: [df-8x0m.23.7, df-8x0m.23.20, df-8x0m.23.21, df-8x0m.23]
+topic: Server-modules contract (what a module of the ninho house server is, what all modules share, why the calendar is not one of the ninho's screens)
+read_when: Adding a module to ninho, moving the finance routes, deciding where a module's tables, routes or screen go, or asking where the calendar went (ninho_calendario)
+related_issues: [df-8x0m.23.7, df-8x0m.23.20, df-8j22x, df-8x0m.23]
 code:
   - ninho
 status: pronto
@@ -9,11 +9,11 @@ status: pronto
 
 # Server-modules contract: house server ↔ its modules
 
-A starting plan, not a frozen spec (see `README.md`). Today ninho has four modules, and each is a
+A starting plan, not a frozen spec (see `README.md`). Today ninho has three modules, and each is a
 folder with its own `APIRouter` that the server mounts behind the check that the person has the
 module: finances (`ninho/financas/rotas.py`, `/api/financas/`, plus `/api/admin/contas` mounted
-behind the admin mark; df-j82u), the shopping list (`ninho/lista`, `/api/lista/`, df-8x0m.23.20),
-the wish list (`ninho/desejos`, `/api/desejos/`) and the agenda (`ninho/agenda`, `/api/agenda/`, df-8x0m.23.21). Finances keeps its edits in tables of the app
+behind the admin mark; df-j82u), the shopping list (`ninho/lista`, `/api/lista/`, df-8x0m.23.20)
+and the wish list (`ninho/desejos`, `/api/desejos/`). Finances keeps its edits in tables of the app
 database too, found by the workspace's `banco_app` connection ([edits.md](edits.md), "Where the edits are").
 The server also has one router of its own behind the admin mark, `GET /api/admin/saude`
 (`ninho/servidor/saude.py`, df-fghwr): how the last backup and deploy went, read from files.
@@ -58,13 +58,13 @@ has no pipeline at all.
 ## Check
 
 - `lint-imports` (`pyproject.toml`): ninho does not import dataforge, and the modules do not import
-  one another (an import-linter `independence` contract over `ninho.financas`, `ninho.lista`,
-  `ninho.desejos` and `ninho.agenda`; each new module joins that list).
+  one another (an import-linter `independence` contract over `ninho.financas`, `ninho.lista`
+  and `ninho.desejos`; each new module joins that list).
 - `tests/ninho/test_modulos_amarrados.py`: the modules of `pessoas.MODULOS` are the same as those of
   that contract, of the bottom bar's `MODULOS` in `ninho/telas/src/App.tsx` (an entry with `de` counts as the modules it joins), of the packages under
   `ninho/` and of the screen folders under `ninho/telas/src/`; a new module missing from one of them
   fails naming the place (df-ecs5f.2).
-- Each module has its route tests in `tests/ninho/` (`test_lista.py`, `test_desejos.py`, `test_agenda.py`; finances
+- Each module has its route tests in `tests/ninho/` (`test_lista.py`, `test_desejos.py`; finances
   in `test_edicoes.py`, `test_leitura.py` and `test_aplicar.py`).
 - `tests/ninho/test_rotas_protegidas.py` walks every `/api` route the app registers: a module's
   route answers 401 without a session and 403 to a person who has every module but that one, an
@@ -82,16 +82,21 @@ open, and whether the rules of a module sit in one file or several.
 
 Lucas, 2026-11-24:
 
-- **Built by us, inside ninho.** List and calendar are our own modules (tables, routes, screen, same
-  login), not KitchenOwl or Grocy beside it: that is the only way they are really "in the same app".
-- **List first, calendar after**, in the same mould.
-- **List and calendar are fully shared.** No private item or event. Who sees what is a finance
+- **Built by us, inside ninho.** The list is our own module (tables, routes, screen, same
+  login), not KitchenOwl or Grocy beside it: that is the only way it is really "in the same app".
+- **The list is fully shared.** No private item. Who sees what is a finance
   question only (there, each person sees only their own: `people-and-visibility.md`).
 - **The list starts thin:** add an item, mark it bought, delete it, clear the bought ones.
-- **The calendar starts inside the app only**, without Google (2026-11-23).
 - Each person says who they are with one touch on their name, with no password (`people-and-visibility.md`); the server knows who
   is calling from the session.
 
-Still open: what the thin calendar has (df-8x0m.23.21). Working without a network is decided in
-`mobile-client.md`: the shopping list and the wishes queue their changes, the calendar and finances are
-read-only without a network.
+Working without a network is decided in `mobile-client.md`: the shopping list and the wishes queue
+their changes, finances are read-only without a network.
+
+Lucas, 2026-12-21 (df-8j22x.1): **the calendar leaves ninho.** The house gets a calendar of its own that
+is also a task app (appointments, to-dos, plans), in a separate app, `ninho_calendario`: same repository,
+same server and same login, its own shell. The read-only agenda module over Google Calendar
+(2026-12-10, df-8x0m.23.21) was deleted; ninho will only show the calendar, and for now shows nothing of
+it. Google comes last, as a source to pull events from: nothing is created there. Still open, decided one
+by one in df-8j22x.6: the data model, whether it is a module of this server like the others, and what the
+separate shell is in practice.

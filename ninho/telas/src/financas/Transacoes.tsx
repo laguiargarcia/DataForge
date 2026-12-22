@@ -277,7 +277,7 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, coletas }: P
           </search>
         )}
 
-        {/* Cada dia no molde da Agenda: o título em cima, as linhas num cartão. */}
+        {/* Cada dia: o título em cima, as linhas num cartão. */}
         <section ref={regiaoLista} tabIndex={-1} className="flex flex-col gap-2 outline-none" aria-label="Transações">
           {transacoes.fase === 'carregando' && <Esqueleto linhas={6} />}
           {transacoes.fase === 'erro' && (

@@ -73,8 +73,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/architecture-v2/server-modules.md | Servidor ninho, Servidor da casa (ninho) | Adding a module to ninho (list, calendar, a fourth one), moving the finance routes, deciding where a module's tables, routes or screen go, or asking whether list and calendar are built or adopted |
-| docs/caixas/casa.servidor.agenda.md | Agenda | When building or changing the agenda module of ninho (the Google Calendar client, /api/agenda) |
+| docs/architecture-v2/server-modules.md | Servidor ninho, Servidor da casa (ninho) | Adding a module to ninho, moving the finance routes, deciding where a module's tables, routes or screen go, or asking where the calendar went (ninho_calendario) |
 | docs/caixas/casa.ninho.desejos.md | Lista de desejos | When changing the wishlist's routes (/api/desejos), its notes, or the surprise gift and what the owner of a wish may see |
 | docs/caixas/casa.ninho.financasNinho.md | Finanças | When changing what the /api/financas routes do: reading the published transactions, the category corrections, the pending-edit check or the apply job |
 | docs/caixas/casa.ninho.lista.md | Lista de compras | When changing the shopping lists' routes (/api/lista) or the rules and tables of the lists and their items |
@@ -106,9 +105,8 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/caixas/casa.telasNinho.md | App no celular, Telas do ninho, Casca Android | When changing anything a person sees in the ninho on the phone (Quem é você?, Compras, Desejos, Agenda, Finanças), its build (ninho/telas/dist, not versioned), or the ninho visual identity |
+| docs/caixas/casa.telasNinho.md | App no celular, Telas do ninho, Casca Android | When changing anything a person sees in the ninho on the phone (Quem é você?, Compras, Desejos, Finanças), its build (ninho/telas/dist, not versioned), or the ninho visual identity |
 | docs/architecture-v2/mobile-client.md | App no celular | Deciding what the ninho app is on each phone (web on the iPhone, the Capacitor shell on Android, Kotlin later), building the Android shell, asking how a phone reaches the ninho server over the private network, or making a screen work without a network (the local copy, the queue, conflicts) |
-| docs/caixas/casa.telasNinho.agendaTelas.md | Tela da agenda | When changing the Agenda screen of the ninho: the days it lists, which day an event belongs to, the filter of whose, or its states (loading, error, outdated, authorize again, no account), or the colour and initial of each person |
 | docs/caixas/casa.telasNinho.casca.md | Casca | When changing the 'Quem é você?' entry screen, who-is-in, the bottom bar, the Ajustes page and what is in it, the Trocar de pessoa button, the ?tela= address, the Listas module that joins Compras and Desejos, the admin's control panel, what the phone's back undoes, or adding a module screen |
 | docs/caixas/casa.telasNinho.comumTelas.md | Comum às telas | When changing how a ninho screen calls the server, reacts to a 401 or a refusal, reads and re-reads its data, shows it loading, applies an optimistic change, offers Desfazer, shows the logo and the gear of the Ajustes, writes a date and time, closes what it opened with the phone's back, fires an action on a held finger, switches between the parts of a screen (the row and sliding the finger), or the index of lists that Compras and Desejos share |
 | docs/caixas/casa.telasNinho.desejosTelas.md | Tela dos desejos | When changing the Desejos screens of the ninho (the part Desejos of 'Listas' in the bar): the index of lists by owner, creating and editing a list, the screen of one list (back, title, moving to another list), editing a wish, notes and links, or the surprise gift |

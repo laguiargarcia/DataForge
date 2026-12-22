@@ -3,8 +3,7 @@
 
 const dois = (n: number) => String(n).padStart(2, '0')
 
-/** A hora, "14:32". */
-export const horaLocal = (instante: Date) => `${dois(instante.getHours())}:${dois(instante.getMinutes())}`
+const horaLocal = (instante: Date) => `${dois(instante.getHours())}:${dois(instante.getMinutes())}`
 
 /** O dia e a hora, "10/12 às 14:32". */
 export const diaEHora = (instante: Date) =>

@@ -180,7 +180,7 @@ anything by hand for a deploy; the server is down for about a minute. In order:
 4. **Install** (update-prod) and **mirror**, as above.
 5. **Start and smoke test.** `ninho-task.ps1 -Start` starts the task; `ninho-task.ps1 -Smoke`, from
    Windows with no session, waits up to 90 s for `/` to answer 200, then `/api/eu`,
-   `/api/financas/meses`, `/api/lista/itens`, `/api/desejos` and `/api/agenda/eventos`
+   `/api/financas/meses`, `/api/lista/itens` and `/api/desejos`
    must answer 401 (`/api/pessoas` is open, df-szrn9). It prints one `<route> <status>` line each.
 6. **A failed smoke test** stops the server, puts prod's `workspaces/GetFinance` back as it was before
    the mirror (`mirror_workspace.py --undo`, from the journal the mirror left in its backup folder),
@@ -621,8 +621,7 @@ module, whose name comes from `NINHO_ESQUELETO_NOME` (read only by the skeleton,
 server): who the screen offers at "Quem é você?". That person also gets the admin mark (the control
 panel). Run again on the same `--home`, she gets every module and the admin mark. Other people, each
 with one module, are created when their variable is set: `NINHO_ESQUELETO_NOME_LISTA` (the list
-only), `NINHO_ESQUELETO_NOME_DESEJOS` (the wishlist only; df-8x0m.23.23.2) and
-`NINHO_ESQUELETO_NOME_AGENDA` (the agenda only; df-8x0m.23.21.6).
+only) and `NINHO_ESQUELETO_NOME_DESEJOS` (the wishlist only; df-8x0m.23.23.2).
 Once the people exist, the demo becomes the one person with the finance module's: the skeleton opens
 the edits database with her (the adoption moves the placeholder owner's dictionary and accounts to her)
 and runs `refazer`, so every published table says she owns it and nothing shows pending
@@ -691,7 +690,7 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
   than a day after the last one pushes the expiry and sends the cookie again. `POST /api/sair` ends
   the session of the request (204, also without one). `python -m ninho pessoas sair <name>` ends
   every session of the person. Each module answers only to a person who has it, 403 to anyone else: `/api/financas/*`
-  needs `financas`, `/api/lista/*` needs `lista`, `/api/desejos*` needs `desejos`, `/api/agenda/*` needs `agenda`; `/api/eu`
+  needs `financas`, `/api/lista/*` needs `lista`, `/api/desejos*` needs `desejos`; `/api/eu`
   needs only a session. The files of the screen (`/`, its scripts and icons) are open
   to anyone: they hold no data (`ninho/servidor/app.py::tela`).
   Modules changed by the command count from the next request. With curl, the cookie file (`-c` at
@@ -853,7 +852,7 @@ curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/listas/<id>   
 database from when there was one loses its `senha_hash` column the first time it is opened. A name is kept in
 Unicode NFC without spaces at its ends; it is unique without telling upper from lower case (accents
 included, and the same name typed in NFC or NFD is one person), has no tab, line break or
-other control character, and at most 50 characters. Modules today: `financas`, `lista`, `desejos`, `agenda`. People are created only
+other control character, and at most 50 characters. Modules today: `financas`, `lista`, `desejos`. People are created only
 by this command (a person changes their own name in the screen, `PUT /api/eu/nome` above), run on the server machine with the server's venv:
 
 ```bash
@@ -903,16 +902,6 @@ discards any read still in flight. Once the list is on screen, a re-read that fa
 shows a notice, which goes away at the next good re-read; only a first load that fails shows the
 error with "Tentar de novo" (df-8x0m.23.20.7). Needs the
 network: no local store, no queue (df-8x0m.23.8).
-
-The Agenda screen (`src/agenda/`, df-8x0m.23.21.6), read-only, in the Lista's mould (same loading,
-error and re-read states): the events of the next 30 days from `GET /api/agenda/eventos`, grouped by
-the day of the device's calendar (an event of several days shows on each day it touches), each with
-its hour or "dia inteiro" and whose it is; on top, the filter Todos / Em conjunto / one button per
-person of `/api/pessoas`. With no Google account connected on the server it says so, with no filter;
-a copy that may be out of date gets a line saying when it was made. Its unit tests write the events
-in an offset that is never the machine's, and CI runs them with `TZ=America/Sao_Paulo`
-(`.github/workflows/ci.yml`): under UTC a screen that read the UTC hour would pass. Browser test:
-`dani` (agenda only), with the route mocked (`e2e/agenda.spec.ts`).
 
 The Desejos module opens on its index, the part "Desejos" of "Listas" in the bar (`src/desejos/Listas.tsx`, df-q0f5n.5, df-75a62; `?tela=listas&tipo=desejos`): it
 reads `/api/desejos/listas`, `/api/pessoas` and `/api/desejos` (to count each list's open items) and

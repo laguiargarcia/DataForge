@@ -29,7 +29,7 @@ model {
     comumTelasHoje = componente 'Comum às telas' {
       #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.comumTelas.md 'doc'
-      description 'O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista, os desejos e a agenda usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, o canto do cabeçalho com a engrenagem que abre os Ajustes e o voltar para eles, e a leitura das pessoas da casa (/api/pessoas), que os desejos, a agenda e as finanças usam, o índice de listas que Compras e Desejos dividem (a página, a linha, a lista nova e a edição) e o dia e a hora de um instante, que a agenda, as finanças e o painel do admin mostram'
+      description 'O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista e os desejos usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, o canto do cabeçalho com a engrenagem que abre os Ajustes e o voltar para eles, e a leitura das pessoas da casa (/api/pessoas), que os desejos e as finanças usam, o índice de listas que Compras e Desejos dividem (a página, a linha, a lista nova e a edição) e o dia e a hora de um instante, que as finanças e o painel do admin mostram'
       technology 'React, TypeScript'
       metadata {
         codigo ['ninho/telas/src/pedido.ts', 'ninho/telas/src/dados.ts', 'ninho/telas/src/desfazer.tsx', 'ninho/telas/src/DoisToques.tsx', 'ninho/telas/src/Esqueleto.tsx', 'ninho/telas/src/Logo.tsx', 'ninho/telas/src/pessoas.ts', 'ninho/telas/src/listas.tsx', 'ninho/telas/src/partes.tsx', 'ninho/telas/src/quando.ts', 'ninho/telas/src/voltar.ts', 'ninho/telas/src/Canto.tsx', 'ninho/telas/src/segurar.ts']
@@ -51,15 +51,6 @@ model {
       technology 'React, TypeScript'
       metadata {
         codigo ['ninho/telas/src/desejos']
-      }
-    }
-    agendaTelasHoje = componente 'Tela da agenda' {
-      #servidoPelaProd
-      link ../docs/caixas/casa.telasNinho.agendaTelas.md 'doc'
-      description 'Os próximos dias com evento das agendas do Google dos dois, só leitura: cada evento com a hora no fuso do aparelho (ou dia inteiro), o título e de quem é, e o filtro Todos, Em conjunto ou uma pessoa; avisa quando a cópia está desatualizada e quando ainda não há conta do Google; relê ao abrir e quando a página volta a aparecer'
-      technology 'React, TypeScript'
-      metadata {
-        codigo ['ninho/telas/src/agenda']
       }
     }
     financasTelasHoje = componente 'Tela de finanças' {
@@ -92,11 +83,6 @@ model {
       codigo ['ninho/telas/src/TelaDeListas.tsx', 'ninho/telas/src/admin']
     }
   }
-  casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.agendaTelasHoje 'Monta a tela da agenda' {
-    metadata {
-      codigo ['ninho/telas/src/App.tsx']
-    }
-  }
   casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.financasTelasHoje 'Monta a tela de finanças e guarda de quem são os dados que o admin escolheu nos Ajustes' {
     metadata {
       codigo ['ninho/telas/src/App.tsx']
@@ -115,11 +101,6 @@ model {
   casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor, lê e relê os desejos ao abrir e ao voltar, mostra o índice de listas e o Logo' {
     metadata {
       codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx', 'ninho/telas/src/desejos/MeusPresentes.tsx']
-    }
-  }
-  casaHoje.telasNinhoHoje.agendaTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor, lê e relê os eventos ao abrir e ao voltar, mostra o Logo' {
-    metadata {
-      codigo ['ninho/telas/src/agenda/api.ts', 'ninho/telas/src/agenda/Agenda.tsx']
     }
   }
   casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Usa o tipo de quem entrou' {
@@ -174,18 +155,6 @@ model {
       codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/pedido.ts']
     }
   }
-  casaHoje.telasNinhoHoje.agendaTelasHoje -> casaHoje.ninhoHoje.agendaHoje 'Lê os eventos das agendas do Google dos dois (/api/agenda)' {
-    metadata {
-      chamada 'http'
-      codigo ['ninho/telas/src/agenda/api.ts', 'ninho/telas/src/pedido.ts']
-    }
-  }
-  casaHoje.telasNinhoHoje.agendaTelasHoje -> casaHoje.ninhoHoje.servidorHoje 'Lê as pessoas da casa (/api/pessoas)' {
-    metadata {
-      chamada 'http'
-      codigo ['ninho/telas/src/agenda/Agenda.tsx', 'ninho/telas/src/pessoas.ts']
-    }
-  }
   casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos, as conexões de banco e o que mudou; pede o aplicar e o acompanha (/api/financas); o admin lista as contas publicadas e diz de quem é cada uma (/api/admin/contas)' {
     metadata {
       chamada 'http'
@@ -196,7 +165,7 @@ model {
   // Quem usa: cada pessoa abre a página (index.html), e a casca mostra só as telas dos módulos
   // dela. As setas de donoHoje e de outraHoje são as únicas dos seus pares: o título de cada uma é o
   // rótulo da vista de contêineres (README, Regras do desenho, 5).
-  donoHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Usa a lista, os desejos e as correções pelo celular' {
+  donoHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Usa a lista, os desejos e as finanças pelo celular' {
     metadata {
       codigo ['ninho/telas/index.html']
     }

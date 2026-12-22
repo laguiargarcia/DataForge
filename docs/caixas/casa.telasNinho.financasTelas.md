@@ -123,7 +123,7 @@ status: pronto
   "Fechar". An undo that fails keeps the notice with what is left to undo. The notice goes away with "Fechar", a new
   selection or a single row saved. The notice takes the focus when it shows, so a screen reader says it; when the bar or the notice goes
   away with the button that had the focus, the focus goes to the list. Nothing of this exists on another person's data.
-  Each day follows the Agenda's mould: the title above, the rows in a card.
+  Each day has its title above and its rows in a card.
 - Resumo: what is left in the month, or in the period of months the switcher holds (df-ynlyt: the texts then say
   "período", and the three strips are the balances of its last month), what came in and went out, the strips "Na conta", "Investido" and
   "Próxima fatura" ("Na conta" says under it when it is the balance calculated from the transactions, because

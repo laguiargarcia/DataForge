@@ -31,7 +31,7 @@ status: pronto
   becomes visible again and, with a `carimbo` (the Lista's), every `INTERVALO` (10 s) while visible when the
   stamp changed: not while a change is on its way, and a failure there shows nothing (df-7xeyb);
   `alterar` = change then re-read, `tentar` after a failed first load. Used by
-  [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md), [Agenda](casa.telasNinho.agendaTelas.md) and the
+  [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md) and the
   admin's panel of the [shell](casa.telasNinho.casca.md);
   [Finanças](casa.telasNinho.financasTelas.md) has its own loading.
 - **Holding the finger** (`src/segurar.ts::useSegurar`, df-66255, df-2cxyr): half a second still on an element
@@ -98,9 +98,9 @@ status: pronto
   uses `::TituloDosAjustes`: "‹ Ajustes" and the logo on one row (`Canto` with `engrenagem={false}`: no gear on a
   page the Ajustes opened, df-fjyxz), the title on the next.
   `::BotaoVoltar` is the header's one back button (the lists' `src/listas.tsx::Voltar` included).
-- **When something happened** (`src/quando.ts::diaEHora`, `::horaLocal`, df-xca50): an instant as "10/12 às 14:32"
-  in the device's zone, never "há N dias". Used by the [Agenda](casa.telasNinho.agendaTelas.md) (the copy's time and
-  each event's hour), [Finanças](casa.telasNinho.financasTelas.md) (the last good run) and the admin's panel of the
+- **When something happened** (`src/quando.ts::diaEHora`, df-xca50): an instant as "10/12 às 14:32"
+  in the device's zone, never "há N dias". Used by
+  [Finanças](casa.telasNinho.financasTelas.md) (the last good run) and the admin's panel of the
   [shell](casa.telasNinho.casca.md) (backup and deploy).
 - No local store, no queue: needs the network (`src/dados.ts:3-6`).
 
@@ -129,10 +129,10 @@ tests of `e2e/tela.spec.ts` "sem rede, apagar falha e a releitura também…" (o
 
 | Arrow | Contract |
 | --- | --- |
-| Casca (with the admin's panel), Compras, Desejos, Agenda, Finanças → Comum (TS import) | none |
+| Casca (with the admin's panel), Compras, Desejos, Finanças → Comum (TS import) | none |
 
 The model draws no HTTP arrow from this box: `pedido.ts` carries the HTTP calls of the other boxes,
-whose arrows leave the file that writes the route (`arquitetura/componentes-telas.c4:9`, and the arrows `::cascaHoje->servidorHoje`, `::listaTelasHoje->listaHoje`, `::desejosTelasHoje->desejosHoje`, `::desejosTelasHoje->servidorHoje`, `::agendaTelasHoje->agendaHoje`, `::agendaTelasHoje->servidorHoje`, `::financasTelasHoje->financasNinhoHoje`).
+whose arrows leave the file that writes the route (`arquitetura/componentes-telas.c4:9`, and the arrows `::cascaHoje->servidorHoje`, `::listaTelasHoje->listaHoje`, `::desejosTelasHoje->desejosHoje`, `::desejosTelasHoje->servidorHoje`, `::financasTelasHoje->financasNinhoHoje`).
 
 Target (`comumTelasAlvo`): the same; the [local copy](casa.appCelular.copiaLocal.md) sends its
 queue through `pedir` (df-8x0m.23.8).

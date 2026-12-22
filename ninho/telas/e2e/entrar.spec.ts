@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
-import { login, soAgenda, soLista } from '../playwright.config'
+import { login, soDesejos, soLista } from '../playwright.config'
 import { abrirParte } from './financas'
 
 // O "Quem é você?" (df-szrn9): cada teste começa num navegador sem sessão. Um 401 é esperado aqui (é
@@ -47,7 +47,7 @@ test('sem sessão a página pergunta quem é você, com um botão por pessoa da 
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toHaveCount(0)
 
   const botoes = quemEVoce(page).getByRole('button')
-  await expect(botoes).toHaveText([login.nome, soLista.nome, 'caio', soAgenda.nome])   // as pessoas do esqueleto, na ordem em que foram criadas
+  await expect(botoes).toHaveText([login.nome, soLista.nome, soDesejos.nome])   // as pessoas do esqueleto, na ordem em que foram criadas
   await expect(page.locator('input')).toHaveCount(0)   // nada a digitar
   for (const botao of await botoes.all()) {
     // Um alvo de toque folgado, o nome no meio e na Quicksand.
@@ -146,17 +146,17 @@ test('Trocar de pessoa pede confirmação no segundo toque, volta à pergunta e 
 })
 
 test('nos Ajustes a pessoa troca o próprio nome: vale na hora, no "Quem é você?" e depois de recarregar', async ({ page }) => {
-  // A pessoa da agenda, que nenhum outro teste daqui usa. O nome trocado fica no servidor que as specs dividem:
-  // o finally o devolve pela rota, passe o teste ou não, para os que vêm depois acharem quem esperam.
-  const NOVO = 'Dani Nova'
+  // A pessoa dos desejos. O nome trocado fica no servidor que as specs dividem: o finally o devolve pela rota,
+  // passe o teste ou não, para os que vêm depois acharem quem esperam.
+  const NOVO = 'Caio Novo'
   try {
     await page.goto('')
-    await escolher(page, soAgenda.nome)
-    await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible()
+    await escolher(page, soDesejos.nome)
+    await expect(page.getByRole('heading', { name: 'Desejos', exact: true })).toBeVisible()
     await abrirAjustes(page)
     const campo = conta(page).getByLabel('Seu nome')
     const salvar = conta(page).getByRole('button', { name: 'Salvar', exact: true })
-    await expect(campo).toHaveValue(soAgenda.nome)
+    await expect(campo).toHaveValue(soDesejos.nome)
     await expect(salvar).toBeDisabled()   // nada mudou ainda
     expect(await campo.evaluate(e => Number.parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16)   // sem zoom no iPhone
 
@@ -180,13 +180,13 @@ test('nos Ajustes a pessoa troca o próprio nome: vale na hora, no "Quem é voc�
     await conta(page).getByRole('button', { name: 'Trocar de pessoa', exact: true }).click()
     await conta(page).getByRole('button', { name: 'Trocar?', exact: true }).click()
     await expect(quemEVoce(page).getByRole('button', { name: NOVO, exact: true })).toBeVisible()
-    await expect(quemEVoce(page).getByRole('button', { name: soAgenda.nome, exact: true })).toHaveCount(0)
+    await expect(quemEVoce(page).getByRole('button', { name: soDesejos.nome, exact: true })).toHaveCount(0)
   } finally {
     const pedido = page.context().request
     await pedido.post('api/entrar', { data: { nome: NOVO } })   // 401 quando o nome nem chegou a mudar
-    await pedido.put('api/eu/nome', { data: { nome: soAgenda.nome } })
+    await pedido.put('api/eu/nome', { data: { nome: soDesejos.nome } })
     const casa = await (await pedido.get('api/pessoas')).json() as { pessoas: { nome: string }[] }
-    expect(casa.pessoas.map(p => p.nome)).toContain(soAgenda.nome)
+    expect(casa.pessoas.map(p => p.nome)).toContain(soDesejos.nome)
   }
 })
 
@@ -306,6 +306,8 @@ async function conferirBarra(page: Page, largura: number) {
 }
 
 const FAIXA = 28   // a largura do esmaecido (index.css)
+// Uma largura em que os módulos não cabem na barra: mais estreita que qualquer iPhone, e que a soma deles (176 px).
+const ESTREITA = 140
 
 // Onde a lista está esmaecida de fato: lido da máscara que o navegador desenha, não dos atributos da tela.
 async function esmaecido(page: Page) {
@@ -325,7 +327,7 @@ test('a barra do admin tem só os módulos, cabe sem rolar do iPhone de 320 px p
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('')
   await escolher(page, login.nome)
-  await expect(barra(page).getByRole('button')).toHaveText(['Finanças', 'Listas', 'Agenda'])
+  await expect(barra(page).getByRole('button')).toHaveText(['Finanças', 'Listas'])
   const lista = barra(page).getByRole('list')
   for (const largura of [320, 360, 375, 393, 430]) {
     await page.setViewportSize({ width: largura, height: 700 })
@@ -343,7 +345,7 @@ test('a barra do admin tem só os módulos, cabe sem rolar do iPhone de 320 px p
 })
 
 test('a barra que não cabe esconde itens e o esmaecido só aparece na borda que esconde', async ({ page }) => {
-  await page.setViewportSize({ width: 220, height: 568 })   // mais estreito que qualquer iPhone, para os itens sobrarem
+  await page.setViewportSize({ width: ESTREITA, height: 568 })
   await page.goto('')
   await escolher(page, login.nome)
   const lista = barra(page).getByRole('list')
@@ -379,17 +381,17 @@ test('pelo teclado, o item focado vem à vista com o anel de foco inteiro', asyn
 })
 
 test('girar o aparelho e voltar deixa o item ativo à vista', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 })
-  await page.goto('?tela=agenda')
+  await page.setViewportSize({ width: ESTREITA, height: 568 })
+  await page.goto('?tela=listas')
   await escolher(page, login.nome)
-  const agenda = barra(page).getByRole('button', { name: 'Agenda', exact: true })
-  await expect.poll(() => dentroDaLista(page, agenda)).toBe(true)
+  const listas = barra(page).getByRole('button', { name: 'Listas', exact: true })
+  await expect.poll(() => dentroDaLista(page, listas)).toBe(true)
   await girar(page, 568, 320)   // deitado, a lista alarga e o que estava rolado muda
-  await expect.poll(() => dentroDaLista(page, agenda)).toBe(true)
-  // Em pé de novo, com a lista no começo: sem a barra trazer o ativo, a Agenda ficaria além da borda.
+  await expect.poll(() => dentroDaLista(page, listas)).toBe(true)
+  // Em pé de novo, com a lista no começo: sem a barra trazer o ativo, as Listas ficariam além da borda.
   await barra(page).getByRole('list').evaluate(n => { n.scrollLeft = 0 })
-  await girar(page, 320, 568)
-  await expect.poll(() => dentroDaLista(page, agenda)).toBe(true)
+  await girar(page, ESTREITA, 568)
+  await expect.poll(() => dentroDaLista(page, listas)).toBe(true)
 })
 
 // O canto do cabeçalho (a engrenagem e o logo) fica inteiro na tela, à direita do título, em cada tela e
@@ -402,7 +404,7 @@ test('o canto do cabeçalho cabe ao lado do título em cada tela e parte, do iPh
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   // As partes de Finanças não têm endereço (df-ys7ut): chega-se a cada uma pela tela.
   const dosAjustes = ['Categorias', 'Conferência', 'Extratos', 'O que mudou', '?tela=admin']
-  const lugares = ['Resumo', 'Investimentos', 'Transações', '?tela=listas', '?tela=listas&tipo=desejos', '?tela=agenda', ...dosAjustes]
+  const lugares = ['Resumo', 'Investimentos', 'Transações', '?tela=listas', '?tela=listas&tipo=desejos', ...dosAjustes]
   for (const largura of [320, 360, 375, 390]) {
     await page.setViewportSize({ width: largura, height: 700 })
     for (const endereco of lugares) {
@@ -430,9 +432,9 @@ test('fechar os Ajustes devolve a tela no ponto em que estava', async ({ page })
   await page.goto('')
   await escolher(page, login.nome)
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
-  await page.goto('?tela=agenda')
-  await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible()
-  // Um conteúdo alto o bastante para rolar, onde quer que a agenda do esqueleto termine.
+  await page.goto('?tela=listas')
+  await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()
+  // Um conteúdo alto o bastante para rolar, onde quer que o índice das listas termine.
   await page.evaluate(() => { document.body.style.minHeight = '3000px' })
   await page.evaluate(() => window.scrollTo(0, 400))
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400)
@@ -450,12 +452,12 @@ async function girar(page: Page, width: number, height: number) {
 }
 
 test('abrir com ?tela= de um item além da borda rola a barra até ele', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 })
-  await page.goto('?tela=agenda')
+  await page.setViewportSize({ width: ESTREITA, height: 568 })
+  await page.goto('?tela=listas')
   await escolher(page, login.nome)
-  const agenda = barra(page).getByRole('button', { name: 'Agenda', exact: true })
-  await expect(agenda).toHaveAttribute('aria-current', 'page')
-  await expect.poll(() => dentroDaLista(page, agenda)).toBe(true)
+  const listas = barra(page).getByRole('button', { name: 'Listas', exact: true })
+  await expect(listas).toHaveAttribute('aria-current', 'page')
+  await expect.poll(() => dentroDaLista(page, listas)).toBe(true)
 })
 
 test('quem tem um item só vê a barra como antes: no meio da lista, com a letra de 16 px, sem esmaecido', async ({ page }) => {

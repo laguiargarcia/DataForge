@@ -149,30 +149,19 @@ model {
     }
     pessoasCliAlvo = componente 'CLI de pessoas' {
       link ../docs/architecture-v2/people-and-visibility.md 'doc'
-      description 'python -m ninho pessoas criar, modulos, admin, sair e listar, rodado no PC do servidor; abre o ninho.db direto (--banco ou NINHO_BANCO), sem passar pelo servidor; python -m ninho financas contas-sem-dono dá a uma pessoa toda conta publicada que ainda não tem dono; python -m ninho agenda autoriza a conta do Google de uma pessoa e marca as agendas que entram'
+      description 'python -m ninho pessoas criar, modulos, admin, sair e listar, rodado no PC do servidor; abre o ninho.db direto (--banco ou NINHO_BANCO), sem passar pelo servidor; python -m ninho financas contas-sem-dono dá a uma pessoa toda conta publicada que ainda não tem dono'
       technology 'Python, argparse'
       metadata {
         codigo ['ninho/__main__.py']
       }
     }
     nucleoAlvo = componente 'Núcleo do servidor' {
-      #muda #servidoPelaProd
+      #servidoPelaProd
       link ../docs/caixas/casa.ninho.servidor.md 'doc'
-      description 'O app FastAPI (uvicorn ninho.servidor.app:app): entrar só com o nome (sem senha) e sair, por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista, dos desejos e da agenda e o build das telas (ninho/telas/dist) em /; as tabelas pessoas e sessoes do ninho.db, aberto pelo NINHO_BANCO'
+      description 'O app FastAPI (uvicorn ninho.servidor.app:app): entrar só com o nome (sem senha) e sair, por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista e dos desejos e o build das telas (ninho/telas/dist) em /; as tabelas pessoas e sessoes do ninho.db, aberto pelo NINHO_BANCO'
       technology 'Python, FastAPI, SQLite'
       metadata {
-        bead 'df-8x0m.23.21'
         codigo ['ninho/__init__.py', 'ninho/servidor']
-      }
-    }
-    agendaAlvo = componente 'Agenda' {
-      #muda #servidoPelaProd
-      link ../docs/caixas/casa.servidor.agenda.md 'doc'
-      description 'Rotas /api/agenda: só leitura dos eventos das agendas do Google dos dois, juntos e marcados como de uma pessoa ou em conjunto; o Google é o dono dos eventos, e o banco do app guarda, em tabelas com o prefixo do módulo, a autorização de cada pessoa, as agendas que entram e uma cópia dos eventos'
-      technology 'Python, FastAPI, httpx, SQLite'
-      metadata {
-        bead 'df-8x0m.23.21'
-        codigo ['ninho/agenda']
       }
     }
   }
@@ -181,17 +170,17 @@ model {
     cascaAlvo = componente 'Casca' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.casca.md 'doc'
-      description 'A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta "Quem é você?" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, o painel de controle (src/admin), com o último backup e o último deploy. Muda: monta também a tela da agenda (df-8x0m.23.21); sem rede, saber quem entrou e abrir as telas (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)'
+      description 'A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta "Quem é você?" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, o painel de controle (src/admin), com o último backup e o último deploy. Muda: sem rede, saber quem entrou e abrir as telas (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)'
       technology 'React, TypeScript'
       metadata {
-        bead ['df-8x0m.23.21', 'df-4x4ht']
+        bead 'df-4x4ht'
         codigo ['ninho/telas/index.html', 'ninho/telas/public', 'ninho/telas/src/main.tsx', 'ninho/telas/src/index.css', 'ninho/telas/src/App.tsx', 'ninho/telas/src/TelaDeListas.tsx', 'ninho/telas/src/Entrar.tsx', 'ninho/telas/src/eu.ts', 'ninho/telas/src/admin', 'ninho/telas/src/Ajustes.tsx']
       }
     }
     comumTelasAlvo = componente 'Comum às telas' {
       #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.comumTelas.md 'doc'
-      description 'O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista, os desejos e a agenda usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, o canto do cabeçalho com a engrenagem que abre os Ajustes e o voltar para eles, e a leitura das pessoas da casa (/api/pessoas), que os desejos, a agenda e as finanças usam, o índice de listas que Compras e Desejos dividem (a página, a linha, a lista nova e a edição) e o dia e a hora de um instante, que a agenda, as finanças e o painel do admin mostram'
+      description 'O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista e os desejos usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, o canto do cabeçalho com a engrenagem que abre os Ajustes e o voltar para eles, e a leitura das pessoas da casa (/api/pessoas), que os desejos e as finanças usam, o índice de listas que Compras e Desejos dividem (a página, a linha, a lista nova e a edição) e o dia e a hora de um instante, que as finanças e o painel do admin mostram'
       technology 'React, TypeScript'
       metadata {
         codigo ['ninho/telas/src/pedido.ts', 'ninho/telas/src/dados.ts', 'ninho/telas/src/desfazer.tsx', 'ninho/telas/src/DoisToques.tsx', 'ninho/telas/src/Esqueleto.tsx', 'ninho/telas/src/Logo.tsx', 'ninho/telas/src/pessoas.ts', 'ninho/telas/src/listas.tsx', 'ninho/telas/src/partes.tsx', 'ninho/telas/src/quando.ts', 'ninho/telas/src/voltar.ts', 'ninho/telas/src/Canto.tsx', 'ninho/telas/src/segurar.ts']
@@ -225,20 +214,10 @@ model {
         codigo ['ninho/telas/src/lista']
       }
     }
-    agendaTelasAlvo = componente 'Tela da agenda' {
-      #muda #servidoPelaProd
-      link ../docs/caixas/casa.telasNinho.agendaTelas.md 'doc'
-      description 'Os próximos dias com evento das agendas do Google dos dois, só leitura: cada evento com a hora no fuso do aparelho (ou dia inteiro), o título e de quem é, e o filtro Todos, Em conjunto ou uma pessoa; avisa quando a cópia está desatualizada e quando ainda não há conta do Google; relê ao abrir e quando a página volta a aparecer. Muda: sem rede, mostra a cópia local, só leitura (df-4x4ht)'
-      technology 'React, TypeScript'
-      metadata {
-        bead 'df-4x4ht'
-        codigo ['ninho/telas/src/agenda']
-      }
-    }
     copiaLocalAlvo = componente 'Cópia local e fila' {
       #novo #servidoPelaProd
       link ../docs/caixas/casa.appCelular.copiaLocal.md 'doc'
-      description 'Guarda no aparelho o que as telas mostram e a fila das mudanças feitas sem rede, e envia a fila ao servidor quando a rede volta (vence a última a chegar ao servidor, por campo). Compras e Desejos enfileiram; a Agenda só lê; Finanças só lê a cópia, e editar e aplicar exigem rede (df-8x0m.23.8.5). Contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht'
+      description 'Guarda no aparelho o que as telas mostram e a fila das mudanças feitas sem rede, e envia a fila ao servidor quando a rede volta (vence a última a chegar ao servidor, por campo). Compras e Desejos enfileiram; Finanças só lê a cópia, e editar e aplicar exigem rede (df-8x0m.23.8.5). Contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht'
       technology 'TypeScript'
       metadata {
         bead 'df-4x4ht'
@@ -531,11 +510,6 @@ model {
       codigo ['ninho/__main__.py']
     }
   }
-  casaAlvo.servidorAlvo.pessoasCliAlvo -> casaAlvo.servidorAlvo.agendaAlvo 'Autoriza a conta do Google de uma pessoa e marca as agendas que entram (agenda autorizar, agendas, marcar, desmarcar, contas)' {
-    metadata {
-      codigo ['ninho/__main__.py']
-    }
-  }
   casaAlvo.servidorAlvo.pessoasCliAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Usa as regras de pessoas e a abertura do ninho.db (pessoas, banco)' {
     metadata {
       codigo ['ninho/__main__.py']
@@ -564,25 +538,6 @@ model {
   casaAlvo.servidorAlvo.nucleoAlvo -[leitura]-> casaAlvo.appCelularAlvo 'Lê o build (ninho/telas/dist) e o entrega em /' {
     metadata {
       codigo ['ninho/servidor/app.py']
-    }
-  }
-  casaAlvo.servidorAlvo.nucleoAlvo -> casaAlvo.servidorAlvo.agendaAlvo 'Inclui o router /api/agenda (só para quem tem o módulo agenda)' {
-    #muda
-    metadata {
-      bead 'df-8x0m.23.21'
-    }
-  }
-  casaAlvo.servidorAlvo.agendaAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Pede a pessoa da sessão e a conexão do banco do app (dependencias)' {
-    #muda
-    metadata {
-      bead 'df-8x0m.23.21'
-    }
-  }
-  casaAlvo.servidorAlvo.agendaAlvo -> casaAlvo.bancoAppAlvo 'Lê e escreve as contas do Google, as agendas marcadas e os eventos' {
-    #muda
-    metadata {
-      bead 'df-8x0m.23.21'
-      codigo ['ninho/agenda/contas.py', 'ninho/agenda/eventos.py']
     }
   }
 
@@ -652,33 +607,7 @@ model {
       codigo ['ninho/telas/src/lista/api.ts', 'ninho/telas/src/lista/Lista.tsx', 'ninho/telas/src/lista/Indice.tsx']
     }
   }
-  casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.agendaTelasAlvo 'Monta a tela da agenda' {
-    metadata {
-      codigo ['ninho/telas/src/App.tsx']
-    }
-  }
-  casaAlvo.appCelularAlvo.agendaTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor, lê e relê os eventos ao abrir e ao voltar, mostra o Logo' {
-    metadata {
-      codigo ['ninho/telas/src/agenda/api.ts', 'ninho/telas/src/agenda/Agenda.tsx']
-    }
-  }
-  casaAlvo.appCelularAlvo.agendaTelasAlvo -> casaAlvo.servidorAlvo.agendaAlvo 'Lê os eventos das agendas do Google dos dois (/api/agenda)' {
-    metadata {
-      codigo ['ninho/telas/src/agenda/api.ts', 'ninho/telas/src/pedido.ts']
-    }
-  }
-  casaAlvo.appCelularAlvo.agendaTelasAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Lê as pessoas da casa (/api/pessoas)' {
-    metadata {
-      codigo ['ninho/telas/src/agenda/Agenda.tsx', 'ninho/telas/src/pessoas.ts']
-    }
-  }
   casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Lê a cópia local e enfileira as mudanças sem rede' {
-    #novo
-    metadata {
-      bead 'df-4x4ht'
-    }
-  }
-  casaAlvo.appCelularAlvo.agendaTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Lê a cópia local sem rede (só leitura: nada a enfileirar)' {
     #novo
     metadata {
       bead 'df-4x4ht'
@@ -691,12 +620,6 @@ model {
     }
   }
   casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.servidorAlvo.listaAlvo 'Envia a fila quando a rede volta (/api/lista)' {
-    #novo
-    metadata {
-      bead 'df-4x4ht'
-    }
-  }
-  casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.servidorAlvo.agendaAlvo 'Relê os eventos quando a rede volta (/api/agenda)' {
     #novo
     metadata {
       bead 'df-4x4ht'
@@ -814,16 +737,15 @@ model {
       codigo ['ninho/__main__.py']
     }
   }
-  donoAlvo -> casaAlvo.appCelularAlvo.cascaAlvo 'Usa a lista, os desejos, as finanças e a agenda pelo celular' {
-    #muda
+  donoAlvo -> casaAlvo.appCelularAlvo.cascaAlvo 'Usa a lista, os desejos e as finanças pelo celular' {
     metadata {
-      bead 'df-8x0m.23.21'
+      codigo ['ninho/telas/index.html']
     }
   }
-  outraAlvo -> casaAlvo.appCelularAlvo.cascaAlvo 'Usa a lista, os desejos e a agenda pelo celular' {
+  outraAlvo -> casaAlvo.appCelularAlvo.cascaAlvo 'Usa a lista e os desejos pelo celular' {
     #muda
     metadata {
-      bead ['df-8x0m.23.21', 'df-8x0m.23.6.8']
+      bead 'df-8x0m.23.6.8'
     }
   }
 }
@@ -883,7 +805,7 @@ views {
     // Mostra cada chamada das telas na tela que a faz, e as setas para o pipeline e o DataForge no
     // componente que elas atingem; as setas internas desses vizinhos ficam nas vistas deles.
     include casaAlvo.pipelineAlvo.regrasAlvo, casaAlvo.dataforgeAlvo.cliAlvo
-    include casaAlvo.appCelularAlvo.cascaAlvo, casaAlvo.appCelularAlvo.listaTelasAlvo, casaAlvo.appCelularAlvo.desejosTelasAlvo, casaAlvo.appCelularAlvo.financasTelasAlvo, casaAlvo.appCelularAlvo.agendaTelasAlvo, casaAlvo.appCelularAlvo.copiaLocalAlvo
+    include casaAlvo.appCelularAlvo.cascaAlvo, casaAlvo.appCelularAlvo.listaTelasAlvo, casaAlvo.appCelularAlvo.desejosTelasAlvo, casaAlvo.appCelularAlvo.financasTelasAlvo, casaAlvo.appCelularAlvo.copiaLocalAlvo
     include casaAlvo.servidorAlvo.* -> * where tag is #novo with {
       color green
     }
@@ -924,7 +846,7 @@ views {
     include *
     // Mostra cada chamada no componente do servidor que a atende; as setas internas do servidor ficam
     // na vista dele.
-    include casaAlvo.servidorAlvo.nucleoAlvo, casaAlvo.servidorAlvo.listaAlvo, casaAlvo.servidorAlvo.desejosAlvo, casaAlvo.servidorAlvo.financasNinhoAlvo, casaAlvo.servidorAlvo.agendaAlvo
+    include casaAlvo.servidorAlvo.nucleoAlvo, casaAlvo.servidorAlvo.listaAlvo, casaAlvo.servidorAlvo.desejosAlvo, casaAlvo.servidorAlvo.financasNinhoAlvo
     include casaAlvo.appCelularAlvo.* -> * where tag is #novo with {
       color green
     }

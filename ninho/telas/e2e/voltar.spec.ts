@@ -42,15 +42,15 @@ async function abrirAjustes(page: Page) {
 test('os Ajustes fecham com o voltar, e o que se abre por eles volta a eles, pelo voltar ou pelo botão do cabeçalho', async ({ page }) => {
   await page.goto('')
   await expect(titulo(page, 'Resumo')).toBeVisible()
-  await barra(page).getByRole('button', { name: 'Agenda', exact: true }).click()
-  await expect(page).toHaveURL(/tela=agenda/)
+  await barra(page).getByRole('button', { name: 'Listas', exact: true }).click()
+  await expect(page).toHaveURL(/tela=listas/)
 
-  // Sobre a Agenda, os Ajustes cobrem a tela e a barra; o voltar os fecha e devolve a Agenda.
+  // Sobre as Listas, os Ajustes cobrem a tela e a barra; o voltar os fecha e devolve as Listas.
   await abrirAjustes(page)
   await expect(barra(page)).toHaveCount(0)
   await voltar(page)
   await expect(titulo(page, 'Ajustes')).toHaveCount(0)
-  await expect(barra(page).getByRole('button', { name: 'Agenda', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(barra(page).getByRole('button', { name: 'Listas', exact: true })).toHaveAttribute('aria-current', 'page')
 
   // Uma parte de Finanças aberta pelos Ajustes não tem a linha das partes; o voltar leva aos Ajustes, e o
   // seguinte à tela inicial, na parte inicial.
@@ -124,9 +124,11 @@ test('trocar de módulo não empilha, a edição de uma lista fecha com o voltar
   await expect(edicao).toBeHidden()
   await expect(titulo(page, 'Compras')).toBeVisible()
 
-  await barra(page).getByRole('button', { name: 'Agenda', exact: true }).click()
-  await expect(page).toHaveURL(/tela=agenda/)
-  // Três módulos depois, um voltar só leva ao inicial.
+  await barra(page).getByRole('button', { name: 'Finanças', exact: true }).click()
+  await expect(titulo(page, 'Resumo')).toBeVisible()
+  await barra(page).getByRole('button', { name: 'Listas', exact: true }).click()
+  await expect(page).toHaveURL(/tela=listas/)
+  // Três trocas de módulo depois, um voltar só leva ao inicial.
   await voltar(page)
   await expect(titulo(page, 'Resumo')).toBeVisible()
   await expect(page).not.toHaveURL(/\?/)
