@@ -178,7 +178,8 @@ test('o que se esconde não aparece no outro celular, nem no filtro dele; mostra
     })
     await expect(naLista(page, 'A fazer', segredo).getByRole('img', { name: 'Escondido' })).toBeVisible()
     await criar(page, sinal, afazer)
-    await expect(outra.getByText(sinal)).toBeVisible({ timeout: 30_000 })   // já leu depois do escondido
+    await outra.reload()   // sem esperar a releitura, que é do teste acima
+    await expect(outra.getByText(sinal)).toBeVisible()
     await expect(outra.getByText(segredo)).toHaveCount(0)
     await outra.getByRole('group', { name: 'De quem' }).getByRole('button', { name: login.nome, exact: true }).click()
     await expect(outra.getByText(sinal)).toBeVisible()
@@ -187,7 +188,9 @@ test('o que se esconde não aparece no outro celular, nem no filtro dele; mostra
     await page.getByText(segredo).click()
     await editar(page).getByRole('switch', { name: /^Esconder de/ }).click()
     await editar(page).getByRole('button', { name: 'Salvar' }).click()
-    await expect(outra.getByText(segredo)).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByRole('status')).toContainText('Salvo')
+    await outra.reload()
+    await expect(outra.getByText(segredo)).toBeVisible()
   } finally {
     await contexto.close()
   }
@@ -209,6 +212,10 @@ test('um toque no item o edita e o apaga, e Desfazer o devolve', async ({ page }
   await expect(oculista).toHaveCount(0)
   await page.getByRole('button', { name: 'Desfazer' }).click()
   await expect(oculista).toBeVisible()
+  // Não fica no banco: as voltas do CI encheriam a mesma hora de colunas estreitas demais para o toque.
+  await page.getByText(so('Oculista')).click()
+  await editar(page).getByRole('button', { name: 'Apagar' }).click()
+  await expect(oculista).toHaveCount(0)
 })
 
 test('um compromisso de três dias inteiros aparece nos três, acima das horas', async ({ page }) => {
