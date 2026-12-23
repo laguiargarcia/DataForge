@@ -6,7 +6,7 @@ import { ModuloDaTela } from '../voltar'
 import { ESPERA } from './api'
 import { Hoje } from './Hoje'
 import { TEMPO_DE_SAIR } from './marcar'
-import { completarOJsdom, ServidorFalso } from './servidorFalso'
+import { completarOJsdom, RUI, ServidorFalso } from './servidorFalso'
 
 const HOJE = '2026-12-21'
 let servidor: ServidorFalso
@@ -23,7 +23,10 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const abrir = () => render(<ModuloDaTela value="hoje"><Hoje aberta conta={null} /></ModuloDaTela>)
+const tela = (de: string | null) => (
+  <ModuloDaTela value="hoje"><Hoje aberta eu={RUI.id} de={de} conta={null} filtro={null} aoLerPessoas={() => {}} /></ModuloDaTela>
+)
+const abrir = (de: string | null = null) => render(tela(de))
 const titulo = () => screen.getByRole('heading', { level: 1 }).textContent
 const tocar = (nome: string) => fireEvent.click(screen.getByRole('button', { name: nome }))
 const linhas = (rotulo: string) =>
@@ -573,5 +576,139 @@ describe('Remarcar', () => {
     expect(folha().getByText('Escolher')).toBeTruthy()
     fireEvent.change(folha().getByLabelText('Outro dia'), { target: { value: '2026-12-30' } })
     expect(folha().queryByText('Escolher')).toBeNull()
+  })
+})
+
+describe('o filtro', () => {
+  beforeEach(() => {
+    servidor.novo({ tipo: 'compromisso', titulo: 'Dentista', inicio: '10:00', fim: '11:00' })
+    servidor.novo({ tipo: 'compromisso', titulo: 'Reunião', inicio: '14:00', fim: '15:00', dono: 'p-lia' })
+    servidor.novo({ tipo: 'afazer', titulo: 'Lixo', dono: null })
+    servidor.novo({ tipo: 'lembrete', titulo: 'Feira', dono: 'p-lia' })
+  })
+  const listas = () => screen.getAllByRole('list', { hidden: true }).map(l => l.getAttribute('aria-label'))
+
+  it('Meus mostra o de quem entrou e o dos dois', async () => {
+    abrir(RUI.id)
+    await screen.findByText('Dentista')
+    expect(listas()).toEqual(['A fazer', 'Compromissos com hora'])
+    expect(screen.queryByText('Reunião')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Horários' })).toBeTruthy()
+  })
+
+  it('o do outro põe os horários em cima e recolhe os lembretes', async () => {
+    abrir('p-lia')
+    await screen.findByText('Reunião')
+    expect(screen.getByRole('heading', { name: 'Horários de lia' })).toBeTruthy()
+    expect(listas()).toEqual(['Compromissos com hora', 'A fazer', 'Lembretes'])
+    expect(screen.getByText('1 lembrete').closest('details')?.open).toBe(false)
+    expect(screen.queryByText('Dentista')).toBeNull()
+    tocar('Criar')
+    expect(screen.getByRole('button', { name: 'lia' }).getAttribute('aria-pressed')).toBe('true')
+  })
+})
+
+describe('Editar', () => {
+  const PATCH = 'PATCH /api/calendario/itens/1'
+  const folha = () => within(screen.getByRole('dialog', { name: 'Editar' }))
+  const campo = (nome: string) => folha().getByLabelText<HTMLInputElement>(nome)
+  const escrever = (nome: string, value: string) => fireEvent.change(campo(nome), { target: { value } })
+  const naFolha = (nome: string) => fireEvent.click(folha().getByRole('button', { name: nome }))
+  /** O que o pedido levou, fora o op_id. */
+  let mandados: object[]
+  const abrirItem = async (nome: string) => {
+    abrir()
+    fireEvent.click(await screen.findByText(nome))
+  }
+  beforeEach(() => {
+    mandados = []
+    vi.stubGlobal('fetch', (url: string, opcoes?: RequestInit) => {
+      if (opcoes?.method === 'PATCH') {
+        const { op_id: _, ...parte } = JSON.parse(String(opcoes.body)) as { op_id: string }
+        mandados.push(parte)
+      }
+      return servidor.fetch(url, opcoes)
+    })
+  })
+
+  it('um toque no item o abre preenchido; só vai o que mudou, e Desfazer o devolve', async () => {
+    servidor.novo({ tipo: 'compromisso', titulo: 'Dentista', inicio: '10:00', fim: '11:30' })
+    await abrirItem('Dentista')
+    expect([campo('Título').value, campo('Dia').value, campo('Começa').value, campo('Termina').value]).toEqual(['Dentista', HOJE, '10:00', '11:30'])
+    escrever('Título', 'Dentista da lia')
+    naFolha('Salvar')
+    expect(await screen.findByText('Dentista da lia')).toBeTruthy()
+    expect(mandados).toEqual([{ titulo: 'Dentista da lia' }])
+    expect(aviso()).toBe('SalvoDesfazer')
+    tocar('Desfazer')
+    expect(await screen.findByText('Dentista')).toBeTruthy()
+  })
+
+  it('sem mudar nada, Salvar só fecha', async () => {
+    servidor.novo({ tipo: 'afazer', titulo: 'Lixo', ate: '2026-12-23' })
+    await abrirItem('Lixo')
+    naFolha('Salvar')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(mandados).toEqual([])
+  })
+
+  it.each([
+    ['um jantar que passa da meia-noite', { de: HOJE, ate: '2026-12-22', inicio: '20:00', fim: '00:30' }, 'Termina no dia seguinte, ter 22.', '2026-12-23'],
+    ['um de vários dias com horas', { de: HOJE, ate: '2026-12-23', inicio: '08:00', fim: '18:00' }, 'Termina qua 23.', '2026-12-24'],
+  ])('%s guarda a duração ao mudar de dia', async (_, quando, diz, ate) => {
+    servidor.novo({ tipo: 'compromisso', titulo: 'Longo', ...quando })
+    await abrirItem('Longo')
+    expect(folha().getByRole('status').textContent).toBe(diz)
+    escrever('Dia', '2026-12-22')
+    naFolha('Salvar')
+    await waitFor(() => expect(aviso()).toBe('Foi para amanhãDesfazer'))
+    expect(mandados).toEqual([{ tipo: 'compromisso', de: '2026-12-22', ate, inicio: quando.inicio, fim: quando.fim }])
+  })
+
+  it('o escondido mostra o olho riscado, e dar ao outro o mostra a ele', async () => {
+    servidor.novo({ tipo: 'afazer', titulo: 'Presente' })
+    await abrirItem('Presente')
+    fireEvent.click(folha().getByRole('switch', { name: 'Esconder de lia' }))
+    naFolha('Salvar')
+    expect(await screen.findByRole('img', { name: 'Escondido' })).toBeTruthy()
+    fireEvent.click(screen.getByText('Presente'))
+    naFolha('lia')
+    naFolha('Salvar')
+    await waitFor(() => expect(screen.queryByRole('img', { name: 'Escondido' })).toBeNull())
+    expect(mandados).toEqual([{ dono: RUI.id, escondido: true }, { dono: 'p-lia', escondido: false }])
+  })
+
+  it('Apagar o tira, e Desfazer o devolve', async () => {
+    servidor.novo({ tipo: 'lembrete', titulo: 'Feira' })
+    await abrirItem('Feira')
+    naFolha('Apagar')
+    expect(await screen.findByText('Dia livre')).toBeTruthy()
+    expect(aviso()).toBe('ApagadoDesfazer')
+    tocar('Desfazer')
+    expect(await screen.findByText('Feira')).toBeTruthy()
+  })
+
+  it('a recusa fica na folha', async () => {
+    servidor.novo({ tipo: 'afazer', titulo: 'Lixo' })
+    await abrirItem('Lixo')
+    servidor.trocas.set(PATCH, () => Response.json({ detail: 'o afazer já foi marcado como feito' }, { status: 409 }))
+    escrever('De', '2026-12-22')
+    naFolha('Salvar')
+    expect((await folha().findByRole('alert')).textContent).toBe('Não foi possível salvar: o afazer já foi marcado como feito')
+  })
+
+  it('valeu e a resposta se perdeu: de volta ao título de antes, ele vai de novo, e Desfazer passa pelas duas', async () => {
+    servidor.novo({ tipo: 'afazer', titulo: 'Lixo' })
+    await abrirItem('Lixo')
+    servidor.semResposta.add(PATCH)
+    escrever('Título', 'Lixo e vidro')
+    naFolha('Salvar')
+    await folha().findByRole('alert')
+    escrever('Título', 'Lixo')
+    naFolha('Salvar')
+    await waitFor(() => expect(aviso()).toBe('SalvoDesfazer'))
+    expect(mandados).toEqual([{ titulo: 'Lixo e vidro' }, { titulo: 'Lixo' }])
+    tocar('Desfazer')
+    await waitFor(() => expect(quantos('POST /api/calendario/desfazer')).toBe(2))
   })
 })

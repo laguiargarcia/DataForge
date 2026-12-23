@@ -15,7 +15,7 @@ const circulos = (de: Element | undefined) => [...(de?.querySelectorAll<HTMLElem
 
 function proximo(tela: HTMLElement, { lista, indice }: Lugar): HTMLElement {
   const naLista = circulos([...tela.querySelectorAll('ul')].find(l => l.getAttribute('aria-label') === lista))
-  const destino = naLista[indice] ?? naLista.at(-1) ?? tela.querySelector('summary') ?? circulos(tela)[0]
+  const destino = naLista[indice] ?? naLista.at(-1) ?? [...tela.querySelectorAll('summary')].at(-1) ?? circulos(tela)[0]
   if (destino) return destino
   tela.tabIndex = -1   // só agora: com ele sempre, qualquer toque na tela lhe daria o foco
   return tela

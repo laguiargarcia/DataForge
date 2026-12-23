@@ -2,7 +2,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test'
 import { login, soLista } from '../playwright.config'
 
 // O app do calendário (df-8j22x.17): a segunda página do build, em /calendario/, com a casca dela e a sessão do ninho; e a
-// tela Hoje (df-8j22x.18), com o feito e os atrasados (df-8j22x.20). O banco é um só na rodada: cada teste cria num dia seu, ou com títulos só dele.
+// tela Hoje (df-8j22x.18), com o feito e os atrasados (df-8j22x.20), editar, esconder e o filtro (df-8j22x.21). O banco é um só na rodada: cada teste cria num dia seu, ou com títulos só dele.
 // Cada teste começa num navegador sem sessão. O 401 de quem ainda não entrou o Chromium escreve no console; qualquer
 // outro erro de console ou de página reprova o teste.
 let problemas: string[] = []
@@ -159,6 +159,63 @@ test('o que um cria aparece no outro celular sem recarregar', async ({ page, bro
   } finally {
     await contexto.close()
   }
+})
+
+const editar = (page: Page) => page.getByRole('dialog', { name: 'Editar' })
+
+test('o que se esconde não aparece no outro celular, nem no filtro dele; mostrado de novo, aparece', async ({ page, browser }) => {
+  await entrar(page)
+  const contexto = await browser.newContext()
+  try {
+    const outra = await contexto.newPage()
+    await entrar(outra, soLista.nome)
+    const [segredo, sinal] = [so('Presente'), so('Mercado')]
+    const afazer = (aberta: Locator) => aberta.getByRole('button', { name: 'Afazer' }).click()
+    await criar(page, segredo, async aberta => {
+      await afazer(aberta)
+      await aberta.getByRole('button', { name: 'Mais opções' }).click()
+      await aberta.getByRole('switch', { name: /^Esconder de/ }).click()
+    })
+    await expect(naLista(page, 'A fazer', segredo).getByRole('img', { name: 'Escondido' })).toBeVisible()
+    await criar(page, sinal, afazer)
+    await outra.reload()   // sem esperar a releitura, que é do teste acima
+    await expect(outra.getByText(sinal)).toBeVisible()
+    await expect(outra.getByText(segredo)).toHaveCount(0)
+    await outra.getByRole('group', { name: 'De quem' }).getByRole('button', { name: login.nome, exact: true }).click()
+    await expect(outra.getByText(sinal)).toBeVisible()
+    await expect(outra.getByText(segredo)).toHaveCount(0)
+
+    await page.getByText(segredo).click()
+    await editar(page).getByRole('switch', { name: /^Esconder de/ }).click()
+    await editar(page).getByRole('button', { name: 'Salvar' }).click()
+    await expect(page.getByRole('status')).toContainText('Salvo')
+    await outra.reload()
+    await expect(outra.getByText(segredo)).toBeVisible()
+  } finally {
+    await contexto.close()
+  }
+})
+
+test('um toque no item o edita e o apaga, e Desfazer o devolve', async ({ page }) => {
+  await entrar(page)
+  await criar(page, so('Oculista'))
+  await page.getByText(so('Oculista')).click()
+  await editar(page).getByLabel('Começa').fill('15:00')
+  await editar(page).getByRole('button', { name: 'Nós dois' }).click()
+  await editar(page).getByRole('button', { name: 'Salvar' }).click()
+  const oculista = naLista(page, 'Compromissos com hora', so('Oculista'))
+  await expect(oculista).toContainText('15:00 – 16:00')
+  await expect(oculista.getByRole('img', { name: 'Nós dois' })).toBeVisible()
+  await page.getByText(so('Oculista')).click()
+  await editar(page).getByRole('button', { name: 'Apagar' }).click()
+  await expect(page.getByRole('status')).toContainText('Apagado')
+  await expect(oculista).toHaveCount(0)
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await expect(oculista).toBeVisible()
+  // Não fica no banco: as voltas do CI encheriam a mesma hora de colunas estreitas demais para o toque.
+  await page.getByText(so('Oculista')).click()
+  await editar(page).getByRole('button', { name: 'Apagar' }).click()
+  await expect(oculista).toHaveCount(0)
 })
 
 test('um compromisso de três dias inteiros aparece nos três, acima das horas', async ({ page }) => {
@@ -365,6 +422,11 @@ test('em 320 px o atrasado de título comprido e a folha Remarcar cabem', async 
   await atrasar(page, nome)
   const cabe = () => page.evaluate(() => [...document.querySelectorAll('main *, dialog *')].every(e => e.getBoundingClientRect().right <= 320))
   await expect.poll(cabe).toBe(true)   // o dia ainda entra de lado
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)   // o filtro também
+  await page.getByText(nome).click()
+  await expect(editar(page).getByRole('button', { name: 'Salvar' })).toBeVisible()
+  await expect.poll(cabe).toBe(true)
+  await page.goBack()
   await page.getByRole('button', { name: `Remarcar ${nome}` }).click()
   const aberta = page.getByRole('dialog', { name: 'Remarcar' })
   const dia = new Date()

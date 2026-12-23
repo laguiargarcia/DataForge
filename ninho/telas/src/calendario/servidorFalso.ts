@@ -56,13 +56,20 @@ export class ServidorFalso {
     return Response.json({ op_id })
   }
 
-  private mudarItem(pedido: string, corpo: { de?: string }, op_id: string) {
+  private mudarItem(pedido: string, corpo: Partial<Item>, op_id: string) {
     const [metodo, caminho] = pedido.split(' ')
     const id = caminho.split('/')[4]
     if (metodo === 'PATCH') {
       return this.mudar(op_id, () => {
-        this.itens = this.itens.map(i => (i.id === id ? { ...i, de: corpo.de ?? null, ate: corpo.de ?? null } : i))
+        const soODia = corpo.de ? { ate: corpo.de } : {}
+        this.itens = this.itens.map(i => (i.id === id ? { ...i, ...soODia, ...corpo, id } : i))
         return this.itens.find(i => i.id === id)
+      })
+    }
+    if (!caminho.endsWith('/feito')) {
+      return this.mudar(op_id, () => {
+        this.itens = this.itens.filter(i => i.id !== id)
+        return undefined
       })
     }
     return this.mudar(op_id, () => {
@@ -97,8 +104,8 @@ export class ServidorFalso {
     const [caminho, busca] = url.split('?')
     const pedido = `${opcoes?.method ?? 'GET'} ${caminho}`
     this.pedidos.push(pedido)
-    const corpo = JSON.parse(typeof opcoes?.body === 'string' ? opcoes.body : '{}') as Partial<NovoItem> & { op_id?: string }
-    const op_id = corpo.op_id ?? corpo.id ?? new URLSearchParams(busca).get('op_id') ?? ''
+    const { op_id: mandado, ...corpo } = JSON.parse(typeof opcoes?.body === 'string' ? opcoes.body : '{}') as Partial<NovoItem> & { op_id?: string }
+    const op_id = mandado ?? corpo.id ?? new URLSearchParams(busca).get('op_id') ?? ''
     if (op_id) this.ops.push(op_id)
     const troca = this.trocas.get(pedido)
     if (troca) return troca()
@@ -120,7 +127,7 @@ export class ServidorFalso {
       case 'POST /api/entrar': this.quem = RUI; break
       case 'POST /api/sair': this.quem = null; break
     }
-    if (caminho.startsWith('/api/calendario/itens/')) return this.mudarItem(pedido, corpo as { de?: string }, op_id)
+    if (caminho.startsWith('/api/calendario/itens/')) return this.mudarItem(pedido, corpo, op_id)
     return new Response(null, { status: 204 })
   }
 }

@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react'
 
-/** O alto de uma tela do calendário: o nome dela, o que o completa (`sub`, a data) e, à direita, os botões. O `aviso` fica à
- * vista embaixo, também com a tela rolada. */
-export function Cabecalho({ titulo, sub, aviso, children }: Readonly<{ titulo: string; sub?: string; aviso?: ReactNode; children: ReactNode }>) {
+/** O alto de uma tela do calendário: o nome dela, o que o completa (`sub`, a data) e, à direita, os botões; embaixo, o `filtro`. O
+ * `aviso` fica à vista sob ele, também com a tela rolada. */
+type Props = Readonly<{ titulo: string; sub?: string; filtro: ReactNode; aviso?: ReactNode; children: ReactNode }>
+
+export function Cabecalho({ titulo, sub, filtro, aviso, children }: Props) {
   return (
     <header className="sticky top-0 z-10 bg-fundo pt-[max(16px,env(safe-area-inset-top))] pb-2 px-[18px]">
       <div className="max-w-[444px] mx-auto min-h-[52px] flex items-center gap-1">
@@ -12,6 +14,7 @@ export function Cabecalho({ titulo, sub, aviso, children }: Readonly<{ titulo: s
         </div>
         {children}
       </div>
+      {filtro}
       {aviso}
     </header>
   )

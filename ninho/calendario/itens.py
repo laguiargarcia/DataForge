@@ -1,4 +1,4 @@
-"""The rules of the calendar's items (docs/architecture-v2/calendar.md): validate, save, move, mark as done and read
+"""The rules of the calendar's items (docs/architecture-v2/calendar.md): validate, save, change, delete, mark as done and read
 them, in the tables ``calendario_itens`` and ``calendario_feitos`` of the app database, created on first use. No FastAPI
 here: the routes only translate. Every write is a change that is applied once and can be undone (``operacoes``).
 
@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS calendario_feitos (
     feito_por TEXT NOT NULL,
     PRIMARY KEY (item_id, ocorrencia)
 )""", operacoes.TABELA)
+_APAGAR = "apagar"   # what the change that deletes an item asked for
 _CAMPOS = ("id", "tipo", "titulo", "de", "ate", "inicio", "fim", "dono", "escondido_por")
 _COLUNAS = ", ".join(_CAMPOS)
 _VISIVEIS = "(SELECT rowid, * FROM calendario_itens WHERE escondido_por IS NULL OR escondido_por = ?)"   # the items <eu> sees
@@ -161,8 +162,8 @@ def _horas(pedido: Mapping[str, object], tipo: str, de: str | None, ate: str | N
     return inicio, fim
 
 
-def _novo(pedido: Mapping[str, object], eu: str, com_modulo: Collection[str]) -> dict:
-    """The columns (``_CAMPOS``) of the item <pedido> asks for. Without ``dono`` it is of who creates it."""
+def _valido(pedido: Mapping[str, object], eu: str, com_modulo: Collection[str]) -> dict:
+    """The columns (``_CAMPOS``) but the id of the item <pedido> describes. Without ``dono`` it is of <eu>."""
     tipo = _tipo(pedido.get("tipo"))
     titulo = _titulo(pedido.get("titulo"))
     de, ate = _dias(pedido, tipo)
@@ -173,7 +174,7 @@ def _novo(pedido: Mapping[str, object], eu: str, com_modulo: Collection[str]) ->
     escondido = pedido.get("escondido", False)
     if escondido and dono != eu:
         raise Invalido("só se esconde um item que é só seu")
-    return {"id": _id(pedido.get("id")), "tipo": tipo, "titulo": titulo, "de": de, "ate": ate, "inicio": inicio,
+    return {"tipo": tipo, "titulo": titulo, "de": de, "ate": ate, "inicio": inicio,
             "fim": fim, "dono": dono, "escondido_por": eu if escondido else None}
 
 
@@ -201,7 +202,7 @@ def criar(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, com_m
     """A new item from <pedido>: ``tipo``, ``titulo`` and, optionally, ``id`` (made on the phone), ``de``, ``ate``,
     ``inicio``, ``fim``, ``dono`` and ``escondido``. Its id is also the ``op_id`` of the creation: sent again, the same item
     is the one already saved, as it is now; an id another item has is Conflito."""
-    item = _novo(pedido, eu, com_modulo)
+    item = {"id": _id(pedido.get("id"))} | _valido(pedido, eu, com_modulo)
     op = Operacao(eu, item["id"], item["id"], f"criar {json.dumps(item)}")
     _tabelas(conn)
     with _escrita(conn):
@@ -215,25 +216,49 @@ def criar(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, com_m
         return _vista(_achar(conn, item["id"], eu)) | {"op_id": op.op_id}
 
 
-def remarcar(conn: sqlite3.Connection, item_id: str, pedido: Mapping[str, object], eu: str) -> dict:
-    """The item on the days of <pedido>: from ``de`` to ``ate``, or only ``de``; ``op_id`` is optional. One already done is
-    Conflito: the mark hangs on the day it has, and the other person may have just made it."""
-    op = Operacao(eu, _id(pedido.get("op_id"), "op_id"), item_id, f"remarcar {json.dumps([pedido.get('de'), pedido.get('ate')])}")
+def mudar(conn: sqlite3.Connection, item_id: str, pedido: Mapping[str, object], eu: str, com_modulo: Collection[str]) -> dict:
+    """The item with what <pedido> says in place of what it had: any field of a new one but the id; ``de`` alone is only that
+    day; ``op_id`` is optional. One already done keeps its type and days, else Conflito: the mark hangs on them, and the
+    other person may have just made it."""
+    novos = {campo: valor for campo, valor in pedido.items() if campo != "op_id"}
+    if not novos:
+        raise Invalido("falta dizer o que muda")
+    op = Operacao(eu, _id(pedido.get("op_id"), "op_id"), item_id, f"mudar {json.dumps(novos, sort_keys=True)}")
     _tabelas(conn)
     with _escrita(conn):
         item = _achar(conn, item_id, eu)
         if not operacoes.ja_aplicada(conn, op):
-            primeiro, ultimo = _dias(pedido, item["tipo"])
-            _horas(item, item["tipo"], primeiro, ultimo)
-            if conn.execute("SELECT 1 FROM calendario_feitos WHERE item_id = ? AND ocorrencia = ?", (item_id, item["de"])).fetchone():
+            so_o_dia = {"ate": None} if "de" in novos else {}
+            # Whose it already is stays valid, also when that person no longer has the module.
+            mudado = _valido(_vista(item) | so_o_dia | novos, eu, {*com_modulo, item["dono"]})
+            if any(mudado[campo] != item[campo] for campo in ("tipo", "de", "ate")) and conn.execute(
+                    "SELECT 1 FROM calendario_feitos WHERE item_id = ? AND ocorrencia = ?", (item_id, item["de"])).fetchone():
                 raise Conflito("o afazer já foi marcado como feito")
             operacoes.aplicar(conn, op, _agora(), lambda: conn.execute(
-                "UPDATE calendario_itens SET de = ?, ate = ? WHERE id = ?", (primeiro, ultimo, item_id)))
+                f"UPDATE calendario_itens SET {', '.join(f'{campo} = ?' for campo in mudado)} WHERE id = ?",  # noqa: S608 -- the columns of _valido
+                (*mudado.values(), item_id)))
         return _vista(_achar(conn, item_id, eu)) | {"op_id": op.op_id}
 
 
-def _conferir_dia(item: Mapping[str, object], ocorrencia: str) -> None:
-    """A done mark is only for the day the item has: on another one it would show nowhere, until the item came back to it."""
+def apagar(conn: sqlite3.Connection, item_id: str, pedido: Mapping[str, object], eu: str) -> dict:
+    """The item is gone, with its done marks; ``op_id`` is optional. Sent again, it finds no item and answers the same."""
+    op = Operacao(eu, _id(pedido.get("op_id"), "op_id"), item_id, _APAGAR)
+    _tabelas(conn)
+    with _escrita(conn):
+        if not operacoes.ja_aplicada(conn, op):
+            _achar(conn, item_id, eu)
+
+            def tirar() -> None:
+                conn.execute("DELETE FROM calendario_itens WHERE id = ?", (item_id,))
+                conn.execute("DELETE FROM calendario_feitos WHERE item_id = ?", (item_id,))
+            operacoes.aplicar(conn, op, _agora(), tirar)
+        return {"op_id": op.op_id}
+
+
+def _conferir_marca(item: Mapping[str, object], ocorrencia: str) -> None:
+    """A done mark is only for an afazer and the day it has: elsewhere it would show nowhere, until the item came back to it."""
+    if item["tipo"] != "afazer":
+        raise Conflito("o item não é mais um afazer")
     if item["de"] != ocorrencia:
         raise Conflito("o afazer mudou de dia")
 
@@ -249,7 +274,7 @@ def marcar(conn: sqlite3.Connection, item_id: str, pedido: Mapping[str, object],
         if item["tipo"] != "afazer":
             raise Invalido("só um afazer se marca como feito")
         if not operacoes.ja_aplicada(conn, op):
-            _conferir_dia(item, dia)
+            _conferir_marca(item, dia)
             agora = _agora()
             comando = ("INSERT INTO calendario_feitos (item_id, ocorrencia, feito_em, feito_por) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
                        (item_id, dia, agora.isoformat(), eu))
@@ -267,9 +292,10 @@ def desfazer(conn: sqlite3.Connection, op_id: str, eu: str) -> dict:
     with _escrita(conn):
         op = operacoes.por_desfazer(conn, eu, op_id)
         if op is not None:
-            item = _achar(conn, op.item_id, eu)
-            if op.ocorrencia is not None:
-                _conferir_dia(item, op.ocorrencia)
+            if op.pedido != _APAGAR:   # what <eu> deleted is not there to be found
+                item = _achar(conn, op.item_id, eu)
+                if op.ocorrencia is not None:
+                    _conferir_marca(item, op.ocorrencia)
             operacoes.desfazer(conn, op, _agora())
     return {"op_id": op_id}
 
