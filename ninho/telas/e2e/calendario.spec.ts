@@ -541,6 +541,50 @@ test('em 320 px a semana e o mês cabem, cada dia com altura para o dedo, e os d
   await expect(daSemana(page)).toBeInViewport({ ratio: 1 })
 })
 
+test('com a lista rolada, um toque num dia da semana ou no filtro nunca cai no círculo de um afazer que passa por baixo', async ({ page }) => {
+  await entrar(page)
+  await irPara(page, 'Semana')
+  await page.getByRole('button', { name: 'Semana seguinte' }).click()
+  await page.getByRole('button', { name: 'Semana seguinte' }).click()
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    await criar(page, so(`Tarefa ${n}`), aberta => aberta.getByRole('button', { name: 'Afazer', exact: true }).click())
+  }
+  await expect(naLista(page, 'A fazer', so('Tarefa 8'))).toBeVisible()
+  const cobertos = await page.evaluate(() => {
+    const achados: string[] = []
+    let rolou = 0
+    for (let y = 0; y <= document.documentElement.scrollHeight - innerHeight; y += 5) {
+      scrollTo(0, y)
+      rolou = scrollY
+      for (const botao of document.querySelectorAll('header button')) {
+        const { left, top, width, height } = botao.getBoundingClientRect()
+        if (width === 0) continue   // o cabeçalho da tela que não está aberta
+        const emCima = document.elementFromPoint(left + width / 2, top + height / 2)
+        if (!botao.contains(emCima)) achados.push(`${y}: ${botao.textContent}`)
+      }
+    }
+    return { achados, rolou }
+  })
+  expect(cobertos.rolou).toBeGreaterThan(100)
+  expect(cobertos.achados).toEqual([])
+})
+
+test('em 320 e 375 px o nome do mês não se corta, com o botão Hoje ao lado ou embaixo', async ({ page }) => {
+  await entrar(page)
+  await irPara(page, 'Mês')
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 568 })
+    for (let n = 0; n < 12; n++) {
+      await page.getByRole('button', { name: 'Mês seguinte' }).click()
+      const [nome, botao] = [page.getByRole('heading', { level: 1 }), page.getByRole('button', { name: 'Mês seguinte' })]
+      const [a, b] = [(await nome.boundingBox())!, (await botao.boundingBox())!]
+      expect(a.x + a.width <= width && (a.x + a.width <= b.x || a.y + a.height <= b.y)).toBe(true)
+      expect(await nome.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    }
+  }
+})
+
 test('a inicial abre a conta, e Trocar de pessoa volta à pergunta', async ({ page }) => {
   await entrar(page)
   await page.getByRole('button', { name: `Conta de ${login.nome}` }).click()

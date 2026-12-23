@@ -132,7 +132,7 @@ export function TelasComData({ aberta, vista, eu, de, conta, filtro, aoLerPessoa
   const [escolhido, setEscolhido] = useState<string | null>(null)   // null: hoje, também depois da meia-noite
   const [criando, setCriando] = useState<string | null>(null)       // a hora em que começa o item da folha aberta
   const { pagina, andar: aoLado, passo, titulo, sub } = VISTAS[vista]
-  const lida = escolhido && pagina(escolhido)   // outro dia da mesma semana ou do mesmo mês já está na mão: não relê
+  const lida = escolhido && pagina(escolhido)   // de um dia a outro da mesma semana ou do mesmo mês não relê; de hoje (null) ou para ele, sim
   const ler = useCallback(() => lerDados(vista, lida, relogio.dia), [vista, lida, relogio.dia])
   const { carga, falha, reler, tentar } = useDados(aberta, ler, 'o calendário', lerCarimbo)
   const { aviso, oferecer } = useDesfazer()
@@ -212,10 +212,13 @@ export function TelasComData({ aberta, vista, eu, de, conta, filtro, aoLerPessoa
     if (!item.de || !hoje) return
     avisar(`Criado para ${curto(item.de, hoje)}`, [item.op_id])
     irPara(item.de)
-    void relerAgora()   // o dia novo pode ser da semana ou do mês já lidos, que não releem sozinhos
+    // Noutra página, a troca já relê; na mesma, só pedindo.
+    if ((item.de === hoje ? null : pagina(item.de)) === lida) void relerAgora()
   }
 
-  const dias = dia && hoje ? { dia, hoje, itensDe: (qual: string) => naTela(doDia(qual) ?? []), escolher: irPara } : null
+  const itensDe = (qual: string) => { const deles = doDia(qual); return deles && naTela(deles) }
+  const dias = dia && hoje ? { dia, hoje, itensDe, escolher: irPara } : null
+  const falta = !itens || VISTAS[vista].dias(dia ?? '').some(d => !doDia(d))
   return (
     // O aviso de criado fica acima do "+", que ocupa este tanto a partir da barra.
     <div className="[--altura-do-polegar:76px]">
@@ -234,7 +237,7 @@ export function TelasComData({ aberta, vista, eu, de, conta, filtro, aoLerPessoa
           {falha && (
             <div role="alert" className="rounded-[18px] bg-alerta-fundo px-4 py-3 text-alerta">
               <p className="m-0 break-words">{falha}</p>
-              {!itens && <button type="button" onClick={() => void reler()} className="h-11 font-semibold underline">Tentar de novo</button>}
+              {falta && <button type="button" onClick={() => void reler()} className="h-11 font-semibold underline">Tentar de novo</button>}
             </div>
           )}
           {carga.fase === 'erro' && (

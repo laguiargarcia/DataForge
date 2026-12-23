@@ -1,5 +1,5 @@
 import type { Dia, Item, ItemDoDia, NovoItem } from './api'
-import { somar } from './dias'
+import { entre, somar } from './dias'
 
 // O servidor do calendário de mentira dos testes das telas (df-8j22x.18): guarda os itens e responde as rotas que elas pedem.
 
@@ -116,6 +116,7 @@ export class ServidorFalso {
       case 'GET /api/calendario/dias': {
         const p = new URLSearchParams(busca)
         const [de, ate] = [p.get('de') ?? '', p.get('ate') ?? '']
+        if (entre(de, ate) >= 42) return Response.json({ detail: 'o intervalo de de a ate tem de ter de 1 a 42 dias' }, { status: 422 })
         const temHoje = de <= this.hoje && this.hoje <= ate
         return Response.json({ hoje: this.hoje, dias: this.dias(de, ate), ...(temHoje ? { atrasados: this.atrasados() } : {}) })
       }

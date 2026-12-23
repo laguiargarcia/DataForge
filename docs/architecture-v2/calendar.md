@@ -165,7 +165,7 @@ Hoje, Semana and Mês are one component with one chosen day (`ninho/telas/src/ca
 Semana (`Semana.tsx::Semana`) and Mês (`Mes.tsx::Mes`) as built:
 
 - Each day is a button with its number and up to four marks (`Marcas.tsx::DiaComMarcas`); a done afazer has none, and the filter holds for
-  the marks too. Below is the tapped day in the same groups as in Hoje (`Dia.tsx::UmDia`), with the hours as rows, not the strip.
+  the marks too. A day not read yet is dimmed and says so to a screen reader; it does not pass for a free one. Below is the tapped day in the same groups as in Hoje (`Dia.tsx::UmDia`), with the hours as rows, not the strip.
 - Weeks start on Sunday. The seven days of Semana stay in view, in the header, while the list scrolls. The grid of Mês has whole weeks (`dias.ts::gradeDoMes`), four to
   six, with the days of the months beside it in grey; six weeks are the 42 days `GET /dias` answers at most, so Mês reads nothing beyond them.
 - The arrows and the finger, also over the days, change the week, on the same weekday, or the month, on its day 1, or on today in today's month.

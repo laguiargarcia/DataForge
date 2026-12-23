@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { completarOJsdom, RUI, ServidorFalso } from './servidorFalso'
 import { TelasComData } from './TelasComData'
@@ -81,7 +81,32 @@ it('o dedo e as setas trocam o mês: outro começa no dia 1, e o de hoje, em hoj
   arrastar(100)
   tocar('Mês anterior')
   expect(alto()).toEqual(['Dezembro', '2026'])
-  expect(escolhidos()).toEqual(['seg, 21 de dezembro'])
+  await waitFor(() => expect(escolhidos()).toEqual(['seg, 21 de dezembro']))
+})
+
+it('hoje segue em vermelho na grade de outro mês', async () => {
+  servidor.hoje = '2026-12-31'
+  await abrir()
+  const numero = () => within(dia(/ 31 de dezembro/)).getByText('31').className
+  expect(numero()).toContain('text-alerta')
+  tocar('Mês seguinte')
+  await waitFor(() => expect(dia(/ 31 de dezembro/).getAttribute('aria-label')).toBe('qui, 31 de dezembro'))
+  expect(numero()).toContain('text-alerta')
+  expect(numero()).not.toContain('text-secundario')
+})
+
+it('sem o servidor, o dia que não se leu diz isso, em vez de parecer livre, e a tela tenta de novo', async () => {
+  servidor.novo({ tipo: 'lembrete', titulo: 'Matrícula', de: '2027-01-20', ate: '2027-01-20' })
+  await abrir()
+  servidor.trocas.set('GET /api/calendario/dias', () => Response.json({ detail: 'fora do ar' }, { status: 503 }))
+  tocar('Mês seguinte')
+  expect((await screen.findByRole('alert')).textContent).toContain('fora do ar')
+  expect(dia(/ 20 de janeiro/).getAttribute('aria-label')).toBe('qua, 20 de janeiro de 2027, ainda não lido')
+  fireEvent.click(dia(/ 1 de janeiro/))   // este dia já se tinha lido em dezembro
+  expect(screen.getByText('Dia livre')).toBeTruthy()
+  servidor.trocas.clear()
+  tocar('Tentar de novo')
+  await waitFor(() => expect(tipos(/ 20 de janeiro/)).toEqual(['lembrete']))
 })
 
 it('criado noutro dia do mesmo mês, a lista vai até ele e o mostra', async () => {
