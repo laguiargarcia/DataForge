@@ -243,10 +243,10 @@ model {
     calendarioTelasAlvo = componente 'App do calendário' {
       #muda #servidoPelaProd
       link ../docs/architecture-v2/calendar.md 'doc'
-      description 'O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios, a pergunta "Quem é você?" do ninho e a barra das quatro telas (Hoje, Semana, Mês e Sem data), as três últimas ainda vazias; quem não tem o módulo calendario vê um aviso. Hoje mostra um dia por vez (os atrasados, lembretes, o que há a fazer, o dia inteiro, a faixa das horas e o que já se fez), relê quando o carimbo muda, cria um item pelo "+" ou numa hora vazia, edita, apaga e esconde o que se toca, marca um afazer, remarca um atrasado e desfaz cada mudança; o filtro de todas as telas mostra todos, os meus ou os do outro, e a inicial no cabeçalho troca de pessoa. Fora da barra de baixo do ninho. Muda: Semana e Mês (df-8j22x.22) e Sem data (df-8j22x.23) mostram os seus; etiquetas (df-8j22x.24), repetição (df-8j22x.26), passos (df-8j22x.27), busca e Ajustes (df-8j22x.28); sem rede, mostra o que já tinha (df-8j22x.29); e a marca do que veio do Google (df-8j22x.32)'
+      description 'O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios, a pergunta "Quem é você?" do ninho e a barra das quatro telas (Hoje, Semana, Mês e Sem data), a última ainda vazia; quem não tem o módulo calendario vê um aviso. Hoje mostra um dia por vez (os atrasados, lembretes, o que há a fazer, o dia inteiro, a faixa das horas e o que já se fez); Semana e Mês mostram os dias com as marcas do que têm e a lista do dia tocado, o mesmo nas três. Relê quando o carimbo muda, cria um item pelo "+" ou numa hora vazia, edita, apaga e esconde o que se toca, marca um afazer, remarca um atrasado e desfaz cada mudança; o filtro de todas as telas mostra todos, os meus ou os do outro, e a inicial no cabeçalho troca de pessoa. Fora da barra de baixo do ninho. Muda: Sem data (df-8j22x.23) mostra os seus; etiquetas (df-8j22x.24), repetição (df-8j22x.26), passos (df-8j22x.27), busca e Ajustes (df-8j22x.28); sem rede, mostra o que já tinha (df-8j22x.29); e a marca do que veio do Google (df-8j22x.32)'
       technology 'React, TypeScript'
       metadata {
-        bead ['df-8j22x.22', 'df-8j22x.23', 'df-8j22x.24', 'df-8j22x.26', 'df-8j22x.27', 'df-8j22x.28', 'df-8j22x.29', 'df-8j22x.32']
+        bead ['df-8j22x.23', 'df-8j22x.24', 'df-8j22x.26', 'df-8j22x.27', 'df-8j22x.28', 'df-8j22x.29', 'df-8j22x.32']
         codigo ['ninho/telas/calendario', 'ninho/telas/public/calendario', 'ninho/telas/src/calendario']
       }
     }
@@ -864,11 +864,11 @@ model {
       codigo ['ninho/telas/src/calendario/main.tsx', 'ninho/telas/src/calendario/Casca.tsx']
     }
   }
-  casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor, lê as pessoas da casa e os dias, relê quando o carimbo muda, avisa cada mudança e a desfaz, usa as cores das listas e troca o dia pelo deslizar; de outra tela, volta a Hoje com o voltar do celular, que fecha também a folha' {
+  casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor, lê as pessoas da casa e os dias, relê quando o carimbo muda, avisa cada mudança e a desfaz, usa as cores das listas e troca o dia, a semana ou o mês pelo deslizar; de outra tela, volta a Hoje com o voltar do celular, que fecha também a folha' {
     #muda
     metadata {
       bead 'df-8j22x.24'
-      codigo ['ninho/telas/src/calendario/api.ts', 'ninho/telas/src/calendario/Casca.tsx', 'ninho/telas/src/calendario/Hoje.tsx', 'ninho/telas/src/calendario/Horas.tsx', 'ninho/telas/src/calendario/Linha.tsx', 'ninho/telas/src/calendario/Folha.tsx', 'ninho/telas/src/calendario/Formulario.tsx', 'ninho/telas/src/calendario/Criar.tsx', 'ninho/telas/src/calendario/Editar.tsx', 'ninho/telas/src/calendario/Filtro.tsx', 'ninho/telas/src/calendario/Remarcar.tsx', 'ninho/telas/src/calendario/marcar.ts', 'ninho/telas/src/calendario/foco.ts']
+      codigo ['ninho/telas/src/calendario/api.ts', 'ninho/telas/src/calendario/Casca.tsx', 'ninho/telas/src/calendario/TelasComData.tsx', 'ninho/telas/src/calendario/Dia.tsx', 'ninho/telas/src/calendario/Horas.tsx', 'ninho/telas/src/calendario/Linha.tsx', 'ninho/telas/src/calendario/Folha.tsx', 'ninho/telas/src/calendario/Formulario.tsx', 'ninho/telas/src/calendario/Criar.tsx', 'ninho/telas/src/calendario/Editar.tsx', 'ninho/telas/src/calendario/Filtro.tsx', 'ninho/telas/src/calendario/Remarcar.tsx', 'ninho/telas/src/calendario/marcar.ts', 'ninho/telas/src/calendario/foco.ts']
     }
   }
   casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Lê a cópia local quando não há rede' {
@@ -1246,12 +1246,12 @@ model {
       codigo ['ninho/__main__.py']
     }
   }
-  donoAlvo -> casaAlvo.appCelularAlvo.cascaAlvo 'Usa a lista, os desejos e as finanças pelo celular' {
+  donoAlvo -> casaAlvo.appCelularAlvo.cascaAlvo 'Usa a lista, os desejos, as finanças e o calendário pelo celular' {
     metadata {
       codigo ['ninho/telas/index.html']
     }
   }
-  outraAlvo -> casaAlvo.appCelularAlvo.cascaAlvo 'Usa a lista, os desejos e as finanças dela pelo celular' {
+  outraAlvo -> casaAlvo.appCelularAlvo.cascaAlvo 'Usa a lista, os desejos, as finanças e o calendário dela pelo celular' {
     metadata {
       codigo ['ninho/telas/index.html']
     }

@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { INTERVALO } from '../dados'
 import { ModuloDaTela } from '../voltar'
 import { ESPERA } from './api'
-import { Hoje } from './Hoje'
 import { TEMPO_DE_SAIR } from './marcar'
 import { completarOJsdom, RUI, ServidorFalso } from './servidorFalso'
+import { TelasComData } from './TelasComData'
 
 const HOJE = '2026-12-21'
 let servidor: ServidorFalso
@@ -24,7 +24,7 @@ afterEach(() => {
 })
 
 const tela = (de: string | null) => (
-  <ModuloDaTela value="hoje"><Hoje aberta eu={RUI.id} de={de} conta={null} filtro={null} aoLerPessoas={() => {}} /></ModuloDaTela>
+  <ModuloDaTela value="hoje"><TelasComData aberta vista="hoje" eu={RUI.id} de={de} conta={null} filtro={null} aoLerPessoas={() => {}} /></ModuloDaTela>
 )
 const abrir = (de: string | null = null) => render(tela(de))
 const titulo = () => screen.getByRole('heading', { level: 1 }).textContent

@@ -57,11 +57,26 @@ it('a sessão que acaba sozinha não deixa a conta aberta nem a aba para quem en
 it('cada aba abre a sua tela, e só ela', async () => {
   render(<Casca />)
   const barra = await abas()
-  for (const nome of ['Semana', 'Mês', 'Sem data', 'Hoje']) {
+  for (const [nome, titulo] of [['Semana', 'Semana'], ['Mês', 'Dezembro'], ['Sem data', 'Sem data'], ['Hoje', 'Hoje']]) {
     fireEvent.click(barra.getByRole('button', { name: nome }))
-    expect(screen.getAllByRole('heading', { level: 1 }).map(h => h.textContent)).toEqual([nome])
+    expect(screen.getAllByRole('heading', { level: 1 }).map(h => h.textContent)).toEqual([titulo])
     expect(barra.getByRole('button', { name: nome }).getAttribute('aria-current')).toBe('page')
   }
+})
+
+it('o dia escolhido numa tela é o das outras duas com data', async () => {
+  servidor.novo({ tipo: 'lembrete', titulo: 'Lixo', de: '2026-12-10', ate: '2026-12-10' })
+  render(<Casca />)
+  const barra = await abas()
+  await screen.findByText('Dia livre')
+  fireEvent.click(barra.getByRole('button', { name: 'Mês' }))
+  fireEvent.click(await screen.findByRole('button', { name: /^qui, 10 de dezembro/ }))
+  expect(await screen.findByText('Lixo')).toBeTruthy()
+  fireEvent.click(barra.getByRole('button', { name: 'Semana' }))
+  expect(screen.getByRole('button', { name: /^qui, 10 de dezembro/ }).getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(barra.getByRole('button', { name: 'Hoje' }))
+  expect(naTela('Qui 10')).toBeTruthy()
+  expect(await screen.findByText('Lixo')).toBeTruthy()
 })
 
 it('sem sessão pergunta quem é, e um toque no nome abre as abas', async () => {

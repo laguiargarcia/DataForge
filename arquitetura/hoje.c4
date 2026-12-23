@@ -2,11 +2,11 @@
 model {
   donoHoje = pessoa 'Dono da casa' {
     link ../docs/architecture-v2/people-and-visibility.md 'doc'
-    description 'Administra o DataForge, o pipeline e o ninho no PC; usa o ninho (lista, desejos, correções) no celular'
+    description 'Administra o DataForge, o pipeline e o ninho no PC; usa o ninho (lista, desejos, correções, calendário) no celular'
   }
   outraHoje = pessoa 'Outra pessoa da casa' {
     link ../docs/architecture-v2/people-and-visibility.md 'doc'
-    description 'Usa a lista de compras, os desejos e as finanças dela pelo celular'
+    description 'Usa a lista de compras, os desejos, as finanças e o calendário dela pelo celular'
   }
   pluggyHoje = sistemaExterno 'Pluggy' {
     link ../docs/getfinance-pluggy-integration.md 'doc'
