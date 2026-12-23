@@ -29,7 +29,8 @@ status: pronto
   turns on auto-merge (`--merge`; asked again while GitHub answers "unstable status"; a PR whose CI is green already is merged then), and refuses a title, body or
   commit with a Co-Authored-By or "Generated with Claude Code", and a branch with no commit ahead of
   `origin/main` (a commit not made, or stopped by the pre-commit hook: pushed, it would leave an empty branch
-  and no PR; df-110em). Its last line on stdout is the PR's URL, which the watcher's hook reads. Before the push it says on stderr, without
+  and no PR; df-110em). Its last line on stdout is the PR's URL, which the watcher's hook reads; when that output went to a file, the hook
+  asks gh for the open PR of the branch instead (df-b6q8i). Before the push it says on stderr, without
   stopping it, what CI would say a round later, in the checkout pushed (the current directory's): the
   mutation targets whose module or tests the branch edited, each with the commands that mutate and gate it
   here, and how many others CI mutates (`affected.py`, below; df-est99); and the changed lines no test of the
@@ -62,8 +63,9 @@ status: pronto
   or another watcher of that PR already runs (a lock the kernel drops when it ends). Linux only (WSL).
   The hook reads the Bash command with `scripts/shellwords.py`, which drops here-document bodies first, as
   bash does (an apostrophe in one made the line unreadable and no watcher started: df-2c0aq); a command it
-  still cannot read that names `pr_open.py`, `gh pr create` or a `git push` wakes the session with that,
-  so it starts the watcher by hand.
+  still cannot read that names `pr_open.py`, `gh pr create` or a `git push`, or a push from a folder it
+  cannot tell (`cd "$W"`), wakes the session with that, so it starts the watcher by hand. The script of a
+  `bash -c '…'` is read like the line itself (df-b6q8i).
   Exit 2 reaches only the session that started the hook. Moving a session to the background (`/background`,
   `←`) makes Claude Code go on with the conversation in a new session (new id, process and messaging socket;
   the old transcript gets a `continued-in` record), so the watcher follows those records and, when the
