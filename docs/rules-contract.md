@@ -62,7 +62,9 @@ decision: claudemain's `pesquisa/experimentos/2026-12-03-enxuto.md`. `roteiro-v0
 (df-q9xl) was stopped on 2026-12-03 without adopting its route (df-ulau3): its arm B had a `vol:2`
 bead implemented by a subagent and a `vol:3` bead split, and cost more tokens, left more defects
 after closing and did not cut Lucas's messages per hour (note in claudemain's
-`pesquisa/experimentos/2026-11-17-roteiro-v1.md`). The `orquestrar`, `revisar` and `depurar` skills
-and the `busca`, `implementador` and `revisor` roles (`.claude/agents/`) stay installed for any
-session that launches a subagent by choice. Creating, changing or removing the experiment file is
+`pesquisa/experimentos/2026-11-17-roteiro-v1.md`). The `revisar` skill and
+the `busca`, `implementador` and `revisor` roles (`.claude/agents/`) stay installed for any session
+that launches a subagent by choice; the `orquestrar` and `depurar` skills were removed on 2026-12-22
+(df-xf7be), and what was worth keeping of them is in `CLAUDE.md`. The superpowers plugin stays off:
+plans and tasks live in bd. Creating, changing or removing the experiment file is
 a `modo` bead, tied to a note in claudemain's `pesquisa/experimentos/`.
