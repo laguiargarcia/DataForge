@@ -1,7 +1,7 @@
 """Follow one pull request from its CI to prod, doing what every session did by hand after `gh pr create` (df-6wq4j).
 
     pr_watch.py [<pr number or url>] [--routes ROUTE...]
-    pr_watch.py --hook    Claude Code PostToolUse hook (asyncRewake, .claude/settings.json): reads the hook's
+    pr_watch.py --hook    Claude Code PostToolUse and PostToolUseFailure hook (asyncRewake, .claude/settings.json): reads the hook's
                           JSON on stdin and follows the PR a `gh pr create` or scripts/dev/pr_open.py made,
                           or the open PR of the branch a `git push` pushed
 
@@ -198,7 +198,8 @@ def hook_commands(command: str) -> list[list[str]]:
 
 def hook_target(event: dict) -> str | None:
     """The PR a hook call is about: the URL `gh pr create` or pr_open.py printed, else (its output went to a
-    file, or it was a push) the open PR of the branch pushed (df-b6q8i)."""
+    file, or it was a push) the open PR of the branch pushed (df-b6q8i). A command that failed counts only
+    when GitHub has the branch's head: the push went through and something after it failed (df-m3e9n)."""
     commands = hook_commands((event.get("tool_input") or {}).get("command") or "")
     if any(opens_a_pr(words) for words in commands) and (url := PR_URL.search(printed_by(event))):
         return url.group(0)
@@ -207,8 +208,12 @@ def hook_target(event: dict) -> str | None:
         if words[:1] == ["cd"] and len(words) > 1:
             cwd = os.path.join(cwd, os.path.expanduser(words[1]))
         elif pushed := pushed_branch(["git", "push"] if opens_a_pr(words) else words, cwd):
-            found = json.loads(gh("pr", "list", "--head", pushed[1], "--state", "open", "--json", "url", cwd=pushed[0]) or "[]")
-            return found[0]["url"] if found else None
+            folder, branch = pushed
+            found = json.loads(gh("pr", "list", "--head", branch, "--state", "open", "--json", "url,headRefOid", cwd=folder) or "[]")
+            if not found or (event.get("hook_event_name") == "PostToolUseFailure"
+                             and git(folder, "rev-parse", branch).stdout.strip() != found[0]["headRefOid"]):
+                return None
+            return found[0]["url"]
     return None
 
 
