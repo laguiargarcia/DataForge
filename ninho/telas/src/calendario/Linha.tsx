@@ -50,9 +50,10 @@ export function detalhe(item: ItemDoDia, dia: string, hoje: string): string {
   return partes.join(' · ')
 }
 
-/** O círculo que se completa quando o afazer é feito. */
+/** O círculo que se completa quando o afazer é feito. O `isolate` prende nele o z-10 do campo invisível, que senão ficaria por
+ * cima do cabeçalho com a tela rolada e receberia os toques dele (df-8j22x.22). */
 const Circulo = ({ titulo, feito, aoTocar }: Readonly<{ titulo: string; feito: boolean; aoTocar: () => void }>) => (
-  <span className="relative size-12 shrink-0 grid place-items-center">
+  <span className="relative isolate size-12 shrink-0 grid place-items-center">
     <input type="checkbox" aria-label={titulo} checked={feito} onChange={aoTocar}
       className="absolute inset-0 z-10 m-0 appearance-none rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-acento -outline-offset-2" />
     <span className={`size-6 rounded-full border-[2.5px] border-secundario grid place-items-center motion-safe:transition-[background-color,scale] motion-safe:duration-200 ${feito ? 'bg-verde scale-[1.08]' : ''}`}>

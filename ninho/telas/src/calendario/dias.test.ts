@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { curto, diaLongo, doAparelho, entre, hora, horario, minutos, proximaSegunda, somar, tituloDoDia } from './dias'
+import {
+  curto, diaLongo, doAparelho, entre, gradeDoMes, hora, horario, mesAoLado, minutos, nomeDoDia, proximaSegunda, semana, somar, tituloDaSemana, tituloDoDia, tituloDoMes,
+} from './dias'
 
 const HOJE = '2026-12-21'   // segunda
 
@@ -50,4 +52,43 @@ describe('as contas de hora', () => {
 
 it('doAparelho lê o dia e o minuto do relógio local', () => {
   expect(doAparelho(new Date(2026, 0, 5, 7, 8))).toEqual({ dia: '2026-01-05', minuto: 428 })
+})
+
+describe('a semana e o mês', () => {
+  it('a semana vai de domingo a sábado, também na virada do ano', () => {
+    const virada = ['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']
+    for (const dia of virada) expect(semana(dia)).toEqual(virada)
+  })
+  it.each([
+    ['quatro', '2026-02-10', '2026-02-01', '2026-02-28', 28],
+    ['cinco', '2026-12-21', '2026-11-29', '2027-01-02', 35],
+    ['seis', '2027-01-15', '2026-12-27', '2027-02-06', 42],
+  ])('um mês de %s semanas', (_, dia, de, ate, quantos) => {
+    const grade = gradeDoMes(dia)
+    expect([grade[0], grade.at(-1), grade.length]).toEqual([de, ate, quantos])
+  })
+  it('em trinta anos, a grade é de semanas inteiras e tem o mês todo, sem passar dos 42 dias que o servidor responde', () => {
+    for (let mes = '2020-01-01'; mes < '2050-01-01'; mes = mesAoLado(mes, 1)) {
+      const grade = gradeDoMes(mes)
+      const doMes = grade.filter(d => d.slice(0, 7) === mes.slice(0, 7))
+      expect([grade.length % 7, grade.length <= 42, nomeDoDia(grade[0])], mes).toEqual([0, true, 'dom'])
+      expect(doMes.length, mes).toBe(entre(mes, mesAoLado(mes, 1)))
+      expect(grade.indexOf(mes), mes).toBeLessThan(7)
+    }
+  })
+  it('o mês ao lado passa de ano, e sai do dia 31 sem pular um mês', () => {
+    expect(mesAoLado('2026-12-31', 1)).toBe('2027-01-01')
+    expect(mesAoLado('2027-01-31', 1)).toBe('2027-02-01')
+    expect(mesAoLado('2027-01-31', -1)).toBe('2026-12-01')
+  })
+  it('o título da semana diz os dois meses quando ela os junta, e o ano quando não é o de hoje', () => {
+    expect(tituloDaSemana(HOJE, HOJE)).toBe('20 a 26 de dezembro')
+    expect(tituloDaSemana('2026-12-01', HOJE)).toBe('29 de novembro a 5 de dezembro')
+    expect(tituloDaSemana('2026-12-31', HOJE)).toBe('27 de dezembro a 2 de janeiro de 2027')
+    expect(tituloDaSemana('2026-12-31', '2027-01-01')).toBe('27 de dezembro de 2026 a 2 de janeiro')
+    expect(tituloDaSemana('2027-03-10', HOJE)).toBe('7 a 13 de março de 2027')
+  })
+  it('o título do mês', () => {
+    expect(tituloDoMes('2027-03-10')).toBe('Março')
+  })
 })

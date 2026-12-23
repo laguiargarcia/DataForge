@@ -17,8 +17,8 @@ what Google Calendar and Google Tasks do in two: the hours of the day and what i
 same screen. It is a module of the house server like the others ([server-modules.md](server-modules.md))
 with a shell of its own. Built so far: the server creates an item and answers the days and the stamp (df-8j22x.16), marks an afazer done
 and undoes (df-8j22x.20), changes and deletes an item and hides it from the other (df-8j22x.21); the front has the shell (df-8j22x.17) and the screen Hoje, which shows a day, creates an item
-(df-8j22x.18), marks, reschedules an overdue one and undoes (df-8j22x.20), edits, deletes and hides, with the filter by person on every screen (df-8j22x.21); Semana, Mês and
-Sem data are still empty. What each route takes and answers today: `docs/commands.md`, "The calendar". The rest is in the children of df-8j22x.
+(df-8j22x.18), marks, reschedules an overdue one and undoes (df-8j22x.20), edits, deletes and hides, with the filter by person on every screen (df-8j22x.21), and the screens Semana and Mês (df-8j22x.22);
+Sem data is still empty. What each route takes and answers today: `docs/commands.md`, "The calendar". The rest is in the children of df-8j22x.
 
 The screens were approved by Lucas as a prototype with invented data:
 [calendar-prototype.html](calendar-prototype.html) (open the file in a browser). It is the reference
@@ -144,8 +144,8 @@ How a change is kept and undone (`ninho/calendario/operacoes.py`):
 - The phone's back goes from another screen to Hoje, and from Hoje leaves the app, by the ninho's rule
   ([Casca](../caixas/casa.telasNinho.casca.md), "The phone's back"; `ninho/telas/src/voltar.ts::useCasca`).
 - The ninho's bottom bar does not have the module, and the calendar does not show the ninho's.
-- On the iPhone it goes to the home screen from Safari, like ninho. A home-screen app keeps its own cookies, so each app
-  probably asks who you are once (to be seen on the phone, df-8j22x.19).
+- On the iPhone it goes to the home screen from Safari, like ninho. Opened from there, it did not ask
+  who you are again (seen by Lucas on the iPhone, df-8j22x.19).
 - On Android it becomes a second installed app once the first version is good in the browser (df-8j22x.30).
 
 ### The screens
@@ -159,9 +159,20 @@ Phone only; no PC layout.
 | Mês | the month's grid with the marks, the tapped day's list below |
 | Sem data | to-dos with no day, to drag to one of the next seven |
 
-Hoje as built (`ninho/telas/src/calendario/Hoje.tsx::Hoje`):
+Hoje, Semana and Mês are one component with one chosen day (`ninho/telas/src/calendario/TelasComData.tsx::TelasComData`, what differs in
+`::VISTAS`): the day tapped in Mês is the one Semana and Hoje open on, and the Hoje button of the header goes back to today.
 
-- One day at a time, moved by the arrows or by sliding the finger. It reads a week to each side of it, and again when the stamp
+Semana (`Semana.tsx::Semana`) and Mês (`Mes.tsx::Mes`) as built:
+
+- Each day is a button with its number and up to four marks (`Marcas.tsx::DiaComMarcas`); a done afazer has none, and the filter holds for
+  the marks too. A day not read yet is dimmed and says so to a screen reader; it does not pass for a free one. Below is the tapped day in the same groups as in Hoje (`Dia.tsx::UmDia`), with the hours as rows, not the strip.
+- Weeks start on Sunday. The seven days of Semana stay in view, in the header, while the list scrolls. The grid of Mês has whole weeks (`dias.ts::gradeDoMes`), four to
+  six, with the days of the months beside it in grey; six weeks are the 42 days `GET /dias` answers at most, so Mês reads nothing beyond them.
+- The arrows and the finger, also over the days, change the week, on the same weekday, or the month, on its day 1, or on today in today's month.
+
+Hoje as built:
+
+- One day at a time, moved by the arrows or by sliding the finger. It reads a week to each side of it (Semana too), and again when the stamp
   changes, when the page comes back to view and at midnight (`ninho/telas/src/dados.ts::useDados`), then every half a minute while the
   server's today is not the phone's. The phone's date only guesses which days to ask for first: what today is comes in the answer. A
   day of another year says its year (`dias.ts::curto`, `::diaLongo`). The now line does use the phone's clock (`dias.ts::doAparelho`).
@@ -237,8 +248,8 @@ Written with each piece, by the bead that builds it:
   próximos" changes nothing before it; undo gives the same series back.
 - `tests/ninho/test_rotas_protegidas.py` and `test_modulos_amarrados.py` cover it as a module; the second one lets this module
   be out of the ninho's bottom bar, because its screens are in another shell.
-- `ninho/telas/e2e/calendario.spec.ts`: the screens in a real browser at phone size (the shell and Hoje: creating the three
-  types, the other phone, several days, past midnight, the finger, the sheet, marking, undoing, rescheduling an overdue one, editing, deleting, and what one hides not showing on the other phone). The tests beside the code in
+- `ninho/telas/e2e/calendario.spec.ts`: the screens in a real browser at phone size (the shell, Hoje, Semana and Mês: creating the three
+  types, the day tapped in Mês and its marks, the finger over the week and the month, both at 320 px, the other phone, several days, past midnight, the finger, the sheet, marking, undoing, rescheduling an overdue one, editing, deleting, and what one hides not showing on the other phone). The tests beside the code in
   `ninho/telas/src/calendario/` cover the day arithmetic, the strip and each piece against a fake server (`servidorFalso.ts`).
 
 ## Left to the implementer

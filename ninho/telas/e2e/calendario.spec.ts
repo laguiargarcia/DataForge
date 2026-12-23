@@ -2,7 +2,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test'
 import { login, soLista } from '../playwright.config'
 
 // O app do calendário (df-8j22x.17): a segunda página do build, em /calendario/, com a casca dela e a sessão do ninho; e a
-// tela Hoje (df-8j22x.18), com o feito e os atrasados (df-8j22x.20), editar, esconder e o filtro (df-8j22x.21). O banco é um só na rodada: cada teste cria num dia seu, ou com títulos só dele.
+// tela Hoje (df-8j22x.18), com o feito e os atrasados (df-8j22x.20), editar, esconder e o filtro (df-8j22x.21); e Semana e Mês (df-8j22x.22). O banco é um só na rodada: cada teste cria num dia seu, ou com títulos só dele.
 // Cada teste começa num navegador sem sessão. O 401 de quem ainda não entrou o Chromium escreve no console; qualquer
 // outro erro de console ou de página reprova o teste.
 let problemas: string[] = []
@@ -24,6 +24,12 @@ const titulo = (page: Page, nome: string) => page.getByRole('heading', { level: 
 const escolher = (page: Page, nome: string) =>
   page.getByRole('region', { name: 'Quem é você?' }).getByRole('button', { name: nome, exact: true }).click()
 
+/** "Dezembro": o alto da tela Mês, no dia da casa. */
+function mesDeHoje() {
+  const nome = new Date().toLocaleDateString('pt-BR', { month: 'long', timeZone: 'America/Sao_Paulo' })
+  return nome[0].toUpperCase() + nome.slice(1)
+}
+
 test('o calendário pergunta quem é você, entra e troca entre as quatro abas', async ({ page }) => {
   await page.goto('calendario/')
   await expect(titulo(page, 'Quem é você?')).toBeVisible()
@@ -32,11 +38,11 @@ test('o calendário pergunta quem é você, entra e troca entre as quatro abas',
 
   await expect(titulo(page, 'Hoje')).toBeVisible()
   await expect(abas(page).getByRole('button')).toHaveText(['Hoje', 'Semana', 'Mês', 'Sem data'])
-  for (const nome of ['Semana', 'Mês', 'Sem data', 'Hoje']) {
+  for (const [nome, alto] of [['Semana', 'Semana'], ['Mês', mesDeHoje()], ['Sem data', 'Sem data'], ['Hoje', 'Hoje']]) {
     const aba = abas(page).getByRole('button', { name: nome, exact: true })
     await aba.click()
     await expect(aba).toHaveAttribute('aria-current', 'page')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText([nome])   // só a tela da aba aberta
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText([alto])   // só a tela da aba aberta
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), nome).toBe(true)
   }
 
@@ -49,7 +55,7 @@ test('o voltar do celular leva de outra aba a Hoje', async ({ page }) => {
   await escolher(page, login.nome)
   await abas(page).getByRole('button', { name: 'Semana', exact: true }).click()
   await abas(page).getByRole('button', { name: 'Mês', exact: true }).click()
-  await expect(titulo(page, 'Mês')).toBeVisible()
+  await expect(titulo(page, mesDeHoje())).toBeVisible()
   await page.goBack()
   await expect(titulo(page, 'Hoje')).toBeVisible()
   expect(new URL(page.url()).pathname).toBe('/calendario/')
@@ -469,6 +475,115 @@ for (const LANGUAGE of ['pt_BR', 'en_US']) {
     }
   })
 }
+
+const doMes = (page: Page, dia: number) => page.getByRole('group', { name: 'Dias do mês' }).getByRole('button', { name: new RegExp(`, ${dia} de `) })
+const daSemana = (page: Page) => page.getByRole('group', { name: 'Dias da semana' })
+const irPara = (page: Page, aba: string) => abas(page).getByRole('button', { name: aba, exact: true }).click()
+
+test('no Mês, tocar num dia mostra os itens dele, com a marca na grade, e a Semana abre no mesmo dia', async ({ page }) => {
+  await entrar(page)
+  await irPara(page, 'Mês')
+  await page.getByRole('button', { name: 'Mês seguinte' }).click()
+  await doMes(page, 15).click()
+  await criar(page, so('Vacina'))
+  const vacina = naLista(page, 'Horários', so('Vacina'))
+  await expect(vacina).toContainText('09:00 – 10:00')
+  await expect(doMes(page, 15).getByTestId('marcas').locator('[data-tipo=compromisso]').first()).toBeVisible()
+  await doMes(page, 16).click()
+  await expect(vacina).toHaveCount(0)
+  await doMes(page, 15).click()
+  await expect(vacina).toBeVisible()
+  await irPara(page, 'Semana')
+  await expect(daSemana(page).getByRole('button', { pressed: true })).toHaveAccessibleName(/, 15 de /)
+  await expect(vacina).toBeVisible()
+})
+
+test('o dedo para o lado troca a semana e o mês, também sobre os dias', async ({ page }) => {
+  await entrar(page)
+  await irPara(page, 'Semana')
+  await expect(daSemana(page).getByRole('button', { pressed: true })).toHaveAttribute('aria-current', 'date')
+  const meio = async (grupo: Locator) => {
+    const caixa = (await grupo.boundingBox())!
+    return caixa.y + caixa.height / 2
+  }
+  const y = await meio(daSemana(page))
+  await dedo(page, [300, y], [120, y])
+  await expect(daSemana(page).locator('[aria-current=date]')).toHaveCount(0)
+  await dedo(page, [120, 500], [300, 505])
+  await expect(daSemana(page).locator('[aria-current=date]')).toHaveAttribute('aria-pressed', 'true')
+  await irPara(page, 'Mês')
+  await expect(titulo(page, mesDeHoje())).toBeVisible()
+  const grade = await meio(page.getByRole('group', { name: 'Dias do mês' }))
+  await dedo(page, [300, grade], [120, grade])
+  await expect(titulo(page, mesDeHoje())).toHaveCount(0)
+  await expect(doMes(page, 1).first()).toHaveAttribute('aria-pressed', 'true')
+  await dedo(page, [120, grade], [300, grade])
+  await expect(titulo(page, mesDeHoje())).toBeVisible()
+})
+
+test('em 320 px a semana e o mês cabem, cada dia com altura para o dedo, e os dias da semana ficam à vista com a lista rolada', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 })
+  await entrar(page)
+  for (const [aba, grupo] of [['Semana', 'Dias da semana'], ['Mês', 'Dias do mês']]) {
+    await irPara(page, aba)
+    const dias = page.getByRole('group', { name: grupo }).getByRole('button')
+    await expect(dias.first()).toBeVisible()
+    const caixas = await dias.evaluateAll(ds => ds.map(d => d.getBoundingClientRect()).map(({ left, right, height }) => ({ left, right, height })))
+    for (const { left, right, height } of caixas) {
+      expect(left).toBeGreaterThanOrEqual(0)
+      expect(right).toBeLessThanOrEqual(320)
+      expect(height).toBeGreaterThanOrEqual(44)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  }
+  await irPara(page, 'Semana')
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect(daSemana(page)).toBeInViewport({ ratio: 1 })
+})
+
+test('com a lista rolada, um toque num dia da semana ou no filtro nunca cai no círculo de um afazer que passa por baixo', async ({ page }) => {
+  await entrar(page)
+  await irPara(page, 'Semana')
+  await page.getByRole('button', { name: 'Semana seguinte' }).click()
+  await page.getByRole('button', { name: 'Semana seguinte' }).click()
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    await criar(page, so(`Tarefa ${n}`), aberta => aberta.getByRole('button', { name: 'Afazer', exact: true }).click())
+  }
+  await expect(naLista(page, 'A fazer', so('Tarefa 8'))).toBeVisible()
+  const cobertos = await page.evaluate(() => {
+    const achados: string[] = []
+    let rolou = 0
+    for (let y = 0; y <= document.documentElement.scrollHeight - innerHeight; y += 5) {
+      scrollTo(0, y)
+      rolou = scrollY
+      for (const botao of document.querySelectorAll('header button')) {
+        const { left, top, width, height } = botao.getBoundingClientRect()
+        if (width === 0) continue   // o cabeçalho da tela que não está aberta
+        const emCima = document.elementFromPoint(left + width / 2, top + height / 2)
+        if (!botao.contains(emCima)) achados.push(`${y}: ${botao.textContent}`)
+      }
+    }
+    return { achados, rolou }
+  })
+  expect(cobertos.rolou).toBeGreaterThan(100)
+  expect(cobertos.achados).toEqual([])
+})
+
+test('em 320 e 375 px o nome do mês não se corta, com o botão Hoje ao lado ou embaixo', async ({ page }) => {
+  await entrar(page)
+  await irPara(page, 'Mês')
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 568 })
+    for (let n = 0; n < 12; n++) {
+      await page.getByRole('button', { name: 'Mês seguinte' }).click()
+      const [nome, botao] = [page.getByRole('heading', { level: 1 }), page.getByRole('button', { name: 'Mês seguinte' })]
+      const [a, b] = [(await nome.boundingBox())!, (await botao.boundingBox())!]
+      expect(a.x + a.width <= width && (a.x + a.width <= b.x || a.y + a.height <= b.y)).toBe(true)
+      expect(await nome.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    }
+  }
+})
 
 test('a inicial abre a conta, e Trocar de pessoa volta à pergunta', async ({ page }) => {
   await entrar(page)

@@ -38,7 +38,7 @@ model {
     calendarioTelasHoje = componente 'App do calendário' {
       #servidoPelaProd
       link ../docs/architecture-v2/calendar.md 'doc'
-      description 'O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios, a pergunta "Quem é você?" do ninho e a barra das quatro telas (Hoje, Semana, Mês e Sem data), as três últimas ainda vazias; quem não tem o módulo calendario vê um aviso. Hoje mostra um dia por vez (os atrasados, lembretes, o que há a fazer, o dia inteiro, a faixa das horas e o que já se fez), relê quando o carimbo muda, cria um item pelo "+" ou numa hora vazia, edita, apaga e esconde o que se toca, marca um afazer, remarca um atrasado e desfaz cada mudança; o filtro de todas as telas mostra todos, os meus ou os do outro, e a inicial no cabeçalho troca de pessoa. Fora da barra de baixo do ninho'
+      description 'O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios, a pergunta "Quem é você?" do ninho e a barra das quatro telas (Hoje, Semana, Mês e Sem data), a última ainda vazia; quem não tem o módulo calendario vê um aviso. Hoje mostra um dia por vez (os atrasados, lembretes, o que há a fazer, o dia inteiro, a faixa das horas e o que já se fez); Semana e Mês mostram os dias com as marcas do que têm e a lista do dia tocado, o mesmo nas três. Relê quando o carimbo muda, cria um item pelo "+" ou numa hora vazia, edita, apaga e esconde o que se toca, marca um afazer, remarca um atrasado e desfaz cada mudança; o filtro de todas as telas mostra todos, os meus ou os do outro, e a inicial no cabeçalho troca de pessoa. Fora da barra de baixo do ninho'
       technology 'React, TypeScript'
       metadata {
         codigo ['ninho/telas/calendario', 'ninho/telas/public/calendario', 'ninho/telas/src/calendario']
@@ -112,9 +112,9 @@ model {
       codigo ['ninho/telas/src/lista/api.ts', 'ninho/telas/src/lista/Lista.tsx', 'ninho/telas/src/lista/Indice.tsx']
     }
   }
-  casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor, lê as pessoas da casa e os dias, relê quando o carimbo muda, avisa cada mudança e a desfaz, e troca o dia pelo deslizar; de outra tela, volta a Hoje com o voltar do celular, que fecha também a folha' {
+  casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor, lê as pessoas da casa e os dias, relê quando o carimbo muda, avisa cada mudança e a desfaz, e troca o dia, a semana ou o mês pelo deslizar; de outra tela, volta a Hoje com o voltar do celular, que fecha também a folha' {
     metadata {
-      codigo ['ninho/telas/src/calendario/api.ts', 'ninho/telas/src/calendario/Casca.tsx', 'ninho/telas/src/calendario/Hoje.tsx', 'ninho/telas/src/calendario/Horas.tsx', 'ninho/telas/src/calendario/Linha.tsx', 'ninho/telas/src/calendario/Folha.tsx', 'ninho/telas/src/calendario/Formulario.tsx', 'ninho/telas/src/calendario/Criar.tsx', 'ninho/telas/src/calendario/Editar.tsx', 'ninho/telas/src/calendario/Filtro.tsx', 'ninho/telas/src/calendario/Remarcar.tsx', 'ninho/telas/src/calendario/marcar.ts', 'ninho/telas/src/calendario/foco.ts']
+      codigo ['ninho/telas/src/calendario/api.ts', 'ninho/telas/src/calendario/Casca.tsx', 'ninho/telas/src/calendario/TelasComData.tsx', 'ninho/telas/src/calendario/Dia.tsx', 'ninho/telas/src/calendario/Horas.tsx', 'ninho/telas/src/calendario/Linha.tsx', 'ninho/telas/src/calendario/Folha.tsx', 'ninho/telas/src/calendario/Formulario.tsx', 'ninho/telas/src/calendario/Criar.tsx', 'ninho/telas/src/calendario/Editar.tsx', 'ninho/telas/src/calendario/Filtro.tsx', 'ninho/telas/src/calendario/Remarcar.tsx', 'ninho/telas/src/calendario/marcar.ts', 'ninho/telas/src/calendario/foco.ts']
     }
   }
   casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor, lê e relê os desejos ao abrir e ao voltar, mostra o índice de listas e o Logo' {
@@ -196,12 +196,12 @@ model {
   // Quem usa: cada pessoa abre a página (index.html), e a casca mostra só as telas dos módulos
   // dela. As setas de donoHoje e de outraHoje são as únicas dos seus pares: o título de cada uma é o
   // rótulo da vista de contêineres (README, Regras do desenho, 5).
-  donoHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Usa a lista, os desejos e as finanças pelo celular' {
+  donoHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Usa a lista, os desejos, as finanças e o calendário pelo celular' {
     metadata {
       codigo ['ninho/telas/index.html']
     }
   }
-  outraHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Usa a lista, os desejos e as finanças dela pelo celular' {
+  outraHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Usa a lista, os desejos, as finanças e o calendário dela pelo celular' {
     metadata {
       codigo ['ninho/telas/index.html']
     }

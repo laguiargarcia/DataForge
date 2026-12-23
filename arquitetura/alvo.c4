@@ -5,11 +5,11 @@
 model {
   donoAlvo = pessoa 'Dono da casa' {
     link ../docs/architecture-v2/people-and-visibility.md 'doc'
-    description 'Administra o DataForge, o pipeline e o ninho no PC; usa a lista, os desejos e as finanças no celular'
+    description 'Administra o DataForge, o pipeline e o ninho no PC; usa a lista, os desejos, as finanças e o calendário no celular'
   }
   outraAlvo = pessoa 'Outra pessoa da casa' {
     link ../docs/architecture-v2/people-and-visibility.md 'doc'
-    description 'Usa a lista, os desejos e as finanças dela pelo celular; vê o que é compartilhado e o que é dela'
+    description 'Usa a lista, os desejos, as finanças e o calendário dela pelo celular; vê o que é compartilhado e o que é dela'
   }
   pluggyAlvo = sistemaExterno 'Pluggy' {
     link ../docs/getfinance-pluggy-integration.md 'doc'
@@ -121,8 +121,8 @@ model {
     }
   }
 
-  donoAlvo -> casaAlvo.appCelularAlvo 'Usa a lista, os desejos e as finanças pelo celular'
-  outraAlvo -> casaAlvo.appCelularAlvo 'Usa a lista, os desejos e as finanças dela pelo celular'
+  donoAlvo -> casaAlvo.appCelularAlvo 'Usa a lista, os desejos, as finanças e o calendário pelo celular'
+  outraAlvo -> casaAlvo.appCelularAlvo 'Usa a lista, os desejos, as finanças e o calendário dela pelo celular'
   casaAlvo.appCelularAlvo -> casaAlvo.servidorAlvo 'Baixa o build (ninho/telas/dist) e chama /api (HTTPS pela Tailscale); passa a enviar a fila de mudanças' {
     #muda
     metadata {

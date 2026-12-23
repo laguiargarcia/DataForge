@@ -15,8 +15,14 @@ export const somar = (dia: string, n: number) => new Date(data(dia).getTime() + 
 /** Quantos dias vão de um dia a outro. */
 export const entre = (de: string, ate: string) => (data(ate).getTime() - data(de).getTime()) / MS_DO_DIA
 
+/** "sáb". */
+export const nomeDoDia = (dia: string) => SEMANA[data(dia).getUTCDay()]
+
+/** O dia do mês: 26. */
+export const numero = (dia: string) => data(dia).getUTCDate()
+
 /** "sáb 26". */
-export const diaCurto = (dia: string) => `${SEMANA[data(dia).getUTCDay()]} ${data(dia).getUTCDate()}`
+export const diaCurto = (dia: string) => `${nomeDoDia(dia)} ${numero(dia)}`
 
 /** O ano do dia depois de `junta` (" de 2027"), só quando não é o de hoje. */
 const doAno = (dia: string, hoje: string, junta = ' de ') => (dia.slice(0, 4) === hoje.slice(0, 4) ? '' : junta + dia.slice(0, 4))
@@ -41,6 +47,42 @@ export function tituloDoDia(dia: string, hoje: string) {
   const nome = PERTO.get(entre(hoje, dia)) ?? diaCurto(dia) + doAno(dia, hoje, ', ')
   return nome[0].toUpperCase() + nome.slice(1)
 }
+
+/** Os `quantos` dias a partir de `de`. */
+const seguidos = (de: string, quantos: number) => Array.from({ length: quantos }, (_, n) => somar(de, n))
+
+const domingo = (dia: string) => somar(dia, -data(dia).getUTCDay())
+
+/** Os sete dias da semana do dia, de domingo a sábado. */
+export const semana = (dia: string) => seguidos(domingo(dia), 7)
+
+export const primeiroDoMes = (dia: string) => `${dia.slice(0, 7)}-01`
+
+/** O primeiro dia do mês que vem `n` meses depois do mês do dia (ou antes, com n negativo). */
+export function mesAoLado(dia: string, n: number) {
+  const outro = data(primeiroDoMes(dia))
+  outro.setUTCMonth(outro.getUTCMonth() + n)
+  return outro.toISOString().slice(0, 10)
+}
+
+/** Os dias do mês do dia em semanas inteiras, com os dos meses vizinhos que as completam: de 28 a 42. */
+export function gradeDoMes(dia: string) {
+  const de = domingo(primeiroDoMes(dia))
+  const ultimo = somar(mesAoLado(dia, 1), -1)
+  return seguidos(de, entre(de, domingo(ultimo)) + 7)
+}
+
+/** "20 a 26 de dezembro"; de um mês a outro, "27 de dezembro a 2 de janeiro de 2027". */
+export function tituloDaSemana(dia: string, hoje: string) {
+  const dias = semana(dia)
+  const [de, ate] = [dias[0], dias[6]]
+  const anoDe = de.slice(0, 4) === ate.slice(0, 4) ? '' : doAno(de, hoje)
+  const mesDe = mes(de) === mes(ate) ? '' : ` de ${mes(de)}${anoDe}`
+  return `${numero(de)}${mesDe} a ${numero(ate)} de ${mes(ate)}${doAno(ate, hoje)}`
+}
+
+/** "Dezembro". */
+export const tituloDoMes = (dia: string) => mes(dia)[0].toUpperCase() + mes(dia).slice(1)
 
 /** "09:30" em minutos desde o começo do dia. */
 export const minutos = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3))

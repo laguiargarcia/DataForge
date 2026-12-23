@@ -6,8 +6,8 @@ import { ModuloDaTela, useCasca } from '../voltar'
 import { Cabecalho } from './Cabecalho'
 import { Filtro, type De } from './Filtro'
 import { Folha } from './Folha'
-import { Hoje } from './Hoje'
 import { inicial } from './Linha'
+import { TelasComData, type Vista } from './TelasComData'
 
 // A casca do ninho_calendario (df-8j22x.17, docs/architecture-v2/calendar.md, "The shell"): outra página do mesmo
 // build, em /calendario/, com nome e ícone próprios. Quem entra, a pergunta "Quem é você?" e o pedido ao servidor são
@@ -16,14 +16,17 @@ import { inicial } from './Linha'
 
 const MODULO = 'calendario'
 
-type Aba = { id: string; rotulo: string; icone: ReactNode }
-
 const HOJE = 'hoje'
+const SEM_DATA = 'sem-data'
+
+type Tela = Vista | typeof SEM_DATA
+type Aba = { id: Tela; rotulo: string; icone: ReactNode }
+
 const ABAS: Aba[] = [
   { id: HOJE, rotulo: 'Hoje', icone: <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" /></> },
   { id: 'semana', rotulo: 'Semana', icone: <><rect x="3" y="5" width="18" height="15" rx="4" /><path d="M9 5v15M15 5v15" /></> },
   { id: 'mes', rotulo: 'Mês', icone: <><rect x="3" y="5" width="18" height="16" rx="4" /><path d="M3 10h18M8 3v4M16 3v4" /></> },
-  { id: 'sem-data', rotulo: 'Sem data', icone: <path d="M4 13l2-8h12l2 8v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 13h5l1 3h4l1-3h5" /> },
+  { id: SEM_DATA, rotulo: 'Sem data', icone: <path d="M4 13l2-8h12l2 8v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 13h5l1 3h4l1-3h5" /> },
 ]
 
 /** No canto de toda tela, a inicial de quem entrou: abre a conta. */
@@ -41,7 +44,7 @@ const Conta = ({ nome, trocar, aoFechar }: Readonly<{ nome: string; trocar: () =
   </Folha>
 )
 
-function BarraDeAbas({ aberta, aoEscolher }: Readonly<{ aberta: string; aoEscolher: (id: string) => void }>) {
+function BarraDeAbas({ aberta, aoEscolher }: Readonly<{ aberta: Tela; aoEscolher: (id: Tela) => void }>) {
   return (
     <nav aria-label="Telas" className="fixed bottom-0 inset-x-0 z-20 bg-cartao border-t border-linha pb-[env(safe-area-inset-bottom)]">
       <div className="max-w-[480px] mx-auto px-1.5 flex">
@@ -61,10 +64,10 @@ function BarraDeAbas({ aberta, aoEscolher }: Readonly<{ aberta: string; aoEscolh
 
 export function Casca() {
   const { carga, entrar, encerrar } = useSessao()
-  const [aberta, setAberta] = useState(HOJE)
+  const [aberta, setAberta] = useState<Tela>(HOJE)
   const [naConta, setNaConta] = useState(false)
   const [de, setDe] = useState<De>(null)
-  const [pessoas, setPessoas] = useState<readonly Pessoa[]>([])   // as que Hoje, sempre montada, leu por último
+  const [pessoas, setPessoas] = useState<readonly Pessoa[]>([])   // as que as telas com data, sempre montadas, leram por último
   const eu = carga.fase === 'ok' ? carga.eu : null
   const dentro = eu?.modulos.includes(MODULO) ?? false
   // A sessão acabou, por Trocar de pessoa ou por um 401: quem entrar depois começa em Hoje, com a conta fechada e sem filtro.
@@ -85,23 +88,22 @@ export function Casca() {
   }
   const conta = <BotaoDaConta nome={carga.eu.nome} aoTocar={() => setNaConta(true)} />
   const filtro = <Filtro de={de} eu={carga.eu.id} pessoas={pessoas} escolher={setDe} />
+  const vista = aberta === SEM_DATA ? HOJE : aberta
   return (
     // O corte de lado: o conteúdo que entra deslizando não alarga a página.
     <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto overflow-x-clip pb-[calc(64px+env(safe-area-inset-bottom))]">
-      {ABAS.map(({ id, rotulo }) => (
-        <div key={id} hidden={id !== aberta}>
-          <ModuloDaTela value={id}>
-            {id === HOJE ? <Hoje aberta={id === aberta} eu={carga.eu.id} de={de} conta={conta} filtro={filtro} aoLerPessoas={setPessoas} /> : (
-              <>
-                <Cabecalho titulo={rotulo} filtro={filtro}>{conta}</Cabecalho>
-                <main className="max-w-[480px] mx-auto px-[18px] pt-1">
-                  <p className="m-0 px-4 py-[26px] rounded-[18px] bg-cartao text-secundario text-center">Nada por aqui ainda.</p>
-                </main>
-              </>
-            )}
-          </ModuloDaTela>
-        </div>
-      ))}
+      {/* As três com data são uma tela só: o dia escolhido, o que falhou e o aviso de Desfazer passam de uma à outra. */}
+      <div hidden={aberta === SEM_DATA}>
+        <ModuloDaTela value={vista}>
+          <TelasComData aberta={aberta !== SEM_DATA} vista={vista} eu={carga.eu.id} de={de} conta={conta} filtro={filtro} aoLerPessoas={setPessoas} />
+        </ModuloDaTela>
+      </div>
+      <div hidden={aberta !== SEM_DATA}>
+        <Cabecalho titulo="Sem data" filtro={filtro}>{conta}</Cabecalho>
+        <main className="max-w-[480px] mx-auto px-[18px] pt-1">
+          <p className="m-0 px-4 py-[26px] rounded-[18px] bg-cartao text-secundario text-center">Nada por aqui ainda.</p>
+        </main>
+      </div>
       <BarraDeAbas aberta={aberta} aoEscolher={setAberta} />
       {naConta && (
         <ModuloDaTela value={aberta}><Conta nome={carga.eu.nome} trocar={encerrar} aoFechar={() => setNaConta(false)} /></ModuloDaTela>
