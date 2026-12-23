@@ -224,7 +224,7 @@ describe('Hoje', () => {
 })
 
 const circulo = (nome: string) => screen.getByRole('checkbox', { name: nome })
-const marcado = (nome: string) => circulo(nome).getAttribute('aria-checked')
+const marcado = (nome: string) => String((circulo(nome) as HTMLInputElement).checked)
 const aviso = () => screen.getByRole('status').textContent
 const falhas = () => screen.queryAllByRole('alert').map(a => a.textContent)
 const foraDaRede = () => Promise.reject(new TypeError('sem rede'))
@@ -392,12 +392,12 @@ describe('o afazer feito e o atrasado', () => {
     expect(falhas()).toEqual([])
   })
 
-  it.each([[false, 'Já estava feito', 'Feitos'], [true, 'Já estava no que falta', 'A fazer']])(
-    'o que o outro mudou antes não oferece desfazer (feito: %s)', async (feito, diz, lista) => {
-      servidor.marcado('1', feito)
+  it.each([['desmarcado', 'marcado', 'Já estava feito', 'Feitos'], ['marcado', 'desmarcado', 'Já estava no que falta', 'A fazer']] as const)(
+    'o que o outro mudou antes não oferece desfazer (aqui %s, lá %s)', async (aqui, la, diz, lista) => {
+      servidor[aqui]('1')
       abrir()
-      await waitFor(() => expect(marcado('Lixo')).toBe(String(feito)))
-      servidor.marcado('1', !feito)
+      await waitFor(() => expect(marcado('Lixo')).toBe(String(aqui === 'marcado')))
+      servidor[la]('1')
       fireEvent.click(circulo('Lixo'))
       await sair()
       await waitFor(() => expect(aviso()).toBe(diz))

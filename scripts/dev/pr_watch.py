@@ -196,10 +196,18 @@ def hook_commands(command: str) -> list[list[str]]:
     return read
 
 
+def open_pr(folder: str, branch: str, after_failure: bool) -> str | None:
+    """The open PR of the branch. After a command that failed, only when GitHub has the branch's head: the
+    push went through and something after it failed (df-m3e9n)."""
+    found = json.loads(gh("pr", "list", "--head", branch, "--state", "open", "--json", "url,headRefOid", cwd=folder) or "[]")
+    if not found or (after_failure and git(folder, "rev-parse", branch).stdout.strip() != found[0]["headRefOid"]):
+        return None
+    return found[0]["url"]
+
+
 def hook_target(event: dict) -> str | None:
     """The PR a hook call is about: the URL `gh pr create` or pr_open.py printed, else (its output went to a
-    file, or it was a push) the open PR of the branch pushed (df-b6q8i). A command that failed counts only
-    when GitHub has the branch's head: the push went through and something after it failed (df-m3e9n)."""
+    file, or it was a push) the open PR of the branch pushed (df-b6q8i)."""
     commands = hook_commands((event.get("tool_input") or {}).get("command") or "")
     if any(opens_a_pr(words) for words in commands) and (url := PR_URL.search(printed_by(event))):
         return url.group(0)
@@ -208,12 +216,7 @@ def hook_target(event: dict) -> str | None:
         if words[:1] == ["cd"] and len(words) > 1:
             cwd = os.path.join(cwd, os.path.expanduser(words[1]))
         elif pushed := pushed_branch(["git", "push"] if opens_a_pr(words) else words, cwd):
-            folder, branch = pushed
-            found = json.loads(gh("pr", "list", "--head", branch, "--state", "open", "--json", "url,headRefOid", cwd=folder) or "[]")
-            if not found or (event.get("hook_event_name") == "PostToolUseFailure"
-                             and git(folder, "rev-parse", branch).stdout.strip() != found[0]["headRefOid"]):
-                return None
-            return found[0]["url"]
+            return open_pr(*pushed, after_failure=event.get("hook_event_name") == "PostToolUseFailure")
     return None
 
 

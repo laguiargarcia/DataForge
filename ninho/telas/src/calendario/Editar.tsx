@@ -29,12 +29,12 @@ export function Editar({ item, eu, pessoas, aoMudar, aoFechar }: Props) {
     GRUPOS.forEach((campos, k) => { if (campos.some(c => novo[c] !== item[c])) idos.current.add(k) })
     if (idos.current.size === 0) return aoFechar()
     const parte: Partial<Campos> = Object.fromEntries(GRUPOS.flatMap((campos, k) => (idos.current.has(k) ? campos.map(c => [c, novo[c]]) : [])))
-    const ops = mandados(JSON.stringify(parte))
-    aoMudar(await mudar(item.id, parte, ops[ops.length - 1]), ops)
+    const { op, ops } = mandados(JSON.stringify(parte))
+    aoMudar(await mudar(item.id, parte, op), ops)
   }
   const tirar = async () => {
-    const ops = mandados('apagar')
-    await apagar(item.id, ops[ops.length - 1])
+    const { op, ops } = mandados('apagar')
+    await apagar(item.id, op)
     aoMudar(null, ops)
   }
   return (

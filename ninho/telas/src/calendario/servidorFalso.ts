@@ -28,10 +28,9 @@ export class ServidorFalso {
     this.itens.push({ ...vazio, ...item })
   }
 
-  marcado(id: string, feito = true) {
-    if (feito) this.feitos.add(id)
-    else this.feitos.delete(id)
-  }
+  marcado(id: string) { this.feitos.add(id) }
+
+  desmarcado(id: string) { this.feitos.delete(id) }
 
   private doDia(i: Item, dia: string): ItemDoDia {
     return { ...i, ocorrencia: i.de ?? dia, feito: this.feitos.has(i.id) }
@@ -73,9 +72,10 @@ export class ServidorFalso {
       })
     }
     return this.mudar(op_id, () => {
-      const mudou = this.feitos.has(id) !== (metodo === 'PUT')
-      this.marcado(id, metodo === 'PUT')
-      return { mudou }
+      const antes = this.feitos.has(id)
+      if (metodo === 'PUT') this.marcado(id)
+      else this.desmarcado(id)
+      return { mudou: this.feitos.has(id) !== antes }
     })
   }
 

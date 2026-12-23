@@ -585,7 +585,8 @@ def test_desfazer_devolve_as_linhas_como_eram(calendario, banco, relogio, qual):
     assert _carimbo(calendario) != antes[1]
     assert _carimbo(calendario, BETO) != antes[2]
     assert _desfazer(calendario, op_id).json() == {"op_id": op_id}
-    assert (_salvo(banco), _carimbo(calendario), _carimbo(calendario, BETO)) == antes
+    depois = (_salvo(banco), _carimbo(calendario), _carimbo(calendario, BETO))
+    assert depois == antes
 
 
 @pytest.mark.parametrize("qual", MUDANCAS)
@@ -848,7 +849,8 @@ def test_nada_do_que_se_faz_num_item_escondido_chega_ao_outro(mudancas, de):
         ops = [item["id"]]
         for mudanca in mudancas:
             _mudar(conn, item["id"], mudanca, "p1", ops)
-            assert (itens.dias(conn, "2026-03-06", "2026-03-14", "p2"), itens.carimbo(conn, "p2")) == antes
+            depois = (itens.dias(conn, "2026-03-06", "2026-03-14", "p2"), itens.carimbo(conn, "p2"))
+            assert depois == antes
             assert _mudar(conn, item["id"], mudanca, "p2", list(ops)) is False
 
 
