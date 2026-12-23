@@ -95,7 +95,7 @@ class Fake:
 
     def _list(self, args):
         self.heads.append(args[args.index("--head") + 1])
-        return json.dumps([{"url": URL}])
+        return json.dumps([{"url": URL, "headRefOid": HEAD}])
 
     def sonar(self, path, **params):
         return self.sonar_answers[path]
@@ -441,6 +441,17 @@ def test_the_hook_ignores_what_creates_or_pushes_nothing(monkeypatch, command):
     monkeypatch.setattr(pr_watch, "git", lambda d, *a: subprocess.CompletedProcess([], 0, stdout="feat/x\n"))
     assert pr_watch.hook_target({"tool_input": {"command": command}, "tool_response": {"stdout": URL}}) is None
     assert f.heads == []
+
+
+@pytest.mark.parametrize(("local", "found"), [(HEAD, URL), ("c" * 40, None)])
+def test_a_command_that_failed_is_followed_only_when_its_push_reached_github(monkeypatch, local, found):
+    """df-m3e9n: the PostToolUseFailure event has `error` and no `tool_response`."""
+    monkeypatch.setattr(pr_watch, "gh", Fake([pr()]).gh)
+    monkeypatch.setattr(pr_watch, "git", lambda d, *a: subprocess.CompletedProcess(
+        [], 0, stdout="feat/x\n" if a[0] == "branch" else f"{local}\n"))
+    event = {"hook_event_name": "PostToolUseFailure", "tool_input": {"command": "python3 scripts/dev/pr_open.py"},
+             "error": f"Exit code 1\nAuto-merge not turned on for {URL}:"}
+    assert pr_watch.hook_target(event) == found
 
 
 @pytest.mark.parametrize("command", ['cd "$W" && python3 scripts/dev/pr_open.py > pr.log', 'cd "$W" && git push'])

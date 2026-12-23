@@ -38,9 +38,10 @@ status: pronto
   Both only warn: CI's `mutation-ok` and Sonar's gate decide, and a block would rest on a guess (a mutate run
   on older code; a line another test covers). They add up to 90 s. No session writes its own wait loop
   (`scripts/dev/pr_watch.py`): theirs kept running after the CI had ended, waiting for an answer that never
-  came in the form they expected. A Claude Code hook (`.claude/settings.json`, PostToolUse on Bash,
+  came in the form they expected. A Claude Code hook (`.claude/settings.json`, PostToolUse and PostToolUseFailure on Bash,
   `asyncRewake`) starts the watcher in the background after `pr_open.py` or a `gh pr create`, and after a
-  `git push` of a branch that has an open PR; it wakes the session once, with one report that needs no further
+  `git push` of a branch that has an open PR (a command that failed counts only when GitHub has the branch's
+  head: the push went through and auto-merge, say, was refused; df-m3e9n); it wakes the session once, with one report that needs no further
   call to gh or Sonar. It stops, with what it found, at the first of: a check that failed (the lines of its
   log that matter, read through the jobs API while the run goes on: pytest-randomly's seed, error marks, then
   the tail up to the last `##[error]`; a failed `orders` job also gets the command that reproduces its order and, when its log names the failed tests, the `bd create` of its `erro:instavel` bead, ready to check and run (df-n8tr8), naming apart a test that failed in another job too, which is the branch's failure and no bead (df-015fn); when only `orders` failed it waits for the run to end, since `gh run rerun --failed` refuses before that, and gives that rerun: df-otskv), a conflict
