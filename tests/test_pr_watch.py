@@ -389,6 +389,12 @@ def test_a_word_of_the_pr_body_that_is_no_route_never_reaches_the_script(monkeyp
     ("cd wt; git push origin", ("", "wt", "current")),
     ('git -C "a b" push origin HEAD:feat/z', ("", "a b", "feat/z")),
     ("git -c k=v push origin +refs/heads/feat/w", ("", "", "feat/w")),
+    # df-b6q8i: the PR's URL went to a file, or the command ran inside a `bash -c`
+    ("python3 scripts/dev/pr_open.py > pr.log 2>&1; echo exit=$?", ("exit=0", "", "current")),
+    ("cd wt && timeout 600 scripts/dev/pr_open.py > pr.log", ("", "wt", "current")),
+    ("cd wt && bash -c 'source .venv/bin/activate; python3 scripts/dev/pr_open.py | tail -5'", (URL, None, None)),
+    ("cd wt && bash -lc 'source x; python3 scripts/dev/pr_open.py > pr.log'", ("", "wt", "current")),
+    ("bash -c 'cd wt; git push'", ("", "wt", "current")),
 ])
 def test_the_hook_finds_the_pr_of_a_create_or_of_the_branch_a_push_pushed(monkeypatch, tmp_path, command, found):
     printed, folder, branch = found
@@ -426,7 +432,8 @@ def test_a_command_the_hook_cannot_read_that_may_open_a_pr_wakes_the_session(ent
 
 @pytest.mark.parametrize("command", [
     "gh pr view 7", "echo gh pr create", "git status", 'git commit -m "x && git push"', "echo 'a; git push'",
-    "git push --dry-run", "git push origin --delete feat/x",
+    "git push --dry-run", "git push origin --delete feat/x", "cat scripts/dev/pr_open.py", "bash scripts/x.sh",
+    "python3 scripts/dev/pr_open.py --help", "bash -c 'git status'",
 ])
 def test_the_hook_ignores_what_creates_or_pushes_nothing(monkeypatch, command):
     f = Fake([pr()])
@@ -434,6 +441,13 @@ def test_the_hook_ignores_what_creates_or_pushes_nothing(monkeypatch, command):
     monkeypatch.setattr(pr_watch, "git", lambda d, *a: subprocess.CompletedProcess([], 0, stdout="feat/x\n"))
     assert pr_watch.hook_target({"tool_input": {"command": command}, "tool_response": {"stdout": URL}}) is None
     assert f.heads == []
+
+
+@pytest.mark.parametrize("command", ['cd "$W" && python3 scripts/dev/pr_open.py > pr.log', 'cd "$W" && git push'])
+def test_a_push_from_a_folder_the_hook_cannot_tell_wakes_the_session(tmp_path, command):
+    event = {"tool_input": {"command": command}, "tool_response": {"stdout": ""}, "cwd": str(tmp_path)}
+    with pytest.raises(pr_watch.Stop, match=r"could not tell which branch.*pr_watch\.py <number>"):
+        pr_watch.hook_target(event)
 
 
 @pytest.mark.parametrize("prefix", ["", "job\tstep\t"])

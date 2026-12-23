@@ -80,6 +80,8 @@ ROUTES_LINE = re.compile(r"^prod-routes:(.*)$", re.MULTILINE)
 ROUTE = re.compile(r"/[\w/.?=&-]*")
 # What, in a command the hook cannot read, may have opened a PR or pushed to one.
 MAY_OPEN = re.compile(r"pr_open\.py|\bgh\s+pr\s+create\b|\bgit\b[^\n]*\bpush\b")
+BY_HAND = ("If the command opened a PR or pushed to one, follow it in the background: "
+           "`python3 scripts/dev/pr_watch.py <number>`.")
 NOT_A_PUSH = {"--dry-run", "-n", "--delete", "-d", "--tags", "--help"}
 # A log line: `job<TAB>step<TAB>` (gh run view) or nothing (the jobs API), then the timestamp.
 LOG_LINE = re.compile(r"^﻿?(?:[^\t]*\t[^\t]*\t)?\d{4}-\d\d-\d\dT[\d:.]+Z ?")
@@ -147,8 +149,11 @@ def pushed_branch(words: list[str], cwd: str) -> tuple[str, str] | None:
     refs = [w for w in words[i + 1:] if not w.startswith("-")][1:]  # after the remote
     branch = refs[-1].split(":")[-1].removeprefix("+").removeprefix("refs/heads/") if refs else "HEAD"
     if branch == "HEAD":
-        branch = git(folder, "branch", "--show-current").stdout.strip()  # nothing when folder is no checkout
-    return (folder, branch) if branch else None
+        branch = git(folder, "branch", "--show-current").stdout.strip()
+    if not branch:  # folder is no checkout (a `cd "$X"` the hook cannot expand) or its HEAD is detached
+        raise Stop(f"The PR watcher's hook could not tell which branch was pushed from {folder}, so no watcher "
+                   f"started. {BY_HAND}")
+    return folder, branch
 
 
 def printed_by(event: dict) -> str:
@@ -157,25 +162,43 @@ def printed_by(event: dict) -> str:
 
 
 def opens_a_pr(words: list[str]) -> bool:
-    return words[:3] == ["gh", "pr", "create"] or any(w.endswith("pr_open.py") for w in words)
+    """The words run `gh pr create` or pr_open.py (a `cat` or `git add` of that file does not)."""
+    if "--help" in words:
+        return False
+    script = next((i for i, w in enumerate(words) if w.endswith("pr_open.py")), None)
+    return words[:3] == ["gh", "pr", "create"] or script == 0 or (
+        script is not None and any(Path(w).name.startswith(("python", "timeout")) for w in words[:script]))
+
+
+def inner_script(words: list[str]) -> str | None:
+    """The script of a `bash -c '…'` (`-lc` too), or None."""
+    if not words or Path(words[0]).name not in ("bash", "sh"):
+        return None
+    flag = next((i for i, w in enumerate(words) if re.fullmatch(r"-[a-z]*c", w)), len(words))
+    return next(iter(words[flag + 1:]), None)
 
 
 def hook_commands(command: str) -> list[list[str]]:
-    """The simple commands of the hook's Bash call; none when it cannot be read. One it cannot read
-    that may have opened or pushed a PR stops with that, so the session starts the watcher itself
-    instead of learning nothing (df-2c0aq)."""
+    """The simple commands of the hook's Bash call, those of a `bash -c` in its place; none when it cannot
+    be read. One it cannot read that may have opened or pushed a PR stops with that, so the session starts
+    the watcher itself instead of learning nothing (df-2c0aq)."""
     try:
-        return [strip_prefix(words) for words in split_commands(command)]
+        commands = [strip_prefix(words) for words in split_commands(command)]
     except ValueError as unreadable:
         if MAY_OPEN.search(command):
             raise Stop(f"The PR watcher's hook could not read this Bash command as shell ({unreadable}), so no "
-                       "watcher started. If the command opened a PR or pushed to one, follow it in the background: "
-                       "`python3 scripts/dev/pr_watch.py <number>`.") from unreadable
+                       f"watcher started. {BY_HAND}") from unreadable
         return []
+    read = []
+    for words in commands:
+        script = inner_script(words)
+        read += hook_commands(script) if script else [words]
+    return read
 
 
 def hook_target(event: dict) -> str | None:
-    """The PR a hook call is about: the URL `gh pr create` printed, or the open PR of the branch pushed."""
+    """The PR a hook call is about: the URL `gh pr create` or pr_open.py printed, else (its output went to a
+    file, or it was a push) the open PR of the branch pushed (df-b6q8i)."""
     commands = hook_commands((event.get("tool_input") or {}).get("command") or "")
     if any(opens_a_pr(words) for words in commands) and (url := PR_URL.search(printed_by(event))):
         return url.group(0)
@@ -183,7 +206,7 @@ def hook_target(event: dict) -> str | None:
     for words in commands:
         if words[:1] == ["cd"] and len(words) > 1:
             cwd = os.path.join(cwd, os.path.expanduser(words[1]))
-        elif pushed := pushed_branch(words, cwd):
+        elif pushed := pushed_branch(["git", "push"] if opens_a_pr(words) else words, cwd):
             found = json.loads(gh("pr", "list", "--head", pushed[1], "--state", "open", "--json", "url", cwd=pushed[0]) or "[]")
             return found[0]["url"] if found else None
     return None
