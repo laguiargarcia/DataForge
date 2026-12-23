@@ -11,7 +11,7 @@ function lugarDe(alvo: Element, dia: string | null): Lugar | null {
   return linha && lista ? { alvo, lista: lista.getAttribute('aria-label'), indice: [...lista.children].indexOf(linha), dia } : null
 }
 
-const circulos = (de: Element | undefined) => [...(de?.querySelectorAll<HTMLElement>('[role=checkbox]') ?? [])]
+const circulos = (de: Element | undefined) => [...(de?.querySelectorAll<HTMLElement>('input[type=checkbox]') ?? [])]
 
 function proximo(tela: HTMLElement, { lista, indice }: Lugar): HTMLElement {
   const naLista = circulos([...tela.querySelectorAll('ul')].find(l => l.getAttribute('aria-label') === lista))
