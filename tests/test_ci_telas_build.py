@@ -19,12 +19,17 @@ caixa_spec.loader.exec_module(caixa)
 
 PAGE = ('<link rel="icon" href="./icone-64.png"><link rel="apple-touch-icon" href="./icone-180.png">'
         '<script src="./assets/a.js"></script><link href="./assets/a.css">')
+FILES = ("assets/a.js", "assets/a.css", "icone-64.png", "icone-180.png")
+CALENDAR = {"calendario/index.html": PAGE.replace("./assets/a.", "../assets/c."), "assets/c.js": "x", "assets/c.css": "x",
+            "calendario/icone-64.png": "x", "calendario/icone-180.png": "x"}
 
 
-def _dist(tmp_path, page=PAGE, files=("assets/a.js", "assets/a.css", "icone-64.png", "icone-180.png")):
-    (tmp_path / "index.html").write_text(page, encoding="utf-8")
-    for name in files:
+def _dist(tmp_path, page=PAGE, files=FILES):
+    """A build whose calendar page is whole; page and files are the ninho's."""
+    for name, text in {"index.html": page, **CALENDAR}.items():
         (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    for name in files:
         (tmp_path / name).write_bytes(b"x")
     return tmp_path
 
@@ -37,9 +42,18 @@ def test_no_build_is_a_problem_not_a_pass(tmp_path):
     assert check.problems(tmp_path / "dist") != []
 
 
-@pytest.mark.parametrize("missing", ["assets/a.js", "assets/a.css", "icone-64.png", "icone-180.png"])
+@pytest.mark.parametrize("missing", ["index.html", *CALENDAR])
+def test_each_missing_page_or_file_of_the_calendar_is_the_one_named(tmp_path, missing):
+    (_dist(tmp_path) / missing).unlink()
+    [problem] = check.problems(tmp_path)
+    page = "index.html" if missing == "index.html" else "calendario/index.html"
+    assert str(tmp_path / page) in problem
+    assert Path(missing).name in problem
+
+
+@pytest.mark.parametrize("missing", FILES)
 def test_a_file_the_page_asks_for_must_exist(tmp_path, missing):
-    files = {"assets/a.js", "assets/a.css", "icone-64.png", "icone-180.png"} - {missing}
+    files = set(FILES) - {missing}
     assert check.problems(_dist(tmp_path, files=files)) != []
 
 
