@@ -34,8 +34,8 @@ export function Remarcar({ item, hoje, aoRemarcar, aoFechar }: Props) {
     if (indo !== null) return
     setIndo(dia)
     setFalha(null)
-    const ops = mandados(dia)
-    mudar(item.id, { de: dia }, ops[ops.length - 1]).then(({ de }) => aoRemarcar(de ?? dia, ops), (e: unknown) => { setFalha(mensagem(e)); setIndo(null) })
+    const { op, ops } = mandados(dia)
+    mudar(item.id, { de: dia }, op).then(({ de }) => aoRemarcar(de ?? dia, ops), (e: unknown) => { setFalha(mensagem(e)); setIndo(null) })
   }
   const botao = (rotulo: string, dia: string, classe: string) => (
     <button key={rotulo} type="button" disabled={indo !== null} onClick={() => mandar(dia)}
