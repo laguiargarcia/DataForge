@@ -383,8 +383,8 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/report"
           { npm test && npm run build; } 2>&1 | tee "$GITHUB_WORKSPACE/report/telas-ninho.txt"
       - name: The build holds the page and the files it asks for
-        # What the server hands out at / (the wheel takes dist/ as package data): the page's assets
-        # exist and its icons are the two expected (scripts/ci_telas_build.py).
+        # What the server hands out at / and /calendario/ (the wheel takes dist/ as package data): each
+        # page is there, its assets exist and its icons are the two expected (scripts/ci_telas_build.py).
         shell: bash   # pipefail: the check's exit code survives the tee
         run: |
           mkdir -p "$GITHUB_WORKSPACE/report"
@@ -1186,11 +1186,10 @@ jobs:
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/prod/update-prod.ps1 `
             -VenvPath "$work/venv" -DataForgeHome $work -Wheel ((Get-Item "$work/*.whl").FullName -join ",") `
             -Constraints "$work/constraints.txt" -Python $python
-          # The installed package carries the ninho screen (df-8x0m.23.13.11): run from another
-          # folder, so `ninho` is the install and not the checkout.
+          # The installed package carries both pages, the ninho's and the calendar's, with their files and
+          # icons, not just some file (df-8x0m.23.13.11, df-n8ac.56.2): run from another folder, so `ninho`
+          # is the install and not the checkout.
           Push-Location $work
-          & "$work/venv/Scripts/python.exe" -c "from ninho.servidor.app import TELAS; assert (TELAS / 'index.html').is_file() and any((TELAS / 'assets').iterdir()), TELAS"
-          # The wheel carries the page's files and both icons, not just some file (df-n8ac.56.2).
           & "$work/venv/Scripts/python.exe" "$env:GITHUB_WORKSPACE/scripts/ci_telas_build.py" --installed
           # Two distributions: ninho/ belongs to the ninho package, none of it to dataforge's.
           & "$work/venv/Scripts/python.exe" -c "from importlib import metadata as m; assert not [f for f in m.files('dataforge') if f.parts[0] == 'ninho'], 'dataforge carries ninho/'; assert any(f.parts[0] == 'ninho' for f in m.files('ninho')), m.files('ninho')"

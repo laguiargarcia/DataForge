@@ -48,7 +48,7 @@ status: pronto
   build breaks on a disk that ignores case (`tests/test_ci_telas_build.py`, df-n8ac.56.8).
   `scripts/dev/new-worktree.sh` runs `npm ci` and `npm run build` in `ninho/telas` of each new
   worktree (df-hn86j): without `dist/` the server answers 404 at `/`. `telas-ninho` checks the build with `scripts/ci_telas_build.py` (`--installed` for a wheel's):
-  the page asks only for files the build holds and its icons are `icone-64.png` and `icone-180.png`.
+  both pages (the ninho's and the calendar's) are there, each asks only for files the build holds and its icons are `icone-64.png` and `icone-180.png`.
 - The WebView of the shell opens only the saved server: the start page hands it to
   `RedePlugin.java` (`permitir`, `shouldOverrideLoad`) before loading it, and any other link opens in
   the phone's browser. There is no `allowNavigation` in `capacitor.config.json` on purpose: Capacitor
