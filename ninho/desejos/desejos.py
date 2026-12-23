@@ -33,7 +33,6 @@ of a wish through its list, goes through ``_VISIVEIS``, which takes the person a
 parameter; the other reads of the lists (the migration, ``_lista_de``, the end of the order) never
 depend on a hidden list."""
 import sqlite3
-import unicodedata
 import uuid
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from contextlib import contextmanager
@@ -235,34 +234,12 @@ def _lista_de(conn: sqlite3.Connection, dono: str | None) -> str:
     return _inserir_lista(conn, {"nome": "Desejos", "icone": ICONE_DAS_MIGRADAS, "cor": COR_DAS_MIGRADAS, "dono": dono})
 
 
-def _proibido(caractere: str) -> bool:
-    """Control characters (tab, line break, NUL...) and line or paragraph separators. Format,
-    private and unassigned characters pass: an emoji joined by U+200D, a soft hyphen or an emoji
-    newer than Python's table are what a phone keyboard types."""
-    return unicodedata.category(caractere) in ("Cc", "Zl", "Zp")
-
-
-def _texto(texto: object, limite: int, o_que: str) -> str:
-    """<texto> without the spaces at its ends; Invalido when empty, longer than <limite> or with a
-    control character."""
-    if not isinstance(texto, str):
-        raise Invalido(f"{o_que} tem de ser um texto")
-    texto = texto.strip()
-    if not texto:
-        raise Invalido(f"{o_que} não pode ser vazio")
-    if len(texto) > limite:
-        raise Invalido(f"{o_que} passa de {limite} caracteres")
-    if any(_proibido(c) for c in texto):
-        raise Invalido(f"{o_que} não pode ter tab, quebra de linha nem outro caractere de controle")
-    return texto
-
-
 def _titulo(titulo: object) -> str:
-    return _texto(titulo, LIMITE_TITULO, "o título")
+    return campos.texto(titulo, LIMITE_TITULO, "o título")
 
 
 def _anotacao(texto: object) -> str:
-    return _texto(texto, LIMITE_ANOTACAO, "a anotação")
+    return campos.texto(texto, LIMITE_ANOTACAO, "a anotação")
 
 
 def _dono(pessoa: object, pessoas: Collection[str], campo: str) -> str | None:
@@ -521,8 +498,8 @@ def desmarcar(conn: sqlite3.Connection, id_: str, eu: str, casa: Casa) -> None:
 
 # What a list may change, each with its check; the owner is fixed at creation.
 _EDITAVEIS: dict[str, Callable[[object], object]] = {
-    "nome": lambda nome: _texto(nome, LIMITE_NOME, "o nome"),
-    "icone": lambda icone: _texto(icone, LIMITE_ICONE, "o ícone"),
+    "nome": lambda nome: campos.texto(nome, LIMITE_NOME, "o nome"),
+    "icone": lambda icone: campos.texto(icone, LIMITE_ICONE, "o ícone"),
     "cor": campos.cor,
     "fixada": lambda fixada: campos.marca(fixada, "fixada"),
     "arquivada": lambda arquivada: campos.marca(arquivada, "arquivada"),

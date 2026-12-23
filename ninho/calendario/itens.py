@@ -14,7 +14,6 @@ import hashlib
 import json
 import re
 import sqlite3
-import unicodedata
 import uuid
 from collections.abc import Collection, Iterator, Mapping
 from contextlib import contextmanager
@@ -23,6 +22,7 @@ from zoneinfo import ZoneInfo
 
 from ninho.calendario import operacoes
 from ninho.calendario.operacoes import Conflito, NaoExiste, Operacao
+from ninho.servidor import campos
 from ninho.servidor.campos import Invalido
 
 TIPOS = ("compromisso", "afazer", "lembrete")
@@ -108,15 +108,6 @@ def _tipo(valor: object) -> str:
     return str(valor)
 
 
-def _titulo(valor: object) -> str:
-    """<valor> without the spaces at its ends; Invalido when empty, too long or with a line break or
-    another character a title cannot hold (the joiner of an emoji stays)."""
-    titulo = valor.strip() if isinstance(valor, str) else ""
-    if not 0 < len(titulo) <= LIMITE or any(unicodedata.category(c) in ("Cc", "Cs", "Zl", "Zp") for c in titulo):
-        raise Invalido(f"o título tem de ter de 1 a {LIMITE} caracteres, numa linha só")
-    return titulo
-
-
 def _dia(valor: object, campo: str) -> date:
     try:
         dia = date.fromisoformat(valor) if isinstance(valor, str) else None
@@ -165,7 +156,7 @@ def _horas(pedido: Mapping[str, object], tipo: str, de: str | None, ate: str | N
 def _valido(pedido: Mapping[str, object], eu: str, com_modulo: Collection[str]) -> dict:
     """The columns (``_CAMPOS``) but the id of the item <pedido> describes. Without ``dono`` it is of <eu>."""
     tipo = _tipo(pedido.get("tipo"))
-    titulo = _titulo(pedido.get("titulo"))
+    titulo = campos.texto(pedido.get("titulo"), LIMITE, "o título")
     de, ate = _dias(pedido, tipo)
     inicio, fim = _horas(pedido, tipo, de, ate)
     dono = pedido.get("dono", eu)

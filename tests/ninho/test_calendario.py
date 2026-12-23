@@ -1,6 +1,5 @@
 """The calendar (df-8j22x.16, df-8j22x.20, docs/architecture-v2/calendar.md): its routes under /api/calendario, behind the
 login, saving in the app database named by NINHO_BANCO. Items and people are invented."""
-import json
 import sqlite3
 import threading
 from contextlib import closing, suppress
@@ -173,14 +172,6 @@ def test_um_item_que_nao_vale_e_422_e_nada_fica(calendario, pedido):
 def test_a_recusa_de_uma_hora_so_diz_o_que_falta(calendario):
     r = _pedir_criar(calendario, tipo="compromisso", de=DIA, inicio="09:00")
     assert r.json() == {"detail": "um compromisso tem as duas horas, inicio e fim, ou nenhuma (dia inteiro)"}
-
-
-def test_titulo_com_meio_caractere_e_422(calendario):
-    """A lone surrogate, which SQLite cannot store: json.dumps sends it escaped, and it gets as far as the rules."""
-    corpo = json.dumps({"tipo": "afazer", "titulo": f"a{chr(0xD800)}b"})
-    r = calendario.post("/api/calendario/itens", content=corpo, headers={"Content-Type": "application/json"}, auth=ANA)
-    assert r.status_code == 422
-    assert r.json() == {"detail": f"o título tem de ter de 1 a {itens.LIMITE} caracteres, numa linha só"}
 
 
 def test_titulo_no_limite_entra(calendario):

@@ -113,22 +113,6 @@ def _inserir_lista(conn: sqlite3.Connection, lista: Mapping[str, object]) -> str
     return id_
 
 
-def _texto(texto: object, limite: int, o_que: str) -> str:
-    """<texto> without the spaces at its ends; Invalido when empty, longer than <limite> or with a
-    line break, tab, NUL or other control character (format characters such as the joiner of an
-    emoji stay)."""
-    if not isinstance(texto, str):
-        raise Invalido(f"{o_que} tem de ser um texto")
-    texto = texto.strip()
-    if not texto:
-        raise Invalido(f"{o_que} não pode ser vazio")
-    if len(texto) > limite:
-        raise Invalido(f"{o_que} passa de {limite} caracteres")
-    if any(unicodedata.category(c) in ("Cc", "Zl", "Zp") for c in texto):
-        raise Invalido(f"{o_que} não pode ter quebra de linha, tab nem outro caractere de controle")
-    return texto
-
-
 def _item(linha: tuple) -> dict:
     id_, texto, comprado, adicionado_por, criado_em, comprado_em, lista_id = linha
     return {"id": id_, "texto": texto, "comprado": bool(comprado), "adicionado_por": adicionado_por,
@@ -167,7 +151,7 @@ def _destino(conn: sqlite3.Connection, lista_id: str | None) -> str:
 
 def adicionar(conn: sqlite3.Connection, texto: str, adicionado_por: str, lista_id: str | None = None) -> dict:
     """A new item, not bought, on the list <lista_id> (see ``_destino``)."""
-    texto = _texto(texto, LIMITE, "o item")
+    texto = campos.texto(texto, LIMITE, "o item")
     id_ = uuid.uuid4().hex
     _tabelas(conn)
     with _escrita(conn):
@@ -251,8 +235,8 @@ def historico(conn: sqlite3.Connection) -> list[dict]:
 
 # What a list may change, each with its check.
 _EDITAVEIS: dict[str, Callable[[object], object]] = {
-    "nome": lambda nome: _texto(nome, LIMITE_NOME, "o nome"),
-    "icone": lambda icone: _texto(icone, LIMITE_ICONE, "o ícone"),
+    "nome": lambda nome: campos.texto(nome, LIMITE_NOME, "o nome"),
+    "icone": lambda icone: campos.texto(icone, LIMITE_ICONE, "o ícone"),
     "cor": campos.cor,
     "fixada": lambda fixada: campos.marca(fixada, "fixada"),
     "arquivada": lambda arquivada: campos.marca(arquivada, "arquivada"),
