@@ -23,9 +23,8 @@ and any the house makes. It follows the module contract (`docs/architecture-v2/s
 
 ## Rules and invariants
 
-- An item's text loses the spaces at its ends, must not be empty, has at most 200 characters and
-  no line break, tab, NUL or other control character (an emoji's joiner stays)
-  (`ninho/lista/itens.py::LIMITE`, `::_texto`); a bad one is 422 (`ninho/lista/rotas.py::adicionar`).
+- An item's text has at most 200 characters (`ninho/lista/itens.py::LIMITE`) and passes the check of a text all the
+  modules share ([núcleo](casa.ninho.servidor.md), `ninho/servidor/campos.py::texto`); a bad one is 422 (`ninho/lista/rotas.py::adicionar`).
 - `adicionado_por` is the name of the person logged in, taken from the session, never from the body
   (`ninho/lista/rotas.py::adicionar`).
 - Marking bought keeps the time; unmarking clears it. An item in the history is not marked nor
