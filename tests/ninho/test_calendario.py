@@ -957,6 +957,15 @@ def test_apagar_a_etiqueta_deixa_os_itens_sem_ela_e_desfazer_a_devolve_a_todos(c
     assert depois == antes
 
 
+def test_editar_o_item_com_a_etiqueta_apagada_nao_a_perde_se_ela_voltar(calendario):
+    etiqueta = _etiquetar(calendario)
+    item = _criar(calendario, de=DIA, etiqueta_id=etiqueta["id"])
+    op_id = _op(_apagar_etiqueta(calendario, etiqueta))
+    _op(_mudar_item(calendario, item, BETO, titulo="outro"))
+    assert _desfazer(calendario, op_id).status_code == 200
+    assert _etiqueta_do_item(calendario) == etiqueta["id"]
+
+
 def test_o_item_de_uma_etiqueta_apagada_se_edita_e_so_ganha_uma_que_exista(calendario, banco):
     etiqueta = _etiquetar(calendario)
     item = _criar(calendario, de=DIA, etiqueta_id=etiqueta["id"])

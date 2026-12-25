@@ -85,8 +85,9 @@ export const apagar = (id: string, op_id: string) =>
 /** As etiquetas da casa, da mais antiga à mais nova. */
 export const lerEtiquetas = () => pedir<{ etiquetas: Etiqueta[] }>('GET', 'etiquetas').then(c => c.etiquetas)
 export const criarEtiqueta = (etiqueta: Etiqueta) => pedir<Etiqueta & Mudanca>('POST', 'etiquetas', etiqueta, ESPERA)
-export const mudarEtiqueta = ({ id, nome, cor }: Etiqueta, op_id: string) =>
-  pedir<Etiqueta & Mudanca>('PATCH', `etiquetas/${segmento(id)}`, { nome, cor, op_id }, ESPERA)
+/** Muda só os campos que vão em `parte`. */
+export const mudarEtiqueta = (id: string, parte: Partial<Omit<Etiqueta, 'id'>>, op_id: string) =>
+  pedir<Etiqueta & Mudanca>('PATCH', `etiquetas/${segmento(id)}`, { ...parte, op_id }, ESPERA)
 /** Os itens que a têm ficam sem etiqueta. */
 export const apagarEtiqueta = (id: string, op_id: string) =>
   pedir<Mudanca>('DELETE', `etiquetas/${segmento(id)}?${new URLSearchParams({ op_id })}`, undefined, ESPERA)

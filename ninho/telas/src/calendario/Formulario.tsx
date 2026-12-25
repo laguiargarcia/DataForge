@@ -146,8 +146,10 @@ export function Formulario({ rotulo, botao, enviando, inicial, eu, pessoas, etiq
     setRascunho(r => ({ ...r, ...parte }))
     setFalha(null)
   }
-  // A que alguém apagou com a folha aberta já não vale: o item vai sem ela.
-  const etiqueta_id = etiquetas.some(e => e.id === rascunho.etiqueta_id) ? rascunho.etiqueta_id : null
+  // A que alguém apagou com a folha aberta já não vale: o item vai sem ela. A que ele já tinha fica como está, e o servidor a dá
+  // por nenhuma: se a apagada voltar, volta com ela.
+  const vale = rascunho.etiqueta_id === inicial.etiqueta_id || etiquetas.some(e => e.id === rascunho.etiqueta_id)
+  const etiqueta_id = vale ? rascunho.etiqueta_id : null
   const mandar = (qual: 'enviar' | 'apagar' | 'etiqueta', oQue: string, pedido: () => Promise<void>) => {
     if (indo) return
     setIndo(qual)

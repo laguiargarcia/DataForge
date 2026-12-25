@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { CORES } from '../listas'
+import { ESPERA } from './api'
 import { completarOJsdom, RUI, ServidorFalso } from './servidorFalso'
 import { TelasComData, type Vista } from './TelasComData'
 
@@ -132,6 +133,60 @@ it('sem resposta, a folha diz, e tentar de novo não faz outra etiqueta', async 
   tocar('Criar etiqueta')
   await waitFor(() => expect(escolhida('casa')).toBe('true'))
   expect(new Set(servidor.ops).size).toBe(1)
+})
+
+it('apagada sem a resposta chegar, o painel fica, e tentar de novo leva ao Desfazer', async () => {
+  servidor.etiquetas = [CASA]
+  servidor.novo({ tipo: 'lembrete', titulo: 'Feira', etiqueta_id: CASA.id })
+  await abrirItem('Feira')
+  tocar('Editar etiqueta')
+  servidor.semResposta.add(`DELETE /api/calendario/etiquetas/${CASA.id}`)
+  tocar('Apagar etiqueta')
+  await folha().findByRole('alert')
+  await vi.advanceTimersByTimeAsync(20_000)
+  await waitFor(() => expect(chip('casa')).toBeNull())
+  tocar('Apagar etiqueta')
+  await folha().findByText('Etiqueta apagada')
+  tocar('Desfazer')
+  await waitFor(() => expect(escolhida('casa')).toBe('true'))
+})
+
+it('a releitura que não volta solta a folha depois do prazo', async () => {
+  servidor.novo({ tipo: 'lembrete', titulo: 'Feira' })
+  await abrirItem('Feira')
+  tocar('Nova etiqueta')
+  nomear('casa')
+  servidor.trocas.set('GET /api/calendario/etiquetas', () => new Promise<Response>(() => {}))
+  tocar('Criar etiqueta')
+  await vi.advanceTimersByTimeAsync(ESPERA + 1000)
+  expect((await folha().findByRole('alert')).textContent).toContain('Não foi possível criar a etiqueta')
+  expect(folha().getByRole<HTMLButtonElement>('button', { name: 'Criar etiqueta' }).disabled).toBe(false)
+})
+
+it('mudar só a cor não desfaz o nome que o outro mudou com o painel aberto', async () => {
+  servidor.etiquetas = [CASA]
+  servidor.novo({ tipo: 'lembrete', titulo: 'Feira', etiqueta_id: CASA.id })
+  await abrirItem('Feira')
+  tocar('Editar etiqueta')
+  servidor.etiquetas = [{ ...CASA, nome: 'lar' }]
+  tocar('Azul')
+  tocar('Salvar etiqueta')
+  await folha().findByText('Etiqueta salva')
+  expect(servidor.etiquetas).toEqual([{ ...CASA, nome: 'lar', cor: AZUL.cor }])
+})
+
+it('desfeita a criada, volta a escolhida de antes, e o foco fica nas etiquetas', async () => {
+  servidor.etiquetas = [CASA]
+  servidor.novo({ tipo: 'lembrete', titulo: 'Feira', etiqueta_id: CASA.id })
+  await abrirItem('Feira')
+  tocar('Nova etiqueta')
+  nomear('lar')
+  tocar('Criar etiqueta')
+  await waitFor(() => expect(escolhida('lar')).toBe('true'))
+  await waitFor(() => expect(document.activeElement).toBe(chip('lar')))
+  tocar('Desfazer')
+  await waitFor(() => expect(escolhida('casa')).toBe('true'))
+  await waitFor(() => expect(document.activeElement).toBe(chip('casa')))
 })
 
 it('no Mês, a marca tem o tom escuro da etiqueta, e a de um item sem etiqueta é neutra', async () => {

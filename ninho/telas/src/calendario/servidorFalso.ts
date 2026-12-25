@@ -42,9 +42,9 @@ export class ServidorFalso {
     return this.itens.filter(i => i.tipo === 'afazer' && i.ate !== null && i.ate < this.hoje && !this.feitos.has(i.id)).map(i => this.doDia(i, this.hoje))
   }
 
-  /** Muda e guarda como era, para Desfazer. */
+  /** Muda e guarda como era, para Desfazer; o mesmo id de novo guarda só a primeira vez. */
   private mudar(op_id: string, acao: () => object | undefined, status = 200) {
-    this.antes.set(op_id, { itens: [...this.itens], etiquetas: [...this.etiquetas], feitos: [...this.feitos] })
+    if (!this.antes.has(op_id)) this.antes.set(op_id, { itens: [...this.itens], etiquetas: [...this.etiquetas], feitos: [...this.feitos] })
     return Response.json({ ...acao(), op_id }, { status })
   }
 

@@ -124,7 +124,8 @@ How a change is kept and undone (`ninho/calendario/operacoes.py`):
 - An afazer already done changes neither day nor type (409), only the rest: the mark hangs on its day, and the other person may have just made it. Deleting takes the mark along, and undoing brings both
   back. A mark sent for a day the item no longer has is 409 too: the screen that sent it was showing the old day.
 - For a tag, only the tag itself counts: not the items that have it. Deleting one does not write in its items, so that no undo of an item is
-  refused because of it and nothing is written in an item hidden from who deletes; the id stays there and reads as none.
+  refused because of it and nothing is written in an item hidden from who deletes; the id stays there and reads as none, also through an
+  edit of the item that does not touch the tag, so the tag is back in it when the deletion is undone.
 - Marking one already done keeps who marked it first and when. The answer says it changed nothing (`mudou` false), the same each time
   that `op_id` is sent, and the screen offers no undo for it.
 - An `op_id` belongs to who made the change: the other person gets 404 for it. With another change it is 409. The `op_id` of a
@@ -214,8 +215,8 @@ Hoje as built:
   several days, which the sheet cannot make, keeps its length when moved. A hidden item has a crossed-out eye in its row.
 - The tags are chosen, created, changed and deleted in the same form (`Etiquetas.tsx::Etiquetas`): a tap chooses one, another takes it off, and
   "Editar etiqueta" is for the chosen one. What is done to a tag counts at once, without waiting for the item, and has its own Desfazer in
-  the sheet, because the notice of the screen is behind it; it goes when the sheet closes. An item whose tag the other person deleted
-  meanwhile is saved without one.
+  the sheet, because the notice of the screen is behind it; it goes when the sheet closes. Only what changed in the tag is sent, as in the item. An item whose tag
+  the other person deleted meanwhile is saved without one.
 - With the other person in the filter: Horários de <name> first, then Atrasados, A fazer, the reminders in one collapsed line, and Feitos.
 - While the item is being sent nothing closes the sheet or changes it, the phone's back included, so what was typed is not lost and a
   failure is seen; after `api.ts::ESPERA` with no answer the sheet says so, and the person can send it again.

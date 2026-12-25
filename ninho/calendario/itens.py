@@ -212,7 +212,10 @@ def mudar(conn: sqlite3.Connection, item_id: str, pedido: Mapping[str, object], 
             so_o_dia = {"ate": None} if "de" in novos else {}
             # Whose it already is stays valid, also when that person no longer has the module.
             mudado = _valido(_vista(item) | so_o_dia | novos, eu, {*com_modulo, item["dono"]})
-            _conferir_etiqueta(conn, mudado["etiqueta_id"])
+            if "etiqueta_id" in novos:
+                _conferir_etiqueta(conn, mudado["etiqueta_id"])
+            else:
+                del mudado["etiqueta_id"]  # a deleted one reads as none: written, undoing its deletion would not give it back
             if any(mudado[campo] != item[campo] for campo in ("tipo", "de", "ate")) and conn.execute(
                     "SELECT 1 FROM calendario_feitos WHERE item_id = ? AND ocorrencia = ?", (item_id, item["de"])).fetchone():
                 raise Conflito("o afazer já foi marcado como feito")

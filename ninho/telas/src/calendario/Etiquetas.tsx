@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { CORES, EscolhaDeCor } from '../listas'
 import { apagarEtiqueta, criarEtiqueta, desfazer, LIMITE_DA_ETIQUETA, mudarEtiqueta, type Etiqueta } from './api'
 import { useMandados } from './mandados'
@@ -9,40 +9,58 @@ import { useMandados } from './mandados'
 /** O tom fino da cor de uma etiqueta; sem etiqueta, undefined. */
 export const escura = (cor?: string) => CORES.find(c => c.cor === cor)?.escura
 
-/** O que uma mudança de etiqueta fez e os ids com que se desfaz. */
-type Feito = Readonly<{ texto: string; ops: readonly string[] }>
+/** O que uma mudança de etiqueta fez, os ids com que se desfaz e, numa criada, a escolhida de antes, que volta com ela desfeita. */
+type Feito = Readonly<{ texto: string; ops: readonly string[]; criada?: Readonly<{ id: string; antes: string | null }> }>
 
 /** Manda uma mudança e prende a folha até a resposta; se falhar, a folha diz "Não foi possível <oQue>". */
 type Mandar = (oQue: string, pedido: () => Promise<void>) => void
 
 type PainelProps = Readonly<{
-  /** A que se muda; sem ela, cria uma. */
+  /** A que se muda, como era ao abrir; sem ela, cria uma. */
   etiqueta?: Etiqueta
   ocupada: boolean
   mandar: Mandar
-  /** Deu certo: com a etiqueta como ficou, ou null quando se apagou. */
-  pronto: (nova: Etiqueta | null, feito: Feito) => Promise<void>
+  /** A mudança valeu; com o id, a etiqueta se criou agora. */
+  pronto: (texto: string, ops: readonly string[], criada?: string) => Promise<void>
+  fechar: () => void
 }>
 
-function Painel({ etiqueta, ocupada, mandar, pronto }: PainelProps) {
+function Painel({ etiqueta, ocupada, mandar, pronto, fechar }: PainelProps) {
   const [nome, setNome] = useState(etiqueta?.nome ?? '')
   const [cor, setCor] = useState<string>(etiqueta?.cor ?? CORES[0].cor)
   const mandados = useMandados()
+  // Só vai o que se mudou, para não desfazer o que o outro mudou no resto; o já mandado vai de novo, mesmo de volta ao que era:
+  // sem resposta, pode ter valido.
+  const idos = useRef(new Set<'nome' | 'cor'>())
   const limpo = nome.trim()
+  const criar = () => {
+    const { op, ops } = mandados(JSON.stringify([limpo, cor]))
+    mandar('criar a etiqueta', async () => {
+      await criarEtiqueta({ id: op, nome: limpo, cor })
+      await pronto('Etiqueta criada', ops, op)
+    })
+  }
+  const mudar = (antes: Etiqueta) => {
+    if (limpo !== antes.nome) idos.current.add('nome')
+    if (cor !== antes.cor) idos.current.add('cor')
+    if (idos.current.size === 0) return fechar()
+    const parte = { ...(idos.current.has('nome') && { nome: limpo }), ...(idos.current.has('cor') && { cor }) }
+    const { op, ops } = mandados(JSON.stringify(parte))
+    mandar('salvar a etiqueta', async () => {
+      await mudarEtiqueta(antes.id, parte, op)
+      await pronto('Etiqueta salva', ops)
+    })
+  }
   const salvar = () => {
     if (!limpo || ocupada) return
-    const { op, ops } = mandados(JSON.stringify([limpo, cor]))
-    if (etiqueta) {
-      mandar('salvar a etiqueta', async () => pronto(await mudarEtiqueta({ id: etiqueta.id, nome: limpo, cor }, op), { texto: 'Etiqueta salva', ops }))
-    } else {
-      mandar('criar a etiqueta', async () => pronto(await criarEtiqueta({ id: op, nome: limpo, cor }), { texto: 'Etiqueta criada', ops }))
-    }
+    if (etiqueta) mudar(etiqueta)
+    else criar()
   }
   const apagar = ({ id }: Etiqueta) => {
     const { op, ops } = mandados('apagar')
     mandar('apagar a etiqueta', async () => {
       await apagarEtiqueta(id, op)
-      await pronto(null, { texto: 'Etiqueta apagada', ops })
+      await pronto('Etiqueta apagada', ops)
     })
   }
   // O Enter do campo é o do painel, não o da folha, que enviaria o item.
@@ -82,41 +100,54 @@ type Props = Readonly<{
 }>
 
 export function Etiquetas({ etiquetas, atual, escolher, ocupada, mandar, reler }: Props) {
-  const [painel, setPainel] = useState<'nova' | 'editar' | null>(null)
+  // A que se edita fica guardada: apagada sem que a resposta chegue, ela some da lista, e o painel ainda tem de tentar de novo.
+  const [painel, setPainel] = useState<'nova' | Etiqueta | null>(null)
   const [feito, setFeito] = useState<Feito | null>(null)
   const escolhida = etiquetas.find(e => e.id === atual)
-  const abrir = (qual: typeof painel) => { setPainel(painel === qual ? null : qual); setFeito(null) }
+  const editando = painel === 'nova' ? null : painel
+  const fechar = () => setPainel(null)
+  const abrir = (qual: typeof painel) => { setPainel(qual); setFeito(null) }
+  // O botão tocado some ou fica desligado enquanto o pedido vai: no fim, o foco volta para as etiquetas.
+  const grupo = useRef<HTMLFieldSetElement>(null)
+  const foiDaqui = useRef(false)
+  useEffect(() => {
+    if (ocupada || !foiDaqui.current) return
+    foiDaqui.current = false
+    const alvo = grupo.current?.querySelector<HTMLElement>('[aria-pressed=true]') ?? grupo.current?.querySelector<HTMLElement>('[aria-expanded]')
+    alvo?.focus({ preventScroll: true })
+  }, [ocupada])
+  const mandarDaqui: Mandar = (oQue, pedido) => { foiDaqui.current = true; mandar(oQue, pedido) }
   const tocar = (id: string) => {
     escolher(id === atual ? null : id)
-    setPainel(null)
+    fechar()
   }
-  const pronto = async (nova: Etiqueta | null, novoFeito: Feito) => {
+  const pronto = async (texto: string, ops: readonly string[], criada?: string) => {
     await reler()
-    if (nova) escolher(nova.id)
-    setPainel(null)
-    setFeito(novoFeito)
+    if (criada) escolher(criada)
+    fechar()
+    setFeito({ texto, ops, criada: criada ? { id: criada, antes: atual } : undefined })
   }
-  const voltar = ({ ops }: Feito) => mandar('desfazer', async () => {
+  const voltar = ({ ops, criada }: Feito) => mandarDaqui('desfazer', async () => {
     await desfazer(ops)
     await reler()
+    if (criada && criada.id === atual) escolher(criada.antes)
     setFeito(null)
   })
   return (
     <>
-      <fieldset aria-label="Etiqueta" disabled={ocupada} className="m-0 p-0 min-w-0 flex flex-wrap gap-[7px]">
+      <fieldset ref={grupo} aria-label="Etiqueta" disabled={ocupada} className="m-0 p-0 min-w-0 flex flex-wrap gap-[7px]">
         {etiquetas.map(({ id, nome, cor }) => (
           <button key={id} type="button" aria-pressed={id === atual} onClick={() => tocar(id)}
             style={id === atual ? { backgroundColor: cor } : undefined}
             className={`${classeChip} ${id === atual ? 'shadow-[inset_0_0_0_2px_var(--color-texto)]' : 'bg-cartao'}`}>
-            <span aria-hidden="true" style={{ backgroundColor: escura(cor) }} className="size-3.5 shrink-0 rounded-full" />
+            <span aria-hidden="true" style={id === atual ? undefined : { backgroundColor: escura(cor) }} className="size-3.5 shrink-0 rounded-full bg-texto" />
             <span className="min-w-0 [overflow-wrap:anywhere]">{nome}</span>
           </button>
         ))}
-        <button type="button" aria-expanded={painel === 'nova'} onClick={() => abrir('nova')} className={`${classeChip} text-acento`}>Nova etiqueta</button>
-        {escolhida && <button type="button" aria-expanded={painel === 'editar'} onClick={() => abrir('editar')} className={`${classeChip} text-acento`}>Editar etiqueta</button>}
+        <button type="button" aria-expanded={painel === 'nova'} onClick={() => (painel === 'nova' ? fechar() : abrir('nova'))} className={`${classeChip} text-acento`}>Nova etiqueta</button>
+        {escolhida && <button type="button" aria-expanded={editando !== null} onClick={() => (editando ? fechar() : abrir(escolhida))} className={`${classeChip} text-acento`}>Editar etiqueta</button>}
       </fieldset>
-      {painel === 'nova' && <Painel key="nova" ocupada={ocupada} mandar={mandar} pronto={pronto} />}
-      {painel === 'editar' && escolhida && <Painel key={escolhida.id} etiqueta={escolhida} ocupada={ocupada} mandar={mandar} pronto={pronto} />}
+      {painel && <Painel key={editando?.id ?? 'nova'} etiqueta={editando ?? undefined} ocupada={ocupada} mandar={mandarDaqui} pronto={pronto} fechar={fechar} />}
       <output className="block empty:hidden">
         {feito && (
           <span className="flex items-center gap-2 px-1 text-secundario">

@@ -6,7 +6,7 @@ import { classeBotao } from '../listas'
 import { entrarDeLado, useDeslizar } from '../partes'
 import { lerPessoas, type Pessoa } from '../pessoas'
 import { ErroPedido } from '../pedido'
-import { desfazer, lerCarimbo, lerDias, lerEtiquetas, type Etiqueta, type Item, type ItemDoDia, type Leitura, type Mudanca } from './api'
+import { desfazer, ESPERA, lerCarimbo, lerDias, lerEtiquetas, type Etiqueta, type Item, type ItemDoDia, type Leitura, type Mudanca } from './api'
 import { Cabecalho } from './Cabecalho'
 import { Criar } from './Criar'
 import { classeTitulo, UmDia } from './Dia'
@@ -209,8 +209,12 @@ export function TelasComData({ aberta, vista, eu, de, conta, filtro, aoLerPessoa
     void relerAgora()
   }
 
-  // Só depois de relida a etiqueta nova está entre as da folha; sem isso, quem a criou tenta de novo, com o mesmo id.
-  const relerEtiquetas = async () => { if (await relerAgora(true)) throw new Error('não foi possível reler as etiquetas') }
+  // Só depois de relida a etiqueta nova está entre as da folha; sem isso, quem a criou tenta de novo, com o mesmo id. A folha está
+  // presa à espera: a leitura, que não tem prazo, aqui tem.
+  const relerEtiquetas = async () => {
+    const prazo = new Promise<boolean>(acabou => { setTimeout(() => acabou(true), ESPERA) })
+    if (await Promise.race([relerAgora(true), prazo])) throw new Error('não foi possível reler as etiquetas')
+  }
 
   const aoCriar = (item: Item & Mudanca) => {
     setCriando(null)
