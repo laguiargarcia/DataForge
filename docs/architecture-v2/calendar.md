@@ -16,8 +16,8 @@ A starting plan, not a frozen spec (see `README.md`). `ninho_calendario` is one 
 what Google Calendar and Google Tasks do in two: the hours of the day and what is left to do, on the
 same screen. It is a module of the house server like the others ([server-modules.md](server-modules.md))
 with a shell of its own. Built so far: the server creates an item and answers the days and the stamp (df-8j22x.16), marks an afazer done
-and undoes (df-8j22x.20), changes and deletes an item and hides it from the other (df-8j22x.21); the front has the shell (df-8j22x.17) and the screen Hoje, which shows a day, creates an item
-(df-8j22x.18), marks, reschedules an overdue one and undoes (df-8j22x.20), edits, deletes and hides, with the filter by person on every screen (df-8j22x.21), and the screens Semana and Mês (df-8j22x.22) and Sem data (df-8j22x.23).
+and undoes (df-8j22x.20), changes and deletes an item and hides it from the other (df-8j22x.21), and keeps the tags (df-8j22x.24); the front has the shell (df-8j22x.17) and the screen Hoje, which shows a day, creates an item
+(df-8j22x.18), marks, reschedules an overdue one and undoes (df-8j22x.20), edits, deletes and hides, with the filter by person on every screen (df-8j22x.21), the screens Semana and Mês (df-8j22x.22) and Sem data (df-8j22x.23), and the tags with their colours (df-8j22x.24).
 What each route takes and answers today: `docs/commands.md`, "The calendar". The rest is in the children of df-8j22x.
 
 The screens were approved by Lucas as a prototype with invented data:
@@ -49,7 +49,7 @@ One record with a type. Two questions give the type: does it take up time, and d
   Only an item that is one's own alone can be hidden (422 otherwise). Whoever sees an item may also make it their own and hide it, as they may delete it (Lucas, df-8j22x.38). The server does the hiding; a screen never receives an item it must not show.
 - An item has at most one tag and takes the tag's colour. Tags belong to the house: anyone makes, renames, recolours
   or deletes one, among the six colours of `ninho/telas/src/listas.tsx::CORES`. A tag's name is seen by
-  both even when every item on it is hidden. Deleting a tag leaves its items without a colour.
+  both even when every item on it is hidden. Deleting a tag leaves its items without a colour; undoing the deletion gives it back to them.
 - An afazer may have steps: a text and a box, with no date and no owner.
 - Every item keeps where it came from (`origem`, `id_externo`) from the first version, so Google comes in
   without a migration.
@@ -90,7 +90,7 @@ In the app database, with the module's prefix, created on first use:
 | `calendario_feitos` | an occurrence marked done, when and by whom |
 | `calendario_excecoes` | an occurrence that left its series |
 | `calendario_passos`, `calendario_passos_feitos` | the steps of an afazer, and which are done in each occurrence |
-| `calendario_etiquetas` | the tags |
+| `calendario_etiquetas` | the tags: name and colour |
 | `calendario_operacoes` | what each change replaced, by its `op_id` |
 | `calendario_google` | each person's authorization and how far the last pull got (with Google, df-8j22x.31) |
 
@@ -111,6 +111,8 @@ Under `/api/calendario/`, behind the session and the module `calendario`:
 - `PATCH` changes only the fields it is sent, and the item that results has to be valid as a new one would; `de` without `ate` is that
   one day. A hidden item given to someone else is 422 unless the same change shows it. `de` null takes the
   date out, only of an afazer. The mark of an afazer hangs on its first day; of one with no date, on none (`ocorrencia` null).
+- `POST /etiquetas`, `PATCH` and `DELETE /etiquetas/{id}` (`ninho/calendario/etiquetas.py`) take an `op_id` as an item does, and the same
+  `POST /desfazer` undoes them. An item only gets a tag that is there (422). Every read answers none for a tag that is gone.
 
 ### Undo
 
@@ -122,6 +124,9 @@ How a change is kept and undone (`ninho/calendario/operacoes.py`):
   and all its marks. So undoing a creation or an edit is refused once the other person has marked the item.
 - An afazer already done changes neither day nor type (409), only the rest: the mark hangs on its day, and the other person may have just made it. Deleting takes the mark along, and undoing brings both
   back. A mark sent for a day the item no longer has is 409 too: the screen that sent it was showing the old day.
+- For a tag, only the tag itself counts: not the items that have it. Deleting one does not write in its items, so that no undo of an item is
+  refused because of it and nothing is written in an item hidden from who deletes; the id stays there and reads as none, also through an
+  edit of the item that does not touch the tag, so the tag is back in it when the deletion is undone.
 - Marking one already done keeps who marked it first and when. The answer says it changed nothing (`mudou` false), the same each time
   that `op_id` is sent, and the screen offers no undo for it.
 - An `op_id` belongs to who made the change: the other person gets 404 for it. With another change it is 409. The `op_id` of a
@@ -165,7 +170,7 @@ Hoje, Semana and Mês are one component with one chosen day (`ninho/telas/src/ca
 
 Semana (`Semana.tsx::Semana`) and Mês (`Mes.tsx::Mes`) as built:
 
-- Each day is a button with its number and up to four marks (`Marcas.tsx::DiaComMarcas`); a done afazer has none, and the filter holds for
+- Each day is a button with its number and up to four marks (`Marcas.tsx::DiaComMarcas`), on the chosen day over a light ground, where their colours show; a done afazer has none, and the filter holds for
   the marks too. A day not read yet is dimmed and says so to a screen reader; it does not pass for a free one. Below is the tapped day in the same groups as in Hoje (`Dia.tsx::UmDia`), with the hours as rows, not the strip.
 - Weeks start on Sunday. The seven days of Semana stay in view, in the header, while the list scrolls. The grid of Mês has whole weeks (`dias.ts::gradeDoMes`), four to
   six, with the days of the months beside it in grey; six weeks are the 42 days `GET /dias` answers at most, so Mês reads nothing beyond them.
@@ -201,14 +206,18 @@ Hoje as built:
   compromisso for De and Até, which a lembrete always has, and an afazer unless "Sem data" is on. Moving the start hour moves the end with it and keeps
   the duration (`Formulario.tsx::comInicio`). An end hour that is not after the start is on the next day: the
   sheet says so and sends that day as `ate` (`Formulario.tsx::itemDe`), because the server does not guess it. "Mais opções" says
-  whose it is (Meu, the other, Nós dois) and, only when it is Meu, whether to hide it; an item starts as of the person in the filter,
+  whose it is (Meu, the other, Nós dois), only when it is Meu whether to hide it, and the tag; an item starts as of the person in the filter,
   else of who creates it. The id is made on the phone, one for
   each content: sending the same item again after a lost answer saves it once.
-- A tap on an item opens its sheet to read only (`Ver.tsx::Ver`): title, type, when, whose, hidden, done, and the button Editar (Lucas asked
+- A tap on an item opens its sheet to read only (`Ver.tsx::Ver`): title, type, when, whose, hidden, tag, done, and the button Editar (Lucas asked
   for it in use, df-8j22x.46). Editar turns the same sheet into the form filled in, with "Mais opções" open, Salvar and Apagar (`Editar.tsx::Editar`). Salvar sends only the group
-  the person touched (the title; type and when; whose and hidden), so what the other changed meanwhile in the rest stays; with nothing touched
+  the person touched (the title; type and when; whose and hidden; the tag), so what the other changed meanwhile in the rest stays; with nothing touched
   it only closes. Desfazer undoes every change the sheet sent, as in Remarcar (`mandados.ts::useMandados`). A compromisso with hours of
   several days, which the sheet cannot make, keeps its length when moved. A hidden item has a crossed-out eye in its row.
+- The tags are chosen, created, changed and deleted in the same form (`Etiquetas.tsx::Etiquetas`): a tap chooses one, another takes it off, and
+  "Editar etiqueta" is for the chosen one. What is done to a tag counts at once, without waiting for the item, and has its own Desfazer in
+  the sheet, because the notice of the screen is behind it; it goes when the sheet closes. Only what changed in the tag is sent, as in the item. An item whose tag
+  the other person deleted meanwhile is saved without one.
 - With the other person in the filter: Horários de <name> first, then Atrasados, A fazer, the reminders in one collapsed line, and Feitos.
 - While the item is being sent nothing closes the sheet or changes it, the phone's back included, so what was typed is not lost and a
   failure is seen; after `api.ts::ESPERA` with no answer the sheet says so, and the person can send it again.
@@ -226,6 +235,8 @@ Sem data as built (`ninho/telas/src/calendario/SemData.tsx::SemData`):
 In every screen:
 
 - Marks: filled is a compromisso, outlined an afazer, a dot a lembrete.
+- The tag's light colour fills (the block in the strip, the circle of a done afazer, the chosen tag); its dark tone draws what is thin (the
+  marks, the bar, the dot, the circle). Without a tag they are neutral. The tones: `ninho/identidade/README.md`, "List colours".
 - "+" on every screen asks title, type and when; the rest is under "Mais opções".
 - The filter, on every screen, is Todos, Meus or the other person; an item of both shows in all three. Seen through the other, the hours come first (when they are busy), then the
   to-dos; reminders fold into one line.
@@ -253,14 +264,14 @@ have can be changed here, the tag and the hiding, and both survive the next pull
 Written with each piece, by the bead that builds it:
 
 - `tests/ninho/test_calendario.py`: the three types, periods, the whole day, the house's today, overdue, done, a new day, no date, editing, deleting, undo (also against the other
-  person's change and at the same time) and the hidden item; as properties, undoing gives back the rows exactly, nothing done to a hidden item
+  person's change and at the same time), the hidden item and the tags; as properties, undoing gives back the rows exactly (the tags too), nothing done to a hidden item
   reaches the other person, no route answers the other person its title or id, and an afazer not done is always on today's screen from its first day on.
 - `tests/ninho/test_calendario_repeticao.py`: expanding a range equals joining its days one by one; "este e os
   próximos" changes nothing before it; undo gives the same series back.
 - `tests/ninho/test_rotas_protegidas.py` and `test_modulos_amarrados.py` cover it as a module; the second one lets this module
   be out of the ninho's bottom bar, because its screens are in another shell.
 - `ninho/telas/e2e/calendario.spec.ts`: the screens in a real browser at phone size (the shell, Hoje, Semana, Mês and Sem data: creating the three
-  types, the day tapped in Mês and its marks, the finger over the week and the month, both at 320 px, the other phone, several days, past midnight, the finger, the sheet, marking, undoing, rescheduling an overdue one, dragging one with no date to a day, editing, deleting, and what one hides not showing on the other phone). The tests beside the code in
+  types, the day tapped in Mês and its marks, the finger over the week and the month, both at 320 px, the other phone, several days, past midnight, the finger, the sheet, marking, undoing, rescheduling an overdue one, dragging one with no date to a day, editing, deleting, a tag's colour in the day and in the month, and what one hides not showing on the other phone). The tests beside the code in
   `ninho/telas/src/calendario/` cover the day arithmetic, the strip and each piece against a fake server (`servidorFalso.ts`).
 
 ## Left to the implementer

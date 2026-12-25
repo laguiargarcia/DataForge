@@ -1,5 +1,5 @@
 """The routes of the calendar under ``/api/calendario``. The server mounts this router behind the login,
-for people who have the module ``calendario``; here the calls of ``itens`` are only translated to HTTP. Every
+for people who have the module ``calendario``; here the calls of ``itens`` and ``etiquetas`` are only translated to HTTP. Every
 route hands the rules the person calling, so what comes back is what that person sees."""
 import sqlite3
 from collections.abc import Iterator
@@ -9,7 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, StrictBool
 
-from ninho.calendario import itens
+from ninho.calendario import etiquetas, itens
 from ninho.servidor.dependencias import Pessoa, com_modulo, conexao
 
 rotas = APIRouter(prefix="/api/calendario")
@@ -27,6 +27,7 @@ class NovoItem(BaseModel, extra="forbid"):   # a misspelt field is 422, not sile
     inicio: str | None = None
     fim: str | None = None
     dono: str | None = None     # not sent: who creates it; null: both
+    etiqueta_id: str | None = None
     escondido: StrictBool = False
 
 
@@ -38,8 +39,21 @@ class Mudado(BaseModel, extra="forbid"):   # a field not sent stays as it is
     inicio: str | None = None
     fim: str | None = None
     dono: str | None = None     # null: both
+    etiqueta_id: str | None = None   # null: none
     escondido: StrictBool = False
     op_id: str | None = None    # made on the phone
+
+
+class NovaEtiqueta(BaseModel, extra="forbid"):
+    nome: str
+    cor: str
+    id: str | None = None       # made on the phone
+
+
+class EtiquetaMudada(BaseModel, extra="forbid"):   # a field not sent stays as it is
+    nome: str = ""
+    cor: str = ""
+    op_id: str | None = None
 
 
 class Feito(BaseModel, extra="forbid"):
@@ -108,6 +122,32 @@ def desmarcar(id_: str, conn: Conexao, quem: Pessoa, ocorrencia: str | None = No
     """Without ``ocorrencia``, the mark of an afazer without a date."""
     with _recusas():
         return itens.marcar(conn, id_, {"ocorrencia": ocorrencia, "op_id": op_id}, False, quem["id"])
+
+
+@rotas.get("/etiquetas")
+def ler_etiquetas(conn: Conexao, _: Pessoa) -> dict:
+    """The tags of the house, the same for everyone."""
+    return {"etiquetas": etiquetas.todas(conn)}
+
+
+@rotas.post("/etiquetas", status_code=status.HTTP_201_CREATED)
+def criar_etiqueta(corpo: NovaEtiqueta, conn: Conexao, quem: Pessoa) -> dict:
+    """The new tag; sent again with the same id, the one already saved."""
+    with _recusas():
+        return etiquetas.criar(conn, corpo.model_dump(exclude_unset=True), quem["id"])
+
+
+@rotas.patch("/etiquetas/{id_}")
+def mudar_etiqueta(id_: str, corpo: EtiquetaMudada, conn: Conexao, quem: Pessoa) -> dict:
+    with _recusas():
+        return etiquetas.mudar(conn, id_, corpo.model_dump(exclude_unset=True), quem["id"])
+
+
+@rotas.delete("/etiquetas/{id_}")
+def apagar_etiqueta(id_: str, conn: Conexao, quem: Pessoa, op_id: str | None = None) -> dict:
+    """The tag is gone; its items stay, without a colour."""
+    with _recusas():
+        return etiquetas.apagar(conn, id_, {"op_id": op_id}, quem["id"])
 
 
 @rotas.post("/desfazer")

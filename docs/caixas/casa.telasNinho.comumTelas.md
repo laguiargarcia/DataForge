@@ -62,7 +62,7 @@ status: pronto
   the module's extra fields as children), the edit (name, icon and colour; pin, archive, delete an empty list,
   "Fechar"), on a list's screen the icon with a small pencil that opens it (`::IconeQueEdita`) and the edit there
   (`::EdicaoNaTela`: saving, pinning or archiving closes it, deleting goes back to the index), `::IconeDaLista`,
-  `::Voltar`, `::CORES` and `::LIMITE_NOME`.
+  `::Voltar`, `::LIMITE_NOME`, and `::CORES`, each with its dark tone, and `::EscolhaDeCor`, which the calendar's tags use too.
   Each module gives its sections, its icons and its server calls (`::AcoesDaLista`), and may put an entry on top
   (`topo`: Desejos' "Meus presentes"); under the title goes the row of the types of list (`partes`).
 - **Near the thumb** (`src/listas.tsx::PertoDoPolegar`, df-8p78f): what a list screen adds with ("+ Nova lista"

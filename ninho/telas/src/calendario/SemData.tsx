@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useDados } from '../dados'
 import { Esqueleto } from '../Esqueleto'
 import { lerPessoas, type Pessoa } from '../pessoas'
-import { lerCarimbo, lerDias, lerSemData, type Item, type ItemDoDia, type Mudanca } from './api'
+import { lerCarimbo, lerDias, lerEtiquetas, lerSemData, type Item, type ItemDoDia, type Mudanca } from './api'
 import { Cabecalho } from './Cabecalho'
 import { Criar } from './Criar'
 import { UmDia } from './Dia'
@@ -22,9 +22,9 @@ import { useDiaQueVira, useRelogio } from './relogio'
 // hoje fica nos Feitos, e depois só no dia em que se fez.
 
 async function lerDados() {
-  const [{ hoje, itens }, pessoas] = await Promise.all([lerSemData(), lerPessoas()])
+  const [{ hoje, itens }, pessoas, etiquetas] = await Promise.all([lerSemData(), lerPessoas(), lerEtiquetas()])
   const { dias } = await lerDias(hoje, somar(hoje, 6))
-  return { hoje, itens, pessoas, dias }
+  return { hoje, itens, pessoas, etiquetas, dias }
 }
 
 type DiasProps = Readonly<{ hoje: string; itensDe: (dia: string) => readonly ItemDoDia[]; sobre: string | undefined }>
@@ -58,7 +58,7 @@ export function SemData({ aberta, eu, de, conta, filtro, aoLerPessoas }: Props) 
   const { carga, falha, reler, tentar } = useDados(aberta, lerDados, 'o calendário', lerCarimbo)
   const [criando, setCriando] = useState(false)
   const dados = carga.fase === 'ok' ? carga.valor : null
-  const { relerAgora, avisar, falhar, alternar, comMarca, estaSaindo, editar, falhas, porCima } = useMudancas({ dados, reler, eu })
+  const { relerAgora, relerEtiquetas, avisar, falhar, alternar, naTela, estaSaindo, editar, falhas, porCima } = useMudancas({ dados, reler, eu })
   const hoje = dados?.hoje ?? null
   useEffect(() => { if (dados) aoLerPessoas(dados.pessoas) }, [dados, aoLerPessoas])
   useDiaQueVira(aberta, hoje, noAparelho, reler)
@@ -74,9 +74,9 @@ export function SemData({ aberta, eu, de, conta, filtro, aoLerPessoas }: Props) 
     void relerAgora()
   }
 
-  const itens = dados?.itens.filter(i => passa(i, de) && !levados.has(i.id)).map(comMarca)
+  const itens = dados?.itens.filter(i => passa(i, de) && !levados.has(i.id)).map(naTela)
   const faltam = itens?.filter(i => !i.feito).length
-  const itensDe = (dia: string) => dados?.dias.find(d => d.dia === dia)?.itens.filter(i => passa(i, de)) ?? []
+  const itensDe = (dia: string) => dados?.dias.find(d => d.dia === dia)?.itens.filter(i => passa(i, de)).map(naTela) ?? []
   const outro = dados?.pessoas.find(p => p.id === de && p.id !== eu)
   return (
     <div className={classeDoMais}>
@@ -96,7 +96,8 @@ export function SemData({ aberta, eu, de, conta, filtro, aoLerPessoas }: Props) 
       </main>
       {dados && <BotaoCriar aoTocar={() => setCriando(true)} />}
       {criando && dados && (
-        <Criar dia={dados.hoje} inicio={INICIO} semData dono={outro?.id ?? eu} eu={eu} pessoas={dados.pessoas} aoCriar={aoCriar} aoFechar={() => setCriando(false)} />
+        <Criar dia={dados.hoje} inicio={INICIO} semData dono={outro?.id ?? eu} eu={eu} pessoas={dados.pessoas}
+          etiquetas={dados.etiquetas} relerEtiquetas={relerEtiquetas} aoCriar={aoCriar} aoFechar={() => setCriando(false)} />
       )}
       {porCima}
       {fantasma}

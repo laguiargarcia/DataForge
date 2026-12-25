@@ -20,6 +20,8 @@ export type Item = {
   fim: string | null
   /** O id de uma pessoa, ou null: dos dois. */
   dono: string | null
+  /** O id da etiqueta, ou null: sem uma, ou com uma que se apagou. */
+  etiqueta_id: string | null
   /** Escondido por quem lê: o que o outro escondeu nunca chega aqui. */
   escondido: boolean
 }
@@ -27,7 +29,14 @@ export type Item = {
 /** Um item num dia: `ocorrencia` é o dia que dá nome à vez dele, o primeiro quando ele dura vários; null: não tem data.
  * Ele vem em cada dia que toca; terminando às 00:00, o dia de `ate` não é um deles. Um afazer `feito` vem no dia em que
  * se fez e, quando é de um dia só, também no dele. */
-export type ItemDoDia = Item & { ocorrencia: string | null; feito: boolean }
+export type ItemDoDia = Item & {
+  ocorrencia: string | null; feito: boolean
+  /** A cor da etiqueta: a tela a põe, com as etiquetas que leu. */
+  cor?: string
+}
+
+/** Uma etiqueta, da casa inteira; `cor` é uma das CORES de src/listas.tsx. */
+export type Etiqueta = { id: string; nome: string; cor: string }
 
 export type Dia = { dia: string; itens: ItemDoDia[] }
 
@@ -43,6 +52,9 @@ export type NovoItem = Pick<Item, 'tipo' | 'titulo'> & Partial<Omit<Item, 'tipo'
 
 /** O tamanho máximo do título (LIMITE em ninho/calendario/itens.py). */
 export const LIMITE = 200
+
+/** O tamanho máximo do nome de uma etiqueta (LIMITE em ninho/calendario/etiquetas.py). */
+export const LIMITE_DA_ETIQUETA = 24
 
 /** Quanto (ms) se espera a resposta de uma mudança: a folha não fecha enquanto ela não vem. */
 export const ESPERA = 15_000
@@ -72,6 +84,15 @@ export const mudar = (id: string, parte: Partial<Omit<Item, 'id'>>, op_id: strin
   pedir<Item & Mudanca>('PATCH', `itens/${segmento(id)}`, { ...parte, op_id }, ESPERA)
 export const apagar = (id: string, op_id: string) =>
   pedir<Mudanca>('DELETE', `itens/${segmento(id)}?${new URLSearchParams({ op_id })}`, undefined, ESPERA)
+/** As etiquetas da casa, da mais antiga à mais nova. */
+export const lerEtiquetas = () => pedir<{ etiquetas: Etiqueta[] }>('GET', 'etiquetas').then(c => c.etiquetas)
+export const criarEtiqueta = (etiqueta: Etiqueta) => pedir<Etiqueta & Mudanca>('POST', 'etiquetas', etiqueta, ESPERA)
+/** Muda só os campos que vão em `parte`. */
+export const mudarEtiqueta = (id: string, parte: Partial<Omit<Etiqueta, 'id'>>, op_id: string) =>
+  pedir<Etiqueta & Mudanca>('PATCH', `etiquetas/${segmento(id)}`, { ...parte, op_id }, ESPERA)
+/** Os itens que a têm ficam sem etiqueta. */
+export const apagarEtiqueta = (id: string, op_id: string) =>
+  pedir<Mudanca>('DELETE', `etiquetas/${segmento(id)}?${new URLSearchParams({ op_id })}`, undefined, ESPERA)
 /** Devolve o que as mudanças trocaram, da última à primeira; se alguém mexeu no mesmo depois, o servidor recusa e para aí. A
  * última foi respondida; uma anterior ficou sem resposta, e o 404 diz que não chegou lá. */
 export async function desfazer(ops: readonly string[]) {

@@ -76,15 +76,18 @@ there because the card sits on rows of its own colour.
 **List colours.** A list of the Listas or the Compras module (`ninho/telas/src/listas.tsx::CORES`) fills its icon
 square with one of six light colours: the brand blue and green, and four pastels drawn beside them
 in the index design Lucas approved (df-q0f5n, 2026-12-13). They are fills under ink text or an emoji, never text.
+The calendar's tags use the same six (df-8j22x.24). A thin mark (a dot, a bar, an outline) in the light colour would not show on the cream,
+so each has a dark tone for it, with at least the 3 : 1 a graphic needs on the cream and on the card (checked by
+`ninho/telas/src/calendario/Etiquetas.test.tsx`). The dark tones are for marks only: as text they fall short of 4.5 : 1, and they do not go over the brand blue.
 
-| Name | Hex |
-| --- | --- |
-| Azul | `#99b2d9` (the brand blue) |
-| Verde | `#addcaa` (the brand green) |
-| Rosa | `#f2c6c2` |
-| Amarelo | `#f3dc9b` |
-| Lilás | `#cfc3e8` |
-| Água | `#bfe0e3` |
+| Name | Hex | Dark tone | On the cream | On the card |
+| --- | --- | --- | --- | --- |
+| Azul | `#99b2d9` (the brand blue) | `#5b7bb3` | 3.8 : 1 | 4.1 : 1 |
+| Verde | `#addcaa` (the brand green) | `#589255` | 3.3 : 1 | 3.6 : 1 |
+| Rosa | `#f2c6c2` | `#ba726a` | 3.3 : 1 | 3.6 : 1 |
+| Amarelo | `#f3dc9b` | `#a28124` | 3.3 : 1 | 3.6 : 1 |
+| Lilás | `#cfc3e8` | `#8d78c4` | 3.3 : 1 | 3.6 : 1 |
+| Água | `#bfe0e3` | `#4e9096` | 3.2 : 1 | 3.5 : 1 |
 
 The screen titles use the dark blue rather than the brand blue: the brand blue on cream does not
 reach even the 3 : 1 that large text needs. The values live in `ninho/telas/src/index.css`, which

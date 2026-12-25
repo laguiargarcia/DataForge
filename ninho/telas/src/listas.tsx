@@ -19,12 +19,26 @@ export type Marcas = Partial<Pick<ListaBase, 'fixada' | 'arquivada'>>
 /** O tamanho máximo do nome de uma lista (LIMITE_NOME dos dois servidores). */
 export const LIMITE_NOME = 60
 
-/** As cores para escolher numa lista: as de ninho/identidade/README.md, claras, de fundo, com o texto
- * escuro por cima. */
+/** As cores para escolher numa lista ou numa etiqueta do calendário: as de ninho/identidade/README.md. `cor` é clara, de fundo,
+ * com o texto escuro por cima; `escura` é o tom dela para uma marca fina sobre o creme ou o cartão. */
 export const CORES = [
-  { cor: '#99b2d9', nome: 'Azul' }, { cor: '#addcaa', nome: 'Verde' }, { cor: '#f2c6c2', nome: 'Rosa' },
-  { cor: '#f3dc9b', nome: 'Amarelo' }, { cor: '#cfc3e8', nome: 'Lilás' }, { cor: '#bfe0e3', nome: 'Água' },
+  { cor: '#99b2d9', escura: '#5b7bb3', nome: 'Azul' }, { cor: '#addcaa', escura: '#589255', nome: 'Verde' },
+  { cor: '#f2c6c2', escura: '#ba726a', nome: 'Rosa' }, { cor: '#f3dc9b', escura: '#a28124', nome: 'Amarelo' },
+  { cor: '#cfc3e8', escura: '#8d78c4', nome: 'Lilás' }, { cor: '#bfe0e3', escura: '#4e9096', nome: 'Água' },
 ] as const
+
+type CoresProps = Readonly<{ atual: string; escolher: (cor: string) => void }>
+
+/** As seis cores, um botão cada, com o nome para quem não a vê. */
+export const EscolhaDeCor = ({ atual, escolher }: CoresProps) => (
+  <fieldset aria-label="Cor" className="m-0 p-0 border-0 min-w-0 flex flex-wrap gap-1">
+    {CORES.map(({ cor, nome }) => (
+      <button key={cor} type="button" aria-label={nome} aria-pressed={atual === cor} onClick={() => escolher(cor)}
+        style={{ backgroundColor: cor }}
+        className={`w-11 h-11 rounded-[999px] border-[3px] ${atual === cor ? 'border-texto' : 'border-transparent'}`} />
+    ))}
+  </fieldset>
+)
 
 export const classeBotao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold shrink-0 disabled:opacity-40'
 export const classeDiscreto = 'h-11 px-4 rounded-[999px] font-medium shrink-0 disabled:opacity-40'
@@ -129,13 +143,7 @@ function CamposDaAparencia({ valor, mudar, icones }: CamposProps) {
           </button>
         ))}
       </fieldset>
-      <fieldset aria-label="Cor" className="m-0 p-0 border-0 min-w-0 flex flex-wrap gap-1">
-        {CORES.map(({ cor, nome }) => (
-          <button key={cor} type="button" aria-label={nome} aria-pressed={valor.cor === cor} onClick={() => mudar({ ...valor, cor })}
-            style={{ backgroundColor: cor }}
-            className={`w-11 h-11 rounded-[999px] border-[3px] ${valor.cor === cor ? 'border-texto' : 'border-transparent'}`} />
-        ))}
-      </fieldset>
+      <EscolhaDeCor atual={valor.cor} escolher={cor => mudar({ ...valor, cor })} />
     </>
   )
 }

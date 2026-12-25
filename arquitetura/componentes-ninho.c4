@@ -46,7 +46,7 @@ model {
     calendarioHoje = componente 'Calendário' {
       #servidoPelaProd
       link ../docs/architecture-v2/calendar.md 'doc'
-      description 'Rotas /api/calendario e as regras dos itens (compromisso, afazer ou lembrete, num registro só com tipo) e do item escondido, que a outra pessoa nunca recebe, nas tabelas calendario_* do ninho.db, criadas no primeiro uso: cria, muda e apaga um item, diz de quem ele é e o esconde da outra pessoa, marca um afazer como feito e desfaz cada mudança pelo op_id dela, uma vez só; devolve os dias de um intervalo com os itens de cada um, os afazeres atrasados e que dia é hoje na casa, e os afazeres sem data'
+      description 'Rotas /api/calendario e as regras dos itens (compromisso, afazer ou lembrete, num registro só com tipo) e do item escondido, que a outra pessoa nunca recebe, nas tabelas calendario_* do ninho.db, criadas no primeiro uso: cria, muda e apaga um item, diz de quem ele é e o esconde da outra pessoa, marca um afazer como feito, guarda as etiquetas da casa, com nome e cor, e desfaz cada mudança pelo op_id dela, uma vez só; devolve os dias de um intervalo com os itens de cada um, os afazeres atrasados e que dia é hoje na casa, e os afazeres sem data'
       technology 'Python, FastAPI, SQLite'
       metadata {
         codigo ['ninho/calendario']
@@ -105,7 +105,7 @@ model {
   }
   casaHoje.ninhoHoje.calendarioHoje -> casaHoje.ninhoHoje.servidorHoje 'Pede a pessoa da sessão, quem tem o módulo e a conexão do ninho.db (dependencias); usa o erro comum dos campos (campos)' {
     metadata {
-      codigo ['ninho/calendario/rotas.py', 'ninho/calendario/itens.py']
+      codigo ['ninho/calendario/rotas.py', 'ninho/calendario/itens.py', 'ninho/calendario/etiquetas.py', 'ninho/calendario/operacoes.py']
     }
   }
   casaHoje.ninhoHoje.desejosHoje -> casaHoje.ninhoHoje.servidorHoje 'Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)' {
@@ -197,9 +197,9 @@ model {
       codigo ['ninho/lista/itens.py']
     }
   }
-  casaHoje.ninhoHoje.calendarioHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve os itens do calendário, o que foi feito e o que cada mudança trocou' {
+  casaHoje.ninhoHoje.calendarioHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve os itens do calendário, o que foi feito, as etiquetas e o que cada mudança trocou' {
     metadata {
-      codigo ['ninho/calendario/itens.py', 'ninho/calendario/operacoes.py']
+      codigo ['ninho/calendario/itens.py', 'ninho/calendario/etiquetas.py', 'ninho/calendario/operacoes.py']
     }
   }
   casaHoje.ninhoHoje.desejosHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve os desejos, as anotações e os presentes' {
