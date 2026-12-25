@@ -29,6 +29,8 @@ import os, sys
 from pathlib import Path
 with open(os.environ["GATE_LOG"], "a") as log:
     log.write(f"{Path(__file__).resolve().parents[2]}|{' '.join(sys.argv[1:])}\\n")
+with open(os.environ["GATE_LOG"] + ".mid", "a") as log:
+    log.write(os.environ.get("QUALITY_GATE_MID_EDIT", "0") + "\\n")
 for a in sys.argv[1:]:
     if Path(a).name.startswith("warn"):
         print("docs: 0 of 3 in sketch (status esboço)")
@@ -93,6 +95,13 @@ def test_a_worktree_file_goes_to_the_gate_of_its_worktree(clone, tmp_path):
     code, runs = _edit(clone, tmp_path, worktree / "mod.py")
     assert code == 0
     assert runs == [f"{worktree}|check {worktree / 'mod.py'}"]
+
+
+def test_only_the_post_edit_stage_leaves_the_unfinished_edit_rules_out(clone, tmp_path):
+    """df-voysr: `post` tells the gate the edit may be half done; `stop` judges every rule."""
+    _edit(clone, tmp_path, clone / "mod.py")
+    _hook(clone, "stop", tmp_path)
+    assert (tmp_path / "gate.log.mid").read_text(encoding="utf-8").split() == ["1", "0"]
 
 
 def test_a_clone_file_goes_to_the_gate_of_the_clone(clone, tmp_path):

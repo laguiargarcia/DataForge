@@ -86,8 +86,8 @@ one, `--remove-label`, `--set-labels` without a `c4:`). To move a bead to anothe
 one first, then remove the old. When an edit of `arquitetura/*.c4` renames or removes a box, the
 beads still labelled with the old id are refused at claim and at close, with the valid ids, until
 relabelled: otherwise the prod check (`served_hits`) would find no tagged box and pass silently.
-`label` is a checked verb of the fail-closed rule, so a `bd label` hidden behind `xargs` or `sh -c`
-is refused.
+`label` is a checked verb, so a `bd label` hidden behind `xargs` or `sh -c` gets the warning of a line
+the hook cannot read (below).
 
 **The other label writers (df-5gto):** `bd tag <id> <label>` is bd's shorthand for `bd update <id>
 --add-label <label>` and is checked the same way. `bd set-state <id> c4=<v>` and `bd label propagate
@@ -118,7 +118,7 @@ So `bd create --parent` without `--no-inherit-labels` is refused, whatever label
 `vol-real:`/`inc-real:` at close and never reaches the claudemain 3x3 table, silently. The create is
 not checked for it: the claim is the last moment before the work.
 
-The allowed values live in the script (`ORIGENS`, `CAMADAS`, `ACHADO_POR`, `ETAPAS`) and are printed
+`origem:` is `planejado`, `descoberto` or `defeito`. The allowed values live in the script (`ORIGENS`, `CAMADAS`, `ACHADO_POR`, `ETAPAS`) and are printed
 in each refusal; `erro:` takes any value. Since df-ygqm `CAMADAS` is the claudemain base list
 (`teste`, `propriedade`, `gui`, `estatica`, `tipos`, `mutacao`, `fim-a-fim`, `sonar`, `nenhuma`);
 the old values `dados`, `crash`, `windows`, `instavel`, `dependencias` are kinds of error now, and
@@ -204,7 +204,8 @@ by their value: `--dry-run=false` is no dry run, `--help=false` no help. bd call
 
 **What it cannot read runs, with a warning (df-reweb; until 2026-12-25 it was refused, df-x7cm, and most of
 those refusals were a bd cited in a text).** The warning says to check the labels and the reason by hand when
-the line does write a bead. A direct bd call of the same line is still checked, and its gaps refuse the line.
+the line does write a bead. A direct bd call of the same line is still checked, and its gaps refuse the line, except when
+the quotes do not pair: then nothing of the line is read.
 Unread are a line whose quotes do not pair, and a line with the word bd (bare, quoted, escaped or by path, in
 any position, inside a `sh -c "..."` string or an `echo` too) followed by a checked verb (`create`,
 `new`, `q`, `update`, `close`, `done`, `todo`, `duplicate`, `duplicates`, `supersede`, `batch`,

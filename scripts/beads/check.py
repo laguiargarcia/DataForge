@@ -11,8 +11,8 @@ Unread lines (df-x7cm, df-reweb): a line with the word bd (bare, quoted, escaped
 inside a `sh -c "..."` string or an `echo`) followed by a checked verb (create, new, q, update,
 close, done, todo, duplicate, duplicates, supersede, batch, epic, label, tag, set-state) that the
 parser does not read as a direct bd call runs with a warning, never a refusal: `timeout`, `xargs`,
-`sh -c` and the like hide the call. So does one whose quotes do not pair. The direct calls of the
-same line are still checked, and a gap of theirs refuses it. A hit inside the arguments of a direct
+`sh -c` and the like hide the call. The direct calls of the same line are still checked, and a gap of
+theirs refuses it. A line whose quotes do not pair is not read at all, and runs with the warning too. A hit inside the arguments of a direct
 bd call (a reason that cites `bd close`) counts as read. Read-only verbs and a bd that is only a path or a word in prose pass. Known limits: `bd sql`
 and `bd import` write to the database directly and are not read, nor is bd called by a computed
 command (`$(which bd) close ...`, `$BD close ...`), a computed verb (`bd $v df-x`), a shell function
