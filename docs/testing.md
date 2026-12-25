@@ -27,7 +27,8 @@ status: pronto
   --title T --body B [--routes /api/a ...]` (`--body-file F` in place of `--body`), from the worktree: it pushes the branch with
   `GETFINANCE_DATA` (from prod.env), opens the PR to main (or reuses the open one), adds the `prod-routes:` line,
   turns on auto-merge (`--merge`; asked again while GitHub answers "unstable status"; a PR whose CI is green already is merged then), and refuses a title, body or
-  commit with a Co-Authored-By or "Generated with Claude Code", and a branch with no commit ahead of
+  commit with a Co-Authored-By or "Generated with Claude Code", a route the watcher could not ask prod for after the deploy
+  (`scripts/dev/prod_routes.py`, which both read; df-xc1rf), and a branch with no commit ahead of
   `origin/main` (a commit not made, or stopped by the pre-commit hook: pushed, it would leave an empty branch
   and no PR; df-110em). Its last line on stdout is the PR's URL, which the watcher's hook reads; when that output went to a file, the hook
   asks gh for the open PR of the branch instead (df-b6q8i). Before the push it says on stderr, without

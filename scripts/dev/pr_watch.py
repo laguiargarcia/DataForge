@@ -57,6 +57,8 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))  # scripts/: shellwords
 sys.path.insert(0, str(SCRIPTS / "prod"))  # scripts/prod: deploy_status
 sys.path.insert(0, str(SCRIPTS / "sessions"))  # scripts/sessions: state (the session registry)
+sys.path.insert(0, str(SCRIPTS / "dev"))  # scripts/dev: prod_routes
+import prod_routes
 import state
 from deploy_status import TRIED_AGAIN, read_config
 from shellwords import split_commands, strip_prefix
@@ -82,10 +84,6 @@ SONAR_CHECKS = {"sonar", "SonarCloud Code Analysis"}  # the CI's job, and SonarC
 CLOSED_UNMERGED = "The PR was closed without a merge."
 PR_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)")
 JOB_URL = re.compile(r"/actions/runs/(\d+)/job/(\d+)")
-ROUTES_LINE = re.compile(r"^prod-routes:(.*)$", re.MULTILINE)
-# The forms of scripts/prod/ninho-com-login.sh: [METODO[=STATUS]:]/rota, and #campo=valor&... after a method that has a body.
-ROUTE = re.compile(r"(?:(?:GET|POST|PUT|PATCH|DELETE)(?:=[0-9]{3})?:)?/[\w/.?=&-]*"
-                   r"|(?:POST|PUT|PATCH|DELETE)(?:=[0-9]{3})?:/[\w/.?=&-]*#[^&=#\s]+=[^&#\s]*(?:&[^&=#\s]+=[^&#\s]*)*")
 # What, in a command the hook cannot read, may have opened a PR or pushed to one.
 MAY_OPEN = re.compile(r"pr_open\.py|\bgh\s+pr\s+create\b|\bgit\b[^\n]*\bpush\b")
 BY_HAND = ("If the command opened a PR or pushed to one, follow it in the background: "
@@ -604,10 +602,9 @@ def ask_routes(routes: list[str]) -> list[str]:
     (an option, a URL, a shell word) stops the watch instead of reaching the script."""
     if not routes:
         return []
-    if bad := [route for route in routes if not ROUTE.fullmatch(route)]:
-        raise Stop(f"Not a route: {' '.join(bad)} (a route is [METODO[=STATUS]:]/api/rota[#campo=valor&...], "
-                   "its path of letters, digits and /_.-?=&; only POST, PUT, PATCH and DELETE take the #).")
-    safe = [ROUTE.fullmatch(route).group(0) for route in routes]
+    if refused := prod_routes.refusal(routes):
+        raise Stop(refused)
+    safe = [prod_routes.ROUTE.fullmatch(route).group(0) for route in routes]
     try:
         done = subprocess.run([str(SCRIPTS / "prod/ninho-com-login.sh"), *safe], capture_output=True,
                               check=False, encoding="utf-8", timeout=ROUTES_TIMEOUT)
@@ -667,7 +664,7 @@ def follow(pr: str, routes: list[str], session_cwd: str = "") -> str:
         if open_:
             lines.append("Sonar left the above open: fix it in a new PR, or open a bead for it.")
         lines += wait_deploy(pull, time.monotonic())
-        routes = routes or (m.group(1).split() if (m := ROUTES_LINE.search(pull.get("body") or "")) else [])
+        routes = routes or prod_routes.in_body(pull.get("body") or "")
         lines += ask_routes(routes) or ["No routes asked (--routes, or a `prod-routes:` line in the PR body): when "
                                         "the bead changes what a screen or the API reads, ask them with "
                                         "scripts/prod/ninho-com-login.sh."]
