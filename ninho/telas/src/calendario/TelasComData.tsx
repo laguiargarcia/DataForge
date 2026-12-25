@@ -98,11 +98,13 @@ type Props = Readonly<{
   conta: ReactNode; filtro: ReactNode
   /** As pessoas da casa, a cada leitura: o filtro as oferece. */
   aoLerPessoas: (pessoas: readonly Pessoa[]) => void
+  /** O dia à vista; null: hoje, também depois da meia-noite. */
+  escolhido: string | null
+  setEscolhido: (dia: string | null) => void
 }>
 
-export function TelasComData({ aberta, vista, eu, de, conta, filtro, aoLerPessoas }: Props) {
+export function TelasComData({ aberta, vista, eu, de, conta, filtro, aoLerPessoas, escolhido, setEscolhido }: Props) {
   const relogio = useRelogio(aberta)
-  const [escolhido, setEscolhido] = useState<string | null>(null)   // null: hoje, também depois da meia-noite
   const [criando, setCriando] = useState<string | null>(null)       // a hora em que começa o item da folha aberta
   const { pagina, andar: aoLado, passo, titulo, sub } = VISTAS[vista]
   const lida = escolhido && pagina(escolhido)   // de um dia a outro da mesma semana ou do mesmo mês não relê; de hoje (null) ou para ele, sim

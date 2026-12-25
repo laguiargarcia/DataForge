@@ -18,8 +18,8 @@ import { usePuxar } from './puxar'
 import { useDiaQueVira, useRelogio } from './relogio'
 
 // A tela Sem data (df-8j22x.23): os afazeres sem dia e, no alto, os próximos sete dias, com as marcas do que têm. Pelos dois
-// tracinhos um afazer se arrasta até um deles; quem não arrasta escolhe o dia na folha do item, com um toque nele. O que se fez
-// hoje fica nos Feitos, e depois só no dia em que se fez.
+// tracinhos um afazer se arrasta até um deles; quem não arrasta escolhe o dia na folha do item, com um toque nele. Um toque num dos
+// sete abre Hoje nele (df-8j22x.43). O que se fez hoje fica nos Feitos, e depois só no dia em que se fez.
 
 async function lerDados() {
   const [{ hoje, itens }, pessoas] = await Promise.all([lerSemData(), lerPessoas()])
@@ -27,17 +27,17 @@ async function lerDados() {
   return { hoje, itens, pessoas, dias }
 }
 
-type DiasProps = Readonly<{ hoje: string; itensDe: (dia: string) => readonly ItemDoDia[]; sobre: string | undefined }>
+type DiasProps = Readonly<{ hoje: string; itensDe: (dia: string) => readonly ItemDoDia[]; sobre: string | undefined; ver: (dia: string) => void }>
 
-/** Os próximos sete dias, cada um à espera do que se solta nele. */
-const ProximosDias = ({ hoje, itensDe, sobre }: DiasProps) => (
+/** Os próximos sete dias: cada um recebe o que se solta nele, e um toque o abre. */
+const ProximosDias = ({ hoje, itensDe, sobre, ver }: DiasProps) => (
   <ul aria-label="Próximos sete dias" className="list-none max-w-[444px] mx-auto mt-2 mb-0 grid grid-cols-7 gap-[3px] rounded-[20px] bg-cartao px-[5px] py-1.5">
     {proximosSete(hoje).map(dia => (
-      <li key={dia} data-dia={dia} className={`${classeDia} ${dia === sobre ? 'bg-marca' : ''}`}>
-        <span className="sr-only">{dizerDia(dia, hoje, itensDe(dia))}</span>
-        <span aria-hidden="true" className="contents">
+      <li key={dia} data-dia={dia} className="min-w-0 grid">
+        <button type="button" aria-label={dizerDia(dia, hoje, itensDe(dia))} aria-current={dia === hoje ? 'date' : undefined} onClick={() => ver(dia)}
+          className={`${classeDia} -outline-offset-2 ${dia === sobre ? 'bg-marca' : 'active:bg-ativa'}`}>
           <RostoDoDia deste={dia} hoje={hoje} lidos={itensDe(dia)} escolhido={dia === sobre} nome={nomeDoDia(dia)} />
-        </span>
+        </button>
       </li>
     ))}
   </ul>
@@ -51,9 +51,11 @@ type Props = Readonly<{
   conta: ReactNode; filtro: ReactNode
   /** As pessoas da casa, a cada leitura: o filtro as oferece. */
   aoLerPessoas: (pessoas: readonly Pessoa[]) => void
+  /** Abre Hoje num dia; null: no de hoje. */
+  verDia: (dia: string | null) => void
 }>
 
-export function SemData({ aberta, eu, de, conta, filtro, aoLerPessoas }: Props) {
+export function SemData({ aberta, eu, de, conta, filtro, aoLerPessoas, verDia }: Props) {
   const { dia: noAparelho } = useRelogio(aberta)
   const { carga, falha, reler, tentar } = useDados(aberta, lerDados, 'o calendário', lerCarimbo)
   const [criando, setCriando] = useState(false)
@@ -77,11 +79,12 @@ export function SemData({ aberta, eu, de, conta, filtro, aoLerPessoas }: Props) 
   const itens = dados?.itens.filter(i => passa(i, de) && !levados.has(i.id)).map(comMarca)
   const faltam = itens?.filter(i => !i.feito).length
   const itensDe = (dia: string) => dados?.dias.find(d => d.dia === dia)?.itens.filter(i => passa(i, de)) ?? []
+  const afazeres = faltam === 1 ? 'afazer' : 'afazeres'
   const outro = dados?.pessoas.find(p => p.id === de && p.id !== eu)
   return (
     <div className={classeDoMais}>
-      <Cabecalho titulo="Sem data" sub={faltam === undefined ? undefined : `${faltam} ${faltam === 1 ? 'afazer' : 'afazeres'}`} filtro={filtro}
-        dias={hoje && <ProximosDias hoje={hoje} itensDe={itensDe} sobre={sobre} />} aviso={falhas}>
+      <Cabecalho titulo="Sem data" sub={faltam === undefined ? undefined : `${faltam} ${afazeres}`} filtro={filtro}
+        dias={hoje && <ProximosDias hoje={hoje} itensDe={itensDe} sobre={sobre} ver={dia => verDia(dia === hoje ? null : dia)} />} aviso={falhas}>
         {conta}
       </Cabecalho>
       <main className="max-w-[480px] mx-auto px-[18px] pt-1 pb-[110px]">

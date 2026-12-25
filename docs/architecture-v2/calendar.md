@@ -221,6 +221,7 @@ Sem data as built (`ninho/telas/src/calendario/SemData.tsx::SemData`):
   the list before the answer and stays out until a reading that has it on the day (`ninho/telas/src/calendario/levar.ts::useLevar`);
   when the change fails it comes back, with a message under the title. Taken again after an answer was lost, Desfazer still leaves it with no date.
 - Who does not drag taps the item, then Editar: "Sem data" off asks for the day.
+- A tap on one of the seven days opens Hoje on it (the chosen day is the shell's, `ninho/telas/src/calendario/Casca.tsx::Casca`).
 - "+" here starts as an afazer with no date.
 
 In every screen:

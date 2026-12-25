@@ -67,15 +67,17 @@ export function Casca() {
   const [aberta, setAberta] = useState<Tela>(HOJE)
   const [naConta, setNaConta] = useState(false)
   const [de, setDe] = useState<De>(null)
+  const [escolhido, setEscolhido] = useState<string | null>(null)   // o dia das telas com data; null: hoje
   const [pessoas, setPessoas] = useState<readonly Pessoa[]>([])   // as que a tela aberta leu por último
   const eu = carga.fase === 'ok' ? carga.eu : null
   const dentro = eu?.modulos.includes(MODULO) ?? false
-  // A sessão acabou, por Trocar de pessoa ou por um 401: quem entrar depois começa em Hoje, com a conta fechada e sem filtro.
+  // A sessão acabou, por Trocar de pessoa ou por um 401: quem entrar depois começa em Hoje, no dia de hoje, com a conta fechada e sem filtro.
   useEffect(() => {
     if (dentro) return
     setAberta(HOJE)
     setNaConta(false)
     setDe(null)
+    setEscolhido(null)
   }, [dentro])
   const naSemData = aberta === SEM_DATA
   useEffect(() => { window.scrollTo(0, 0) }, [naSemData])   // de uma à outra a página é a mesma, e a rolagem ficaria
@@ -88,6 +90,10 @@ export function Casca() {
     return <Aviso texto={`${carga.eu.nome}, você ainda não tem acesso ao calendário.`}
       botao={{ rotulo: 'Trocar de pessoa', aoTocar: encerrar }} />
   }
+  const verDia = (dia: string | null) => {
+    setEscolhido(dia)
+    irAHoje()
+  }
   const conta = <BotaoDaConta nome={carga.eu.nome} aoTocar={() => setNaConta(true)} />
   const filtro = <Filtro de={de} eu={carga.eu.id} pessoas={pessoas} escolher={setDe} />
   const vista = naSemData ? HOJE : aberta
@@ -98,11 +104,11 @@ export function Casca() {
       {/* As três com data são uma tela só: o dia escolhido, o que falhou e o aviso de Desfazer passam de uma à outra. */}
       <div hidden={naSemData}>
         <ModuloDaTela value={vista}>
-          <TelasComData aberta={!naSemData} vista={vista} {...comum} />
+          <TelasComData aberta={!naSemData} vista={vista} {...comum} escolhido={escolhido} setEscolhido={setEscolhido} />
         </ModuloDaTela>
       </div>
       <div hidden={!naSemData}>
-        <ModuloDaTela value={SEM_DATA}><SemData aberta={naSemData} {...comum} /></ModuloDaTela>
+        <ModuloDaTela value={SEM_DATA}><SemData aberta={naSemData} {...comum} verDia={verDia} /></ModuloDaTela>
       </div>
       <BarraDeAbas aberta={aberta} aoEscolher={setAberta} />
       {naConta && (

@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { completarOJsdom, RUI, ServidorFalso } from './servidorFalso'
-import { TelasComData } from './TelasComData'
+import { TelaDeTeste } from './telaDeTeste'
 
 // A tela Semana (df-8j22x.22) contra um servidor falso: os sete dias com as marcas e a lista do dia tocado.
 
@@ -21,7 +21,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const tela = (de: string | null) => <TelasComData aberta vista="semana" eu={RUI.id} de={de} conta={null} filtro={null} aoLerPessoas={() => {}} />
+const tela = (de: string | null) => <TelaDeTeste vista="semana" de={de} />
 const abrir = async (de: string | null = null) => {
   const { rerender } = render(tela(de))
   await screen.findByRole('group', { name: 'Dias da semana' })
