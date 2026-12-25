@@ -65,7 +65,7 @@ class Operacao:
     op_id: str
     item_id: str
     pedido: str                     # what was asked: the same op_id with something else is refused
-    ocorrencia: str | None = None   # the one done mark it touches; None: the item with all its marks
+    ocorrencia: str | None = None   # the one done mark it touches; None: the item with all its marks and what left it
 
     @property
     def de_etiqueta(self) -> bool:
@@ -74,12 +74,15 @@ class Operacao:
 
 def _escopo(op: Operacao) -> list[tuple[str, str, tuple[str, ...]]]:
     """The rows <op> touches, as (table, condition, its values). A change to the item takes its done marks along:
-    they hang on its day, so taking the item to another one would hide a mark made since."""
+    they hang on its day, so taking the item to another one would hide a mark made since. What leaves a series becomes
+    an item with the ``op_id`` as its id, so it is one of them."""
     if op.de_etiqueta:
         return [("calendario_etiquetas", "id = ?", (op.item_id,))]
     if op.ocorrencia is not None:
         return [("calendario_feitos", "item_id = ? AND ocorrencia = ?", (op.item_id, op.ocorrencia))]
-    return [("calendario_itens", "id = ?", (op.item_id,)), ("calendario_feitos", "item_id = ?", (op.item_id,))]
+    ids = (op.item_id, op.op_id)
+    return [("calendario_itens", "id IN (?, ?)", ids), ("calendario_feitos", "item_id IN (?, ?)", ids),
+            ("calendario_excecoes", "item_id IN (?, ?)", ids)]
 
 
 def _foto(conn: sqlite3.Connection, op: Operacao) -> dict[str, list[dict]]:
@@ -115,6 +118,17 @@ def mudou(conn: sqlite3.Connection, op: Operacao) -> bool:
     antes, depois = conn.execute("SELECT antes, depois FROM calendario_operacoes WHERE pessoa = ? AND op_id = ?",
                                  (op.pessoa, op.op_id)).fetchone()
     return antes != depois
+
+
+def itens_que_ficaram(conn: sqlite3.Connection, op: Operacao) -> list[str]:
+    """The ids of the items <op>, already applied, changed or made: none when it deleted the item or is of a tag."""
+    (depois,) = conn.execute("SELECT depois FROM calendario_operacoes WHERE pessoa = ? AND op_id = ?", (op.pessoa, op.op_id)).fetchone()
+    return [linha["id"] for linha in json.loads(depois).get("calendario_itens", [])]
+
+
+def item_que_ficou(conn: sqlite3.Connection, op: Operacao) -> str:
+    """The id of the item <op>, already applied to one, answers: the one that left the series, else the one it changed."""
+    return op.op_id if op.op_id in itens_que_ficaram(conn, op) else op.item_id
 
 
 def por_desfazer(conn: sqlite3.Connection, pessoa: str, op_id: str) -> Operacao | None:

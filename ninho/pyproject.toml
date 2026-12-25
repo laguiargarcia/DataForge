@@ -29,6 +29,8 @@ dependencies = [
     # The IANA time zones zoneinfo reads: Windows has none, and polars turns a Datetime with a time
     # zone into a Python datetime with a ZoneInfo (the tables API answered 500 there, df-i4vo).
     "tzdata>=2026.6",
+    # Expands the rules (RRULE) of what repeats in the calendar.
+    "python-dateutil>=2.9",
 ]
 
 [tool.setuptools.package-dir]
@@ -60,6 +62,7 @@ extend_exclude = ["financas/pipeline/tests/"]
 
 [tool.deptry.package_module_name_map]
 pyyaml = "yaml"
+python-dateutil = "dateutil"
 python-dotenv = "dotenv"
 
 [tool.deptry.per_rule_ignores]

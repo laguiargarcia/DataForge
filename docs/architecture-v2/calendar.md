@@ -18,6 +18,7 @@ same screen. It is a module of the house server like the others ([server-modules
 with a shell of its own. Built so far: the server creates an item and answers the days and the stamp (df-8j22x.16), marks an afazer done
 and undoes (df-8j22x.20), changes and deletes an item and hides it from the other (df-8j22x.21), and keeps the tags (df-8j22x.24); the front has the shell (df-8j22x.17) and the screen Hoje, which shows a day, creates an item
 (df-8j22x.18), marks, reschedules an overdue one and undoes (df-8j22x.20), edits, deletes and hides, with the filter by person on every screen (df-8j22x.21), the screens Semana and Mês (df-8j22x.22) and Sem data (df-8j22x.23), and the tags with their colours (df-8j22x.24).
+The server also keeps and expands what repeats (df-8j22x.25); no screen makes one yet (df-8j22x.26).
 What each route takes and answers today: `docs/commands.md`, "The calendar". The rest is in the children of df-8j22x.
 
 The screens were approved by Lucas as a prototype with invented data:
@@ -57,19 +58,26 @@ One record with a type. Two questions give the type: does it take up time, and d
 ### Repetition
 
 - The rule is stored as an RRULE text (every N days, weeks on chosen days, months or years, with an
-  optional last day), and the server expands it (`python-dateutil`); the phone only receives the days asked for.
+  optional last day), and the server expands it (`ninho/calendario/repeticao.py`, with `python-dateutil`); the phone only receives the days asked for.
+  The field is `repete`. The server writes the rule its own way (`ninho/calendario/repeticao.py::valida`): N goes from 1 to 99, a series starts and ends between 1900 and 2199,
+  one by weeks starts on the first chosen day from `de` on, and an occurrence lasts less than 42 days.
 - A day that a month does not have becomes the month's last: rent on the 31st falls on 30 April, a
   29 February on the 28th. A plain `BYMONTHDAY=31` skips the month, so for a day above 28 the rule lists every day
   from 28 to it and takes the last: `BYMONTHDAY=28,29,30;BYSETPOS=-1` for the 30th, one more for the 31st, and
   `BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1` for a yearly 29 February.
 - Weeks start on Sunday (`WKST=SU`), which matters for "every 2 weeks".
-- An occurrence is named by the day the rule gives it, the day it starts. Done marks, steps and exceptions hang on that day.
+- An occurrence is named by the day the rule gives it, the day it starts. Done marks, steps and exceptions (the days that are not in the series) hang on that day.
 - Changing or deleting an occurrence asks for the reach. **Só este**: the occurrence leaves the series and,
   when changed, becomes an item of its own. **Este e os próximos**: the series ends the day before and a new one starts there.
   **Todos**: the series itself changes. No reach deletes a done mark; one on a day the changed rule no longer gives stops showing.
+  A series left with no occurrence is deleted.
+- A new day for an occurrence, with the last two reaches, takes the others along (`ninho/calendario/repeticao.py::movida`), and the one touched is on the day asked for: by days, all move as many;
+  by weeks, only that day of the week changes, and the others go along when it goes to another week; by months or years, all go to the new day of
+  the month. The last one stays the last, and what had left the series does not come back. A new rule sent in the same change is followed as it is.
 - An overdue series shows once: only its last occurrence before today counts, and none when the series has one today, done or
-  not. So marking it done never brings up an older one.
-- **Depois de feito** (afazer only) is not a rule: marking it done moves the item to that day plus N days.
+  not, or when a later one, up to today, left the series. So marking, changing or deleting one never brings up an older one.
+- **Depois de feito** (afazer only, 1 to 999 days, the field `depois_de_feito`) is not a rule: marking it done moves the item to that day plus N days. The mark
+  hangs on the day it was done, and the item shows there too. Only the last mark can be taken away, and the item goes back to its day.
 
 ### Time
 
@@ -88,7 +96,7 @@ In the app database, with the module's prefix, created on first use:
 | --- | --- |
 | `calendario_itens` | the item: type, title, days, times, zone, owner, who hid it, tag, repetition, origin and external id |
 | `calendario_feitos` | an occurrence marked done, when and by whom |
-| `calendario_excecoes` | an occurrence that left its series |
+| `calendario_excecoes` | a day of the rule that is not in the series: an occurrence that left it, or where it was cut |
 | `calendario_passos`, `calendario_passos_feitos` | the steps of an afazer, and which are done in each occurrence |
 | `calendario_etiquetas` | the tags: name and colour |
 | `calendario_operacoes` | what each change replaced, by its `op_id` |
@@ -120,8 +128,8 @@ How a change is kept and undone (`ninho/calendario/operacoes.py`):
 
 - Two changes to the same item: the last to reach the server wins. Undoing is the exception, because it brings back an older state:
   it never goes over a newer change, of either person. It answers 409, touches nothing, and the screen says so.
-- What counts as changed since: for a mark, that same mark, or the item now on another day or no longer an afazer; for a creation, an edit or a deletion, the item
-  and all its marks. So undoing a creation or an edit is refused once the other person has marked the item.
+- What counts as changed since: for a mark, that same mark, or the item now on another day or no longer an afazer; for a creation, an edit or a deletion, the item,
+  all its marks and what left its series, and the same of the item a change to part of a series made. So undoing a creation or an edit is refused once the other person has marked the item.
 - An afazer already done changes neither day nor type (409), only the rest: the mark hangs on its day, and the other person may have just made it. Deleting takes the mark along, and undoing brings both
   back. A mark sent for a day the item no longer has is 409 too: the screen that sent it was showing the old day.
 - For a tag, only the tag itself counts: not the items that have it. Deleting one does not write in its items, so that no undo of an item is
@@ -130,7 +138,7 @@ How a change is kept and undone (`ninho/calendario/operacoes.py`):
 - Marking one already done keeps who marked it first and when. The answer says it changed nothing (`mudou` false), the same each time
   that `op_id` is sent, and the screen offers no undo for it.
 - An `op_id` belongs to who made the change: the other person gets 404 for it. With another change it is 409. The `op_id` of a
-  creation is the item's id.
+  creation is the item's id, and so is that of a change to "só este" or "este e os próximos", which makes a new item.
 - Sent again after it was undone, a change is not applied again; undoing twice undoes once.
 - An item hidden after the other person changed it is 404 for that person, for undoing and for sending the change again too. A
   deletion sent again is the exception: it answers its `op_id` whatever became of the item, so it says nothing about it.
@@ -267,8 +275,8 @@ Written with each piece, by the bead that builds it:
 - `tests/ninho/test_calendario.py`: the three types, periods, the whole day, the house's today, overdue, done, a new day, no date, editing, deleting, undo (also against the other
   person's change and at the same time), the hidden item and the tags; as properties, undoing gives back the rows exactly (the tags too), nothing done to a hidden item
   reaches the other person, no route answers the other person its title or id, and an afazer not done is always on today's screen from its first day on.
-- `tests/ninho/test_calendario_repeticao.py`: expanding a range equals joining its days one by one; "este e os
-  próximos" changes nothing before it; undo gives the same series back.
+- `tests/ninho/test_calendario_repeticao.py`: the rules, the three reaches, overdue and "depois de feito"; as properties, expanding a range equals joining its days one by one, "este e os
+  próximos" changes nothing before it, an occurrence taken to another day is on it, and undo gives the same series back.
 - `tests/ninho/test_rotas_protegidas.py` and `test_modulos_amarrados.py` cover it as a module; the second one lets this module
   be out of the ninho's bottom bar, because its screens are in another shell.
 - `ninho/telas/e2e/calendario.spec.ts`: the screens in a real browser at phone size (the shell, Hoje, Semana, Mês and Sem data: creating the three
