@@ -71,7 +71,7 @@ model {
     }
     backupHoje = banco 'Zips do backup' {
       link ../docs/caixas/casa.backup.md 'doc'
-      description 'Zip semanal de raw, ninho.db e extratos, fora de qualquer repositório; guarda os 8 mais novos. Ainda no mesmo disco (df-8x0m.19)'
+      description 'Zip semanal de raw, ninho.db, extratos e as duas tabelas do lago que nenhum job refaz, fora de qualquer repositório; guarda os 8 mais novos. Ainda no mesmo disco (df-8x0m.19)'
       technology 'Pasta de zips, no mesmo disco'
     }
     lagoHoje = banco 'Lago de dados' {

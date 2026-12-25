@@ -509,7 +509,7 @@
       "title": "Tela da lista de compras"
     },
     {
-      "description": "Zip semanal de raw, ninho.db e extratos, fora de qualquer repositório; guarda os 8 mais novos. Ainda no mesmo disco (df-8x0m.19). Muda: a cópia vai para fora deste disco quando a v2 estiver estável (operations.md, df-8x0m.19)",
+      "description": "Zip semanal de raw, ninho.db, extratos e as duas tabelas do lago que nenhum job refaz, fora de qualquer repositório; guarda os 8 mais novos. Ainda no mesmo disco (df-8x0m.19). Muda: a cópia vai para fora deste disco quando a v2 estiver estável (operations.md, df-8x0m.19)",
       "id": "casaAlvo.backupAlvo",
       "kind": "banco",
       "links": [
@@ -932,7 +932,7 @@
       "title": "Arquivos do workspace: workspace.yaml, jobs, conexões e config"
     },
     {
-      "description": "Task backup do job backup: zip datado de raw, ninho.db e extratos, guarda os mais novos. Muda: a cópia vai para fora deste disco quando a v2 estiver estável (operations.md, df-8x0m.19)",
+      "description": "Task backup do job backup: zip datado de raw, ninho.db, extratos e as duas tabelas do lago que nenhum job refaz, guarda os mais novos. Muda: a cópia vai para fora deste disco quando a v2 estiver estável (operations.md, df-8x0m.19)",
       "id": "casaAlvo.pipelineAlvo.backupDadosAlvo",
       "kind": "componente",
       "links": [
@@ -1341,7 +1341,7 @@
       "title": "Sistema da casa"
     },
     {
-      "description": "Zip semanal de raw, ninho.db e extratos, fora de qualquer repositório; guarda os 8 mais novos. Ainda no mesmo disco (df-8x0m.19)",
+      "description": "Zip semanal de raw, ninho.db, extratos e as duas tabelas do lago que nenhum job refaz, fora de qualquer repositório; guarda os 8 mais novos. Ainda no mesmo disco (df-8x0m.19)",
       "id": "casaHoje.backupHoje",
       "kind": "banco",
       "links": [
@@ -1888,7 +1888,7 @@
       "title": "Arquivos do workspace: workspace.yaml, jobs, conexões e config"
     },
     {
-      "description": "Task backup do job backup: zip datado de raw, ninho.db e extratos, guarda os mais novos",
+      "description": "Task backup do job backup: zip datado de raw, ninho.db, extratos e as duas tabelas do lago que nenhum job refaz, guarda os mais novos",
       "id": "casaHoje.pipelineHoje.backupDadosHoje",
       "kind": "componente",
       "links": [
@@ -4166,7 +4166,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.pipelineAlvo.backupDadosAlvo -> casaAlvo.lagoAlvo: Copia o raw e cleansed.holding_identities",
+      "id": "casaAlvo.pipelineAlvo.backupDadosAlvo -> casaAlvo.lagoAlvo: Copia o raw, cleansed.holding_identities e curated.fact_investment_position",
       "kind": "leitura",
       "links": [],
       "metadata": {
@@ -4176,7 +4176,7 @@
       "tags": [],
       "target": "casaAlvo.lagoAlvo",
       "technology": null,
-      "title": "Copia o raw e cleansed.holding_identities"
+      "title": "Copia o raw, cleansed.holding_identities e curated.fact_investment_position"
     },
     {
       "description": null,
@@ -6859,7 +6859,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.lagoHoje: Copia o raw e cleansed.holding_identities",
+      "id": "casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.lagoHoje: Copia o raw, cleansed.holding_identities e curated.fact_investment_position",
       "kind": "leitura",
       "links": [],
       "metadata": {
@@ -6869,7 +6869,7 @@
       "tags": [],
       "target": "casaHoje.lagoHoje",
       "technology": null,
-      "title": "Copia o raw e cleansed.holding_identities"
+      "title": "Copia o raw, cleansed.holding_identities e curated.fact_investment_position"
     },
     {
       "description": null,

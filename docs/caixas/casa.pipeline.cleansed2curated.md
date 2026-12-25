@@ -33,8 +33,7 @@ where to look up the script that writes a table; what each curated table holds:
   `fact_investment_position` merges by `holding_uuid, snapshot_date` (`fact_investment_position.py`)
   and is never dropped (the code comment says a past position has no source, but the raw
   daily `investments` partitions hold it, `landing/landing2raw.py::all_investments`). No code rebuilds
-  it from them (df-0xtw): the backup leaves it out (df-nuyz), and losing it
-  loses that history. `dim_investment` is overwritten like the rest; the identity of every holding
+  it from them (df-0xtw), so losing it loses that history; the weekly backup zips it (df-rd0i0). `dim_investment` is overwritten like the rest; the identity of every holding
   is kept in `cleansed.holding_identities`, merged by Pluggy id and never dropped
   (`cleansed2curated_investments.py::stored`, df-jppv.1): an id keeps the `holding_uuid` it got and a
   reconnected holding takes the one its natural key had. A lake from before that table starts it

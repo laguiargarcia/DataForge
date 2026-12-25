@@ -89,7 +89,7 @@ model {
     }
     backupDadosHoje = componente 'backup' {
       link ../docs/caixas/casa.pipeline.backupDados.md 'doc'
-      description 'Task backup do job backup: zip datado de raw, ninho.db e extratos, guarda os mais novos'
+      description 'Task backup do job backup: zip datado de raw, ninho.db, extratos e as duas tabelas do lago que nenhum job refaz, guarda os mais novos'
       technology 'Python'
       metadata {
         codigo ['ninho/financas/pipeline/scripts/backup']
@@ -404,7 +404,7 @@ model {
       codigo ['ninho/financas/publicadas/__init__.py']
     }
   }
-  casaHoje.pipelineHoje.backupDadosHoje -[leitura]-> casaHoje.lagoHoje 'Copia o raw e cleansed.holding_identities' {
+  casaHoje.pipelineHoje.backupDadosHoje -[leitura]-> casaHoje.lagoHoje 'Copia o raw, cleansed.holding_identities e curated.fact_investment_position' {
     metadata {
       codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py']
     }
