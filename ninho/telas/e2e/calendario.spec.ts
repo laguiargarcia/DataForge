@@ -169,6 +169,12 @@ test('o que um cria aparece no outro celular sem recarregar', async ({ page, bro
 
 const editar = (page: Page) => page.getByRole('dialog', { name: 'Editar' })
 
+/** Um toque no item o mostra, e Editar abre os campos. */
+async function abrirParaEditar(page: Page, nome: string) {
+  await page.getByText(nome).click()
+  await page.getByRole('dialog', { name: 'Ver' }).getByRole('button', { name: 'Editar' }).click()
+}
+
 test('o que se esconde não aparece no outro celular, nem no filtro dele; mostrado de novo, aparece', async ({ page, browser }) => {
   await entrar(page)
   const contexto = await browser.newContext()
@@ -191,7 +197,7 @@ test('o que se esconde não aparece no outro celular, nem no filtro dele; mostra
     await expect(outra.getByText(sinal)).toBeVisible()
     await expect(outra.getByText(segredo)).toHaveCount(0)
 
-    await page.getByText(segredo).click()
+    await abrirParaEditar(page, segredo)
     await editar(page).getByRole('switch', { name: /^Esconder de/ }).click()
     await editar(page).getByRole('button', { name: 'Salvar' }).click()
     await expect(page.getByRole('status')).toContainText('Salvo')
@@ -202,24 +208,24 @@ test('o que se esconde não aparece no outro celular, nem no filtro dele; mostra
   }
 })
 
-test('um toque no item o edita e o apaga, e Desfazer o devolve', async ({ page }) => {
+test('um toque no item o mostra; Editar o muda e o apaga, e Desfazer o devolve', async ({ page }) => {
   await entrar(page)
   await criar(page, so('Oculista'))
-  await page.getByText(so('Oculista')).click()
+  await abrirParaEditar(page, so('Oculista'))
   await editar(page).getByLabel('Começa').fill('15:00')
   await editar(page).getByRole('button', { name: 'Nós dois' }).click()
   await editar(page).getByRole('button', { name: 'Salvar' }).click()
   const oculista = naLista(page, 'Compromissos com hora', so('Oculista'))
   await expect(oculista).toContainText('15:00 – 16:00')
   await expect(oculista.getByRole('img', { name: 'Nós dois' })).toBeVisible()
-  await page.getByText(so('Oculista')).click()
+  await abrirParaEditar(page, so('Oculista'))
   await editar(page).getByRole('button', { name: 'Apagar' }).click()
   await expect(page.getByRole('status')).toContainText('Apagado')
   await expect(oculista).toHaveCount(0)
   await page.getByRole('button', { name: 'Desfazer' }).click()
   await expect(oculista).toBeVisible()
   // Não fica no banco: as voltas do CI encheriam a mesma hora de colunas estreitas demais para o toque.
-  await page.getByText(so('Oculista')).click()
+  await abrirParaEditar(page, so('Oculista'))
   await editar(page).getByRole('button', { name: 'Apagar' }).click()
   await expect(oculista).toHaveCount(0)
 })
@@ -430,6 +436,10 @@ test('em 320 px o atrasado de título comprido e a folha Remarcar cabem', async 
   await expect.poll(cabe).toBe(true)   // o dia ainda entra de lado
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)   // o filtro também
   await page.getByText(nome).click()
+  const ver = page.getByRole('dialog', { name: 'Ver' })
+  await expect(ver).toBeVisible()
+  await expect.poll(cabe).toBe(true)
+  await ver.getByRole('button', { name: 'Editar' }).click()
   await expect(editar(page).getByRole('button', { name: 'Salvar' })).toBeVisible()
   await expect.poll(cabe).toBe(true)
   await page.goBack()
@@ -624,7 +634,7 @@ test('sem arrastar, a folha do item lhe dá um dia, e a dele o devolve aos sem d
   await entrar(page)
   await criarSemData(page, so('Envernizar'))
   const trocar = async () => {
-    await page.getByText(so('Envernizar')).click()
+    await abrirParaEditar(page, so('Envernizar'))
     await editar(page).getByRole('switch', { name: 'Sem data' }).click()
     await editar(page).getByRole('button', { name: 'Salvar' }).click()
     await expect(editar(page)).toHaveCount(0)

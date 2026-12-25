@@ -618,7 +618,7 @@ describe('o filtro', () => {
   })
 })
 
-describe('Editar', () => {
+describe('Ver e editar', () => {
   const PATCH = 'PATCH /api/calendario/itens/1'
   const folha = () => within(screen.getByRole('dialog', { name: 'Editar' }))
   const campo = (nome: string) => folha().getByLabelText<HTMLInputElement>(nome)
@@ -626,9 +626,14 @@ describe('Editar', () => {
   const naFolha = (nome: string) => fireEvent.click(folha().getByRole('button', { name: nome }))
   /** O que o pedido levou, fora o op_id. */
   let mandados: object[]
-  const abrirItem = async (nome: string) => {
+  const ver = () => within(screen.getByRole('dialog', { name: 'Ver' }))
+  const verItem = async (nome: string) => {
     abrir()
     fireEvent.click(await screen.findByText(nome))
+  }
+  const abrirItem = async (nome: string) => {
+    await verItem(nome)
+    tocar('Editar')
   }
   beforeEach(() => {
     mandados = []
@@ -641,7 +646,40 @@ describe('Editar', () => {
     })
   })
 
-  it('um toque no item o abre preenchido; só vai o que mudou, e Desfazer o devolve', async () => {
+  it.each([
+    ['compromisso com horas', { tipo: 'compromisso', inicio: '20:00', fim: '00:30', ate: '2026-12-22' }, ['Compromisso', 'seg, 21 de dezembro20:00 – amanhã 00:30', 'Meu']],
+    ['compromisso de dias inteiros do outro', { tipo: 'compromisso', ate: '2026-12-23', dono: 'p-lia' }, ['Compromisso', 'seg, 21 de dezembro até qua, 23 de dezembroDia inteiro', 'lia']],
+    ['afazer escondido', { tipo: 'afazer', escondido: true }, ['Afazer', 'seg, 21 de dezembro', 'MeuEscondido de lia']],
+    ['lembrete dos dois', { tipo: 'lembrete', dono: null }, ['Lembrete', 'seg, 21 de dezembro', 'Nós dois']],
+  ] as const)('um toque só mostra: %s', async (_, dados, esperado) => {
+    servidor.novo({ titulo: 'Um item', ...dados })
+    await verItem('Um item')
+    expect(ver().getByRole('heading', { name: 'Um item' })).toBeTruthy()
+    expect(ver().getAllByRole('definition').map(d => d.textContent)).toEqual(esperado)
+    expect(ver().queryAllByRole('textbox')).toEqual([])
+    expect(ver().getAllByRole('button').map(b => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Fechar', 'Editar'])
+  })
+
+  it('o feito diz que está feito, e fechar sem editar não manda nada', async () => {
+    servidor.novo({ tipo: 'afazer', titulo: 'Lixo' })
+    servidor.marcado('1')
+    await verItem('Lixo')
+    expect(ver().getByText('Afazer feito')).toBeTruthy()
+    tocar('Fechar')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(mandados).toEqual([])
+  })
+
+  it('Editar troca o que a mesma folha mostra, com o foco nela', async () => {
+    servidor.novo({ tipo: 'afazer', titulo: 'Lixo' })
+    await verItem('Lixo')
+    const aberta = screen.getByRole('dialog')
+    tocar('Editar')
+    expect(screen.getByRole('dialog', { name: 'Editar' })).toBe(aberta)
+    expect(document.activeElement).toBe(aberta)
+  })
+
+  it('Editar abre o item preenchido; só vai o que mudou, e Desfazer o devolve', async () => {
     servidor.novo({ tipo: 'compromisso', titulo: 'Dentista', inicio: '10:00', fim: '11:30' })
     await abrirItem('Dentista')
     expect([campo('Título').value, campo('Dia').value, campo('Começa').value, campo('Termina').value]).toEqual(['Dentista', HOJE, '10:00', '11:30'])
@@ -692,6 +730,7 @@ describe('Editar', () => {
     naFolha('Salvar')
     expect(await screen.findByRole('img', { name: 'Escondido' })).toBeTruthy()
     fireEvent.click(screen.getByText('Presente'))
+    tocar('Editar')
     naFolha('lia')
     naFolha('Salvar')
     await waitFor(() => expect(screen.queryByRole('img', { name: 'Escondido' })).toBeNull())

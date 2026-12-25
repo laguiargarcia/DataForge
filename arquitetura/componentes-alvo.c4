@@ -868,7 +868,7 @@ model {
     #muda
     metadata {
       bead 'df-8j22x.24'
-      codigo ['ninho/telas/src/calendario/api.ts', 'ninho/telas/src/calendario/Casca.tsx', 'ninho/telas/src/calendario/TelasComData.tsx', 'ninho/telas/src/calendario/Dia.tsx', 'ninho/telas/src/calendario/Horas.tsx', 'ninho/telas/src/calendario/Linha.tsx', 'ninho/telas/src/calendario/Folha.tsx', 'ninho/telas/src/calendario/Formulario.tsx', 'ninho/telas/src/calendario/Criar.tsx', 'ninho/telas/src/calendario/Editar.tsx', 'ninho/telas/src/calendario/Filtro.tsx', 'ninho/telas/src/calendario/Remarcar.tsx', 'ninho/telas/src/calendario/marcar.ts', 'ninho/telas/src/calendario/foco.ts']
+      codigo ['ninho/telas/src/calendario/api.ts', 'ninho/telas/src/calendario/Casca.tsx', 'ninho/telas/src/calendario/TelasComData.tsx', 'ninho/telas/src/calendario/Dia.tsx', 'ninho/telas/src/calendario/Horas.tsx', 'ninho/telas/src/calendario/Linha.tsx', 'ninho/telas/src/calendario/Folha.tsx', 'ninho/telas/src/calendario/Formulario.tsx', 'ninho/telas/src/calendario/Criar.tsx', 'ninho/telas/src/calendario/Editar.tsx', 'ninho/telas/src/calendario/Ver.tsx', 'ninho/telas/src/calendario/Filtro.tsx', 'ninho/telas/src/calendario/Remarcar.tsx', 'ninho/telas/src/calendario/marcar.ts', 'ninho/telas/src/calendario/foco.ts']
     }
   }
   casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Lê a cópia local quando não há rede' {
