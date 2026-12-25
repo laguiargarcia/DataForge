@@ -4,12 +4,17 @@
 A change has an ``op_id``, made on the phone or here, that belongs to the person who made it. It keeps the rows
 it touches as they were before (``antes``) and after it (``depois``): undoing puts the first back only while the
 second are still what is saved, so it never takes away a newer change. Everything here runs inside the write
-transaction of the caller (``itens``), which also says who may see the item."""
+transaction of the caller (``itens``, ``etiquetas``), which also says who may see what it touches."""
 import json
+import re
 import sqlite3
-from collections.abc import Callable
+import uuid
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+
+from ninho.servidor.campos import Invalido
 
 TABELA = """
 CREATE TABLE IF NOT EXISTS calendario_operacoes (
@@ -25,6 +30,7 @@ CREATE TABLE IF NOT EXISTS calendario_operacoes (
     PRIMARY KEY (pessoa, op_id)
 )"""
 GUARDADA = timedelta(days=30)   # how long a change can be sent again or undone
+DE_ETIQUETA = "etiqueta: "      # how what is asked of a tag begins: its ``item_id`` is the tag's
 
 
 class Conflito(ValueError):
@@ -32,7 +38,25 @@ class Conflito(ValueError):
 
 
 class NaoExiste(LookupError):
-    """No such item, or no such change, for the person asking: also what the other person hid."""
+    """No such item, tag or change for the person asking: also what the other person hid."""
+
+
+@contextmanager
+def escrita(conn: sqlite3.Connection) -> Iterator[None]:
+    """One write transaction, taken before the first read: what is read inside it cannot change
+    before the write (the same change sent twice at once)."""
+    with conn:
+        conn.execute("BEGIN IMMEDIATE")
+        yield
+
+
+def id_valido(valor: object, campo: str = "id") -> str:
+    """The id made on the phone (a UUID in 32 hex digits, as the server makes them), or a new one."""
+    if valor is None:
+        return uuid.uuid4().hex
+    if not isinstance(valor, str) or not re.fullmatch(r"[0-9a-f]{32}", valor):
+        raise Invalido(f"{campo} tem de ser um UUID em 32 dígitos hexadecimais")
+    return valor
 
 
 @dataclass(frozen=True)
@@ -43,10 +67,16 @@ class Operacao:
     pedido: str                     # what was asked: the same op_id with something else is refused
     ocorrencia: str | None = None   # the one done mark it touches; None: the item with all its marks
 
+    @property
+    def de_etiqueta(self) -> bool:
+        return self.pedido.startswith(DE_ETIQUETA)
+
 
 def _escopo(op: Operacao) -> list[tuple[str, str, tuple[str, ...]]]:
     """The rows <op> touches, as (table, condition, its values). A change to the item takes its done marks along:
     they hang on its day, so taking the item to another one would hide a mark made since."""
+    if op.de_etiqueta:
+        return [("calendario_etiquetas", "id = ?", (op.item_id,))]
     if op.ocorrencia is not None:
         return [("calendario_feitos", "item_id = ? AND ocorrencia = ?", (op.item_id, op.ocorrencia))]
     return [("calendario_itens", "id = ?", (op.item_id,)), ("calendario_feitos", "item_id = ?", (op.item_id,))]
@@ -102,7 +132,7 @@ def desfazer(conn: sqlite3.Connection, op: Operacao, agora: datetime) -> None:
     antes, depois = map(json.loads, conn.execute(
         "SELECT antes, depois FROM calendario_operacoes WHERE pessoa = ? AND op_id = ?", (op.pessoa, op.op_id)).fetchone())
     if _foto(conn, op) != depois:
-        raise Conflito("o item mudou depois disso")
+        raise Conflito(f"{'a etiqueta' if op.de_etiqueta else 'o item'} mudou depois disso")
     for tabela, condicao, valores in _escopo(op):
         conn.execute(f"DELETE FROM {tabela} WHERE {condicao}", valores)  # noqa: S608 -- constants of _escopo
         for linha in antes[tabela]:

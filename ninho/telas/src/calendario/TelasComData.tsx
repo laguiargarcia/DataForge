@@ -6,7 +6,7 @@ import { classeBotao } from '../listas'
 import { entrarDeLado, useDeslizar } from '../partes'
 import { lerPessoas, type Pessoa } from '../pessoas'
 import { ErroPedido } from '../pedido'
-import { desfazer, lerCarimbo, lerDias, type Item, type ItemDoDia, type Leitura, type Mudanca } from './api'
+import { desfazer, lerCarimbo, lerDias, lerEtiquetas, type Etiqueta, type Item, type ItemDoDia, type Leitura, type Mudanca } from './api'
 import { Cabecalho } from './Cabecalho'
 import { Criar } from './Criar'
 import { classeTitulo, UmDia } from './Dia'
@@ -25,7 +25,7 @@ import { Semana } from './Semana'
 // para o lado trocam o dia, a semana ou o mês; o "+" e uma hora vazia criam. Relê quando o carimbo muda (src/dados.ts): o que se
 // cria num celular aparece no outro. O afazer se marca no círculo e vai para os Feitos; o que passou do dia fica em hoje, em
 // Atrasados, com Remarcar; e o aviso de cada mudança a desfaz (df-8j22x.20). Um toque num item o edita, e o filtro mostra o de um
-// só (df-8j22x.21).
+// só (df-8j22x.21). Cada item tem a cor da sua etiqueta (df-8j22x.24).
 
 export type Vista = 'hoje' | 'semana' | 'mes'
 
@@ -36,7 +36,7 @@ const VOLTA = 7               // dias lidos de cada lado do que está à vista: 
 const TIQUE = 20_000
 const ATE_O_DIA_VIRAR = 30_000   // de quanto em quanto tempo relê com o dia do servidor diferente do do aparelho
 
-type Dados = Leitura & { pessoas: Pessoa[] }
+type Dados = Leitura & { pessoas: Pessoa[]; etiquetas: Etiqueta[] }
 
 /** O que muda de uma tela para a outra: os dias que ficam à vista com `dia` escolhido, quantos mais se leem de cada lado, um
  * dia que dá nome à semana ou ao mês, o dia a que as setas levam, o nome do que elas trocam e o alto da tela. */
@@ -80,11 +80,11 @@ async function lerDados(vista: Vista, escolhido: string | null, palpite: string)
     return { de: somar(de, -volta), ate: somar(ate, volta) }
   }
   const pedido = emVolta(escolhido ?? palpite)
-  const [lido, pessoas] = await Promise.all([lerDias(pedido.de, pedido.ate), lerPessoas()])
+  const [lido, pessoas, etiquetas] = await Promise.all([lerDias(pedido.de, pedido.ate), lerPessoas(), lerEtiquetas()])
   const { de, ate } = pontas(vista, lido.hoje)
   const falta = escolhido === null && (de < pedido.de || ate > pedido.ate)
   const certo = emVolta(lido.hoje)
-  return { ...(falta ? await lerDias(certo.de, certo.ate) : lido), pessoas }
+  return { ...(falta ? await lerDias(certo.de, certo.ate) : lido), pessoas, etiquetas }
 }
 
 /** O relógio do aparelho enquanto a tela está aberta: a linha de agora anda, e à meia-noite a tela relê. */
@@ -166,7 +166,9 @@ export function TelasComData({ aberta, vista, eu, de, conta, filtro, aoLerPessoa
     })
   })
   const { alternar, comMarca, estaSaindo } = useMarcar({ lido: dados, reler: relerAgora, avisar, falhar })
-  const naTela = (lista: readonly ItemDoDia[]) => lista.filter(i => passa(i, de)).map(comMarca)
+  const cores = new Map(dados?.etiquetas.map(e => [e.id, e.cor]))
+  const naTela = (lista: readonly ItemDoDia[]) =>
+    lista.filter(i => passa(i, de)).map(i => ({ ...comMarca(i), cor: cores.get(i.etiqueta_id ?? '') }))
   const doDia = (qual: string | null) => dados?.dias.find(d => d.dia === qual)?.itens
   const lidos = doDia(dia)
   const itens = lidos && naTela([...(dia === hoje ? dados?.atrasados ?? [] : []), ...lidos])
@@ -206,6 +208,9 @@ export function TelasComData({ aberta, vista, eu, de, conta, filtro, aoLerPessoa
     avisar(novo ? foiPara : 'Apagado', ops)
     void relerAgora()
   }
+
+  // Só depois de relida a etiqueta nova está entre as da folha; sem isso, quem a criou tenta de novo, com o mesmo id.
+  const relerEtiquetas = async () => { if (await relerAgora(true)) throw new Error('não foi possível reler as etiquetas') }
 
   const aoCriar = (item: Item & Mudanca) => {
     setCriando(null)
@@ -267,10 +272,12 @@ export function TelasComData({ aberta, vista, eu, de, conta, filtro, aoLerPessoa
         </button>
       )}
       {criando !== null && dia && dados && (
-        <Criar dia={dia} inicio={criando} dono={outro?.id ?? eu} eu={eu} pessoas={dados.pessoas} aoCriar={aoCriar} aoFechar={() => setCriando(null)} />
+        <Criar dia={dia} inicio={criando} dono={outro?.id ?? eu} eu={eu} pessoas={dados.pessoas}
+          etiquetas={dados.etiquetas} relerEtiquetas={relerEtiquetas} aoCriar={aoCriar} aoFechar={() => setCriando(null)} />
       )}
       {editando && dados && (
-        <Editar item={editando} eu={eu} pessoas={dados.pessoas} aoMudar={(novo, ops) => aoEditar(editando, novo, ops)} aoFechar={() => setEditando(null)} />
+        <Editar item={editando} eu={eu} pessoas={dados.pessoas}
+          etiquetas={dados.etiquetas} relerEtiquetas={relerEtiquetas} aoMudar={(novo, ops) => aoEditar(editando, novo, ops)} aoFechar={() => setEditando(null)} />
       )}
       {remarcando && hoje && <Remarcar item={remarcando} hoje={hoje} aoRemarcar={aoRemarcar} aoFechar={() => setRemarcando(null)} />}
       {aviso}

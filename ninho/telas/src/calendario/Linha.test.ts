@@ -4,7 +4,7 @@ import { detalhe } from './Linha'
 
 const HOJE = '2026-12-21'
 const item = (parte: Partial<ItemDoDia>): ItemDoDia => ({
-  id: '1', tipo: 'afazer', titulo: 'x', de: HOJE, ate: HOJE, inicio: null, fim: null, dono: null, escondido: false, ocorrencia: HOJE, feito: false, ...parte,
+  id: '1', tipo: 'afazer', titulo: 'x', de: HOJE, ate: HOJE, inicio: null, fim: null, dono: null, etiqueta_id: null, escondido: false, ocorrencia: HOJE, feito: false, ...parte,
 })
 
 it('o afazer de um dia não diz nada; o de vários diz até quando, e o último dia se anuncia', () => {

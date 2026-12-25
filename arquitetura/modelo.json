@@ -300,7 +300,7 @@
       "title": "App no celular"
     },
     {
-      "description": "O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios, a pergunta \"Quem é você?\" do ninho e a barra das quatro telas (Hoje, Semana, Mês e Sem data), a última ainda vazia; quem não tem o módulo calendario vê um aviso. Hoje mostra um dia por vez (os atrasados, lembretes, o que há a fazer, o dia inteiro, a faixa das horas e o que já se fez); Semana e Mês mostram os dias com as marcas do que têm e a lista do dia tocado, o mesmo nas três. Relê quando o carimbo muda, cria um item pelo \"+\" ou numa hora vazia, edita, apaga e esconde o que se toca, marca um afazer, remarca um atrasado e desfaz cada mudança; o filtro de todas as telas mostra todos, os meus ou os do outro, e a inicial no cabeçalho troca de pessoa. Fora da barra de baixo do ninho. Muda: Sem data (df-8j22x.23) mostra os seus; etiquetas (df-8j22x.24), repetição (df-8j22x.26), passos (df-8j22x.27), busca e Ajustes (df-8j22x.28); sem rede, mostra o que já tinha (df-8j22x.29); e a marca do que veio do Google (df-8j22x.32)",
+      "description": "O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios, a pergunta \"Quem é você?\" do ninho e a barra das quatro telas (Hoje, Semana, Mês e Sem data), a última ainda vazia; quem não tem o módulo calendario vê um aviso. Hoje mostra um dia por vez (os atrasados, lembretes, o que há a fazer, o dia inteiro, a faixa das horas e o que já se fez); Semana e Mês mostram os dias com as marcas do que têm e a lista do dia tocado, o mesmo nas três. Relê quando o carimbo muda, cria um item pelo \"+\" ou numa hora vazia, edita, apaga e esconde o que se toca, marca um afazer, remarca um atrasado e desfaz cada mudança; cria, muda e apaga as etiquetas nas folhas, e cada item tem a cor da sua; o filtro de todas as telas mostra todos, os meus ou os do outro, e a inicial no cabeçalho troca de pessoa. Fora da barra de baixo do ninho. Muda: Sem data (df-8j22x.23) mostra os seus; repetição (df-8j22x.26), passos (df-8j22x.27), busca e Ajustes (df-8j22x.28); sem rede, mostra o que já tinha (df-8j22x.29); e a marca do que veio do Google (df-8j22x.32)",
       "id": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
       "kind": "componente",
       "links": [
@@ -312,7 +312,6 @@
       "metadata": {
         "bead": [
           "df-8j22x.23",
-          "df-8j22x.24",
           "df-8j22x.26",
           "df-8j22x.27",
           "df-8j22x.28",
@@ -1195,7 +1194,7 @@
       "title": "Servidor da casa (ninho)"
     },
     {
-      "description": "Rotas /api/calendario e as regras dos itens (compromisso, afazer ou lembrete, num registro só com tipo) e do item escondido, que a outra pessoa nunca recebe, nas tabelas calendario_* do ninho.db, criadas no primeiro uso: cria, muda e apaga um item, diz de quem ele é e o esconde da outra pessoa, marca um afazer como feito e desfaz cada mudança pelo op_id dela, uma vez só; devolve os dias de um intervalo com os itens de cada um, os afazeres atrasados e que dia é hoje na casa. Muda: dá os sem data (df-8j22x.23); etiquetas (df-8j22x.24); repetição (df-8j22x.25); passos (df-8j22x.27); busca (df-8j22x.28); e puxa os eventos do Google, só leitura (df-8j22x.31)",
+      "description": "Rotas /api/calendario e as regras dos itens (compromisso, afazer ou lembrete, num registro só com tipo) e do item escondido, que a outra pessoa nunca recebe, nas tabelas calendario_* do ninho.db, criadas no primeiro uso: cria, muda e apaga um item, diz de quem ele é e o esconde da outra pessoa, marca um afazer como feito, guarda as etiquetas da casa, com nome e cor, e desfaz cada mudança pelo op_id dela, uma vez só; devolve os dias de um intervalo com os itens de cada um, os afazeres atrasados e que dia é hoje na casa. Muda: dá os sem data (df-8j22x.23); repetição (df-8j22x.25); passos (df-8j22x.27); busca (df-8j22x.28); e puxa os eventos do Google, só leitura (df-8j22x.31)",
       "id": "casaAlvo.servidorAlvo.calendarioAlvo",
       "kind": "componente",
       "links": [
@@ -1207,7 +1206,6 @@
       "metadata": {
         "bead": [
           "df-8j22x.23",
-          "df-8j22x.24",
           "df-8j22x.25",
           "df-8j22x.27",
           "df-8j22x.28",
@@ -1712,7 +1710,7 @@
       "title": "Servidor ninho"
     },
     {
-      "description": "Rotas /api/calendario e as regras dos itens (compromisso, afazer ou lembrete, num registro só com tipo) e do item escondido, que a outra pessoa nunca recebe, nas tabelas calendario_* do ninho.db, criadas no primeiro uso: cria, muda e apaga um item, diz de quem ele é e o esconde da outra pessoa, marca um afazer como feito e desfaz cada mudança pelo op_id dela, uma vez só; devolve os dias de um intervalo com os itens de cada um, os afazeres atrasados e que dia é hoje na casa",
+      "description": "Rotas /api/calendario e as regras dos itens (compromisso, afazer ou lembrete, num registro só com tipo) e do item escondido, que a outra pessoa nunca recebe, nas tabelas calendario_* do ninho.db, criadas no primeiro uso: cria, muda e apaga um item, diz de quem ele é e o esconde da outra pessoa, marca um afazer como feito, guarda as etiquetas da casa, com nome e cor, e desfaz cada mudança pelo op_id dela, uma vez só; devolve os dias de um intervalo com os itens de cada um, os afazeres atrasados e que dia é hoje na casa",
       "id": "casaHoje.ninhoHoje.calendarioHoje",
       "kind": "componente",
       "links": [
@@ -2140,7 +2138,7 @@
       "title": "Telas do ninho"
     },
     {
-      "description": "O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios, a pergunta \"Quem é você?\" do ninho e a barra das quatro telas (Hoje, Semana, Mês e Sem data), a última ainda vazia; quem não tem o módulo calendario vê um aviso. Hoje mostra um dia por vez (os atrasados, lembretes, o que há a fazer, o dia inteiro, a faixa das horas e o que já se fez); Semana e Mês mostram os dias com as marcas do que têm e a lista do dia tocado, o mesmo nas três. Relê quando o carimbo muda, cria um item pelo \"+\" ou numa hora vazia, edita, apaga e esconde o que se toca, marca um afazer, remarca um atrasado e desfaz cada mudança; o filtro de todas as telas mostra todos, os meus ou os do outro, e a inicial no cabeçalho troca de pessoa. Fora da barra de baixo do ninho",
+      "description": "O ninho_calendario: outra página do mesmo build, em /calendario/, com nome e ícone próprios, a pergunta \"Quem é você?\" do ninho e a barra das quatro telas (Hoje, Semana, Mês e Sem data), a última ainda vazia; quem não tem o módulo calendario vê um aviso. Hoje mostra um dia por vez (os atrasados, lembretes, o que há a fazer, o dia inteiro, a faixa das horas e o que já se fez); Semana e Mês mostram os dias com as marcas do que têm e a lista do dia tocado, o mesmo nas três. Relê quando o carimbo muda, cria um item pelo \"+\" ou numa hora vazia, edita, apaga e esconde o que se toca, marca um afazer, remarca um atrasado e desfaz cada mudança; cria, muda e apaga as etiquetas nas folhas, e cada item tem a cor da sua; o filtro de todas as telas mostra todos, os meus ou os do outro, e a inicial no cabeçalho troca de pessoa. Fora da barra de baixo do ninho",
       "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje",
       "kind": "componente",
       "links": [
@@ -2542,7 +2540,6 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8j22x.24",
         "codigo": [
           "ninho/telas/src/calendario/api.ts",
           "ninho/telas/src/calendario/Casca.tsx",
@@ -2554,6 +2551,7 @@
           "ninho/telas/src/calendario/Formulario.tsx",
           "ninho/telas/src/calendario/Criar.tsx",
           "ninho/telas/src/calendario/Editar.tsx",
+          "ninho/telas/src/calendario/Etiquetas.tsx",
           "ninho/telas/src/calendario/Filtro.tsx",
           "ninho/telas/src/calendario/Remarcar.tsx",
           "ninho/telas/src/calendario/marcar.ts",
@@ -2561,9 +2559,7 @@
         ]
       },
       "source": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.appCelularAlvo.comumTelasAlvo",
       "technology": null,
       "title": "Pede ao servidor, lê as pessoas da casa e os dias, relê quando o carimbo muda, avisa cada mudança e a desfaz, usa as cores das listas e troca o dia, a semana ou o mês pelo deslizar; de outra tela, volta a Hoje com o voltar do celular, que fecha também a folha"
@@ -2586,7 +2582,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.servidorAlvo.calendarioAlvo: Lê os dias e o carimbo, cria, muda, apaga, marca e desfaz (/api/calendario)",
+      "id": "casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.servidorAlvo.calendarioAlvo: Lê os dias, as etiquetas e o carimbo, cria, muda, apaga, marca e desfaz (/api/calendario)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -2599,7 +2595,7 @@
       "tags": [],
       "target": "casaAlvo.servidorAlvo.calendarioAlvo",
       "technology": null,
-      "title": "Lê os dias e o carimbo, cria, muda, apaga, marca e desfaz (/api/calendario)"
+      "title": "Lê os dias, as etiquetas e o carimbo, cria, muda, apaga, marca e desfaz (/api/calendario)"
     },
     {
       "description": null,
@@ -4908,12 +4904,10 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": [
-          "df-8j22x.24",
-          "df-8j22x.27"
-        ],
+        "bead": "df-8j22x.27",
         "codigo": [
           "ninho/calendario/itens.py",
+          "ninho/calendario/etiquetas.py",
           "ninho/calendario/operacoes.py"
         ]
       },
@@ -4933,7 +4927,9 @@
       "metadata": {
         "codigo": [
           "ninho/calendario/rotas.py",
-          "ninho/calendario/itens.py"
+          "ninho/calendario/itens.py",
+          "ninho/calendario/etiquetas.py",
+          "ninho/calendario/operacoes.py"
         ]
       },
       "source": "casaAlvo.servidorAlvo.calendarioAlvo",
@@ -6399,12 +6395,13 @@
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje.calendarioHoje -> casaHoje.bancoNinhoHoje: Lê e escreve os itens do calendário, o que foi feito e o que cada mudança trocou",
+      "id": "casaHoje.ninhoHoje.calendarioHoje -> casaHoje.bancoNinhoHoje: Lê e escreve os itens do calendário, o que foi feito, as etiquetas e o que cada mudança trocou",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
           "ninho/calendario/itens.py",
+          "ninho/calendario/etiquetas.py",
           "ninho/calendario/operacoes.py"
         ]
       },
@@ -6412,7 +6409,7 @@
       "tags": [],
       "target": "casaHoje.bancoNinhoHoje",
       "technology": null,
-      "title": "Lê e escreve os itens do calendário, o que foi feito e o que cada mudança trocou"
+      "title": "Lê e escreve os itens do calendário, o que foi feito, as etiquetas e o que cada mudança trocou"
     },
     {
       "description": null,
@@ -6422,7 +6419,9 @@
       "metadata": {
         "codigo": [
           "ninho/calendario/rotas.py",
-          "ninho/calendario/itens.py"
+          "ninho/calendario/itens.py",
+          "ninho/calendario/etiquetas.py",
+          "ninho/calendario/operacoes.py"
         ]
       },
       "source": "casaHoje.ninhoHoje.calendarioHoje",
@@ -7505,7 +7504,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.ninhoHoje.calendarioHoje: Lê os dias e o carimbo, cria, muda, apaga, marca e desfaz (/api/calendario)",
+      "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.ninhoHoje.calendarioHoje: Lê os dias, as etiquetas e o carimbo, cria, muda, apaga, marca e desfaz (/api/calendario)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -7519,7 +7518,7 @@
       "tags": [],
       "target": "casaHoje.ninhoHoje.calendarioHoje",
       "technology": null,
-      "title": "Lê os dias e o carimbo, cria, muda, apaga, marca e desfaz (/api/calendario)"
+      "title": "Lê os dias, as etiquetas e o carimbo, cria, muda, apaga, marca e desfaz (/api/calendario)"
     },
     {
       "description": null,
@@ -7559,7 +7558,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor, lê as pessoas da casa e os dias, relê quando o carimbo muda, avisa cada mudança e a desfaz, e troca o dia, a semana ou o mês pelo deslizar; de outra tela, volta a Hoje com o voltar do celular, que fecha também a folha",
+      "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor, lê as pessoas da casa e os dias, relê quando o carimbo muda, avisa cada mudança e a desfaz, usa as cores das listas e troca o dia, a semana ou o mês pelo deslizar; de outra tela, volta a Hoje com o voltar do celular, que fecha também a folha",
       "kind": null,
       "links": [],
       "metadata": {
@@ -7574,6 +7573,7 @@
           "ninho/telas/src/calendario/Formulario.tsx",
           "ninho/telas/src/calendario/Criar.tsx",
           "ninho/telas/src/calendario/Editar.tsx",
+          "ninho/telas/src/calendario/Etiquetas.tsx",
           "ninho/telas/src/calendario/Filtro.tsx",
           "ninho/telas/src/calendario/Remarcar.tsx",
           "ninho/telas/src/calendario/marcar.ts",
@@ -7584,7 +7584,7 @@
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.comumTelasHoje",
       "technology": null,
-      "title": "Pede ao servidor, lê as pessoas da casa e os dias, relê quando o carimbo muda, avisa cada mudança e a desfaz, e troca o dia, a semana ou o mês pelo deslizar; de outra tela, volta a Hoje com o voltar do celular, que fecha também a folha"
+      "title": "Pede ao servidor, lê as pessoas da casa e os dias, relê quando o carimbo muda, avisa cada mudança e a desfaz, usa as cores das listas e troca o dia, a semana ou o mês pelo deslizar; de outra tela, volta a Hoje com o voltar do celular, que fecha também a folha"
     },
     {
       "description": null,

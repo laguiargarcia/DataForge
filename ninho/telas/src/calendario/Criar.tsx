@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import type { Pessoa } from '../pessoas'
-import { criar, novoId, type Item, type Mudanca } from './api'
+import { criar, novoId, type Etiqueta, type Item, type Mudanca } from './api'
 import { comecar, Formulario } from './Formulario'
 
 // Criar um item pelo "+" ou numa hora vazia (df-8j22x.18).
@@ -10,11 +10,12 @@ type Props = Readonly<{
   dia: string; inicio: string; dono: string
   eu: string
   pessoas: readonly Pessoa[]
+  etiquetas: readonly Etiqueta[]; relerEtiquetas: () => Promise<void>
   aoCriar: (item: Item & Mudanca) => void
   aoFechar: () => void
 }>
 
-export function Criar({ dia, inicio, dono, eu, pessoas, aoCriar, aoFechar }: Props) {
+export function Criar({ dia, inicio, dono, eu, pessoas, etiquetas, relerEtiquetas, aoCriar, aoFechar }: Props) {
   const titulo = useRef<HTMLInputElement>(null)
   // O id de cada conteúdo já enviado: mandado de novo, o mesmo item vale uma vez, e outro conteúdo é outro item.
   const ids = useRef(new Map<string, string>())
@@ -26,6 +27,7 @@ export function Criar({ dia, inicio, dono, eu, pessoas, aoCriar, aoFechar }: Pro
   }
   return (
     <Formulario rotulo="Criar" botao="Criar" enviando="Criando…" inicial={comecar(dia, inicio, dono)} eu={eu} pessoas={pessoas}
+      etiquetas={etiquetas} relerEtiquetas={relerEtiquetas}
       recolhe foco={titulo} enviar={enviar} aoFechar={aoFechar} />
   )
 }

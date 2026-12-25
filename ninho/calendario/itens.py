@@ -14,13 +14,11 @@ import hashlib
 import json
 import re
 import sqlite3
-import uuid
-from collections.abc import Collection, Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import Collection, Mapping
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from ninho.calendario import operacoes
+from ninho.calendario import etiquetas, operacoes
 from ninho.calendario.operacoes import Conflito, NaoExiste, Operacao
 from ninho.servidor import campos
 from ninho.servidor.campos import Invalido
@@ -30,7 +28,7 @@ LIMITE = 200        # characters of a title
 LIMITE_DIAS = 42    # a month's grid: six weeks
 FUSO = "America/Sao_Paulo"
 
-# etiqueta_id, repeticao and id_externo wait for the beads that bring tags, repetition and Google.
+# repeticao and id_externo wait for the beads that bring repetition and Google.
 _TABELAS = (f"""
 CREATE TABLE IF NOT EXISTS calendario_itens (
     id TEXT PRIMARY KEY,
@@ -55,24 +53,18 @@ CREATE TABLE IF NOT EXISTS calendario_feitos (
     feito_em TEXT NOT NULL,
     feito_por TEXT NOT NULL,
     PRIMARY KEY (item_id, ocorrencia)
-)""", operacoes.TABELA)
+)""", etiquetas.TABELA, operacoes.TABELA)
 _APAGAR = "apagar"   # what the change that deletes an item asked for
-_CAMPOS = ("id", "tipo", "titulo", "de", "ate", "inicio", "fim", "dono", "escondido_por")
+_CAMPOS = ("id", "tipo", "titulo", "de", "ate", "inicio", "fim", "dono", "etiqueta_id", "escondido_por")
 _COLUNAS = ", ".join(_CAMPOS)
-_VISIVEIS = "(SELECT rowid, * FROM calendario_itens WHERE escondido_por IS NULL OR escondido_por = ?)"   # the items <eu> sees
+# The items <eu> sees; one whose tag was deleted has none.
+_VISIVEIS = """(SELECT i.rowid, i.criado_em, i.id, tipo, titulo, de, ate, inicio, fim, dono, e.id AS etiqueta_id, escondido_por
+    FROM calendario_itens i LEFT JOIN calendario_etiquetas e ON e.id = etiqueta_id
+    WHERE escondido_por IS NULL OR escondido_por = ?)"""
 _COM_FEITO = f"{_VISIVEIS} LEFT JOIN calendario_feitos ON item_id = id AND ocorrencia = de"   # with the mark of when each was done
 # Reminders, to-dos, then the compromissos: whole days first (without hours the text is NULL, which sorts before
 # any other), then by when each starts, so one that began on an earlier day comes before those of the day.
 _ORDEM = "CASE tipo WHEN 'lembrete' THEN 0 WHEN 'afazer' THEN 1 ELSE 2 END, de || inicio, ate || fim, criado_em, rowid"
-
-
-@contextmanager
-def _escrita(conn: sqlite3.Connection) -> Iterator[None]:
-    """One write transaction, taken before the first read: what is read inside it cannot change
-    before the write (the same change sent twice at once)."""
-    with conn:
-        conn.execute("BEGIN IMMEDIATE")
-        yield
 
 
 def _agora() -> datetime:
@@ -91,15 +83,6 @@ def hoje() -> str:
 def _tabelas(conn: sqlite3.Connection) -> None:
     for comando in _TABELAS:
         conn.execute(comando)
-
-
-def _id(valor: object, campo: str = "id") -> str:
-    """The id made on the phone (a UUID in 32 hex digits, as the server makes them), or a new one."""
-    if valor is None:
-        return uuid.uuid4().hex
-    if not isinstance(valor, str) or not re.fullmatch(r"[0-9a-f]{32}", valor):
-        raise Invalido(f"{campo} tem de ser um UUID em 32 dígitos hexadecimais")
-    return valor
 
 
 def _tipo(valor: object) -> str:
@@ -166,7 +149,13 @@ def _valido(pedido: Mapping[str, object], eu: str, com_modulo: Collection[str]) 
     if escondido and dono != eu:
         raise Invalido("só se esconde um item que é só seu")
     return {"tipo": tipo, "titulo": titulo, "de": de, "ate": ate, "inicio": inicio,
-            "fim": fim, "dono": dono, "escondido_por": eu if escondido else None}
+            "fim": fim, "dono": dono, "etiqueta_id": pedido.get("etiqueta_id"), "escondido_por": eu if escondido else None}
+
+
+def _conferir_etiqueta(conn: sqlite3.Connection, etiqueta_id: str | None) -> None:
+    """A new or changed item has no tag or one that is there now: the other person may have just deleted it."""
+    if etiqueta_id is not None and not conn.execute("SELECT 1 FROM calendario_etiquetas WHERE id = ?", (etiqueta_id,)).fetchone():
+        raise Invalido("essa etiqueta não existe mais")
 
 
 def _vista(item: Mapping[str, object]) -> dict:
@@ -191,15 +180,16 @@ def _achar(conn: sqlite3.Connection, item_id: str, eu: str) -> dict:
 
 def criar(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, com_modulo: Collection[str]) -> dict:
     """A new item from <pedido>: ``tipo``, ``titulo`` and, optionally, ``id`` (made on the phone), ``de``, ``ate``,
-    ``inicio``, ``fim``, ``dono`` and ``escondido``. Its id is also the ``op_id`` of the creation: sent again, the same item
+    ``inicio``, ``fim``, ``dono``, ``etiqueta_id`` and ``escondido``. Its id is also the ``op_id`` of the creation: sent again, the same item
     is the one already saved, as it is now; an id another item has is Conflito."""
-    item = {"id": _id(pedido.get("id"))} | _valido(pedido, eu, com_modulo)
+    item = {"id": operacoes.id_valido(pedido.get("id"))} | _valido(pedido, eu, com_modulo)
     op = Operacao(eu, item["id"], item["id"], f"criar {json.dumps(item)}")
     _tabelas(conn)
-    with _escrita(conn):
+    with operacoes.escrita(conn):
         if not operacoes.ja_aplicada(conn, op):
             if conn.execute("SELECT 1 FROM calendario_itens WHERE id = ?", (item["id"],)).fetchone():
                 raise Conflito("já há outro item com esse id")
+            _conferir_etiqueta(conn, item["etiqueta_id"])
             agora = _agora()
             operacoes.aplicar(conn, op, agora, lambda: conn.execute(
                 f"INSERT INTO calendario_itens ({_COLUNAS}, criado_em) VALUES ({'?, ' * len(_CAMPOS)}?)",  # noqa: S608 -- the columns are a constant
@@ -214,14 +204,15 @@ def mudar(conn: sqlite3.Connection, item_id: str, pedido: Mapping[str, object], 
     novos = {campo: valor for campo, valor in pedido.items() if campo != "op_id"}
     if not novos:
         raise Invalido("falta dizer o que muda")
-    op = Operacao(eu, _id(pedido.get("op_id"), "op_id"), item_id, f"mudar {json.dumps(novos, sort_keys=True)}")
+    op = Operacao(eu, operacoes.id_valido(pedido.get("op_id"), "op_id"), item_id, f"mudar {json.dumps(novos, sort_keys=True)}")
     _tabelas(conn)
-    with _escrita(conn):
+    with operacoes.escrita(conn):
         item = _achar(conn, item_id, eu)
         if not operacoes.ja_aplicada(conn, op):
             so_o_dia = {"ate": None} if "de" in novos else {}
             # Whose it already is stays valid, also when that person no longer has the module.
             mudado = _valido(_vista(item) | so_o_dia | novos, eu, {*com_modulo, item["dono"]})
+            _conferir_etiqueta(conn, mudado["etiqueta_id"])
             if any(mudado[campo] != item[campo] for campo in ("tipo", "de", "ate")) and conn.execute(
                     "SELECT 1 FROM calendario_feitos WHERE item_id = ? AND ocorrencia = ?", (item_id, item["de"])).fetchone():
                 raise Conflito("o afazer já foi marcado como feito")
@@ -233,9 +224,9 @@ def mudar(conn: sqlite3.Connection, item_id: str, pedido: Mapping[str, object], 
 
 def apagar(conn: sqlite3.Connection, item_id: str, pedido: Mapping[str, object], eu: str) -> dict:
     """The item is gone, with its done marks; ``op_id`` is optional. Sent again, it finds no item and answers the same."""
-    op = Operacao(eu, _id(pedido.get("op_id"), "op_id"), item_id, _APAGAR)
+    op = Operacao(eu, operacoes.id_valido(pedido.get("op_id"), "op_id"), item_id, _APAGAR)
     _tabelas(conn)
-    with _escrita(conn):
+    with operacoes.escrita(conn):
         if not operacoes.ja_aplicada(conn, op):
             _achar(conn, item_id, eu)
 
@@ -258,9 +249,9 @@ def marcar(conn: sqlite3.Connection, item_id: str, pedido: Mapping[str, object],
     """Marks the ``ocorrencia`` of an afazer (its first day) as done, or takes the mark away; ``op_id`` is optional. One
     already as asked stays as it is, with who marked it first, and ``mudou`` is false: there is nothing to undo."""
     dia = _dia(pedido.get("ocorrencia"), "ocorrencia").isoformat()
-    op = Operacao(eu, _id(pedido.get("op_id"), "op_id"), item_id, f"{'marcar' if feito else 'desmarcar'} {dia}", dia)
+    op = Operacao(eu, operacoes.id_valido(pedido.get("op_id"), "op_id"), item_id, f"{'marcar' if feito else 'desmarcar'} {dia}", dia)
     _tabelas(conn)
-    with _escrita(conn):
+    with operacoes.escrita(conn):
         item = _achar(conn, item_id, eu)
         if item["tipo"] != "afazer":
             raise Invalido("só um afazer se marca como feito")
@@ -278,12 +269,12 @@ def marcar(conn: sqlite3.Connection, item_id: str, pedido: Mapping[str, object],
 def desfazer(conn: sqlite3.Connection, op_id: str, eu: str) -> dict:
     """What the change <op_id> of <eu> replaced is back as it was, once however many times it is asked. Conflito when
     someone changed the same rows since, and nothing is touched; NaoExiste when <eu> no longer sees the item."""
-    op_id = _id(op_id, "op_id")
+    op_id = operacoes.id_valido(op_id, "op_id")
     _tabelas(conn)
-    with _escrita(conn):
+    with operacoes.escrita(conn):
         op = operacoes.por_desfazer(conn, eu, op_id)
         if op is not None:
-            if op.pedido != _APAGAR:   # what <eu> deleted is not there to be found
+            if op.pedido != _APAGAR and not op.de_etiqueta:   # what <eu> deleted is not there to be found, and a tag is no item
                 item = _achar(conn, op.item_id, eu)
                 if op.ocorrencia is not None:
                     _conferir_marca(item, op.ocorrencia)
@@ -335,11 +326,11 @@ def dias(conn: sqlite3.Connection, de: str, ate: str, eu: str) -> dict:
 
 
 def carimbo(conn: sqlite3.Connection, eu: str) -> str:
-    """A short digest of every item <eu> sees and of what is done of them: it changes with any change to them and never with
+    """A short digest of every item <eu> sees, of what is done of them and of the tags: it changes with any change to them and never with
     an item hidden from <eu>, so an open screen asks for it and re-reads only when it changed. The rowid stays out: it
     counts the hidden items too."""
     _tabelas(conn)
-    resumo = hashlib.blake2b(digest_size=8)
+    resumo = hashlib.blake2b(repr(etiquetas.todas(conn)).encode(), digest_size=8)
     for linha in conn.execute(f"SELECT {_COLUNAS}, criado_em, feito_em, feito_por FROM {_COM_FEITO} ORDER BY id", (eu,)):  # noqa: S608 -- constants
         resumo.update(repr(linha).encode())
     return resumo.hexdigest()

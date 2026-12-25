@@ -658,7 +658,7 @@ describe('Editar', () => {
   ])('%s guarda a duração ao mudar de dia', async (_, quando, diz, ate) => {
     servidor.novo({ tipo: 'compromisso', titulo: 'Longo', ...quando })
     await abrirItem('Longo')
-    expect(folha().getByRole('status').textContent).toBe(diz)
+    expect(folha().getByText(diz)).toBeTruthy()
     escrever('Dia', '2026-12-22')
     naFolha('Salvar')
     await waitFor(() => expect(aviso()).toBe('Foi para amanhãDesfazer'))

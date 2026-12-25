@@ -48,12 +48,13 @@ def test_um_texto_com_algo_que_aparece_fica_como_veio(valor):
 
 @pytest.mark.parametrize("titulo", [MEIO_CARACTERE, LARGURA_ZERO], ids=ascii)
 @pytest.mark.parametrize(("rota", "campo", "resto"), [
-    ("/api/lista/itens", "texto", {}), ("/api/desejos", "titulo", {}), ("/api/calendario/itens", "titulo", {"tipo": "afazer"})])
-def test_as_tres_rotas_recusam_com_422(banco, rota, campo, resto, titulo):
+    ("/api/lista/itens", "texto", {}), ("/api/desejos", "titulo", {}), ("/api/calendario/itens", "titulo", {"tipo": "afazer"}),
+    ("/api/calendario/etiquetas", "nome", {"cor": "#99b2d9"})])
+def test_as_rotas_recusam_com_422(banco, rota, campo, resto, titulo):
     servidor = Cliente()
     if rota == "/api/desejos":
         resto = {"lista_id": servidor.get("/api/desejos/listas", auth=ANA).json()["listas"][0]["id"]}
     corpo = json.dumps({campo: titulo} | resto)   # escaped: httpx's own json= cannot encode a surrogate
     r = servidor.post(rota, content=corpo, headers={"Content-Type": "application/json"}, auth=ANA)
     assert r.status_code == 422, r.text
-    assert r.json()["detail"].startswith(("o item não pode", "o título não pode"))   # refused by the rule, not by the body's model
+    assert r.json()["detail"].startswith(("o item não pode", "o título não pode", "o nome não pode"))   # refused by the rule, not by the body's model

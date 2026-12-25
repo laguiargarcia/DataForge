@@ -9,7 +9,7 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from ninho.calendario import itens
+from ninho.calendario import etiquetas, itens
 from ninho.calendario.rotas import rotas
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import pessoas
@@ -18,12 +18,15 @@ from tests.ninho.conftest import ANA, BETO, IDS, Cliente
 DIA = "2026-03-10"
 ID = "0123456789abcdef0123456789abcdef"
 OP = "f" * 32
-TABELAS = {"calendario_itens", "calendario_feitos", "calendario_operacoes"}
+TABELAS = {"calendario_itens", "calendario_feitos", "calendario_etiquetas", "calendario_operacoes"}
+AZUL, VERDE = etiquetas.CORES[:2]
 ROTAS = [("get", f"/api/calendario/dias?de={DIA}&ate={DIA}", None), ("get", "/api/calendario/carimbo", None),
          ("post", "/api/calendario/itens", {"tipo": "afazer", "titulo": "regar as plantas"}),
          ("patch", f"/api/calendario/itens/{ID}", {"de": DIA}), ("delete", f"/api/calendario/itens/{ID}", None),
          ("put", f"/api/calendario/itens/{ID}/feito", {"ocorrencia": DIA}),
          ("delete", f"/api/calendario/itens/{ID}/feito?ocorrencia={DIA}", None),
+         ("get", "/api/calendario/etiquetas", None), ("post", "/api/calendario/etiquetas", {"nome": "casa", "cor": AZUL}),
+         ("patch", f"/api/calendario/etiquetas/{ID}", {"nome": "casa"}), ("delete", f"/api/calendario/etiquetas/{ID}", None),
          ("post", "/api/calendario/desfazer", {"op_id": ID})]
 
 
@@ -84,7 +87,7 @@ def test_sem_ninho_banco_e_503(calendario, monkeypatch, metodo, caminho, corpo):
 def test_cada_tipo_se_cria_e_se_le(calendario, pedido, lido):
     criado = _criar(calendario, titulo="  consulta  ", **pedido)
     assert criado == {"id": criado["id"], "tipo": pedido["tipo"], "titulo": "consulta", "de": DIA, "dono": IDS["ana"],
-                      "escondido": False} | lido
+                      "etiqueta_id": None, "escondido": False} | lido
     assert len(criado["id"]) == 32
     assert _dias(calendario) == [{"dia": DIA, "itens": [criado | {"ocorrencia": DIA, "feito": False}]}]
 
@@ -496,7 +499,7 @@ def test_editar_muda_so_o_que_foi_mandado(calendario):
     assert r.json() == item | {"titulo": "regar tudo", "op_id": _op(r)}
     mudado = {"tipo": "compromisso", "titulo": "dentista", "de": DIA, "ate": DIA, "inicio": "09:00", "fim": "10:00", "dono": IDS["ana"], "escondido": True}
     r = _mudar_item(calendario, item, **mudado)
-    assert r.json() == {"id": item["id"], "op_id": _op(r)} | mudado
+    assert r.json() == {"id": item["id"], "op_id": _op(r), "etiqueta_id": None} | mudado
     assert _titulos(calendario, auth=BETO) == {DIA: []}
 
 
@@ -851,6 +854,8 @@ def _pedido_de_cada_rota(item_id, op_id):
               ("POST", "/itens"): {"json": {"id": item_id, "tipo": "afazer", "titulo": "pintar"}},
               ("PATCH", "/itens/{id_}"): {"json": {"titulo": "pintar"}}, ("DELETE", "/itens/{id_}"): {},
               ("PUT", "/itens/{id_}/feito"): {"json": {"ocorrencia": DIA}}, ("DELETE", "/itens/{id_}/feito"): {"params": {"ocorrencia": DIA}},
+              ("GET", "/etiquetas"): {}, ("POST", "/etiquetas"): {"json": {"nome": "casa", "cor": AZUL}},
+              ("PATCH", "/etiquetas/{id_}"): {"json": {"nome": "casa"}}, ("DELETE", "/etiquetas/{id_}"): {},
               ("POST", "/desfazer"): {"json": {"op_id": op_id}}}
     for rota in rotas.routes:
         for metodo in rota.methods:
@@ -895,3 +900,151 @@ def test_um_afazer_aberto_esta_no_dia_ou_atrasado_e_nunca_nos_dois(de, dura, hoj
         lido = itens.dias(conn, hoje, hoje, "p1")
     abertos = [i for i in lido["dias"][0]["itens"] if not i["feito"]]
     assert (bool(abertos), bool(lido["atrasados"])) == (not feito and de <= hoje <= ate, not feito and ate < hoje)
+
+
+def _etiquetar(calendario, auth=ANA, **pedido):
+    r = calendario.post("/api/calendario/etiquetas", json={"nome": "casa", "cor": AZUL} | pedido, auth=auth)
+    assert r.status_code == 201, r.text
+    etiqueta = r.json()
+    assert etiqueta.pop("op_id") == etiqueta["id"]
+    return etiqueta
+
+
+def _etiquetas(calendario, auth=ANA):
+    r = calendario.get("/api/calendario/etiquetas", auth=auth)
+    assert r.status_code == 200, r.text
+    return r.json()["etiquetas"]
+
+
+def _mudar_etiqueta(calendario, etiqueta, auth=ANA, **corpo):
+    return calendario.patch(f"/api/calendario/etiquetas/{etiqueta['id']}", json=corpo, auth=auth)
+
+
+def _apagar_etiqueta(calendario, etiqueta, auth=ANA, **params):
+    return calendario.delete(f"/api/calendario/etiquetas/{etiqueta['id']}", params=params, auth=auth)
+
+
+def _etiqueta_do_item(calendario, auth=ANA):
+    [item] = _dias(calendario, auth=auth)[0]["itens"]
+    return item["etiqueta_id"]
+
+
+def test_a_etiqueta_e_da_casa_e_uma_em_uso_muda_de_nome_e_de_cor(calendario):
+    etiqueta = _etiquetar(calendario, nome=" casa ", id=ID)
+    assert etiqueta == {"id": ID, "nome": "casa", "cor": AZUL}
+    item = _criar(calendario, de=DIA, etiqueta_id=ID)
+    assert item["etiqueta_id"] == ID
+    r = _mudar_etiqueta(calendario, etiqueta, BETO, nome="lar")
+    assert r.json() == {"id": ID, "nome": "lar", "cor": AZUL, "op_id": _op(r)}
+    _op(_mudar_etiqueta(calendario, etiqueta, BETO, cor=VERDE.upper()))
+    outra = _etiquetar(calendario, BETO, nome="trabalho")
+    assert _etiquetas(calendario) == _etiquetas(calendario, BETO) == [{"id": ID, "nome": "lar", "cor": VERDE}, outra]
+    assert _etiqueta_do_item(calendario) == ID
+
+
+def test_apagar_a_etiqueta_deixa_os_itens_sem_ela_e_desfazer_a_devolve_a_todos(calendario):
+    """Also to the item the other person cannot see, and with one changed in between."""
+    etiqueta = _etiquetar(calendario)
+    item = _criar(calendario, de=DIA, etiqueta_id=etiqueta["id"])
+    antes = _dias(calendario), _etiquetas(calendario), _carimbo(calendario)
+    op_id = _op(_apagar_etiqueta(calendario, etiqueta, BETO))
+    assert (_etiqueta_do_item(calendario), _etiquetas(calendario)) == (None, [])
+    assert _carimbo(calendario) != antes[2]
+    _op(_desfazer(calendario, _op(_marcar(calendario, item))))
+    assert _desfazer(calendario, op_id, ANA).status_code == 404   # beto's to undo
+    _op(_desfazer(calendario, op_id, BETO))
+    depois = _dias(calendario), _etiquetas(calendario), _carimbo(calendario)
+    assert depois == antes
+
+
+def test_o_item_de_uma_etiqueta_apagada_se_edita_e_so_ganha_uma_que_exista(calendario, banco):
+    etiqueta = _etiquetar(calendario)
+    item = _criar(calendario, de=DIA, etiqueta_id=etiqueta["id"])
+    _op(_apagar_etiqueta(calendario, etiqueta))
+    antes = _salvo(banco)
+    for r in (_mudar_item(calendario, item, etiqueta_id=etiqueta["id"]), _pedir_criar(calendario, etiqueta_id=etiqueta["id"])):
+        assert (r.status_code, r.json()) == (422, {"detail": "essa etiqueta não existe mais"})
+    assert _salvo(banco) == antes
+    _op(_mudar_item(calendario, item, titulo="regar tudo"))
+    nova = _etiquetar(calendario, nome="jardim")
+    _op(_mudar_item(calendario, item, etiqueta_id=nova["id"]))
+    assert _etiqueta_do_item(calendario, BETO) == nova["id"]
+    _op(_mudar_item(calendario, item, etiqueta_id=None))
+    assert _etiqueta_do_item(calendario) is None
+
+
+@pytest.mark.parametrize("corpo", [{}, {"nome": " "}, {"nome": None}, {"nome": "a" * (etiquetas.LIMITE + 1)}, {"cor": "#123456"},
+                                   {"cor": "azul"}, {"cor": None}, {"id": OP}, {"nome": "lar", "op_id": "x"}], ids=str)
+def test_uma_etiqueta_que_nao_vale_e_422_e_nada_muda(calendario, corpo):
+    etiqueta = _etiquetar(calendario)
+    assert _mudar_etiqueta(calendario, etiqueta, **corpo).status_code == 422
+    if "id" not in corpo and corpo:
+        novo = {"nome": "casa", "cor": AZUL} | corpo
+        assert calendario.post("/api/calendario/etiquetas", json=novo, auth=ANA).status_code == 422
+    assert _etiquetas(calendario) == [etiqueta]
+
+
+def test_a_etiqueta_mandada_duas_vezes_vale_uma_e_o_id_de_outra_e_409(calendario):
+    etiqueta = _etiquetar(calendario, id=ID)
+    assert _etiquetar(calendario, id=ID) == etiqueta
+    r = calendario.post("/api/calendario/etiquetas", json={"nome": "lar", "cor": VERDE, "id": ID}, auth=BETO)
+    assert r.status_code == 409
+    for _ in range(2):
+        assert _op(_mudar_etiqueta(calendario, etiqueta, nome="lar", op_id=OP)) == OP
+    assert _apagar_etiqueta(calendario, etiqueta, op_id=OP).status_code == 409   # the op_id of another change
+    for _ in range(2):
+        assert _op(_apagar_etiqueta(calendario, etiqueta, op_id="a" * 32)) == "a" * 32
+    assert _etiquetas(calendario) == []
+    assert _apagar_etiqueta(calendario, etiqueta).status_code == _mudar_etiqueta(calendario, etiqueta, nome="x").status_code == 404
+
+
+def test_desfazer_a_etiqueta_nao_passa_por_cima_do_que_a_outra_pessoa_mudou_depois(calendario):
+    etiqueta = _etiquetar(calendario)
+    op_id = _op(_mudar_etiqueta(calendario, etiqueta, nome="lar"))
+    _op(_mudar_etiqueta(calendario, etiqueta, BETO, cor=VERDE))
+    r = _desfazer(calendario, op_id)
+    assert (r.status_code, r.json()) == (409, {"detail": "a etiqueta mudou depois disso"})
+    assert _etiquetas(calendario) == [etiqueta | {"nome": "lar", "cor": VERDE}]
+
+
+def test_a_etiqueta_de_um_item_escondido_nao_diz_nada_dele(calendario):
+    etiqueta = _etiquetar(calendario)
+    antes = _dias(calendario, auth=BETO), _etiquetas(calendario, BETO), _carimbo(calendario, BETO)
+    item = _criar(calendario, de=DIA, escondido=True)
+    _op(_mudar_item(calendario, item, etiqueta_id=etiqueta["id"]))
+    assert (_dias(calendario, auth=BETO), _etiquetas(calendario, BETO), _carimbo(calendario, BETO)) == antes
+
+
+_MUDANCA_DE_ETIQUETA = st.one_of(
+    st.tuples(st.just("mudar"), st.fixed_dictionaries({"nome": st.sampled_from(["casa", "lar"]), "cor": st.sampled_from(etiquetas.CORES)})),
+    st.tuples(st.sampled_from(["apagar", "por", "tirar", "desfazer"]), st.just({})))
+
+
+@given(st.lists(_MUDANCA_DE_ETIQUETA, max_size=8))
+def test_desfazer_tudo_do_ultimo_ao_primeiro_devolve_as_etiquetas_e_a_cor_do_item(mudancas):
+    """And at every step the item has no tag or one that is in the list."""
+    with closing(sqlite3.connect(":memory:")) as conn:
+        def lido():
+            return etiquetas.todas(conn), itens.dias(conn, DIA, DIA, "p1")["dias"], itens.carimbo(conn, "p1")
+
+        etiquetas.criar(conn, {"id": ID, "nome": "casa", "cor": AZUL}, "p1")
+        itens.criar(conn, {"id": OP, "tipo": "afazer", "titulo": "pintar", "de": DIA, "etiqueta_id": ID}, "p1", {"p1"})
+        fazer = {"mudar": lambda novos: etiquetas.mudar(conn, ID, novos, "p1"), "apagar": lambda _: etiquetas.apagar(conn, ID, {}, "p1"),
+                 "por": lambda _: itens.mudar(conn, OP, {"etiqueta_id": ID}, "p1", {"p1"}),
+                 "tirar": lambda _: itens.mudar(conn, OP, {"etiqueta_id": None}, "p1", {"p1"})}
+        feitas = []
+        for qual, novos in mudancas:
+            antes = lido()
+            if qual == "desfazer":
+                if feitas:
+                    op_id, como_era = feitas.pop()
+                    itens.desfazer(conn, op_id, "p1")
+                    assert lido() == como_era
+                continue
+            with suppress(itens.NaoExiste, itens.Invalido):
+                feitas.append((fazer[qual](novos)["op_id"], antes))
+            todas, [dia], _ = lido()
+            assert dia["itens"][0]["etiqueta_id"] in {None, *(e["id"] for e in todas)}
+        for op_id, como_era in reversed(feitas):
+            itens.desfazer(conn, op_id, "p1")
+            assert lido() == como_era

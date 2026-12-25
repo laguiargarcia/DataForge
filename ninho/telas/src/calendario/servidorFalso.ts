@@ -1,4 +1,4 @@
-import type { Dia, Item, ItemDoDia, NovoItem } from './api'
+import type { Dia, Etiqueta, Item, ItemDoDia, NovoItem } from './api'
 import { entre, somar } from './dias'
 
 // O servidor do calendário de mentira dos testes das telas (df-8j22x.18): guarda os itens e responde as rotas que elas pedem.
@@ -11,12 +11,13 @@ const ultimoDia = (ate: string, fim: string | null) => (fim === '00:00' ? somar(
 
 export class ServidorFalso {
   itens: Item[] = []
+  etiquetas: Etiqueta[] = []
   quem: typeof RUI | null = RUI
   pedidos: string[] = []
   /** O id de cada mudança pedida, na ordem, também das que `trocas` respondeu. */
   ops: string[] = []
   private readonly feitos = new Set<string>()
-  private readonly antes = new Map<string, { itens: Item[]; feitos: string[] }>()
+  private readonly antes = new Map<string, { itens: Item[]; etiquetas: Etiqueta[]; feitos: string[] }>()
   /** A resposta que troca a de um pedido ("POST /api/calendario/itens"), enquanto estiver aqui. */
   trocas = new Map<string, () => Response | Promise<Response>>()
   /** Os pedidos que o servidor atende e cuja resposta se perde, uma vez cada. */
@@ -24,7 +25,7 @@ export class ServidorFalso {
   constructor(public hoje: string) {}
 
   novo(item: Partial<Item> & Pick<Item, 'titulo' | 'tipo'>) {
-    const vazio = { id: String(this.itens.length + 1), de: this.hoje, ate: this.hoje, inicio: null, fim: null, dono: RUI.id, escondido: false }
+    const vazio = { id: String(this.itens.length + 1), de: this.hoje, ate: this.hoje, inicio: null, fim: null, dono: RUI.id, etiqueta_id: null, escondido: false }
     this.itens.push({ ...vazio, ...item })
   }
 
@@ -33,7 +34,8 @@ export class ServidorFalso {
   desmarcado(id: string) { this.feitos.delete(id) }
 
   private doDia(i: Item, dia: string): ItemDoDia {
-    return { ...i, ocorrencia: i.de ?? dia, feito: this.feitos.has(i.id) }
+    const etiqueta_id = this.etiquetas.some(e => e.id === i.etiqueta_id) ? i.etiqueta_id : null
+    return { ...i, etiqueta_id, ocorrencia: i.de ?? dia, feito: this.feitos.has(i.id) }
   }
 
   private atrasados(): ItemDoDia[] {
@@ -42,7 +44,7 @@ export class ServidorFalso {
 
   /** Muda e guarda como era, para Desfazer. */
   private mudar(op_id: string, acao: () => object | undefined, status = 200) {
-    this.antes.set(op_id, { itens: [...this.itens], feitos: [...this.feitos] })
+    this.antes.set(op_id, { itens: [...this.itens], etiquetas: [...this.etiquetas], feitos: [...this.feitos] })
     return Response.json({ ...acao(), op_id }, { status })
   }
 
@@ -50,6 +52,7 @@ export class ServidorFalso {
     const antes = this.antes.get(op_id)
     if (!antes) return Response.json({ detail: 'essa mudança não existe' }, { status: 404 })
     this.itens = antes.itens
+    this.etiquetas = antes.etiquetas
     this.feitos.clear()
     for (const id of antes.feitos) this.feitos.add(id)
     return Response.json({ op_id })
@@ -76,6 +79,15 @@ export class ServidorFalso {
       if (metodo === 'PUT') this.marcado(id)
       else this.desmarcado(id)
       return { mudou: this.feitos.has(id) !== antes }
+    })
+  }
+
+  private mudarEtiqueta(pedido: string, corpo: Partial<Etiqueta>, op_id: string) {
+    const [metodo, caminho] = pedido.split(' ')
+    const id = caminho.split('/')[4]
+    return this.mudar(op_id, () => {
+      this.etiquetas = metodo === 'DELETE' ? this.etiquetas.filter(e => e.id !== id) : this.etiquetas.map(e => (e.id === id ? { ...e, ...corpo } : e))
+      return this.etiquetas.find(e => e.id === id)
     })
   }
 
@@ -112,7 +124,7 @@ export class ServidorFalso {
     switch (pedido) {
       case 'GET /api/eu': return this.quem ? Response.json(this.quem) : Response.json({ detail: 'sem sessão' }, { status: 401 })
       case 'GET /api/pessoas': return Response.json({ pessoas: PESSOAS })
-      case 'GET /api/calendario/carimbo': return Response.json({ carimbo: JSON.stringify([this.itens, [...this.feitos]]) })
+      case 'GET /api/calendario/carimbo': return Response.json({ carimbo: JSON.stringify([this.itens, this.etiquetas, [...this.feitos]]) })
       case 'GET /api/calendario/dias': {
         const p = new URLSearchParams(busca)
         const [de, ate] = [p.get('de') ?? '', p.get('ate') ?? '']
@@ -124,11 +136,17 @@ export class ServidorFalso {
         this.novo(corpo as NovoItem)
         return this.itens.at(-1)
       }, 201)
+      case 'GET /api/calendario/etiquetas': return Response.json({ etiquetas: this.etiquetas })
+      case 'POST /api/calendario/etiquetas': return this.mudar(op_id, () => {
+        this.etiquetas = [...this.etiquetas, corpo as Etiqueta]
+        return this.etiquetas.at(-1)
+      }, 201)
       case 'POST /api/calendario/desfazer': return this.desfazer(op_id)
       case 'POST /api/entrar': this.quem = RUI; break
       case 'POST /api/sair': this.quem = null; break
     }
     if (caminho.startsWith('/api/calendario/itens/')) return this.mudarItem(pedido, corpo, op_id)
+    if (caminho.startsWith('/api/calendario/etiquetas/')) return this.mudarEtiqueta(pedido, corpo as Partial<Etiqueta>, op_id)
     return new Response(null, { status: 204 })
   }
 }

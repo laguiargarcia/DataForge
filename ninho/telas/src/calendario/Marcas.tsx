@@ -1,8 +1,10 @@
 import type { ItemDoDia, Tipo } from './api'
 import { diaLongo, numero } from './dias'
+import { escura } from './Etiquetas'
 
 // Um dia das telas Semana e Mês (df-8j22x.22): o número dele e uma marca para cada item, cheia para um compromisso, só o
-// contorno para um afazer e um ponto para um lembrete. A cor virá da etiqueta (df-8j22x.24).
+// contorno para um afazer e um ponto para um lembrete, no tom escuro da cor da etiqueta (df-8j22x.24). No dia escolhido
+// elas ficam sobre um fundo claro: no azul dele esses tons não se veriam.
 
 const MAXIMO = 4
 
@@ -40,8 +42,8 @@ export function DiaComMarcas({ deste, dia, hoje, itensDe, escolher, nome, fora =
       <span className={`size-[30px] rounded-full grid place-items-center text-[16px] leading-none ${fora ? 'font-medium' : 'font-bold'} ${lidos ? '' : 'opacity-50'} ${cor} ${escolhido && deste === hoje ? 'bg-cartao' : ''}`}>
         {numero(deste)}
       </span>
-      <span data-testid="marcas" className={`min-h-[15px] max-w-9 flex flex-wrap justify-center content-start gap-[3px] ${escolhido ? '' : 'text-secundario'} ${fora ? 'opacity-50' : ''}`}>
-        {itens.slice(0, MAXIMO).map(i => <span key={i.id} data-tipo={i.tipo} className={`h-1.5 rounded-full ${FORMAS[i.tipo]}`} />)}
+      <span data-testid="marcas" className={`max-w-9 flex flex-wrap justify-center content-start gap-[3px] text-secundario ${escolhido && itens.length > 0 ? 'rounded-[3px] bg-cartao shadow-[0_0_0_2px_var(--color-cartao)]' : 'min-h-[15px]'} ${fora ? 'opacity-50' : ''}`}>
+        {itens.slice(0, MAXIMO).map(i => <span key={i.id} data-tipo={i.tipo} style={{ color: escura(i.cor) }} className={`h-1.5 rounded-full ${FORMAS[i.tipo]}`} />)}
       </span>
     </button>
   )

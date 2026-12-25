@@ -11,7 +11,7 @@ function falso(r: Response) {
 
 const item: Item = {
   id: 'i1', tipo: 'compromisso', titulo: 'dentista', de: '2026-03-10', ate: '2026-03-10', inicio: '09:00', fim: '10:00',
-  dono: null, escondido: false,
+  dono: null, etiqueta_id: null, escondido: false,
 }
 
 afterEach(() => vi.unstubAllGlobals())

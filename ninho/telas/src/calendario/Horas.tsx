@@ -3,7 +3,7 @@ import type { ItemDoDia } from './api'
 import { hora, horario, minutos, type Horario } from './dias'
 import { Escondido, Iniciais } from './Linha'
 
-// A faixa das horas de um dia (df-8j22x.18): os compromissos na altura da hora, lado a lado quando se sobrepõem, a linha de
+// A faixa das horas de um dia (df-8j22x.18): os compromissos na altura da hora, lado a lado quando se sobrepõem, na cor da etiqueta, a linha de
 // agora, e cada hora vazia um botão que cria ali. Desenhada à mão, sem biblioteca de calendário.
 
 /** Um compromisso com horas. */
@@ -62,7 +62,7 @@ function BlocoNaFaixa({ bloco, primeira, dia, hoje, pessoas, aoAbrir }: BlocoPro
   return (
     <li className="absolute rounded-[12px] bg-linha overflow-hidden"
       style={{
-        top: TOPO + (inicio / 60 - primeira) * ALTURA + 1, height: altura,
+        backgroundColor: item.cor, top: TOPO + (inicio / 60 - primeira) * ALTURA + 1, height: altura,
         left: `calc(${ESQUERDA}px + (100% - ${ESQUERDA + 10}px) * ${coluna / colunas})`,
         width: `calc((100% - ${ESQUERDA + 10}px) / ${colunas} - 3px)`,
       }}>

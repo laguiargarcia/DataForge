@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import type { Pessoa } from '../pessoas'
-import { apagar, mudar, type Item, type ItemDoDia } from './api'
+import { apagar, mudar, type Etiqueta, type Item, type ItemDoDia } from './api'
 import { Formulario, rascunhoDe } from './Formulario'
 import { useMandados } from './mandados'
 
@@ -9,18 +9,19 @@ import { useMandados } from './mandados'
 type Campos = Omit<Item, 'id'>
 
 // O que muda junto: só vai o grupo em que a pessoa mexeu, e o que o outro mudou no resto enquanto isso fica.
-const GRUPOS: readonly (readonly (keyof Campos)[])[] = [['titulo'], ['tipo', 'de', 'ate', 'inicio', 'fim'], ['dono', 'escondido']]
+const GRUPOS: readonly (readonly (keyof Campos)[])[] = [['titulo'], ['tipo', 'de', 'ate', 'inicio', 'fim'], ['dono', 'escondido'], ['etiqueta_id']]
 
 type Props = Readonly<{
   item: ItemDoDia
   eu: string
   pessoas: readonly Pessoa[]
+  etiquetas: readonly Etiqueta[]; relerEtiquetas: () => Promise<void>
   /** O item como ficou, ou null quando se apagou, e todas as mudanças que esta folha mandou, também as que ficaram sem resposta. */
   aoMudar: (novo: Item | null, ops: readonly string[]) => void
   aoFechar: () => void
 }>
 
-export function Editar({ item, eu, pessoas, aoMudar, aoFechar }: Props) {
+export function Editar({ item, eu, pessoas, etiquetas, relerEtiquetas, aoMudar, aoFechar }: Props) {
   const inicial = rascunhoDe(item, item.ocorrencia)
   const mandados = useMandados()
   // Os grupos já mandados vão de novo, mesmo de volta ao que eram: sem resposta, a mudança pode ter valido.
@@ -39,6 +40,7 @@ export function Editar({ item, eu, pessoas, aoMudar, aoFechar }: Props) {
   }
   return (
     <Formulario rotulo="Editar" botao="Salvar" enviando="Salvando…" inicial={inicial} eu={eu} pessoas={pessoas}
+      etiquetas={etiquetas} relerEtiquetas={relerEtiquetas}
       enviar={enviar} apagar={tirar} aoFechar={aoFechar} />
   )
 }
