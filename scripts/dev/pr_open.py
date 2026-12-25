@@ -20,6 +20,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "prod"))  # scripts/prod: deploy_status
 from deploy_status import finance_data
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # scripts/dev: review_trigger
+import review_trigger
+
 BASE = "main"
 MERGE_TRIES = 6
 TESTLOOP = "scripts/testloop"
@@ -153,8 +156,9 @@ def main(argv: list[str]) -> int:
         sys.exit("Refused: the title, body or a commit carries a Co-Authored-By or 'Generated with Claude Code' line "
                  "(CLAUDE.md forbids them).")
     top = Path(run("git", "rev-parse", "--show-toplevel"))
-    for line in mutation_targets(top) + uncovered_lines(top):
-        print(line, file=sys.stderr)
+    for line in [*mutation_targets(top), *uncovered_lines(top), review_trigger.notice(top)]:
+        if line:
+            print(line, file=sys.stderr)
     run("git", "push", "-u", "origin", branch, env=push_env())
     if not url:
         url = run("gh", "pr", "create", "--base", BASE, "--head", branch, "--title", args.title, "--body",

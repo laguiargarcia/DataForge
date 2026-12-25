@@ -37,7 +37,7 @@ uv sync                                              # the pinned tools (`qualit
 
 | When | What | Notes |
 | --- | --- | --- |
-| Claude Code, after each Edit/Write of a `.py` | fast gate on that file | exit 2 feeds findings back to Claude; a gate that passes with a warning hands it back as context, once a turn; `scripts/quality/hook.sh` (see "The Claude Code hook" below) |
+| Claude Code, after each Edit/Write of a `.py` | fast gate on that file, without F401, F821 and F841 | those three are what the first of two edits leaves behind (an import not used yet), so they wait for the end of the turn, the commit and CI (`MID_EDIT_RULES` in `gate.py`; df-voysr); exit 2 feeds findings back to Claude; a gate that passes with a warning hands it back as context, once a turn; `scripts/quality/hook.sh` (see "The Claude Code hook" below) |
 | Claude Code, end of each turn | full gate on the files this session edited, once per checkout | another session's work in progress never blocks it; one retry, then the turn ends. When the gate passes, the hook hands back once the doc lines that cite code those files changed and that no edit of the turn handed back already ("Stale docs" below; df-k0gc3, df-9d1gl.10) |
 | Claude Code, after a Bash call that ran `gh pr create` or `scripts/dev/pr_open.py` | the docs to review of the branch | context for Claude, never a block: judge each doc and say in the PR what was decided ("Stale docs" below; df-quc8b) |
 | `pre-commit` | full gate | isolated env with the same pins; runs when a `.py` file or `pyproject.toml` is staged |

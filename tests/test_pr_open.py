@@ -21,7 +21,7 @@ def world(monkeypatch, tmp_path):
     monkeypatch.setenv("DATAFORGE_PROD_CONFIG", str(tmp_path / "prod.env"))
     monkeypatch.delenv("GETFINANCE_DATA", raising=False)
     state = {"calls": [], "env": None, "branch": "feat/x", "commits": "a commit\n", "listed": "", "merge": (0, ""),
-             "body": "old body", "affected": (0, "[]", ""), "cover": (0, "", ""), "top": tmp_path / "checkout", "ahead": "1"}
+             "body": "old body", "affected": (0, "[]", ""), "cover": (0, "", ""), "top": tmp_path / "checkout", "ahead": "1", "diff": ""}
 
     def fake(args, **kwargs):
         args = list(args)
@@ -32,7 +32,7 @@ def world(monkeypatch, tmp_path):
                 return subprocess.CompletedProcess(args, *state[check])
         if args[:2] == ["git", "push"]:
             state["env"] = kwargs["env"]
-        out = {("git", "rev-parse"): str(state["top"]), ("git", "rev-list"): state["ahead"], ("git", "branch"): state["branch"], ("git", "log"): state["commits"], ("pr", "list"): state["listed"],
+        out = {("git", "rev-parse"): str(state["top"]), ("git", "rev-list"): state["ahead"], ("git", "diff"): state["diff"], ("git", "branch"): state["branch"], ("git", "log"): state["commits"], ("pr", "list"): state["listed"],
                ("pr", "create"): f"{URL}\n", ("pr", "view"): state["body"]}.get((args[0], args[1]) if args[0] == "git" else (args[1], args[2]), "")
         code, err = state["merge"] if args[1:3] == ["pr", "merge"] and "--auto" in args else (0, "")
         return subprocess.CompletedProcess(args, code, stdout=out, stderr=err)
@@ -68,6 +68,14 @@ def test_routes_given_later_are_added_to_the_body_of_the_open_pr_once(world):
     world["body"], world["calls"] = "old body\n\nprod-routes: /api/a\n", []
     assert pr_open.main(["--routes", "/api/a"]) == 0
     assert not any(c[1:2] == ["api"] for c in world["calls"])
+
+
+@pytest.mark.parametrize(("diff", "said"), [("1\t0\tscripts/prod/deploy.sh\n", True), ("1\t0\tREADME.md\n", False)])
+def test_a_diff_that_calls_for_a_review_is_said_and_still_pushed(world, capsys, diff, said):
+    world["diff"] = diff
+    assert pr_open.main(["--title", "t", "--body", "b"]) == 0
+    assert ("`revisor`" in capsys.readouterr().err) is said
+    assert any(c[:2] == ["git", "push"] for c in world["calls"])
 
 
 def test_a_new_pr_needs_a_title_and_a_body(world):

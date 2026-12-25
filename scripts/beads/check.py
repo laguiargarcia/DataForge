@@ -7,12 +7,13 @@ claim (`bd update --claim` or `--status in_progress`), a close (`bd close`, `don
 closed`, `bd epic close-eligible` and `bd duplicates --auto-merge` (both pass with `--dry-run`, read
 by its value: `--dry-run=false` is no dry run), and every `bd batch` (its ops come from stdin or a
 file, which cannot be read safely before the command runs; `--dry-run`, `--help`, `-h` pass).
-Fail-closed (df-x7cm): a line with the word bd (bare, quoted, escaped, by path, anywhere, even
+Unread lines (df-x7cm, df-reweb): a line with the word bd (bare, quoted, escaped, by path, anywhere, even
 inside a `sh -c "..."` string or an `echo`) followed by a checked verb (create, new, q, update,
 close, done, todo, duplicate, duplicates, supersede, batch, epic, label, tag, set-state) that the
-parser does not read as a direct bd call is refused: `timeout`, `xargs`, `sh -c` and the like hide
-the call. A hit inside the arguments of a direct bd call (a reason that cites `bd close`) counts as
-read. Read-only verbs and a bd that is only a path or a word in prose pass. Known limits: `bd sql`
+parser does not read as a direct bd call runs with a warning, never a refusal: `timeout`, `xargs`,
+`sh -c` and the like hide the call. So does one whose quotes do not pair. The direct calls of the
+same line are still checked, and a gap of theirs refuses it. A hit inside the arguments of a direct
+bd call (a reason that cites `bd close`) counts as read. Read-only verbs and a bd that is only a path or a word in prose pass. Known limits: `bd sql`
 and `bd import` write to the database directly and are not read, nor is bd called by a computed
 command (`$(which bd) close ...`, `$BD close ...`), a computed verb (`bd $v df-x`), a shell function
 or alias that forwards to bd, or bd glued to a short option (`env -S'bd close ...'`,
@@ -24,7 +25,7 @@ in each, its own hits (its text with quotes,
 backslashes and redirections dropped) must not pass its credit, and a direct call's credit never
 passes the hits of that same text; the line's hits, raw (the whole line) and on the lexer's
 tokens, must not pass the line's credit. A redirection before the verb of a direct call, and
-`$'...'` quotes next to a checked verb, are refused. The rules:
+`$'...'` quotes next to a checked verb, are unread too. The rules:
 
 - `bd create` (`bd new`, `bd q`): needs a `c4:` label, and each `c4:<v>` it carries names an element
   of the architecture model on origin/main (`arquitetura/modelo.json`, its fqn) or `transversal`; the
@@ -74,8 +75,7 @@ Usage:
     check.py create "Título" -l c4:<caixa>,...
 
 Fails open: an internal error, a missing bd or an unknown bead lets the command through (bd itself
-complains about the last). The one exception is a `bd close` or claim this script cannot read
-(unbalanced quotes): it is refused with a request to pass the reason as a quoted string.
+complains about the last), and a line this script cannot read goes with a warning (df-reweb).
 """
 
 from __future__ import annotations
@@ -287,12 +287,12 @@ def parse_bd(words: list[str]) -> BdCall | None:
 class Step:
     """One thing the line does that this script checks, in order."""
 
-    kind: str  # "claim", "close", "create", "labels" or "refuse"
+    kind: str  # "claim", "close", "create", "labels", "refuse" or "unread" (a warning, never a refusal)
     bead: str = ""
     reason: str = ""
     message: str = ""
     # claim and close: the labels the line added to this bead before the step; create: the labels the
-    # create itself passes (-l, --labels); labels: the labels the change adds; refuse: none
+    # create itself passes (-l, --labels); labels: the labels the change adds; refuse and unread: none
     labels: frozenset[str] = frozenset()
     acceptance: bool = False  # an acceptance criterion given earlier in the line, or in the claim
     title: str = ""  # a create's title
@@ -323,6 +323,10 @@ class LineState:
 
     def refuse(self, message: str) -> None:
         self.steps.append(Step("refuse", message=message))
+
+    def unread(self, message: str) -> None:
+        """What the parser could not read: the line runs, and the session is told (df-reweb)."""
+        self.steps.append(Step("unread", message=message))
 
     def unresolved(self, beads: list[str], what: str) -> bool:
         bad = [b for b in beads if "$" in b or "`" in b]
@@ -621,19 +625,19 @@ def read_line(command: str) -> list[Step]:
         commands = split_commands(command)
     except ValueError:
         if mentions(command):
-            line.refuse("não consegui ler este comando (aspas sem par?). Passe o motivo entre aspas "
-                        "simples ou duplas, sem heredoc: `bd close <id> --reason \"...\"`.")
+            line.unread("aspas sem par? Passe o motivo entre aspas simples ou duplas, sem heredoc: "
+                        "`bd close <id> --reason \"...\"`.")
         return line.steps
     if ansi_c_quoted(command) and mentions(command):
-        line.refuse("a linha tem `$'...'` (aspas ANSI-C) e um `bd <verbo>` conferido: o hook não lê "
+        line.unread("a linha tem `$'...'` (aspas ANSI-C) e um `bd <verbo>` conferido: o hook não lê "
                     "essas aspas. Rode o bd num comando só dele, com aspas simples ou duplas.")
     if redirected_bd(command):
-        line.refuse("uma chamada bd tem um redirecionamento antes do verbo. Ponha o redirecionamento "
+        line.unread("uma chamada bd tem um redirecionamento antes do verbo. Ponha o redirecionamento "
                     "depois do comando bd: `bd close <id> --reason \"...\" 2>/dev/null`.")
     spare = read_mentions(commands) - mentions(substituted(command))
     raw = mentions(command)  # the whole line: a heredoc body can fool drop_comments
     if hidden_mentions(commands) or max(raw, mentions(" ".join(line_tokens(command)))) > spare:
-        line.refuse("a linha tem um `bd <verbo>` conferido que o hook não lê como chamada direta "
+        line.unread("a linha tem um `bd <verbo>` conferido que o hook não lê como chamada direta "
                     "(wrapper como timeout, xargs, sh -c, ou o bd citado num texto). Rode o bd direto, "
                     "sem wrapper, num comando só dele: `bd close <id> --reason \"...\"`. Se o verbo "
                     "está só num texto (prompt, nota, descrição), escreva o texto num arquivo e passe-o "
@@ -1393,8 +1397,8 @@ def close_step_gaps(issue: dict, step: Step, bd: Bd, repo: Path, model: dict | N
 
 def step_gaps(step: Step, bd: Bd, repo: Path, model: Callable[[], dict | None]) -> list[str]:
     """The gaps of one step, prefixed with the command and bead it belongs to."""
-    if step.kind == "refuse":
-        return [step.message]
+    if step.kind in ("refuse", "unread"):
+        return [step.message] if step.kind == "refuse" else []  # unread: a warning (`unread_notes`), not a gap
     if step.kind == "create":
         return create_problems(step, lambda: box_ids(model()))
     if step.kind == "labels":
@@ -1422,17 +1426,30 @@ def render(problems: list[str]) -> str:
             + "\n- ".join(problems))
 
 
+def unread_notes(steps: list[Step]) -> str:
+    """The warning for a line that goes unchecked, in whole or in part; empty when all of it was read."""
+    notes = [s.message for s in steps if s.kind == "unread"]
+    if not notes:
+        return ""
+    return ("Conferência do bead (docs/bead-check.md): não li todo este comando, e ele seguiu sem a conferência "
+            "dessa parte. Se o `bd` está só num texto, ignore. Se a linha cria, reivindica ou fecha um bead, "
+            "confira as etiquetas e o motivo dele agora:\n- " + "\n- ".join(notes))
+
+
 def hook(event: dict, project: Path) -> dict | None:
-    """The PreToolUse answer for one event: a deny with the gaps, or None to let it run."""
+    """The PreToolUse answer for one event: a deny with the gaps, a warning for what could not be
+    read (the command runs), or None."""
     if event.get("tool_name") != "Bash":
         return None
     command = str((event.get("tool_input") or {}).get("command") or "")
     if not mentions_bd(command):
         return None
     cwd = Path(event.get("cwd") or project)
-    problems = check_line(command, Bd(cwd if cwd.is_dir() else project), project)
+    steps = read_line(command)
+    problems = check_steps(steps, Bd(cwd if cwd.is_dir() else project), project)
     if not problems:
-        return None
+        note = unread_notes(steps)
+        return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": note}} if note else None
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                    "permissionDecisionReason": render(problems)}}
 

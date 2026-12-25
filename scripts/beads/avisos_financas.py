@@ -26,7 +26,6 @@ import hashlib
 import json
 import os
 import subprocess
-import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -122,9 +121,8 @@ if __name__ == "__main__":
     try:
         lines = main()
     except Exception as error:  # noqa: BLE001 -- a session must start even when this check breaks
-        print(f"Avisos do job de finanças: a conferência falhou ({type(error).__name__}: {error}); "
-              "rode python3 scripts/beads/avisos_financas.py para ver")
-        sys.exit(0)
-    if lines:
-        print("Avisos do job de finanças viraram beads (scripts/beads/avisos_financas.py):")
-        print("\n".join(f"- {line}" for line in lines))
+        lines = [f"a conferência falhou ({type(error).__name__}: {error}); "
+                 "rode python3 scripts/beads/avisos_financas.py para ver"]
+    if lines:  # as JSON: the hook runs in the background, where only this form reaches the session (df-tvipw)
+        text = "\n- ".join(["Avisos do job de finanças (scripts/beads/avisos_financas.py):", *lines])
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}))
