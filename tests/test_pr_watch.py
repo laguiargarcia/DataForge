@@ -846,6 +846,9 @@ def test_a_report_of_a_conversation_that_never_moved_goes_nowhere_else(entry, mo
 @pytest.mark.parametrize(("tip", "status", "removed"), [
     (HEAD, "!! .venv/\n!! ninho/telas/node_modules/\n!! scripts/dev/__pycache__/\n!! dataforge.egg-info/\n!! .coverage\n", True),
     (HEAD, "!! ninho/telas/test-results/\n!! ninho/telas/playwright-report/\n!! ninho/telas/.vitest/\n", True),  # test runs' output (df-d14c1)
+    (HEAD, "!! .import_linter_cache/\n", True),  # df-g0gti
+    (HEAD, "!! .testloop/\n", True),  # df-53qbu
+    (HEAD, "!! .testloop/\n?? notes.txt\n", False),
     ("c" * 40, "", False),  # a local commit the PR does not have
     (HEAD, " M a.py\n", False),
     (HEAD, "?? notes.txt\n", False),
@@ -866,7 +869,7 @@ def test_cleanup_removes_the_worktree_and_branch_only_when_nothing_else_would_go
     monkeypatch.setattr(pr_watch, "git", git)
     lines = pr_watch.clean(pr("MERGED"), session_cwd=str(tree / "sub"))
     assert (("worktree", "remove", str(tree)) in calls) is removed
-    assert any("YOUR SHELL WAS IN" in line for line in lines) is removed
+    assert any("YOUR SHELL WAS IN" in line and f"Spend it on `cd {root}` alone" in line for line in lines) is removed  # df-9xcp2
     assert (("update-ref", "-d", "refs/heads/feat/x", HEAD) in calls) is removed
     assert lines[0].startswith("Cleanup: removed") is removed
     assert removed or "left as" in lines[0]
