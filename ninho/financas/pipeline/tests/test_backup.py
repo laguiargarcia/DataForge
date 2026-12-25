@@ -1,6 +1,6 @@
 # tests/test_backup.py — scripts/backup/backup_dados.py (df-sgyf): zips what cannot be
 # rebuilt (raw + the house app database, which holds the finance edits + the bank statement PDFs, df-z4fh.5 + cleansed.holding_identities,
-# df-jppv.9) into a dated file outside the repo and keeps the newest N.
+# df-jppv.9 + curated.fact_investment_position, df-rd0i0) into a dated file outside the repo and keeps the newest N.
 # Runs the real script in this process (so coverage counts it, df-qwta) against a throwaway workspace
 # under tmp_path: _workspace_root is that workspace, so connections.yaml and --destino resolve there
 # (a __file__ pointing there would do the same, but coverage then drops the script). Never touches
@@ -12,6 +12,7 @@ import sys
 import zipfile
 from pathlib import Path, PurePosixPath
 
+import polars as pl
 import pytest
 import yaml
 
@@ -34,6 +35,7 @@ def _workspace(tmp_path: Path, with_app_db: bool = True) -> Path:
         "connections:\n"
         "  raw: {type: parquet_dir, path: data/raw/}\n"
         "  cleansed: {type: delta_dir, path: data/cleansed/}\n"
+        "  curated: {type: delta_dir, path: data/curated/}\n"
         "  banco_app: {type: sqlite_file, path: ../ninho-dados/ninho.db}\n"
         "  extratos: {type: pdf_dir, path: data/extratos/}\n",
         encoding="utf-8",
@@ -336,7 +338,7 @@ def test_the_holding_identities_go_into_the_zip_and_a_restore_keeps_every_holdin
     assert before["inv-a"] == "apelidado-a"
 
     assert _run(ws, "../backups", 3) == 0
-    assert "+ holding_identities," in capsys.readouterr().out
+    assert "+ holding_identities + " in capsys.readouterr().out
     shutil.rmtree(lake / "cleansed" / "holding_identities")
     shutil.rmtree(lake / "curated" / "dim_investment")
     assert _dim_investments(ws)["inv-a"] != "apelidado-a"   # what a lost table costs
@@ -352,11 +354,35 @@ def test_the_holding_identities_go_into_the_zip_and_a_restore_keeps_every_holdin
     assert _dim_investments(ws) == before
 
 
-def test_a_lake_without_the_holding_identities_is_backed_up_as_before(tmp_path, capsys):
-    """A lake from before df-jppv.1 has no cleansed.holding_identities: the zip goes without it and says so."""
+def test_the_history_of_investment_positions_goes_into_the_zip_and_a_restore_brings_every_day_back(tmp_path, capsys):
+    """df-rd0i0: curated.fact_investment_position accumulates one snapshot a day and no job rebuilds it; the
+    rest of curated is rebuilt every run and stays out."""
+    ws = _workspace(tmp_path)
+    lake = ws / "data"
+    for dia, valor in (("2026-01-01", 100.0), ("2026-01-02", 101.5)):   # two versions of the Delta table
+        pl.DataFrame({"holding_uuid": ["cdb-ficticio"], "snapshot_date": [dia], "current_value": [valor]}).write_delta(
+            lake / "curated" / "fact_investment_position", mode="append")
+    pl.DataFrame({"holding_uuid": ["cdb-ficticio"]}).write_delta(lake / "curated" / "dim_investment")
+    before = _delta_util.read(lake, "curated", "fact_investment_position").sort("snapshot_date")
+    assert len(before) == 2
+
+    assert _run(ws, "../backups", 3) == 0
+    assert "+ fact_investment_position," in capsys.readouterr().out
+    shutil.rmtree(lake / "curated")
+    (zipped,) = sorted((tmp_path / "backups").glob("getfinance-*.zip"))
+    with zipfile.ZipFile(zipped) as z:
+        tabela = [n for n in z.namelist() if n.startswith("curated/")]
+        z.extractall(lake, members=tabela)
+    assert [p.name for p in (lake / "curated").iterdir()] == ["fact_investment_position"]
+    assert _delta_util.read(lake, "curated", "fact_investment_position").sort("snapshot_date").equals(before)
+
+
+def test_a_lake_without_the_accumulated_tables_is_backed_up_as_before(tmp_path, capsys):
+    """A lake with neither cleansed.holding_identities nor curated.fact_investment_position: the zip goes
+    without them and says so."""
     ws = _workspace(tmp_path)
     assert _run(ws, "../backups", 3) == 0
-    assert "+ sem holding_identities," in capsys.readouterr().out
+    assert "+ sem holding_identities + sem fact_investment_position," in capsys.readouterr().out
     (zipped,) = sorted((tmp_path / "backups").glob("getfinance-*.zip"))
     with zipfile.ZipFile(zipped) as z:
         assert sorted(z.namelist()) == ["ninho.db", "raw/transactions/ingestion_date=2026-11-01/data.parquet"]

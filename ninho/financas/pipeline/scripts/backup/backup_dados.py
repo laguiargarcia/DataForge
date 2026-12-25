@@ -2,9 +2,9 @@
 # datado fora do repo. Só data/raw (o Pluggy devolve pouco histórico), o banco do app da casa (a conexão
 # banco_app, fora do workspace: pessoas, lista, desejos e as edições de finanças; df-8x0m.23.20.11, df-mqlg5.1)
 # e a pasta da conexão extratos (os PDFs do banco, df-z4fh.5; ninho-dados/extratos) não se refazem; cleansed
-# se reconstrói do raw, menos cleansed.holding_identities (a identidade de cada holding, df-jppv.1), que vai
-# no zip (df-jppv.9); curated é recriado a cada run. A pasta de extratos e a tabela de identidades (lago de
-# antes da df-jppv.1) podem não existir ainda: o zip vai sem elas. Sem raw ou sem o banco do app o job falha.
+# se reconstrói do raw e curated é recriado a cada run, menos as duas tabelas de tabelas_delta: a identidade de
+# cada holding (df-jppv.9) e o histórico de posições dos investimentos, que só acumula (df-rd0i0). A pasta de
+# extratos e essas tabelas podem não existir ainda: o zip vai sem elas. Sem raw ou sem o banco do app o job falha.
 # Flat, top-to-bottom. --destino é relativo à pasta de estado do workspace (DATAFORGE_WORKSPACE_STATE; sem ela,
 # a raiz do workspace), como as conexões; vale igual no WSL e no Windows.
 import argparse
@@ -28,7 +28,10 @@ if args.manter < 1:
 
 raw = _connection_root("raw")
 extratos = _connection_root("extratos")
-identidades = _connection_root("cleansed") / "holding_identities"
+tabelas_delta = {
+    "cleansed/holding_identities": _connection_root("cleansed") / "holding_identities",
+    "curated/fact_investment_position": _connection_root("curated") / "fact_investment_position",
+}
 if not raw.is_dir():
     raise SystemExit(f"raw não encontrado: {raw}")
 ninho = _connection_root("banco_app").resolve()
@@ -54,14 +57,15 @@ try:
         # Sem o temporário de uma escrita de partição que morreu no meio (df-ahua.10.5): não é dado.
         arquivos_raw = sorted(f for f in raw.rglob("*") if f.is_file() and f.name != RAW_PARTITION_TEMP)
         arquivos_extratos = sorted(f for f in extratos.rglob("*") if f.is_file()) if extratos.is_dir() else []
-        # A pasta Delta inteira (parquets e _delta_log): a tabela é pequena e só cresce por MERGE.
-        arquivos_identidades = sorted(f for f in identidades.rglob("*") if f.is_file()) if identidades.is_dir() else []
+        # A pasta Delta inteira (parquets e _delta_log): são pequenas, e a trava de execução do workspace não deixa
+        # outro job escrever nelas durante a cópia.
+        arquivos_delta = {f"{no_zip}/{f.relative_to(pasta).as_posix()}": f for no_zip, pasta in tabelas_delta.items()
+                          for f in sorted(pasta.rglob("*")) if f.is_file()}
         # Nome dentro do zip -> arquivo de origem: o zip é escrito e conferido pelo mesmo mapa.
         conteudo = {(Path("raw") / f.relative_to(raw)).as_posix(): f for f in arquivos_raw}
         conteudo[ninho.name] = copia_do_banco
         conteudo |= {(Path("extratos") / f.relative_to(extratos)).as_posix(): f for f in arquivos_extratos}
-        conteudo |= {(Path("cleansed") / "holding_identities" / f.relative_to(identidades)).as_posix(): f
-                     for f in arquivos_identidades}
+        conteudo |= arquivos_delta
         with zipfile.ZipFile(parcial, "w", zipfile.ZIP_DEFLATED) as z:
             for no_zip, f in conteudo.items():
                 z.write(f, no_zip)
@@ -96,9 +100,10 @@ antigos = sorted(destino.glob("getfinance-*.zip"))[:-args.manter]
 for velho in antigos:
     velho.unlink()
 
+tabelas = " + ".join(pasta.name if pasta.is_dir() else f"sem {pasta.name}" for pasta in tabelas_delta.values())
 tamanho_mb = (destino / nome).stat().st_size / 1_000_000
 print(f"backup: {destino / nome} ({len(arquivos_raw)} arquivos de raw + {ninho.name} + "
-      f"{len(arquivos_extratos)} extrato(s) + {'holding_identities' if arquivos_identidades else 'sem holding_identities'}, "
+      f"{len(arquivos_extratos)} extrato(s) + {tabelas}, "
       f"{tamanho_mb:.1f} MB)"
       f" | conferência ok: restaurado numa pasta temporária, {len(conteudo)} arquivo(s) iguais à origem, "
       f"integrity_check do {ninho.name} ok | {len(antigos)} antigo(s) apagado(s), ficam {args.manter}")
