@@ -217,7 +217,8 @@ Sem data as built (`ninho/telas/src/calendario/SemData.tsx::SemData`):
 - The next seven days, today first, stay in the header with their marks; below, the afazeres with no date, then Feitos, those done today.
 - Each one to do has two short lines at the end of its row. The finger takes it by them to one of the seven days
   (`ninho/telas/src/calendario/puxar.tsx::usePuxar`): the day under the finger is filled, and letting go moves the item there; let go elsewhere, nothing changes. It leaves
-  the list before the answer, and comes back with a message under the title when the change fails.
+  the list before the answer and stays out until a reading that has it on the day (`ninho/telas/src/calendario/levar.ts::useLevar`);
+  when the change fails it comes back, with a message under the title. Taken again after an answer was lost, Desfazer still leaves it with no date.
 - Who does not drag taps the item: in the sheet, "Sem data" off asks for the day.
 - "+" here starts as an afazer with no date.
 

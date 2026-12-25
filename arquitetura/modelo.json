@@ -7566,6 +7566,7 @@
           "ninho/telas/src/calendario/Casca.tsx",
           "ninho/telas/src/calendario/TelasComData.tsx",
           "ninho/telas/src/calendario/SemData.tsx",
+          "ninho/telas/src/calendario/levar.ts",
           "ninho/telas/src/calendario/mudancas.tsx",
           "ninho/telas/src/calendario/pecas.tsx",
           "ninho/telas/src/calendario/Dia.tsx",

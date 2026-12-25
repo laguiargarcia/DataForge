@@ -74,7 +74,7 @@ type Props = Readonly<{
   aoAlternar: (item: ItemDoDia) => void
   /** Está em Atrasados: diz para quando era e oferece Remarcar. */
   aoRemarcar?: (item: ItemDoDia) => void
-  /** No fim da linha: por onde se arrasta o item (Puxar.tsx). */
+  /** No fim da linha: por onde se arrasta o item (puxar.tsx). */
   puxador?: ReactNode
   /** Acabou de ser marcado: enche o círculo e sai para o lado. */
   saindo?: boolean

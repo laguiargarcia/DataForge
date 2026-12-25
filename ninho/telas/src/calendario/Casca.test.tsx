@@ -54,9 +54,18 @@ it('a sessão que acaba sozinha não deixa a conta aberta nem a aba para quem en
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
+it('ir a Sem data e voltar dela começa no alto da página', async () => {
+  render(<Casca />)
+  const barra = await abas()
+  window.scrollTo = vi.fn()
+  for (const nome of ['Sem data', 'Hoje']) fireEvent.click(barra.getByRole('button', { name: nome }))
+  expect(vi.mocked(window.scrollTo).mock.calls).toEqual([[0, 0], [0, 0]])
+})
+
 it('cada aba abre a sua tela, e só ela', async () => {
   render(<Casca />)
   const barra = await abas()
+  await screen.findByText('seg, 21 de dezembro')   // antes de ler, o Mês não sabe que mês é
   for (const [nome, titulo] of [['Semana', 'Semana'], ['Mês', 'Dezembro'], ['Sem data', 'Sem data'], ['Hoje', 'Hoje']]) {
     fireEvent.click(barra.getByRole('button', { name: nome }))
     expect(screen.getAllByRole('heading', { level: 1 }).map(h => h.textContent)).toEqual([titulo])

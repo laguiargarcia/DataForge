@@ -21,7 +21,7 @@ const Falhas = ({ falhas, aoFechar }: Readonly<{ falhas: ReadonlyMap<string, str
   </div>
 )
 
-/** O que o aviso diz de um item que mudou de `antes` para `de`. */
+/** O que o aviso diz de um item que passou a `de`. */
 export const ondeFicou = (de: string | null, hoje: string) => (de === null ? 'Ficou sem data' : `Foi para ${curto(de, hoje)}`)
 
 type Opcoes = Readonly<{

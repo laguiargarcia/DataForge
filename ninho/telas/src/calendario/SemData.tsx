@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { mensagem, useDados } from '../dados'
+import { useDados } from '../dados'
 import { Esqueleto } from '../Esqueleto'
 import { lerPessoas, type Pessoa } from '../pessoas'
-import { lerCarimbo, lerDias, lerSemData, mudar, novoId, type Item, type ItemDoDia, type Mudanca } from './api'
+import { lerCarimbo, lerDias, lerSemData, type Item, type ItemDoDia, type Mudanca } from './api'
 import { Cabecalho } from './Cabecalho'
 import { Criar } from './Criar'
 import { UmDia } from './Dia'
@@ -10,8 +10,9 @@ import { curto, nomeDoDia, proximosSete, somar } from './dias'
 import { passa, type De } from './Filtro'
 import { useFocoQueFica } from './foco'
 import { INICIO } from './Formulario'
+import { useLevar } from './levar'
 import { classeDia, dizerDia, RostoDoDia } from './Marcas'
-import { ondeFicou, useMudancas } from './mudancas'
+import { useMudancas } from './mudancas'
 import { BotaoCriar, classeDoMais, NaoLeu } from './pecas'
 import { usePuxar } from './puxar'
 import { useDiaQueVira, useRelogio } from './relogio'
@@ -56,7 +57,6 @@ export function SemData({ aberta, eu, de, conta, filtro, aoLerPessoas }: Props) 
   const { dia: noAparelho } = useRelogio(aberta)
   const { carga, falha, reler, tentar } = useDados(aberta, lerDados, 'o calendário', lerCarimbo)
   const [criando, setCriando] = useState(false)
-  const [levando, setLevando] = useState<ReadonlySet<string>>(new Set())   // os que se soltaram num dia, até a leitura que já não os traz
   const dados = carga.fase === 'ok' ? carga.valor : null
   const { relerAgora, avisar, falhar, alternar, comMarca, estaSaindo, editar, falhas, porCima } = useMudancas({ dados, reler, eu })
   const hoje = dados?.hoje ?? null
@@ -65,22 +65,7 @@ export function SemData({ aberta, eu, de, conta, filtro, aoLerPessoas }: Props) 
   const conteudo = useRef<HTMLDivElement>(null)
   const foco = useFocoQueFica(conteudo, hoje)
 
-  const levar = (item: ItemDoDia, dia: string) => {
-    if (!hoje) return
-    const op = novoId()
-    falhar(item.id)
-    setLevando(l => new Set(l).add(item.id))
-    mudar(item.id, { de: dia }, op).then(
-      novo => {
-        avisar(ondeFicou(novo.de, hoje), [op])
-        return relerAgora()
-      },
-      (e: unknown) => {
-        falhar(item.id, `Não foi possível levar “${item.titulo}” para ${curto(dia, hoje)}: ${mensagem(e)}`)
-        return relerAgora(true)
-      },
-    ).finally(() => setLevando(l => new Set([...l].filter(id => id !== item.id))))
-  }
+  const { levar, levados } = useLevar({ lido: dados, hoje, reler: relerAgora, avisar, falhar })
   const { sobre, tracinhos, fantasma } = usePuxar(levar)
 
   const aoCriar = (item: Item & Mudanca) => {
@@ -89,7 +74,7 @@ export function SemData({ aberta, eu, de, conta, filtro, aoLerPessoas }: Props) 
     void relerAgora()
   }
 
-  const itens = dados?.itens.filter(i => passa(i, de) && !levando.has(i.id)).map(comMarca)
+  const itens = dados?.itens.filter(i => passa(i, de) && !levados.has(i.id)).map(comMarca)
   const faltam = itens?.filter(i => !i.feito).length
   const itensDe = (dia: string) => dados?.dias.find(d => d.dia === dia)?.itens.filter(i => passa(i, de)) ?? []
   const outro = dados?.pessoas.find(p => p.id === de && p.id !== eu)

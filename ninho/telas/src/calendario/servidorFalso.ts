@@ -42,7 +42,7 @@ export class ServidorFalso {
 
   /** Muda e guarda como era, para Desfazer. */
   private mudar(op_id: string, acao: () => object | undefined, status = 200) {
-    this.antes.set(op_id, { itens: [...this.itens], feitos: [...this.feitos] })
+    if (!this.antes.has(op_id)) this.antes.set(op_id, { itens: [...this.itens], feitos: [...this.feitos] })
     return Response.json({ ...acao(), op_id }, { status })
   }
 
