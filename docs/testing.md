@@ -36,7 +36,7 @@ status: pronto
   here, and how many others CI mutates (`affected.py`, below; df-est99); and the changed lines no test of the
   changed files runs (`diff-cover --changed`, below; df-1rwtd); a check that could not run is said as such.
   It also says when the diff calls for a review by the `revisor`: 150 changed lines of code, or any in a risk
-  area, listed in the script, or that creates or alters a table (`scripts/dev/review_trigger.py`, which runs by itself too, before the PR; df-1khys).
+  area, listed in the script, or a changed line with CREATE, ALTER or DROP TABLE (`scripts/dev/review_trigger.py`, which runs by itself too, before the PR; df-1khys).
   All of them only warn: CI's `mutation-ok` and Sonar's gate decide, and a block would rest on a guess (a mutate run
   on older code; a line another test covers). They add up to 90 s. No session writes its own wait loop
   (`scripts/dev/pr_watch.py`): theirs kept running after the CI had ended, waiting for an answer that never
