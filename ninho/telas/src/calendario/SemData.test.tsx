@@ -188,6 +188,8 @@ it('quem não arrasta escolhe o dia na folha do item', async () => {
   semData('Pintar')
   await abrir()
   tocar('Pintar')
+  expect(within(screen.getByRole('dialog', { name: 'Ver' })).getByText('Sem data')).toBeTruthy()
+  tocar('Editar')
   const folha = within(screen.getByRole('dialog', { name: 'Editar' }))
   const chave = folha.getByRole('switch', { name: 'Sem data' })
   expect(chave.getAttribute('aria-checked')).toBe('true')

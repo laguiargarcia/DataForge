@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type RefObject } from 'react'
+import { useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { mensagem } from '../dados'
 import type { Pessoa } from '../pessoas'
 import { LIMITE, type Item, type Tipo } from './api'
@@ -60,7 +60,7 @@ export function rascunhoDe({ tipo, titulo, de, ate, inicio, fim, dono, escondido
   return { ...salvo, aMais, ate: comHoras(salvo) ? somar(primeiro, aMais) : salvo.ate }
 }
 
-const TIPOS: { valor: Tipo; rotulo: string }[] = [
+export const TIPOS: { valor: Tipo; rotulo: string }[] = [
   { valor: 'compromisso', rotulo: 'Compromisso' }, { valor: 'afazer', rotulo: 'Afazer' }, { valor: 'lembrete', rotulo: 'Lembrete' },
 ]
 
@@ -138,10 +138,12 @@ type Props = Readonly<{
   /** Manda o item, e quem chama fecha a folha; se falhar, ela fica e diz por quê. */
   enviar: (item: Omit<Item, 'id'>) => Promise<void>
   apagar?: () => Promise<void>
+  /** O que a folha mostra no lugar dos campos, enquanto não se edita. */
+  ver?: ReactNode
   aoFechar: () => void
 }>
 
-export function Formulario({ rotulo, botao, enviando, inicial, eu, pessoas, recolhe = false, foco, enviar, apagar, aoFechar }: Props) {
+export function Formulario({ rotulo, botao, enviando, inicial, eu, pessoas, recolhe = false, foco, enviar, apagar, ver, aoFechar }: Props) {
   const [rascunho, setRascunho] = useState(inicial)
   const [mais, setMais] = useState(!recolhe || inicial.dono !== eu)   // de outro, já se vê de quem é
   const [indo, setIndo] = useState<'enviar' | 'apagar' | null>(null)
@@ -164,7 +166,7 @@ export function Formulario({ rotulo, botao, enviando, inicial, eu, pessoas, reco
   }
   return (
     <Folha rotulo={rotulo} aoFechar={aoFechar} presa={indo !== null} foco={foco}>
-      <form onSubmit={aoEnviar} className="flex flex-col gap-3">
+      {ver || <form onSubmit={aoEnviar} className="flex flex-col gap-3">
         <input ref={foco} type="text" aria-label="Título" placeholder="O que é?" value={rascunho.titulo} maxLength={LIMITE}
           autoComplete="off" enterKeyHint="done" onChange={e => mudar({ titulo: e.target.value })}
           className="w-full min-w-0 px-0.5 py-1.5 border-b-2 border-marca bg-transparent text-[22px] font-bold outline-none placeholder:text-secundario" />
@@ -186,7 +188,7 @@ export function Formulario({ rotulo, botao, enviando, inicial, eu, pessoas, reco
             {indo === 'enviar' ? enviando : botao}
           </button>
         </div>
-      </form>
+      </form>}
     </Folha>
   )
 }
