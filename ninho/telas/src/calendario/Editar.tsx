@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { Pessoa } from '../pessoas'
-import { apagar, mudar, type Item, type ItemDoDia } from './api'
+import { apagar, mudar, type Etiqueta, type Item, type ItemDoDia } from './api'
 import { Formulario, rascunhoDe } from './Formulario'
 import { useMandados } from './mandados'
 import { Ver } from './Ver'
@@ -10,19 +10,20 @@ import { Ver } from './Ver'
 type Campos = Omit<Item, 'id'>
 
 // O que muda junto: só vai o grupo em que a pessoa mexeu, e o que o outro mudou no resto enquanto isso fica.
-const GRUPOS: readonly (readonly (keyof Campos)[])[] = [['titulo'], ['tipo', 'de', 'ate', 'inicio', 'fim'], ['dono', 'escondido']]
+const GRUPOS: readonly (readonly (keyof Campos)[])[] = [['titulo'], ['tipo', 'de', 'ate', 'inicio', 'fim'], ['dono', 'escondido'], ['etiqueta_id']]
 
 type Props = Readonly<{
   item: ItemDoDia
   hoje: string
   eu: string
   pessoas: readonly Pessoa[]
+  etiquetas: readonly Etiqueta[]; relerEtiquetas: () => Promise<void>
   /** O item como ficou, ou null quando se apagou, e todas as mudanças que esta folha mandou, também as que ficaram sem resposta. */
   aoMudar: (novo: Item | null, ops: readonly string[]) => void
   aoFechar: () => void
 }>
 
-export function Editar({ item, hoje, eu, pessoas, aoMudar, aoFechar }: Props) {
+export function Editar({ item, hoje, eu, pessoas, etiquetas, relerEtiquetas, aoMudar, aoFechar }: Props) {
   const [vendo, setVendo] = useState(true)
   const inicial = rascunhoDe(item, item.ocorrencia ?? hoje)
   const mandados = useMandados()
@@ -42,7 +43,7 @@ export function Editar({ item, hoje, eu, pessoas, aoMudar, aoFechar }: Props) {
   }
   return (
     <Formulario rotulo={vendo ? 'Ver' : 'Editar'} botao="Salvar" enviando="Salvando…" inicial={inicial} eu={eu} pessoas={pessoas}
-      enviar={enviar} apagar={tirar} aoFechar={aoFechar}
-      ver={vendo && <Ver item={item} hoje={hoje} eu={eu} pessoas={pessoas} aoEditar={() => setVendo(false)} />} />
+      etiquetas={etiquetas} relerEtiquetas={relerEtiquetas} enviar={enviar} apagar={tirar} aoFechar={aoFechar}
+      ver={vendo && <Ver item={item} hoje={hoje} eu={eu} pessoas={pessoas} etiquetas={etiquetas} aoEditar={() => setVendo(false)} />} />
   )
 }

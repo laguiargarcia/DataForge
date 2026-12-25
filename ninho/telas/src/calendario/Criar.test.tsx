@@ -9,7 +9,7 @@ const HOJE = '2026-12-21'
 const aleatorio = globalThis.crypto
 const PESSOAS = [{ id: 'p-rui', nome: 'rui' }, { id: 'p-lia', nome: 'lia' }]
 const abrir = (dono = 'p-rui') =>
-  render(<Criar dia={HOJE} inicio="09:00" dono={dono} eu="p-rui" pessoas={PESSOAS} aoCriar={aoCriar} aoFechar={aoFechar} />)
+  render(<Criar dia={HOJE} inicio="09:00" dono={dono} eu="p-rui" pessoas={PESSOAS} etiquetas={[]} relerEtiquetas={async () => {}} aoCriar={aoCriar} aoFechar={aoFechar} />)
 let enviados: NovoItem[]
 let resposta: (opcoes?: RequestInit) => Response | Promise<Response>
 const aoCriar = vi.fn()
@@ -55,7 +55,7 @@ describe('Criar', () => {
     expect(botao.disabled).toBe(true)
     escrever('Título', ' Dentista ')
     const enviado = await criar()
-    expect(enviado).toEqual({ id: expect.stringMatching(/^[0-9a-f]{32}$/), tipo: 'compromisso', titulo: 'Dentista', de: HOJE, ate: HOJE, inicio: '09:00', fim: '10:00', dono: 'p-rui', escondido: false })
+    expect(enviado).toEqual({ id: expect.stringMatching(/^[0-9a-f]{32}$/), tipo: 'compromisso', titulo: 'Dentista', de: HOJE, ate: HOJE, inicio: '09:00', fim: '10:00', dono: 'p-rui', etiqueta_id: null, escondido: false })
     await waitFor(() => expect(aoCriar).toHaveBeenCalledExactlyOnceWith({ id: 'feito' }))
   })
 

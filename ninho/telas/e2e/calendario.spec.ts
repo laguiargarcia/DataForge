@@ -508,6 +508,42 @@ test('no Mês, tocar num dia mostra os itens dele, com a marca na grade, e a Sem
   await expect(vacina).toBeVisible()
 })
 
+test('uma etiqueta criada no "+" dá a cor ao item no dia e no mês, e apagada a tira', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await entrar(page)
+  await irPara(page, 'Mês')
+  await page.getByRole('button', { name: 'Mês seguinte' }).click()
+  await doMes(page, 19).click()
+  await irPara(page, 'Hoje')
+  const etiqueta = `casa ${test.info().repeatEachIndex}`
+  await criar(page, so('Faxina'), async aberta => {
+    await aberta.getByRole('button', { name: 'Mais opções' }).click()
+    await aberta.getByRole('button', { name: 'Nova etiqueta' }).click()
+    await aberta.getByLabel('Nome da etiqueta').fill(etiqueta)
+    await aberta.getByRole('button', { name: 'Rosa' }).click()
+    expect(await aberta.evaluate(d => [...d.querySelectorAll('form *')].every(e => e.getBoundingClientRect().right <= 320))).toBe(true)
+    await aberta.getByRole('button', { name: 'Criar etiqueta' }).click()
+    await expect(aberta.getByRole('button', { name: etiqueta, exact: true })).toHaveAttribute('aria-pressed', 'true')
+  })
+  const faxina = naLista(page, 'Compromissos com hora', so('Faxina'))
+  await expect(faxina).toHaveCSS('background-color', 'rgb(242, 198, 194)')
+  await irPara(page, 'Mês')
+  const marca = doMes(page, 19).getByTestId('marcas').locator('[data-tipo=compromisso]')
+  await expect(marca).toHaveCSS('background-color', 'rgb(186, 114, 106)')
+  await page.getByText(so('Faxina')).click()
+  await page.getByRole('dialog', { name: 'Ver' }).getByRole('button', { name: 'Editar' }).click()
+  await editar(page).getByRole('button', { name: 'Editar etiqueta' }).click()
+  await editar(page).getByRole('button', { name: 'Apagar etiqueta' }).click()
+  await expect(editar(page).getByText('Etiqueta apagada')).toBeVisible()
+  await editar(page).getByRole('button', { name: 'Salvar' }).click()
+  await expect(marca).toHaveCSS('background-color', 'rgb(91, 98, 117)')
+  // Não fica no banco: a volta seguinte do CI conta as marcas do mesmo dia.
+  await page.getByText(so('Faxina')).click()
+  await page.getByRole('dialog', { name: 'Ver' }).getByRole('button', { name: 'Editar' }).click()
+  await editar(page).getByRole('button', { name: 'Apagar', exact: true }).click()
+  await expect(marca).toHaveCount(0)
+})
+
 test('o dedo para o lado troca a semana e o mês, também sobre os dias', async ({ page }) => {
   await entrar(page)
   await irPara(page, 'Semana')

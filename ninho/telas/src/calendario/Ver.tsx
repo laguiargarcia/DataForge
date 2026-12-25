@@ -1,5 +1,5 @@
 import type { Pessoa } from '../pessoas'
-import type { ItemDoDia } from './api'
+import type { Etiqueta, ItemDoDia } from './api'
 import { Fileira } from './campos'
 import { diaLongo, horario } from './dias'
 import { TIPOS } from './Formulario'
@@ -23,13 +23,14 @@ const Dado = ({ nome, linhas }: Readonly<{ nome: string; linhas: readonly string
   </Fileira>
 )
 
-type Props = Readonly<{ item: ItemDoDia; hoje: string; eu: string; pessoas: readonly Pessoa[]; aoEditar: () => void }>
+type Props = Readonly<{ item: ItemDoDia; hoje: string; eu: string; pessoas: readonly Pessoa[]; etiquetas: readonly Etiqueta[]; aoEditar: () => void }>
 
-export function Ver({ item, hoje, eu, pessoas, aoEditar }: Props) {
+export function Ver({ item, hoje, eu, pessoas, etiquetas, aoEditar }: Props) {
   const { tipo, titulo, feito, dono, escondido } = item
   const outros = pessoas.filter(p => p.id !== eu)
   const nomeDoDono = dono === eu ? 'Meu' : outros.find(p => p.id === dono)?.nome
   const deQuem = dono === null ? 'Nós dois' : nomeDoDono   // sem nome: de quem não está mais na casa
+  const etiqueta = etiquetas.find(e => e.id === item.etiqueta_id)
   const rotulo = TIPOS.find(t => t.valor === tipo)?.rotulo ?? tipo
   return (
     <div className="flex flex-col gap-3">
@@ -40,6 +41,7 @@ export function Ver({ item, hoje, eu, pessoas, aoEditar }: Props) {
         {outros.length > 0 && deQuem && (
           <Dado nome="De quem é" linhas={escondido ? [deQuem, `Escondido de ${outros.map(p => p.nome).join(' e ')}`] : [deQuem]} />
         )}
+        {etiqueta && <Dado nome="Etiqueta" linhas={[etiqueta.nome]} />}
       </dl>
       <button type="button" onClick={aoEditar} className="h-[50px] shrink-0 rounded-full bg-marca font-bold text-center">Editar</button>
     </div>

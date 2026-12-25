@@ -1,14 +1,15 @@
 import { useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { mensagem } from '../dados'
 import type { Pessoa } from '../pessoas'
-import { LIMITE, type Item, type Tipo } from './api'
+import { LIMITE, type Etiqueta, type Item, type Tipo } from './api'
 import { Campo, Chave, Escolha, Fileira } from './campos'
 import { diaCurto, entre, hora, minutos, somar } from './dias'
+import { Etiquetas } from './Etiquetas'
 import { Folha } from './Folha'
 
-// O que as folhas Criar e Editar têm em comum (df-8j22x.18, df-8j22x.21): o título, o tipo e quando; em "Mais opções", de quem é
-// e se fica escondido. O compromisso tem horas ou, com "Dia inteiro", os dias De e Até; o afazer pode ficar sem data
-// (df-8j22x.23). A etiqueta e a repetição entram com as telas que as mostram.
+// O que as folhas Criar e Editar têm em comum (df-8j22x.18, df-8j22x.21): o título, o tipo e quando; em "Mais opções", de quem é,
+// se fica escondido e a etiqueta (df-8j22x.24). O compromisso tem horas ou, com "Dia inteiro", os dias De e Até; o afazer pode
+// ficar sem data (df-8j22x.23). A repetição entra com as telas que a mostram.
 
 /** O que a pessoa preenche. */
 export type Rascunho = {
@@ -17,7 +18,7 @@ export type Rascunho = {
   aMais: number
   /** O afazer não tem dia. Os dias ficam guardados, para quando se escolher um. */
   semData: boolean
-  dono: string | null; escondido: boolean
+  dono: string | null; etiqueta_id: string | null; escondido: boolean
 }
 
 /** A que horas começa um compromisso de que ninguém disse a hora. */
@@ -27,7 +28,7 @@ const maior = (a: string, b: string) => (a > b ? a : b)
 
 /** Um compromisso de uma hora no dia, a começar em `inicio`. */
 export const comecar = (dia: string, inicio: string, dono: string): Rascunho => ({
-  titulo: '', tipo: 'compromisso', de: dia, ate: dia, diaInteiro: false, inicio, fim: hora(minutos(inicio) + 60), aMais: 0, semData: false, dono, escondido: false,
+  titulo: '', tipo: 'compromisso', de: dia, ate: dia, diaInteiro: false, inicio, fim: hora(minutos(inicio) + 60), aMais: 0, semData: false, dono, etiqueta_id: null, escondido: false,
 })
 
 const semDia = (r: Rascunho) => r.tipo === 'afazer' && r.semData
@@ -46,15 +47,15 @@ const ultimoDia = (r: Rascunho) => (comHoras(r) ? somar(r.de, r.aMais + Number(v
 export const itemDe = (r: Rascunho, eu: string): Omit<Item, 'id'> => ({
   tipo: r.tipo, titulo: r.titulo.trim(), de: semDia(r) ? null : r.de, ate: semDia(r) ? null : ultimoDia(r),
   inicio: comHoras(r) ? r.inicio : null, fim: comHoras(r) ? r.fim : null,
-  dono: r.dono, escondido: r.escondido && r.dono === eu,
+  dono: r.dono, etiqueta_id: r.etiqueta_id, escondido: r.escondido && r.dono === eu,
 })
 
 /** O item salvo como a folha o mostra; sem data, `dia` é o que ela propõe quando se quer uma. */
-export function rascunhoDe({ tipo, titulo, de, ate, inicio, fim, dono, escondido }: Item, dia: string): Rascunho {
+export function rascunhoDe({ tipo, titulo, de, ate, inicio, fim, dono, etiqueta_id, escondido }: Item, dia: string): Rascunho {
   const primeiro = de ?? dia
   const salvo = {
     titulo, tipo, de: primeiro, ate: ate ?? primeiro, diaInteiro: inicio === null, inicio: inicio ?? INICIO, fim: fim ?? hora(minutos(INICIO) + 60),
-    aMais: 0, semData: de === null, dono, escondido,
+    aMais: 0, semData: de === null, dono, etiqueta_id, escondido,
   }
   const aMais = comHoras(salvo) ? entre(salvo.de, salvo.ate) - Number(viraODia(salvo)) : 0
   return { ...salvo, aMais, ate: comHoras(salvo) ? somar(primeiro, aMais) : salvo.ate }
@@ -132,6 +133,8 @@ type Props = Readonly<{
   inicial: Rascunho
   eu: string
   pessoas: readonly Pessoa[]
+  /** As da casa, e como relê-las depois de mudar uma. */
+  etiquetas: readonly Etiqueta[]; relerEtiquetas: () => Promise<void>
   /** Sem ele, as Mais opções já vêm abertas. */
   recolhe?: boolean
   foco?: RefObject<HTMLInputElement | null>
@@ -143,10 +146,10 @@ type Props = Readonly<{
   aoFechar: () => void
 }>
 
-export function Formulario({ rotulo, botao, enviando, inicial, eu, pessoas, recolhe = false, foco, enviar, apagar, ver, aoFechar }: Props) {
+export function Formulario({ rotulo, botao, enviando, inicial, eu, pessoas, etiquetas, relerEtiquetas, recolhe = false, foco, enviar, apagar, ver, aoFechar }: Props) {
   const [rascunho, setRascunho] = useState(inicial)
   const [mais, setMais] = useState(!recolhe || inicial.dono !== eu)   // de outro, já se vê de quem é
-  const [indo, setIndo] = useState<'enviar' | 'apagar' | null>(null)
+  const [indo, setIndo] = useState<'enviar' | 'apagar' | 'etiqueta' | null>(null)
   const [falha, setFalha] = useState<string | null>(null)
   const outros = pessoas.filter(p => p.id !== eu)
   const mudar = (parte: Partial<Rascunho>) => {
@@ -154,15 +157,19 @@ export function Formulario({ rotulo, botao, enviando, inicial, eu, pessoas, reco
     setRascunho(r => ({ ...r, ...parte }))
     setFalha(null)
   }
-  const mandar = (qual: 'enviar' | 'apagar', oQue: string, pedido: () => Promise<void>) => {
+  // A que alguém apagou com a folha aberta já não vale: o item vai sem ela. A que ele já tinha fica como está, e o servidor a dá
+  // por nenhuma: se a apagada voltar, volta com ela.
+  const vale = rascunho.etiqueta_id === inicial.etiqueta_id || etiquetas.some(e => e.id === rascunho.etiqueta_id)
+  const etiqueta_id = vale ? rascunho.etiqueta_id : null
+  const mandar = (qual: 'enviar' | 'apagar' | 'etiqueta', oQue: string, pedido: () => Promise<void>) => {
     if (indo) return
     setIndo(qual)
     setFalha(null)
-    pedido().catch((e: unknown) => { setFalha(`Não foi possível ${oQue}: ${mensagem(e)}`); setIndo(null) })
+    pedido().catch((e: unknown) => setFalha(`Não foi possível ${oQue}: ${mensagem(e)}`)).finally(() => setIndo(null))
   }
   const aoEnviar = (evento: FormEvent) => {
     evento.preventDefault()
-    if (rascunho.titulo.trim()) mandar('enviar', botao.toLowerCase(), () => enviar(itemDe(rascunho, eu)))
+    if (rascunho.titulo.trim()) mandar('enviar', botao.toLowerCase(), () => enviar(itemDe({ ...rascunho, etiqueta_id }, eu)))
   }
   return (
     <Folha rotulo={rotulo} aoFechar={aoFechar} presa={indo !== null} foco={foco}>
@@ -172,9 +179,15 @@ export function Formulario({ rotulo, botao, enviando, inicial, eu, pessoas, reco
           className="w-full min-w-0 px-0.5 py-1.5 border-b-2 border-marca bg-transparent text-[22px] font-bold outline-none placeholder:text-secundario" />
         <Escolha rotulo="Tipo" opcoes={TIPOS} atual={rascunho.tipo} escolher={tipo => mudar({ tipo })} />
         <Quando rascunho={rascunho} mudar={mudar} />
-        {outros.length > 0 && (mais ? <DeQuem rascunho={rascunho} mudar={mudar} eu={eu} outros={outros} /> : (
+        {mais ? (
+          <>
+            {outros.length > 0 && <DeQuem rascunho={rascunho} mudar={mudar} eu={eu} outros={outros} />}
+            <Etiquetas etiquetas={etiquetas} atual={etiqueta_id} escolher={id => setRascunho(r => ({ ...r, etiqueta_id: id }))}
+              ocupada={indo !== null} mandar={(oQue, pedido) => mandar('etiqueta', oQue, pedido)} reler={relerEtiquetas} />
+          </>
+        ) : (
           <button type="button" onClick={() => setMais(true)} className="self-start h-11 px-4 rounded-full bg-cartao font-semibold">Mais opções</button>
-        ))}
+        )}
         {falha && <p role="alert" className="m-0 rounded-[16px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
         <div className="sticky bottom-0 flex gap-2.5">
           {apagar && (

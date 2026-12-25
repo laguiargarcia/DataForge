@@ -3,7 +3,7 @@ import { mensagem } from '../dados'
 import { useDesfazer } from '../desfazer'
 import type { Pessoa } from '../pessoas'
 import { ErroPedido } from '../pedido'
-import { desfazer, type Item, type ItemDoDia } from './api'
+import { desfazer, ESPERA, type Etiqueta, type Item, type ItemDoDia } from './api'
 import { curto } from './dias'
 import { Editar } from './Editar'
 import { useMarcar } from './marcar'
@@ -26,7 +26,7 @@ export const ondeFicou = (de: string | null, hoje: string) => (de === null ? 'Fi
 
 type Opcoes = Readonly<{
   /** O que se leu por último: outro objeto a cada leitura. */
-  dados: Readonly<{ hoje: string; pessoas: readonly Pessoa[] }> | null
+  dados: Readonly<{ hoje: string; pessoas: readonly Pessoa[]; etiquetas: readonly Etiqueta[] }> | null
   reler: (manterFalha?: boolean) => Promise<boolean>
   eu: string
 }>
@@ -57,6 +57,14 @@ export function useMudancas({ dados, reler, eu }: Opcoes) {
     })
   })
   const { alternar, comMarca, estaSaindo } = useMarcar({ lido: dados, reler: relerAgora, avisar, falhar })
+  const cores = new Map(dados?.etiquetas.map(e => [e.id, e.cor]))
+
+  // Só depois de relida a etiqueta nova está entre as da folha; sem isso, quem a criou tenta de novo, com o mesmo id. A folha está
+  // presa à espera: a leitura, que não tem prazo, aqui tem.
+  const relerEtiquetas = async () => {
+    const prazo = new Promise<boolean>(acabou => { setTimeout(() => acabou(true), ESPERA) })
+    if (await Promise.race([relerAgora(true), prazo])) throw new Error('não foi possível reler as etiquetas')
+  }
 
   const aoEditar = (antes: ItemDoDia, novo: Item | null, ops: readonly string[], hoje: string) => {
     setEditando(null)
@@ -66,7 +74,9 @@ export function useMudancas({ dados, reler, eu }: Opcoes) {
   }
 
   return {
-    relerAgora, avisar, falhar, alternar, comMarca, estaSaindo,
+    relerAgora, relerEtiquetas, avisar, falhar, alternar, estaSaindo,
+    /** O item como a tela o mostra: com a marca que a pessoa acabou de lhe dar e a cor da etiqueta. */
+    naTela: (i: ItemDoDia): ItemDoDia => ({ ...comMarca(i), cor: cores.get(i.etiqueta_id ?? '') }),
     /** Abre a folha do item, que primeiro só o mostra. */
     editar: setEditando,
     /** Para o cabeçalho da tela. */
@@ -75,7 +85,7 @@ export function useMudancas({ dados, reler, eu }: Opcoes) {
     porCima: (
       <>
         {editando && dados && (
-          <Editar item={editando} hoje={dados.hoje} eu={eu} pessoas={dados.pessoas}
+          <Editar item={editando} hoje={dados.hoje} eu={eu} pessoas={dados.pessoas} etiquetas={dados.etiquetas} relerEtiquetas={relerEtiquetas}
             aoMudar={(novo, ops) => aoEditar(editando, novo, ops, dados.hoje)} aoFechar={() => setEditando(null)} />
         )}
         {aviso}
