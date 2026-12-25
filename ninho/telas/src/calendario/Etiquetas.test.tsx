@@ -5,7 +5,8 @@ import { CORES } from '../listas'
 import { ESPERA } from './api'
 import { completarOJsdom, RUI, ServidorFalso } from './servidorFalso'
 import { SemData } from './SemData'
-import { TelasComData, type Vista } from './TelasComData'
+import { TelaDeTeste } from './telaDeTeste'
+import type { Vista } from './TelasComData'
 
 // As etiquetas (df-8j22x.24) contra um servidor falso: nas folhas Criar e Editar, e a cor delas nas telas.
 
@@ -28,7 +29,7 @@ afterEach(() => {
 })
 
 const abrir = (vista: Vista = 'hoje') =>
-  render(<TelasComData aberta vista={vista} eu={RUI.id} de={null} conta={null} filtro={null} aoLerPessoas={() => {}} />)
+  render(<TelaDeTeste vista={vista} de={null} />)
 const folha = () => within(screen.getByRole('dialog'))
 const tocar = (nome: string) => fireEvent.click(folha().getByRole('button', { name: nome }))
 const nomear = (nome: string) => fireEvent.change(folha().getByLabelText('Nome da etiqueta'), { target: { value: nome } })
@@ -204,7 +205,7 @@ it('em Sem data, o afazer tem a cor da etiqueta, a marca do dia também, e a fol
   servidor.etiquetas = [CASA]
   servidor.novo({ tipo: 'afazer', titulo: 'Pintar', de: null, ate: null, etiqueta_id: CASA.id })
   servidor.novo({ tipo: 'compromisso', titulo: 'Dentista', etiqueta_id: CASA.id })
-  render(<SemData aberta eu={RUI.id} de={null} conta={null} filtro={null} aoLerPessoas={() => {}} />)
+  render(<SemData aberta eu={RUI.id} de={null} conta={null} filtro={null} aoLerPessoas={() => {}} verDia={() => {}} />)
   fireEvent.click(await screen.findByText('Pintar'))
   expect(folha().getByText('Etiqueta').closest('dl')?.textContent).toContain('Etiquetacasa')   // a de ver diz o nome dela
   tocar('Editar')

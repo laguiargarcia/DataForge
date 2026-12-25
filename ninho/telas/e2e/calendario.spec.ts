@@ -666,6 +666,18 @@ test('um afazer sem data se arrasta até um dia: sai daqui e fica nele, e Desfaz
   await expect(naLista(page, 'A fazer', so('Emoldurar'))).toBeVisible()
 })
 
+test('em Sem data, um toque num dos sete dias abre Hoje nele, com o que se arrastou até lá', async ({ page }) => {
+  await entrar(page)
+  await criarSemData(page, so('Encerar'))
+  await arrastar(page, so('Encerar'), 2)
+  await expect(page.getByRole('status')).toContainText(/^Foi para/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Sem data' })).toBeVisible()   // soltar não é tocar
+  await proximos(page).nth(2).getByRole('button').click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Sem data' })).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Telas' }).getByRole('button', { name: 'Hoje' })).toHaveAttribute('aria-current', 'page')
+  await expect(naLista(page, 'A fazer', so('Encerar'))).toBeVisible()
+})
+
 test('sem arrastar, a folha do item lhe dá um dia, e a dele o devolve aos sem data; marcado, fica feito', async ({ page }) => {
   await entrar(page)
   await criarSemData(page, so('Envernizar'))

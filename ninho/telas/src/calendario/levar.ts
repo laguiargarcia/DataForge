@@ -50,10 +50,11 @@ export function useLevar({ lido, hoje, reler, avisar, falhar }: Opcoes) {
         avisar(ondeFicou(novo.de, hoje), mandados.map(m => m.op))
         void reler()
       },
-      (e: unknown) => {
+      async (e: unknown) => {
         noCaminho.current.delete(id)
         falhar(id, `Não foi possível levar “${item.titulo}” para ${curto(dia, hoje)}: ${mensagem(e)}`)
-        void reler(true).then(() => { if (!noCaminho.current.has(id)) tirar(id) })
+        await reler(true)
+        if (!noCaminho.current.has(id)) tirar(id)
       },
     )
   }

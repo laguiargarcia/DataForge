@@ -88,6 +88,22 @@ it('o dia escolhido numa tela é o das outras duas com data', async () => {
   expect(await screen.findByText('Lixo')).toBeTruthy()
 })
 
+it('um toque num dos sete dias de Sem data abre Hoje nele, e quem entra depois começa no dia de hoje', async () => {
+  servidor.novo({ tipo: 'lembrete', titulo: 'Lixo', de: '2026-12-23', ate: '2026-12-23' })
+  render(<Casca />)
+  const barra = await abas()
+  fireEvent.click(barra.getByRole('button', { name: 'Sem data' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'qua, 23 de dezembro, 1 item' }))
+  expect(naTela('Qua 23')).toBeTruthy()
+  expect(barra.getByRole('button', { name: 'Hoje' }).getAttribute('aria-current')).toBe('page')
+  expect(await screen.findByText('Lixo')).toBeTruthy()
+  servidor.quem = null
+  await act(() => pedir('GET', 'api/eu').catch(() => undefined))
+  fireEvent.click(await screen.findByRole('button', { name: 'rui' }))
+  await screen.findByText('seg, 21 de dezembro')
+  expect(naTela('Hoje')).toBeTruthy()
+})
+
 it('sem sessão pergunta quem é, e um toque no nome abre as abas', async () => {
   servidor.quem = null
   render(<Casca />)

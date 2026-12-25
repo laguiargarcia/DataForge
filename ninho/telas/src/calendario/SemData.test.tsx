@@ -10,9 +10,11 @@ import { completarOJsdom, RUI, ServidorFalso } from './servidorFalso'
 const HOJE = '2026-12-21'   // segunda
 const PATCH = 'PATCH /api/calendario/itens/1'
 let servidor: ServidorFalso
+const verDia = vi.fn()
 
 beforeEach(() => {
   completarOJsdom()
+  verDia.mockClear()
   vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(2026, 11, 21, 9, 15) })
   servidor = new ServidorFalso(HOJE)
   vi.stubGlobal('fetch', servidor.fetch)
@@ -25,11 +27,11 @@ afterEach(() => {
 
 const semData = (titulo: string, resto = {}) => servidor.novo({ tipo: 'afazer', titulo, de: null, ate: null, ...resto })
 const abrir = async (de: string | null = null) => {
-  render(<SemData aberta eu={RUI.id} de={de} conta={null} filtro={null} aoLerPessoas={() => {}} />)
+  render(<SemData aberta eu={RUI.id} de={de} conta={null} filtro={null} aoLerPessoas={() => {}} verDia={verDia} />)
   await screen.findByRole('list', { name: 'Próximos sete dias' })
 }
-const dias = () => within(screen.getByRole('list', { name: 'Próximos sete dias' })).getAllByRole('listitem')
-const ditos = () => dias().map(d => d.querySelector('.sr-only')?.textContent)
+const dias = () => within(screen.getByRole('list', { name: 'Próximos sete dias' })).getAllByRole('button')
+const ditos = () => dias().map(d => d.getAttribute('aria-label'))
 const aFazer = () => within(screen.getByRole('list', { name: 'A fazer' })).getAllByRole('listitem').map(l => l.textContent)
 const sub = () => screen.getByRole('banner').querySelector('p')?.textContent
 const aviso = () => screen.getByRole('status').textContent
@@ -77,7 +79,7 @@ it('arrastado até um dia, sai daqui e fica nele, e Desfazer o devolve', async (
   await abrir()
   puxar('Pintar', dias()[2].lastElementChild!)
   expect(screen.getByTestId('fantasma').textContent).toBe('Pintar')
-  expect(dias().map(d => d.className.includes('bg-marca'))).toEqual([false, false, true, false, false, false, false])
+  expect(dias().map(d => d.classList.contains('bg-marca'))).toEqual([false, false, true, false, false, false, false])
   soltar()
   expect(screen.queryByTestId('fantasma')).toBeNull()
   expect(screen.getByText('Nada sem data')).toBeTruthy()   // antes da resposta
@@ -184,6 +186,13 @@ it('depois de uma leitura que o mostra sem data, o mesmo dia é outra mudança',
   expect(new Set(servidor.ops).size).toBe(2)
 })
 
+it('um toque num dos sete dias o abre, e no de hoje abre hoje', async () => {
+  await abrir()
+  fireEvent.click(dias()[2])
+  fireEvent.click(dias()[0])
+  expect(verDia.mock.calls).toEqual([['2026-12-23'], [null]])
+})
+
 it('quem não arrasta escolhe o dia na folha do item', async () => {
   semData('Pintar')
   await abrir()
@@ -242,7 +251,7 @@ it('à meia-noite os sete dias passam a contar do dia novo', async () => {
 
 it('sem o servidor diz, e tenta de novo', async () => {
   servidor.trocas.set('GET /api/calendario/sem-data', () => new Response('', { status: 503 }))
-  render(<SemData aberta eu={RUI.id} de={null} conta={null} filtro={null} aoLerPessoas={() => {}} />)
+  render(<SemData aberta eu={RUI.id} de={null} conta={null} filtro={null} aoLerPessoas={() => {}} verDia={verDia} />)
   await screen.findByText(/^Não foi possível carregar o calendário/)
   servidor.trocas.clear()
   tocar('Tentar de novo')

@@ -61,7 +61,7 @@ type DiaProps = Readonly<{
 export function UmDia({ itens, dia, hoje, pessoas, faixa, outro, vazio = 'Dia livre', abrir, alternar, estaSaindo, remarcar, puxador }: DiaProps) {
   if (itens.length === 0) return <p className="m-0 p-5 rounded-[18px] bg-cartao text-secundario text-center">{vazio}</p>
   const { atrasados, lembretes, aFazer, inteiros, comHoras, feitos } = partesDoDia(itens, dia, hoje, estaSaindo)
-  const lista = (rotulo: string, linhas: readonly ItemDoDia[], { aoRemarcar, noFim }: { aoRemarcar?: typeof remarcar; noFim?: typeof puxador } = {}) => linhas.length > 0 && (
+  const lista = (rotulo: string, linhas: readonly ItemDoDia[], { aoRemarcar, noFim }: Readonly<{ aoRemarcar?: NonNullable<typeof remarcar>; noFim?: NonNullable<typeof puxador> }> = {}) => linhas.length > 0 && (
     <ul aria-label={rotulo} className="m-0 p-0 list-none rounded-[18px] bg-cartao overflow-hidden">
       {linhas.map(i => (
         <Linha key={i.id} item={i} dia={dia} hoje={hoje} pessoas={pessoas} aoAbrir={abrir} aoAlternar={alternar} aoRemarcar={aoRemarcar} puxador={noFim?.(i)} saindo={estaSaindo(i)} />
