@@ -416,8 +416,8 @@ Brasilia time, `scripts/prod/closed-window.sh`, which the deploy shares; exit 5)
 runs (exit 4) and while another run holds the workspace (exit 3, `--if-busy refuse`). Its other exit
 codes are `dataforge run`'s: 0 success, 1 failed, 2 invalid request (or no prod `dataforge.exe`). A run's history is in the run's own output: no need to read `dataforge.db` by hand.
 
-- A second `finance_daily` fetch in a UTC day is appended to that day's raw file as a fetch of its
-  own (df-5exw.1): nothing is lost or overwritten.
+- A second `finance_daily` fetch in a UTC day is a new file of that day's raw partition
+  (df-8x0m.23.78): nothing is lost or overwritten.
 - `backup` keeps the 8 newest zips, so each manual run pushes the oldest weekly one out.
 - Any other write to the Windows path still asks Lucas first.
 

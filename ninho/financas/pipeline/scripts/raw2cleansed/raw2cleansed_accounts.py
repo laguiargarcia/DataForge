@@ -1,5 +1,4 @@
 import argparse
-import glob as _glob
 import polars as pl
 from pathlib import Path
 
@@ -11,8 +10,6 @@ parser.add_argument("--target", required=True)
 args = parser.parse_args()
 
 src_root = _connection_root(args.source)
-
-acc_glob = str(src_root / "accounts" / "ingestion_date=*" / "data.parquet")
 
 # Raw partitions are all-VARCHAR and each fetch only emits the keys present in that fetch, so
 # column sets differ per file. diagonal_relaxed unions columns and fills missing as null
@@ -33,10 +30,10 @@ ITEMS_SCHEMA = {"item": pl.Utf8, "status": pl.Utf8, "lastUpdatedAt": pl.Utf8, "i
 
 
 # Each item of the latest fetch against its lastUpdatedAt (df-hm2fm), its status (df-nwxln) and when its
-# authorization runs out (df-favtx): warnings, never a stop. The latest day's file holds every fetch of that day
-# (df-5exw.1): only its last fetch counts. A fetch before df-favtx has no consentExpiresAt: validate reads the
-# missing column as null, no warning.
-item_files = sorted(_glob.glob(str(src_root / "items" / "ingestion_date=*" / "data.parquet")))
+# authorization runs out (df-favtx): warnings, never a stop. Only the last fetch counts: the newest file, and in
+# it the newest instant, since a day before df-8x0m.23.78 has all its fetches in one file. A fetch before df-favtx
+# has no consentExpiresAt: validate reads the missing column as null, no warning.
+item_files = raw_files(src_root, "items")
 last_fetch = pl.DataFrame(schema=ITEMS_SCHEMA)
 if item_files:
     items = read_raw(item_files[-1:])
@@ -47,7 +44,7 @@ if item_files:
     last_fetch = items.select("item", "status", "lastUpdatedAt", "ingested_at", stale=stale_item())
 write_delta_overwrite("cleansed", "items", last_fetch)
 
-files = sorted(_glob.glob(acc_glob))
+files = raw_files(src_root, "accounts")
 
 if not files:
     # No raw accounts partition (the glob matched nothing). Accounts are rebuilt every run

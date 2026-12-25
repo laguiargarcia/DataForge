@@ -1,6 +1,5 @@
 import argparse
 import ast
-import glob as _glob
 import polars as pl
 from datetime import date
 from pathlib import Path
@@ -18,8 +17,7 @@ args = parser.parse_args()
 # Read ALL raw accounts partitions (mirrors raw2cleansed_accounts.py): all-VARCHAR, and each
 # fetch only emits keys present in that fetch, so diagonal_relaxed unions columns + null-fills.
 src_root = _connection_root(args.source)
-acc_glob = str(src_root / "accounts" / "ingestion_date=*" / "data.parquet")
-files = sorted(_glob.glob(acc_glob))
+files = raw_files(src_root, "accounts")
 accounts = pl.concat([pl.read_parquet(f) for f in files], how="diagonal_relaxed")
 # The snapshots of an account Pluggy re-created under a new id continue under the current id, the
 # one dim_account has (df-plnmm).

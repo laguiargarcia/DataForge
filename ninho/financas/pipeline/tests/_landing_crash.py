@@ -8,7 +8,7 @@ runs, so the kill is a real os._exit in a child process:
 
 runs the fixed SCENARIO below against the fake Pluggy, at `instant` (ISO 8601; the fake's DEFAULT_NOW
 by default: a task retry is a later fetch, df-5exw.1), and dies at the k-th write point, where a
-write point is a call to one of POINTS (os.replace is the step that publishes a partition written to
+write point is a call to one of POINTS (os.rename is the step that publishes a partition written to
 its temp file, df-ahua.10.5). `how`:
 - before: dies before the call;
 - after:  the call completes, then it dies;
@@ -26,9 +26,9 @@ import polars as pl
 from tests import _fake_pluggy as fp
 
 CRASH_CODE = 113
-POINTS = (("pathlib", "Path", "mkdir"), ("polars", "DataFrame", "write_parquet"), ("os", None, "replace"))
+POINTS = (("pathlib", "Path", "mkdir"), ("polars", "DataFrame", "write_parquet"), ("os", None, "rename"))
 TORN = "polars.DataFrame.write_parquet"
-REPLACE = "os.replace"
+RENAME = "os.rename"
 DIED = "landing-crash-died-at "
 REACHED = "landing-crash-reached "
 TODAY = fp.DEFAULT_NOW.date().isoformat()

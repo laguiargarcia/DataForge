@@ -1,5 +1,4 @@
 import argparse
-import glob as _glob
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -41,7 +40,7 @@ def last_seen(raw_root):
     # For each item id raw.items holds: the newest lastUpdatedAt over every fetch of every day (None when it was
     # only ever null) and the status of its latest fetch (ingested_at orders the fetches; a partition written
     # before df-5exw.1 carries the bare day, which sorts before every instant of it).
-    files = sorted(_glob.glob(str(raw_root / "items" / "ingestion_date=*" / "data.parquet")))
+    files = raw_files(raw_root, "items")
     if not files:
         return {}
     items = read_raw(files).sort("ingested_at").select("id", "lastUpdatedAt", "status")

@@ -271,7 +271,7 @@ for day, records in earlier_fetches.items():
 for day, entities in fetches:
     for entity, records in entities:
         # The demo is fixed fetches: a rerun replaces them, where a real second fetch of the day would be
-        # appended to the day's file (write_parquet_partition).
+        # a second file (write_parquet_partition).
         (raw_root / entity / f"ingestion_date={day.isoformat()}" / "data.parquet").unlink(missing_ok=True)
         out = write_parquet_partition(args.target, entity, records, day)
         print(f"{entity}: {len(records)} -> {out}")

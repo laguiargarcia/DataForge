@@ -5,7 +5,6 @@
 # altera lançamento nenhum. A regra está em ninho/financas/conferencias/conferencia_saldo.py. Roda no finance_daily e no
 # refazer (o Aplicar do app, depois de marcar um intervalo como explicado).
 import argparse
-import glob as _glob
 from pathlib import Path
 
 import polars as pl
@@ -20,7 +19,7 @@ parser.add_argument("--target", required=True)   # curated
 args = parser.parse_args()
 
 src_root = _connection_root(args.source)
-accounts = read_raw(sorted(_glob.glob(str(src_root / "accounts" / "ingestion_date=*" / "data.parquet"))))
+accounts = read_raw(raw_files(src_root, "accounts"))
 # The balances of an account Pluggy re-created under a new id are balances of the current id, the
 # one dim_account and cleansed.transactions have (df-plnmm).
 accounts = to_current_account(accounts, "id", current_account_ids(accounts))

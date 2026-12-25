@@ -32,9 +32,7 @@ Nothing to run: no code exists (df-lxdb).
 
 ## Known traps
 
-- Today a second `finance_daily` fetch the same UTC day is appended to that day's raw file
-  (df-5exw.1), which is rewritten whole each time; the target of
-  [raw-and-sources.md](../architecture-v2/raw-and-sources.md) is no rewrite at all.
+None known: nothing is built yet.
 
 ## Who it talks to
 

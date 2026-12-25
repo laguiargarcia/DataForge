@@ -356,8 +356,8 @@ def run_script(ws, name, argv, now=DEFAULT_NOW):
 # --- reading what a run left -----------------------------------------------------------------
 
 def partition_files(raw, entity=None):
-    """The files raw2cleansed reads: <entity>/ingestion_date=*/data.parquet."""
-    pattern = f"{entity or '*'}/ingestion_date=*/data.parquet"
+    """The files raw2cleansed reads: <entity>/ingestion_date=*/data*.parquet, one per fetch (df-8x0m.23.78)."""
+    pattern = f"{entity or '*'}/ingestion_date=*/data*.parquet"
     return sorted(raw.glob(pattern))
 
 

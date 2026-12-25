@@ -15,7 +15,7 @@ model {
   extend casaHoje.pipelineHoje {
     landingHoje = componente 'landing' {
       link ../docs/caixas/casa.pipeline.landing.md 'doc'
-      description 'Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava a partição do dia no raw. Task fetch_extratos: busca na caixa de e-mail o extrato em OFX que o banco mandou e o guarda na pasta de extratos'
+      description 'Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava cada busca num arquivo novo da partição do dia no raw. Task fetch_extratos: busca na caixa de e-mail o extrato em OFX que o banco mandou e o guarda na pasta de extratos'
       technology 'Python'
       metadata {
         codigo ['ninho/financas/pipeline/scripts/landing']
@@ -334,7 +334,7 @@ model {
       codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py', 'ninho/financas/pipeline/scripts/functions/functions.py', 'ninho/financas/pipeline/scripts/landing/novidade.py', 'ninho/financas/pipeline/scripts/landing/rede.py']
     }
   }
-  casaHoje.pipelineHoje.landingHoje -> casaHoje.lagoHoje 'Grava a partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed e a task novidade lê raw.items' {
+  casaHoje.pipelineHoje.landingHoje -> casaHoje.lagoHoje 'Grava cada busca num arquivo novo da partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed e a task novidade lê raw.items' {
     metadata {
       codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py', 'ninho/financas/pipeline/scripts/landing/email2extratos.py', 'ninho/financas/pipeline/scripts/landing/novidade.py']
     }

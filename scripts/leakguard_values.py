@@ -148,7 +148,7 @@ def _raw_columns(raw):
     wanted["transactions"] |= {*DESCRIPTION_COLUMNS, CARD_METADATA_COLUMN}
     columns = defaultdict(list)
     for entity, names in wanted.items():
-        for part in sorted((raw / entity).glob("*/data.parquet")):
+        for part in sorted((raw / entity).glob("*/data*.parquet")):
             present = sorted(names & set(pl.read_parquet_schema(part)))
             frame = pl.read_parquet(part, columns=present)
             for col in present:

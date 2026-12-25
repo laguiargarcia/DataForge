@@ -3,6 +3,7 @@ the app's items table for its lastUpdatedAt and compares it with raw.items, by i
 skip code; something new: exit 0, and the job goes on to the fetch; an item whose authorization ran out: it fails.
 It only reads: raw is byte-for-byte the same after any outcome. How the job ends in each case: test_job_wiring.py.
 """
+import polars as pl
 import pytest
 
 from dataforge.parser import load_job
@@ -166,6 +167,17 @@ def test_an_authorization_already_recorded_as_run_out_is_not_news_again(pluggy, 
     seen(raw, "2030-01-13", item_a=NOON)
     seen(raw, "2030-01-14", status="LOGIN_ERROR", item_b=NOON)
     pluggy.items = {"item-a": fp.item("item-a", NOON), "item-b": fp.item("item-b", LATER, status="LOGIN_ERROR")}
+    assert exit_code(ws, capsys)[0] == SKIP_EXIT_CODE
+
+
+def test_a_later_fetch_of_the_day_in_a_file_of_its_own_is_read(pluggy, ws, raw, capsys):
+    """df-8x0m.23.78: what the day's second fetch brought is not news again."""
+    seen(raw, item_a=NOON, item_b=NOON)
+    first = raw / "items" / "ingestion_date=2030-01-14" / "data.parquet"
+    later = "2030-01-14T20:00:00.000Z"
+    pl.read_parquet(first).with_columns(lastUpdatedAt=pl.lit(later), ingested_at=pl.lit("2030-01-14T21:00:00.000000Z")
+                                        ).write_parquet(first.with_name("data_002.parquet"))
+    pluggy.items = {"item-a": fp.item("item-a", later), "item-b": fp.item("item-b", later)}
     assert exit_code(ws, capsys)[0] == SKIP_EXIT_CODE
 
 

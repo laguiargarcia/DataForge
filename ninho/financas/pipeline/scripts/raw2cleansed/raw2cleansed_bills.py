@@ -1,5 +1,4 @@
 import argparse
-import glob as _glob
 import polars as pl
 from pathlib import Path
 
@@ -11,7 +10,6 @@ parser.add_argument("--target", required=True)   # cleansed
 args = parser.parse_args()
 
 src_root = _connection_root(args.source)
-bills_glob = str(src_root / "bills" / "ingestion_date=*" / "data.parquet")
 
 # Raw partitions are all-VARCHAR and each fetch only emits the keys present in that fetch, so
 # column sets differ per file. diagonal_relaxed unions columns and fills missing as null
@@ -32,7 +30,7 @@ OUTPUT_SCHEMA = {
     "ingested_at": pl.Utf8,
 }
 
-files = sorted(_glob.glob(bills_glob))
+files = raw_files(src_root, "bills")
 
 if not files:
     # No raw bills partition (the glob matched nothing). Bills are rebuilt every run
@@ -51,7 +49,7 @@ validate(raw, "raw.bills", RAW_BILLS_RULES)
 # The bills of an account Pluggy re-created under a new id are bills of the current id (df-plnmm):
 # the statement the new item brings again is then a re-issue of the same account and due month,
 # which functions.py::kept_bill_ids settles.
-acc_files = sorted(_glob.glob(str(src_root / "accounts" / "ingestion_date=*" / "data.parquet")))
+acc_files = raw_files(src_root, "accounts")
 if acc_files:
     raw = to_current_account(raw, "accountId", current_account_ids(read_raw(acc_files)))
 df = latest_by_key([raw], ["id"], "ingested_at")

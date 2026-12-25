@@ -13,7 +13,7 @@ related_issues: []
 Pluggy API
    │  landing/landing2raw.py    (fetch: accounts + transactions + bills + investments, all VARCHAR)
    ▼
-data/raw/<entity>/ingestion_date=*/data.parquet   (partitioned Parquet, raw JSON flattened to strings)
+data/raw/<entity>/ingestion_date=*/data*.parquet   (partitioned Parquet, raw JSON flattened to strings)
    │  raw2cleansed/raw2cleansed{,_accounts,_bills,_investments}.py
    │      (transform: dedupe by id, type-cast, rename accountName→account)
    │  raw2cleansed/raw2cleansed_extrato.py   (the bank statement PDFs of ../../ninho-dados/extratos/)
@@ -51,7 +51,7 @@ in `connections/connections.yaml`. The accumulating table (`fact_investment_posi
 
 ### raw — partitioned Parquet
 Files written to `data/raw/<entity>/ingestion_date=<YYYY-MM-DD>/data.parquet` by
-`landing/landing2raw.py`. Every Pluggy JSON key becomes a `VARCHAR` column (union of keys across
+`landing/landing2raw.py` (a later fetch of the day: `data_002.parquet` on). Every Pluggy JSON key becomes a `VARCHAR` column (union of keys across
 all records). `transactions` and `bills` carry an injected `accountId` and `accountName`,
 `investments` an injected `itemId`, and every record `ingested_at`
 (`landing/landing2raw.py::all_transactions`, `::all_bills`, `::all_investments`, `::ingested_at`).
@@ -60,10 +60,9 @@ No types, no dedup. An entity with no records that day writes no partition
 when the connected Pluggy items expose no investment data.
 
 How the fetch fails and writes (df-ahua.10): every fetch before any write, and a same-day rerun
-appended to the day's file under its own `ingested_at` (df-5exw.1), are in [landing](../../../../docs/caixas/casa.pipeline.landing.md);
+as a new file under its own `ingested_at` (df-8x0m.23.78), are in [landing](../../../../docs/caixas/casa.pipeline.landing.md);
 the Pluggy answers that raise and the bounded pagination, in the
-[Pluggy doc](../../../../docs/getfinance-pluggy-integration.md), §2; the atomic partition write and its
-Windows failure, in [functions](../../../../docs/caixas/casa.pipeline.functions.md). Its temp file
+[Pluggy doc](../../../../docs/getfinance-pluggy-integration.md), §2; the atomic partition write, in [functions](../../../../docs/caixas/casa.pipeline.functions.md). Its temp file
 (`scripts/functions/functions.py::RAW_PARTITION_TEMP`) matches no reader glob, the backup skips it
 ([backup](../../../../docs/caixas/casa.pipeline.backupDados.md)) and the next write of that partition
 overwrites a leftover.

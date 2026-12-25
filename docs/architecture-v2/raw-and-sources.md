@@ -1,7 +1,7 @@
 ---
 topic: Raw and sources contract (raw only grows; each source enters by its own path under three common rules)
 read_when: Adding a data source to the finance pipeline (a bank file, a second aggregator); changing how a fetch or an upload writes raw; deciding whether a raw file may be rewritten or deleted
-related_issues: [df-8x0m.23.10, df-8x0m.23, df-lxdb, df-vd2fg, df-fs58, df-5exw.1]
+related_issues: [df-8x0m.23.10, df-8x0m.23, df-lxdb, df-vd2fg, df-fs58, df-5exw.1, df-8x0m.23.78]
 code:
   - ninho/financas/pipeline/scripts/landing/landing2raw.py
   - ninho/financas/extratos.py
@@ -14,9 +14,9 @@ transversal: true
 
 A starting plan, not a frozen spec (see `README.md`). Today Pluggy is the only aggregator: the
 `fetch` task of `finance_daily` writes one Parquet partition per entity and UTC day
-([landing](../caixas/casa.pipeline.landing.md)), and a second fetch the same day rewrites that
-day's file with both fetches in it (df-5exw.1; before it, the later fetch replaced the earlier one by
-id, df-fs58). Pluggy can drop or change a transaction it delivered before, so what was fetched once
+([landing](../caixas/casa.pipeline.landing.md)), and each later fetch of the
+same day is a file of its own in that partition (df-8x0m.23.78; before it, the day's one file was rewritten
+with every fetch in it, df-5exw.1). Pluggy can drop or change a transaction it delivered before, so what was fetched once
 must not depend on Pluggy keeping it. The bank statement PDFs already enter by a path of their own
 ([Extratos em PDF](../caixas/casa.extratos.md)).
 
@@ -28,8 +28,7 @@ Pluggy line by line (df-lxdb).
 ## What crosses
 
 - **Rule 1, raw only grows.** Nothing fetched or received is lost: a new fetch or file adds to raw
-  and never replaces or deletes what is there. A rewrite that keeps every earlier row (today's
-  same-day append) is the floor; the target is no rewrite at all (one file per fetch).
+  and never replaces, rewrites or deletes what is there (Pluggy: one file per fetch, df-8x0m.23.78).
 - **Rule 2, each source enters by its own path.** Pluggy by the `fetch` task; a bank file by its own
   intake (an upload to the house server, like the statement PDFs, or a folder the pipeline reads),
   with its own parser per issuer and format. No source is pushed through another's path. All of them
@@ -65,8 +64,6 @@ Pluggy line by line (df-lxdb).
 
 ## Left to the implementer
 
-- How Pluggy's raw stops rewriting the day's file (one file per fetch, or another layout that keeps
-  rule 1 without a rewrite), and how readers that want one row per day keep picking the last fetch.
 - The column names of the common shape and of `fonte`, and how a bill is named across sources.
 - For each bank, which format comes first (OFX over CSV over PDF when the bank gives several,
   df-lxdb) and where its files land.
