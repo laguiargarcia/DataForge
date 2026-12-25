@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Pessoa } from '../pessoas'
 import type { ItemDoDia, Tipo } from './api'
 import { curto, horario } from './dias'
@@ -73,11 +74,13 @@ type Props = Readonly<{
   aoAlternar: (item: ItemDoDia) => void
   /** Está em Atrasados: diz para quando era e oferece Remarcar. */
   aoRemarcar?: (item: ItemDoDia) => void
+  /** No fim da linha: por onde se arrasta o item (Puxar.tsx). */
+  puxador?: ReactNode
   /** Acabou de ser marcado: enche o círculo e sai para o lado. */
   saindo?: boolean
 }>
 
-export function Linha({ item, dia, hoje, pessoas, aoAbrir, aoAlternar, aoRemarcar, saindo = false }: Props) {
+export function Linha({ item, dia, hoje, pessoas, aoAbrir, aoAlternar, aoRemarcar, puxador, saindo = false }: Props) {
   const { tipo, titulo, feito, de, ate } = item
   const texto = aoRemarcar && ate ? `era para ${curto(ate, hoje)}` : detalhe(item, dia, hoje)
   // Um afazer de vários dias fica discreto até o último, que se destaca.
@@ -99,6 +102,7 @@ export function Linha({ item, dia, hoje, pessoas, aoAbrir, aoAlternar, aoRemarca
           Remarcar
         </button>
       )}
+      {puxador}
     </li>
   )
 }

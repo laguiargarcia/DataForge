@@ -13,6 +13,7 @@ const GRUPOS: readonly (readonly (keyof Campos)[])[] = [['titulo'], ['tipo', 'de
 
 type Props = Readonly<{
   item: ItemDoDia
+  hoje: string
   eu: string
   pessoas: readonly Pessoa[]
   /** O item como ficou, ou null quando se apagou, e todas as mudanças que esta folha mandou, também as que ficaram sem resposta. */
@@ -20,8 +21,8 @@ type Props = Readonly<{
   aoFechar: () => void
 }>
 
-export function Editar({ item, eu, pessoas, aoMudar, aoFechar }: Props) {
-  const inicial = rascunhoDe(item, item.ocorrencia)
+export function Editar({ item, hoje, eu, pessoas, aoMudar, aoFechar }: Props) {
+  const inicial = rascunhoDe(item, item.ocorrencia ?? hoje)
   const mandados = useMandados()
   // Os grupos já mandados vão de novo, mesmo de volta ao que eram: sem resposta, a mudança pode ter valido.
   const idos = useRef(new Set<number>())

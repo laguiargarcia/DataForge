@@ -8,13 +8,15 @@ import { comecar, Formulario } from './Formulario'
 type Props = Readonly<{
   /** O dia e a hora em que o item começa e de quem ele é, até a pessoa mudar. */
   dia: string; inicio: string; dono: string
+  /** Começa como um afazer sem data (df-8j22x.23). */
+  semData?: boolean
   eu: string
   pessoas: readonly Pessoa[]
   aoCriar: (item: Item & Mudanca) => void
   aoFechar: () => void
 }>
 
-export function Criar({ dia, inicio, dono, eu, pessoas, aoCriar, aoFechar }: Props) {
+export function Criar({ dia, inicio, dono, semData = false, eu, pessoas, aoCriar, aoFechar }: Props) {
   const titulo = useRef<HTMLInputElement>(null)
   // O id de cada conteúdo já enviado: mandado de novo, o mesmo item vale uma vez, e outro conteúdo é outro item.
   const ids = useRef(new Map<string, string>())
@@ -24,8 +26,9 @@ export function Criar({ dia, inicio, dono, eu, pessoas, aoCriar, aoFechar }: Pro
     ids.current.set(conteudo, id)
     return criar({ ...item, id }).then(aoCriar)
   }
+  const vazio = comecar(dia, inicio, dono)
   return (
-    <Formulario rotulo="Criar" botao="Criar" enviando="Criando…" inicial={comecar(dia, inicio, dono)} eu={eu} pessoas={pessoas}
+    <Formulario rotulo="Criar" botao="Criar" enviando="Criando…" inicial={semData ? { ...vazio, tipo: 'afazer', semData } : vazio} eu={eu} pessoas={pessoas}
       recolhe foco={titulo} enviar={enviar} aoFechar={aoFechar} />
   )
 }

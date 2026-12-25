@@ -3,10 +3,10 @@ import { Aviso } from '../Aviso'
 import type { Pessoa } from '../pessoas'
 import { SemNinguem, useSessao } from '../sessao'
 import { ModuloDaTela, useCasca } from '../voltar'
-import { Cabecalho } from './Cabecalho'
 import { Filtro, type De } from './Filtro'
 import { Folha } from './Folha'
 import { inicial } from './Linha'
+import { SemData } from './SemData'
 import { TelasComData, type Vista } from './TelasComData'
 
 // A casca do ninho_calendario (df-8j22x.17, docs/architecture-v2/calendar.md, "The shell"): outra página do mesmo
@@ -67,7 +67,7 @@ export function Casca() {
   const [aberta, setAberta] = useState<Tela>(HOJE)
   const [naConta, setNaConta] = useState(false)
   const [de, setDe] = useState<De>(null)
-  const [pessoas, setPessoas] = useState<readonly Pessoa[]>([])   // as que as telas com data, sempre montadas, leram por último
+  const [pessoas, setPessoas] = useState<readonly Pessoa[]>([])   // as que a tela aberta leu por último
   const eu = carga.fase === 'ok' ? carga.eu : null
   const dentro = eu?.modulos.includes(MODULO) ?? false
   // A sessão acabou, por Trocar de pessoa ou por um 401: quem entrar depois começa em Hoje, com a conta fechada e sem filtro.
@@ -77,6 +77,8 @@ export function Casca() {
     setNaConta(false)
     setDe(null)
   }, [dentro])
+  const naSemData = aberta === SEM_DATA
+  useEffect(() => { window.scrollTo(0, 0) }, [naSemData])   // de uma à outra a página é a mesma, e a rolagem ficaria
   // O voltar do celular, como no ninho: de outra aba volta a Hoje, e de Hoje sai do app (src/voltar.ts).
   const irAHoje = useCallback(() => setAberta(HOJE), [])
   useCasca(dentro ? aberta : null, HOJE, irAHoje)
@@ -88,21 +90,19 @@ export function Casca() {
   }
   const conta = <BotaoDaConta nome={carga.eu.nome} aoTocar={() => setNaConta(true)} />
   const filtro = <Filtro de={de} eu={carga.eu.id} pessoas={pessoas} escolher={setDe} />
-  const vista = aberta === SEM_DATA ? HOJE : aberta
+  const vista = naSemData ? HOJE : aberta
+  const comum = { eu: carga.eu.id, de, conta, filtro, aoLerPessoas: setPessoas }
   return (
     // O corte de lado: o conteúdo que entra deslizando não alarga a página.
     <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto overflow-x-clip pb-[calc(64px+env(safe-area-inset-bottom))]">
       {/* As três com data são uma tela só: o dia escolhido, o que falhou e o aviso de Desfazer passam de uma à outra. */}
-      <div hidden={aberta === SEM_DATA}>
+      <div hidden={naSemData}>
         <ModuloDaTela value={vista}>
-          <TelasComData aberta={aberta !== SEM_DATA} vista={vista} eu={carga.eu.id} de={de} conta={conta} filtro={filtro} aoLerPessoas={setPessoas} />
+          <TelasComData aberta={!naSemData} vista={vista} {...comum} />
         </ModuloDaTela>
       </div>
-      <div hidden={aberta !== SEM_DATA}>
-        <Cabecalho titulo="Sem data" filtro={filtro}>{conta}</Cabecalho>
-        <main className="max-w-[480px] mx-auto px-[18px] pt-1">
-          <p className="m-0 px-4 py-[26px] rounded-[18px] bg-cartao text-secundario text-center">Nada por aqui ainda.</p>
-        </main>
+      <div hidden={!naSemData}>
+        <ModuloDaTela value={SEM_DATA}><SemData aberta={naSemData} {...comum} /></ModuloDaTela>
       </div>
       <BarraDeAbas aberta={aberta} aoEscolher={setAberta} />
       {naConta && (

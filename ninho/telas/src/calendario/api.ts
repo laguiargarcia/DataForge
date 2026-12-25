@@ -24,10 +24,10 @@ export type Item = {
   escondido: boolean
 }
 
-/** Um item num dia: `ocorrencia` é o dia que dá nome à vez dele, o primeiro quando ele dura vários.
+/** Um item num dia: `ocorrencia` é o dia que dá nome à vez dele, o primeiro quando ele dura vários; null: não tem data.
  * Ele vem em cada dia que toca; terminando às 00:00, o dia de `ate` não é um deles. Um afazer `feito` vem no dia em que
  * se fez e, quando é de um dia só, também no dele. */
-export type ItemDoDia = Item & { ocorrencia: string; feito: boolean }
+export type ItemDoDia = Item & { ocorrencia: string | null; feito: boolean }
 
 export type Dia = { dia: string; itens: ItemDoDia[] }
 
@@ -56,15 +56,17 @@ const pedir = <T>(metodo: string, caminho: string, corpo?: unknown, prazo?: numb
 /** Os dias de <de> a <ate> (no máximo 42), cada um com os seus itens em ordem, os atrasados e que dia é hoje na casa. */
 export const lerDias = (de: string, ate: string) =>
   pedir<Leitura>('GET', `dias?${new URLSearchParams({ de, ate })}`)
+/** Os afazeres sem data, os que faltam e os que se fizeram hoje, e que dia é hoje na casa. */
+export const lerSemData = () => pedir<{ hoje: string; itens: ItemDoDia[] }>('GET', 'sem-data')
 export const criar = (item: NovoItem) => pedir<Item & Mudanca>('POST', 'itens', item, ESPERA)
 type Marcado = Mudanca & { mudou: boolean }
 /** Marca um afazer como feito, ou o desmarca; `mudou` é falso quando ele já estava assim. Se mudou de dia, o servidor recusa. */
 export const marcar = ({ id, ocorrencia }: ItemDoDia, feito: boolean, op_id: string) => {
   const caminho = `itens/${segmento(id)}/feito`
   return feito ? pedir<Marcado>('PUT', caminho, { ocorrencia, op_id }, ESPERA)
-    : pedir<Marcado>('DELETE', `${caminho}?${new URLSearchParams({ ocorrencia, op_id })}`, undefined, ESPERA)
+    : pedir<Marcado>('DELETE', `${caminho}?${new URLSearchParams({ ...(ocorrencia === null ? {} : { ocorrencia }), op_id })}`, undefined, ESPERA)
 }
-/** Muda só os campos que vão em `parte`; `de` sem `ate` leva o item para um dia só. Um afazer que já se fez não muda de dia nem de
+/** Muda só os campos que vão em `parte`; `de` sem `ate` leva o item para um dia só, e `de` null o deixa sem data. Um afazer que já se fez não muda de dia nem de
  * tipo: o servidor recusa. */
 export const mudar = (id: string, parte: Partial<Omit<Item, 'id'>>, op_id: string) =>
   pedir<Item & Mudanca>('PATCH', `itens/${segmento(id)}`, { ...parte, op_id }, ESPERA)

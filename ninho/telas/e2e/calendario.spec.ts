@@ -2,7 +2,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test'
 import { login, soLista } from '../playwright.config'
 
 // O app do calendário (df-8j22x.17): a segunda página do build, em /calendario/, com a casca dela e a sessão do ninho; e a
-// tela Hoje (df-8j22x.18), com o feito e os atrasados (df-8j22x.20), editar, esconder e o filtro (df-8j22x.21); e Semana e Mês (df-8j22x.22). O banco é um só na rodada: cada teste cria num dia seu, ou com títulos só dele.
+// tela Hoje (df-8j22x.18), com o feito e os atrasados (df-8j22x.20), editar, esconder e o filtro (df-8j22x.21); Semana e Mês (df-8j22x.22); e Sem data (df-8j22x.23). O banco é um só na rodada: cada teste cria num dia seu, ou com títulos só dele.
 // Cada teste começa num navegador sem sessão. O 401 de quem ainda não entrou o Chromium escreve no console; qualquer
 // outro erro de console ou de página reprova o teste.
 let problemas: string[] = []
@@ -583,6 +583,76 @@ test('em 320 e 375 px o nome do mês não se corta, com o botão Hoje ao lado ou
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
     }
   }
+})
+
+const proximos = (page: Page) => page.getByRole('list', { name: 'Próximos sete dias' }).getByRole('listitem')
+
+/** Cria na tela Sem data um afazer sem dia. */
+async function criarSemData(page: Page, nome: string) {
+  await irPara(page, 'Sem data')
+  await criar(page, nome)
+  await expect(naLista(page, 'A fazer', nome)).toBeVisible()
+}
+
+/** Leva o item pelos dois tracinhos, com o dedo, até o dia que vem `n` dias depois de hoje. */
+async function arrastar(page: Page, nome: string, n: number) {
+  const tracinhos = naLista(page, 'A fazer', nome).getByTestId('tracinhos')
+  await tracinhos.evaluate(e => e.scrollIntoView({ block: 'center' }))   // fora de baixo do cabeçalho e do aviso
+  const [de, ate] = [(await tracinhos.boundingBox())!, (await proximos(page).nth(n).boundingBox())!]
+  await dedo(page, [de.x + de.width / 2, de.y + de.height / 2], [ate.x + ate.width / 2, ate.y + ate.height / 2])
+}
+
+test('um afazer sem data se arrasta até um dia: sai daqui e fica nele, e Desfazer o traz de volta', async ({ page }) => {
+  await entrar(page)
+  await criarSemData(page, so('Emoldurar'))
+  const aqui = naLista(page, 'A fazer', so('Emoldurar'))
+  await arrastar(page, so('Emoldurar'), 1)
+  await expect(page.getByRole('status')).toContainText('Foi para amanhã')
+  await expect(aqui).toHaveCount(0)
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await expect(aqui).toBeVisible()
+
+  await arrastar(page, so('Emoldurar'), 1)
+  await expect(aqui).toHaveCount(0)
+  await irPara(page, 'Hoje')
+  await expect(page.getByText(so('Emoldurar'))).toHaveCount(0)
+  await andar(page, 'seguinte')
+  await expect(naLista(page, 'A fazer', so('Emoldurar'))).toBeVisible()
+})
+
+test('sem arrastar, a folha do item lhe dá um dia, e a dele o devolve aos sem data; marcado, fica feito', async ({ page }) => {
+  await entrar(page)
+  await criarSemData(page, so('Envernizar'))
+  const trocar = async () => {
+    await page.getByText(so('Envernizar')).click()
+    await editar(page).getByRole('switch', { name: 'Sem data' }).click()
+    await editar(page).getByRole('button', { name: 'Salvar' }).click()
+    await expect(editar(page)).toHaveCount(0)
+  }
+  await trocar()
+  await expect(page.getByText(so('Envernizar'))).toHaveCount(0)
+  await irPara(page, 'Hoje')
+  await expect(naLista(page, 'A fazer', so('Envernizar'))).toBeVisible()
+  await trocar()
+  await expect(page.getByRole('status')).toContainText('Ficou sem data')
+  await irPara(page, 'Sem data')
+  await page.getByRole('checkbox', { name: so('Envernizar') }).click()
+  await expect(naLista(page, 'A fazer', so('Envernizar'))).toHaveCount(0)
+  await page.getByText(/^Feitos \(/).filter({ visible: true }).click()
+  await expect(naLista(page, 'Feitos', so('Envernizar'))).toBeVisible()
+})
+
+test('em 320 px a tela Sem data cabe, e com a lista rolada os dias seguem à vista e recebem o item', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await entrar(page)
+  for (const n of [1, 2, 3, 4, 5, 6, 7]) await criarSemData(page, so(`Limpar o armário de cima da cozinha ${n}`))
+  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('main *, header *')].every(e => e.getBoundingClientRect().right <= 320))).toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  const ultimo = so('Limpar o armário de cima da cozinha 7')
+  await arrastar(page, ultimo, 6)
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+  await expect(naLista(page, 'A fazer', ultimo)).toHaveCount(0)
+  await expect(page.getByRole('status')).toContainText(/^Foi para/)
 })
 
 test('a inicial abre a conta, e Trocar de pessoa volta à pergunta', async ({ page }) => {

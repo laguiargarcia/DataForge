@@ -126,7 +126,7 @@ describe('Criar', () => {
   it.each([['Afazer', 'afazer'], ['Lembrete', 'lembrete']])('%s tem dias e não tem horas', async (rotulo, tipo) => {
     escrever('Título', 'Lixo')
     tocar(rotulo)
-    expect(screen.queryByRole('switch')).toBeNull()
+    expect(screen.queryByRole('switch', { name: 'Dia inteiro' })).toBeNull()
     escrever('De', '2026-12-22')
     escrever('Até', '2026-12-22')
     const enviado = await criar()
