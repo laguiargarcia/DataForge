@@ -179,9 +179,9 @@ anything by hand for a deploy; the server is down for about a minute. In order:
    the last deploy is in `$PROD_TMP/df-deploy.log` (`PROD_TMP` of `prod.env`).
 4. **Install** (update-prod) and **mirror**, as above.
 5. **Start and smoke test.** `ninho-task.ps1 -Start` starts the task; `ninho-task.ps1 -Smoke`, from
-   Windows with no session, waits up to 90 s for `/` to answer 200, then `/api/eu`,
-   `/api/financas/meses`, `/api/lista/itens`, `/api/desejos` and `/api/calendario/dias`
-   must answer 401 (`/api/pessoas` is open, df-szrn9). It prints one `<route> <status>` line each.
+   Windows with no session, waits up to 90 s for `/` to answer 200, then `/calendario/`
+   must answer 200, and `/api/eu`, `/api/financas/meses`, `/api/lista/itens`, `/api/desejos` and
+   `/api/calendario/dias` 401 (`/api/pessoas` is open, df-szrn9). It prints one `<route> <status>` line each.
 6. **A failed smoke test** stops the server, puts prod's `workspaces/GetFinance` back as it was before
    the mirror (`mirror_workspace.py --undo`, from the journal the mirror left in its backup folder),
    rolls back to the release before (`update-prod.ps1 -Rollback`), starts it and runs the smoke test
