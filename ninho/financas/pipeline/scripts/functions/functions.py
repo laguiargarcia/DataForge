@@ -1,5 +1,6 @@
 import ast
 import contextlib
+import itertools
 import json
 import os
 import re
@@ -252,10 +253,16 @@ def stopped_items():
     return [item.item_id for item in pluggy_items() if item.estado == _itens.PARADO]
 
 
-# The temp file write_parquet_partition writes before moving it onto data.parquet (df-ahua.10.5).
-# It starts with "." and does not end in .parquet, so no reader glob (`ingestion_date=*/data.parquet`)
-# sees it; the backup skips it by this name.
+# The temp file write_parquet_partition writes before moving it onto its final name (df-ahua.10.5).
+# It starts with "." and does not end in .parquet, so the readers' glob (raw_files) does not
+# see it; the backup skips it by this name.
 RAW_PARTITION_TEMP = ".data.parquet.tmp"
+
+
+def raw_files(raw_root, entity):
+    # Every file of an entity's raw partitions, the oldest fetch first: a day has data.parquet and, for each
+    # later fetch of it, data_02.parquet, data_03.parquet, ... (df-8x0m.23.78; "_" sorts after ".").
+    return sorted((raw_root / entity).glob("ingestion_date=*/data*.parquet"))
 
 
 def write_parquet_partition(connection_name, entity, records, ingestion_date):
@@ -265,7 +272,10 @@ def write_parquet_partition(connection_name, entity, records, ingestion_date):
     base = _connection_root(connection_name)
     partition_dir = base / entity / f"ingestion_date={ingestion_date.isoformat()}"
     partition_dir.mkdir(parents=True, exist_ok=True)
-    out_path = partition_dir / "data.parquet"
+    # Raw only grows (df-8x0m.23.78): each fetch is a file of its own, never written over an earlier one, and its
+    # rows carry the fetch's instant (ingested_at, df-5exw.1). Two fetches never run at once: the run lock.
+    names = itertools.chain(["data.parquet"], (f"data_{n:02d}.parquet" for n in itertools.count(2)))
+    out_path = next(path for name in names if not (path := partition_dir / name).exists())
     all_keys, seen = [], set()
     for r in records:
         for k in r:
@@ -273,17 +283,9 @@ def write_parquet_partition(connection_name, entity, records, ingestion_date):
                 all_keys.append(k); seen.add(k)
     rows = {k: [(str(r[k]) if r.get(k) is not None else None) for r in records] for k in all_keys}
     frame = pl.DataFrame(rows, schema={k: pl.Utf8 for k in all_keys})
-    # Each fetch is a unit (df-5exw.1): a second fetch of the same UTC day is appended after the
-    # day's earlier ones, and its rows carry their own ingested_at (the fetch's instant), so no row of
-    # an earlier fetch is lost or overwritten. diagonal_relaxed unions the column sets, which differ
-    # per fetch.
-    if out_path.exists():
-        frame = pl.concat([pl.read_parquet(out_path), frame], how="diagonal_relaxed")
-    # Atomic (df-ahua.10.5): write a temp file beside data.parquet, flush it to disk, then os.replace
-    # it over data.parquet in one step, so a crash leaves the old file or the new one, never a torn
-    # one. The temp name is fixed, so a leftover from a crashed run is overwritten by the next write
-    # of the same partition. On Windows os.replace fails while another process holds data.parquet
-    # open (as the in-place write did): the task then fails.
+    # Atomic (df-ahua.10.5): write a temp file in the partition, flush it to disk, then os.replace it to
+    # its final name in one step, so a crash leaves the whole file or none, never a torn one. The temp
+    # name is fixed, so a leftover from a crashed run is overwritten by the next write of the same partition.
     tmp_path = partition_dir / RAW_PARTITION_TEMP
     frame.write_parquet(str(tmp_path))
     with open(tmp_path, "r+b") as f:

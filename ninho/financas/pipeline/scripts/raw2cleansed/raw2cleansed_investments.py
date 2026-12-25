@@ -1,5 +1,4 @@
 import argparse
-import glob as _glob
 import polars as pl
 from pathlib import Path
 
@@ -11,8 +10,6 @@ parser.add_argument("--target", required=True)
 args = parser.parse_args()
 
 src_root = _connection_root(args.source)
-
-inv_glob = str(src_root / "investments" / "ingestion_date=*" / "data.parquet")
 
 # Carried forward to cleansed: identity + descriptive (Utf8), the numerics U6/U7 consume
 # (Float64), and currencyCode renamed to currency. Pluggy returns a different key set per
@@ -36,7 +33,7 @@ EMPTY_SCHEMA = {
     "ingested_at": pl.Utf8,
 }
 
-files = sorted(_glob.glob(inv_glob))
+files = raw_files(src_root, "investments")
 
 if not files:
     # Spec §8 clean seam: a Pluggy item exposing no investments writes no raw partition

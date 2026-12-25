@@ -1014,7 +1014,7 @@
       "title": "functions"
     },
     {
-      "description": "Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava a partição do dia no raw. Task fetch_extratos: busca na caixa de e-mail o extrato em OFX que o banco mandou e o guarda na pasta de extratos. Muda: cada busca vira um arquivo novo do dia no raw; hoje a segunda busca do dia regrava o arquivo do dia com as duas, sem perder nada (raw-and-sources.md, df-8x0m.23.78)",
+      "description": "Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava cada busca num arquivo novo da partição do dia no raw. Task fetch_extratos: busca na caixa de e-mail o extrato em OFX que o banco mandou e o guarda na pasta de extratos",
       "id": "casaAlvo.pipelineAlvo.landingAlvo",
       "kind": "componente",
       "links": [
@@ -1024,12 +1024,9 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.78",
         "codigo": "ninho/financas/pipeline/scripts/landing"
       },
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "technology": "Python",
       "title": "landing"
     },
@@ -1969,7 +1966,7 @@
       "title": "functions"
     },
     {
-      "description": "Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava a partição do dia no raw. Task fetch_extratos: busca na caixa de e-mail o extrato em OFX que o banco mandou e o guarda na pasta de extratos",
+      "description": "Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava cada busca num arquivo novo da partição do dia no raw. Task fetch_extratos: busca na caixa de e-mail o extrato em OFX que o banco mandou e o guarda na pasta de extratos",
       "id": "casaHoje.pipelineHoje.landingHoje",
       "kind": "componente",
       "links": [
@@ -4081,19 +4078,15 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.pipelineAlvo -> casaAlvo.lagoAlvo: Grava raw, cleansed e curated (único escritor), e cada busca passa a ser um arquivo novo do raw; o job backup copia o raw",
+      "id": "casaAlvo.pipelineAlvo -> casaAlvo.lagoAlvo: Grava raw, cleansed e curated (único escritor; cada busca é um arquivo novo do raw); o job backup copia o raw",
       "kind": null,
       "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.78"
-      },
+      "metadata": {},
       "source": "casaAlvo.pipelineAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.lagoAlvo",
       "technology": null,
-      "title": "Grava raw, cleansed e curated (único escritor), e cada busca passa a ser um arquivo novo do raw; o job backup copia o raw"
+      "title": "Grava raw, cleansed e curated (único escritor; cada busca é um arquivo novo do raw); o job backup copia o raw"
     },
     {
       "description": null,
@@ -4370,11 +4363,10 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.pipelineAlvo.landingAlvo -> casaAlvo.lagoAlvo: Grava a partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed e a task novidade lê raw.items; cada busca passa a ser um arquivo novo do dia",
+      "id": "casaAlvo.pipelineAlvo.landingAlvo -> casaAlvo.lagoAlvo: Grava cada busca num arquivo novo da partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed e a task novidade lê raw.items",
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.78",
         "codigo": [
           "ninho/financas/pipeline/scripts/landing/landing2raw.py",
           "ninho/financas/pipeline/scripts/landing/email2extratos.py",
@@ -4382,12 +4374,10 @@
         ]
       },
       "source": "casaAlvo.pipelineAlvo.landingAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.lagoAlvo",
       "technology": null,
-      "title": "Grava a partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed e a task novidade lê raw.items; cada busca passa a ser um arquivo novo do dia"
+      "title": "Grava cada busca num arquivo novo da partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed e a task novidade lê raw.items"
     },
     {
       "description": null,
@@ -6801,7 +6791,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje -> casaHoje.lagoHoje: Grava raw, cleansed e curated; o job backup copia o raw",
+      "id": "casaHoje.pipelineHoje -> casaHoje.lagoHoje: Grava raw, cleansed e curated (cada busca é um arquivo novo do raw); o job backup copia o raw",
       "kind": null,
       "links": [],
       "metadata": {},
@@ -6809,7 +6799,7 @@
       "tags": [],
       "target": "casaHoje.lagoHoje",
       "technology": null,
-      "title": "Grava raw, cleansed e curated; o job backup copia o raw"
+      "title": "Grava raw, cleansed e curated (cada busca é um arquivo novo do raw); o job backup copia o raw"
     },
     {
       "description": null,
@@ -7058,7 +7048,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.landingHoje -> casaHoje.lagoHoje: Grava a partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed e a task novidade lê raw.items",
+      "id": "casaHoje.pipelineHoje.landingHoje -> casaHoje.lagoHoje: Grava cada busca num arquivo novo da partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed e a task novidade lê raw.items",
       "kind": null,
       "links": [],
       "metadata": {
@@ -7072,7 +7062,7 @@
       "tags": [],
       "target": "casaHoje.lagoHoje",
       "technology": null,
-      "title": "Grava a partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed e a task novidade lê raw.items"
+      "title": "Grava cada busca num arquivo novo da partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed e a task novidade lê raw.items"
     },
     {
       "description": null,

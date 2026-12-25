@@ -298,12 +298,10 @@ model {
       }
     }
     landingAlvo = componente 'landing' {
-      #muda
       link ../docs/caixas/casa.pipeline.landing.md 'doc'
-      description 'Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava a partição do dia no raw. Task fetch_extratos: busca na caixa de e-mail o extrato em OFX que o banco mandou e o guarda na pasta de extratos. Muda: cada busca vira um arquivo novo do dia no raw; hoje a segunda busca do dia regrava o arquivo do dia com as duas, sem perder nada (raw-and-sources.md, df-8x0m.23.78)'
+      description 'Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava cada busca num arquivo novo da partição do dia no raw. Task fetch_extratos: busca na caixa de e-mail o extrato em OFX que o banco mandou e o guarda na pasta de extratos'
       technology 'Python'
       metadata {
-        bead 'df-8x0m.23.78'
         codigo ['ninho/financas/pipeline/scripts/landing']
       }
     }
@@ -1040,10 +1038,8 @@ model {
       codigo ['ninho/financas/conferencias/conferencia_saldo.py', 'ninho/financas/conferencias/julgamento.py', 'ninho/financas/conferencias/lancamentos_suspeitos.py']
     }
   }
-  casaAlvo.pipelineAlvo.landingAlvo -> casaAlvo.lagoAlvo 'Grava a partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed e a task novidade lê raw.items; cada busca passa a ser um arquivo novo do dia' {
-    #muda
+  casaAlvo.pipelineAlvo.landingAlvo -> casaAlvo.lagoAlvo 'Grava cada busca num arquivo novo da partição do dia no raw (parquet); a task fetch_extratos lê as contas do cleansed e a task novidade lê raw.items' {
     metadata {
-      bead 'df-8x0m.23.78'
       codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py', 'ninho/financas/pipeline/scripts/landing/email2extratos.py', 'ninho/financas/pipeline/scripts/landing/novidade.py']
     }
   }

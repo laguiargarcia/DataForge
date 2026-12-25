@@ -145,12 +145,7 @@ model {
   casaAlvo.servidorAlvo -> casaAlvo.dataforgeAlvo 'Pede o job e acompanha pela interface pública (run --detach / run-state --wait)'
   casaAlvo.dataforgeAlvo -> casaAlvo.historicoAlvo 'Lê e escreve (único escritor)'
   casaAlvo.dataforgeAlvo -> casaAlvo.pipelineAlvo 'Lê workspace.yaml, conexões, jobs e scripts da pasta de código (job editado na prod some no próximo deploy); acha gatilhos, histórico do workspace e .env na pasta de estado e edita os gatilhos; lança cada task como processo Python com DATAFORGE_WORKSPACE_STATE'
-  casaAlvo.pipelineAlvo -> casaAlvo.lagoAlvo 'Grava raw, cleansed e curated (único escritor), e cada busca passa a ser um arquivo novo do raw; o job backup copia o raw' {
-    #muda
-    metadata {
-      bead 'df-8x0m.23.78'
-    }
-  }
+  casaAlvo.pipelineAlvo -> casaAlvo.lagoAlvo 'Grava raw, cleansed e curated (único escritor; cada busca é um arquivo novo do raw); o job backup copia o raw'
   casaAlvo.pipelineAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Lê categorias, regras, correções, explicações e decisões (abrir_leitura); o job backup copia; sai a semente que o finance_demo grava' {
     #muda
     metadata {

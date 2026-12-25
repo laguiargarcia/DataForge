@@ -81,7 +81,7 @@ a path that starts with `scripts/` or `jobs/` is under `ninho/financas/pipeline/
 | DataForge tasks → raw2cleansed: launches `transform*` | [engine-interface.md](../architecture-v2/engine-interface.md) |
 | raw2cleansed → functions: `exec` | [scripts-conventions.md](../scripts-conventions.md) |
 | raw2cleansed → conferencias: imports `copias_pela_fatura`, `julgar` and the statement reader `extrato` | none (same workspace) |
-| raw2cleansed → lake: reads raw, writes cleansed | raw: [raw-and-sources.md](../architecture-v2/raw-and-sources.md) (one new file per fetch: to build in df-8x0m.23.78); cleansed: none written yet |
+| raw2cleansed → lake: reads raw, writes cleansed | raw: [raw-and-sources.md](../architecture-v2/raw-and-sources.md); cleansed: none written yet |
 | raw2cleansed → extratos: reads the PDFs (`transform_extrato`) | none written ([extratos](casa.extratos.md)) |
 | raw2cleansed → achados: `validate()` | [achados](casa.pipeline.achados.md) |
 | raw2cleansed → arquivosWorkspace: reads `config/merchant_normalization.yaml` | none written ([arquivosWorkspace](casa.pipeline.arquivosWorkspace.md)) |

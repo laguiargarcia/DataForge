@@ -26,7 +26,7 @@ now = datetime.now(timezone.utc)
 ingestion_date = now.date()
 # ingested_at is the fetch: the UTC instant of this run, fixed width ("YYYY-MM-DDTHH:MM:SS.ffffffZ"),
 # on every row it lands (df-5exw.1). Its first 10 characters are the day that names the partition
-# (`ingestion_date=`); a second fetch of the day is appended to the day's file under its own instant.
+# (`ingestion_date=`); a second fetch of the day is a file of its own in it.
 # Compared as text it orders the fetches: partitions written before df-5exw.1 carry the bare day
 # ("YYYY-MM-DD"), which sorts before every instant of that day.
 ingested_at = now.strftime("%Y-%m-%dT%H:%M:%S.%fZ")

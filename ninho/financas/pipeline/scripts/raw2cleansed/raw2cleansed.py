@@ -1,6 +1,5 @@
 import argparse
 import ast
-import glob as _glob
 import os
 import re
 import yaml
@@ -177,14 +176,11 @@ args = parser.parse_args()
 
 src_root = _connection_root(args.source)
 
-txn_glob = str(src_root / "transactions" / "ingestion_date=*" / "data.parquet")
-acc_glob = str(src_root / "accounts" / "ingestion_date=*" / "data.parquet")
-
 # Every run rebuilds cleansed from all of raw (df-5exw): raw keeps every fetch, so the tables are what raw
 # says today, whatever earlier runs wrote. No raw partition fails here, before any write.
-txn_files = sorted(_glob.glob(txn_glob))
+txn_files = raw_files(src_root, "transactions")
 if not txn_files:
-    raise FileNotFoundError(f"raw has no transactions partition ({txn_glob}); cleansed is left as it was")
+    raise FileNotFoundError(f"raw has no transactions partition ({src_root / 'transactions'}); cleansed is left as it was")
 txn_raw = read_raw(txn_files)
 # Check the combined raw before anything is derived from it (ADR 0004, df-ahua.3): impossible data
 # stops here and cleansed keeps yesterday's rows.
@@ -198,7 +194,7 @@ txn_raw = txn_raw.with_columns(pl.lit(None, dtype=pl.Utf8).alias(c) for c in (
 
 # The transactions of an account Pluggy re-created under a new id are transactions of the current
 # id (df-plnmm). original_account keeps the id each row was fetched under, for julgar's twins.
-acc_raw = read_raw(sorted(_glob.glob(acc_glob)))
+acc_raw = read_raw(raw_files(src_root, "accounts"))
 txn_raw = to_current_account(txn_raw.with_columns(original_account=pl.col("accountId")), "accountId",
                              current_account_ids(acc_raw))
 

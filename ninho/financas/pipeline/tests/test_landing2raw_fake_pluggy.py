@@ -10,7 +10,6 @@ starts passing (so failing the strict xfail) when the bead is fixed.
 import ast
 import contextlib
 import os
-import re
 import shutil
 import socket
 import sqlite3
@@ -65,7 +64,9 @@ def one_bank_account(fake, txns=("t-1",)):
 
 
 def today(raw, entity):
-    return pl.read_parquet(raw / entity / f"ingestion_date={TODAY}" / "data.parquet")
+    """Every fetch of today, in order."""
+    files = sorted((raw / entity / f"ingestion_date={TODAY}").glob("data*.parquet"))
+    return pl.concat([pl.read_parquet(f) for f in files], how="diagonal_relaxed")
 
 
 def ids(raw, entity):
@@ -788,9 +789,9 @@ def test_write_partition_property_union_columns_and_str_cells(pluggy, ws, raw):
     check()
 
 
-def test_write_partition_property_a_same_day_write_is_appended(pluggy, ws, raw):
-    """df-5exw.1: for any first and second write of the same day, the partition holds every row of the
-    first write, then every row of the second, over the union of their columns."""
+def test_write_partition_property_a_same_day_write_is_a_new_file(pluggy, ws, raw):
+    """df-8x0m.23.78: for any first and second write of the same day, the first file stays byte for byte and the
+    second write is a file of its own, read after it: every row of the first, then every row of the second."""
     path = ws / "scripts" / "functions" / "functions.py"
     ns = {"__file__": str(path)}
     exec(path.read_text(encoding="utf-8"), ns)
@@ -806,8 +807,12 @@ def test_write_partition_property_a_same_day_write_is_appended(pluggy, ws, raw):
         second = [{**r, "ingested_at": FETCH} for r in second]
         for part in fp.partition_files(raw, "transactions"):
             part.unlink()
-        write("raw", "transactions", first, fp.DEFAULT_NOW.date())
-        df = pl.read_parquet(write("raw", "transactions", second, fp.DEFAULT_NOW.date()))
+        earlier = write("raw", "transactions", first, fp.DEFAULT_NOW.date())
+        before = earlier.read_bytes()
+        later = write("raw", "transactions", second, fp.DEFAULT_NOW.date())
+        assert earlier.read_bytes() == before
+        assert ns["raw_files"](raw, "transactions") == [earlier, later]
+        df = today(raw, "transactions")
         assert set(df.columns) == {k for r in first + second for k in r}
         assert df.rows() == [cells(r, df.columns) for r in first + second]
 
@@ -856,11 +861,12 @@ def test_ingested_at_is_the_utc_instant_on_every_row_and_its_day_names_the_parti
         assert pl.read_parquet(part)["ingested_at"].to_list() == ["2030-01-16T00:30:00.000000Z"] * pl.read_parquet(part).height
 
 
-def test_two_runs_the_same_day_leave_both_fetches_in_the_days_file(pluggy, ws, raw):
-    """df-5exw.1: a second run on the same UTC day is appended to the day's file after the first, each
-    row under the instant of its own fetch; an entity it fetched nothing for keeps the first run's file."""
+def test_two_runs_the_same_day_leave_a_file_each(pluggy, ws, raw):
+    """df-8x0m.23.78: a second run on the same UTC day is a new file beside the first run's, which stays byte for
+    byte, each row under the instant of its own fetch; an entity it fetched nothing for gets no second file."""
     _full_item(pluggy)
     fp.run_landing(ws)
+    before = fp.hashes(raw)
     pluggy.transactions["acc-1"] = [{"results": [txn("t-3")]}]
     pluggy.bills["acc-2"] = offset_pages([], 500)   # no bills today (a 500 now fails the run, df-ahua.10.1)
     later = fp.DEFAULT_NOW.replace(hour=20)
@@ -868,7 +874,10 @@ def test_two_runs_the_same_day_leave_both_fetches_in_the_days_file(pluggy, ws, r
     assert today(raw, "transactions").select("id", "ingested_at").rows() == [
         ("t-1", FETCH), ("t-2", FETCH), ("t-3", later.strftime(INSTANT)), ("t-2", later.strftime(INSTANT))]
     assert today(raw, "bills").select("id", "ingested_at").rows() == [("b-1", FETCH)]
-    assert len(fp.partition_files(raw, "transactions")) == 1
+    after = fp.hashes(raw)
+    assert {k: after[k] for k in before} == before
+    assert sorted(set(after) - set(before)) == [f"{e}/ingestion_date={TODAY}/data_02.parquet"
+                                                for e in ("accounts", "investments", "items", "transactions")]
 
 
 def test_a_same_day_rerun_never_loses_rows_of_the_first_run(pluggy, ws, raw):
@@ -1001,8 +1010,8 @@ def _glob_patterns(path):
 
 def test_no_glob_in_the_scripts_sees_the_temp_file():
     """df-ahua.10.5: every glob in scripts/, read from the source: the readers of raw
-    (`<entity>/ingestion_date=*/data.parquet`) match a partition's data.parquet and not its temp
-    file; the one glob that matches any file is the backup's rglob("*"), which skips the temp by
+    all go through functions.py::raw_files (`<entity>/ingestion_date=*/data*.parquet`), which matches every
+    fetch's file and not the temp file; the one glob that matches any file is the backup's rglob("*"), which skips the temp by
     name (test_backup.py). DataForge's leak guard reads raw too (scripts/leakguard_values.py,
     tests/test_leakguard_values.py)."""
     found = {}
@@ -1010,18 +1019,13 @@ def test_no_glob_in_the_scripts_sees_the_temp_file():
         for kind, pattern in _glob_patterns(script):
             found.setdefault(script.relative_to(_delta_util.ROOT).as_posix(), set()).add((kind, pattern))
     assert all(pattern is not None for pats in found.values() for _, pattern in pats), found
-    readers = {(f, pattern) for f, pats in found.items() for _, pattern in pats if pattern.endswith("data.parquet")}
-    assert {f for f, _ in readers} >= {"scripts/raw2cleansed/raw2cleansed.py", "scripts/raw2cleansed/raw2cleansed_accounts.py",
-                                       "scripts/raw2cleansed/raw2cleansed_bills.py",
-                                       "scripts/raw2cleansed/raw2cleansed_investments.py",
-                                       "scripts/cleansed2curated/fact_balance_snapshot.py"}
-    entities = "|".join(fp.ENTITIES)
-    for f, pattern in readers:
-        entity = pattern.split("/")[0] if pattern.split("/")[0] in fp.ENTITIES else "transactions"
-        assert re.fullmatch(rf"(({entities})/)?(ingestion_date=)?\*/data\.parquet", pattern), (f, pattern)
-        part = PurePosixPath(entity, f"ingestion_date={TODAY}")
-        assert part.joinpath("data.parquet").match(pattern), (f, pattern)
-        assert not part.joinpath(TEMP).match(pattern), (f, pattern)
+    readers = {(f, pattern) for f, pats in found.items() for _, pattern in pats if pattern.endswith(".parquet")}
+    assert readers == {("scripts/functions/functions.py", "ingestion_date=*/data*.parquet")}
+    ((_, pattern),) = readers
+    part = PurePosixPath("transactions", f"ingestion_date={TODAY}")
+    assert part.joinpath("data.parquet").match(pattern)
+    assert part.joinpath("data_02.parquet").match(pattern)
+    assert not part.joinpath(TEMP).match(pattern)
     seeing_temp = {(f, kind, pattern) for f, pats in found.items() for kind, pattern in pats
                    if PurePosixPath("transactions", f"ingestion_date={TODAY}", TEMP).match(pattern)}
     assert seeing_temp == {("scripts/backup/backup_dados.py", "rglob", "*")}
@@ -1093,30 +1097,30 @@ def test_crash_sweep_reaches_the_publish_step(sweep):
 
 def test_crash_sweep_never_loses_todays_earlier_partition(sweep):
     """df-ahua.10.5, the same-day rerun case: whenever the run dies, today's partitions an earlier run
-    wrote (accounts, transactions) are still there, whole: the earlier file or this run's."""
-    start, dry_raw, runs = sweep
+    wrote (accounts, transactions) are still there, byte for byte (df-8x0m.23.78)."""
+    start, _, runs = sweep
     earlier = [k for k in start if TODAY in k]
     assert sorted(earlier) == [f"{e}/ingestion_date={TODAY}/data.parquet" for e in ("accounts", "transactions")]
     for step, workdir in runs:
         wraw = workdir / "data" / "raw"
         for rel in earlier:
-            assert (wraw / rel).exists(), (step, rel)
-            same = fp.hashes(wraw)[rel] in (start[rel], fp.hashes(dry_raw)[rel])
-            assert same, (step, rel)
+            assert fp.hashes(wraw).get(rel) == start[rel], (step, rel)
 
 
-def _fetches(part):
-    """{ingested_at: ids in file order} of one partition file."""
-    out = {}
-    for id_, fetch in pl.read_parquet(part).select("id", "ingested_at").iter_rows():
-        out.setdefault(fetch, []).append(id_)
+def _fetches(raw, entity):
+    """[(ingested_at, ids)] of each file of today, in the order the readers take them: one fetch per file."""
+    out = []
+    for part in sorted((raw / entity / f"ingestion_date={TODAY}").glob("data*.parquet")):
+        df = pl.read_parquet(part)
+        (fetch,) = df["ingested_at"].unique()
+        out.append((fetch, df["id"].to_list()))
     return out
 
 
 def test_a_retry_after_any_crash_lands_one_whole_fetch_and_no_partial_one(sweep, tmp_path):
-    """After a crash at any write point, the retry (a later fetch, df-5exw.1) leaves in each of today's
-    files the earlier fetch of today untouched, then the crashed fetch whole if its file was published
-    before the death and absent if not, then the retry's fetch whole; and no temp file. So a death
+    """After a crash at any write point, the retry (a later fetch, df-5exw.1) leaves for each entity
+    the file of today's earlier fetch, then the crashed fetch's file, whole, if it was published before
+    the death and none if not, then the retry's file, whole; and no temp file. So a death
     between the accounts write and the transactions write leaves a fetch in accounts and none in
     transactions: the fetches of an account are counted in raw.transactions, not raw.accounts."""
     _, dry_raw, runs = sweep
@@ -1134,10 +1138,8 @@ def test_a_retry_after_any_crash_lands_one_whole_fetch_and_no_partial_one(sweep,
         published = (sum(1 for j in range(1, k) if point_at[j] == crash.REPLACE)
                      + (point == crash.REPLACE and how == "after"))
         wraw = copy / "data" / "raw"
-        assert sorted(fp.hashes(wraw)) == sorted(fp.hashes(dry_raw)), (k, point, how)
+        assert not list(wraw.rglob(TEMP)), (k, point, how)
         for n, entity in enumerate(fp.ENTITIES):
-            rel = f"{entity}/ingestion_date={TODAY}/data.parquet"
-            dry = _fetches(dry_raw / rel)
-            expected = ([(f, ids) for f, ids in dry.items() if f != FETCH]
-                        + [(FETCH, dry[FETCH])] * (n < published) + [(retry, dry[FETCH])])
-            assert list(_fetches(wraw / rel).items()) == expected, (k, point, how, entity)
+            *earlier, crashed = _fetches(dry_raw, entity)
+            expected = [*earlier, *[crashed] * (n < published), (retry, crashed[1])]
+            assert _fetches(wraw, entity) == expected, (k, point, how, entity)
