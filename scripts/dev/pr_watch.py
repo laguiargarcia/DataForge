@@ -77,6 +77,7 @@ LOG_TAIL = 30
 LOG_MARKS = 20
 OK = {"SUCCESS", "SKIPPED", "NEUTRAL"}
 BUSY = "3"
+CLOSED_UNMERGED = "The PR was closed without a merge."
 PR_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)")
 JOB_URL = re.compile(r"/actions/runs/(\d+)/job/(\d+)")
 ROUTES_LINE = re.compile(r"^prod-routes:(.*)$", re.MULTILINE)
@@ -441,7 +442,7 @@ def merge_window(pull: dict) -> dict:
         if pull["state"] == "MERGED":
             return pull
         if pull["state"] == "CLOSED":
-            raise Stop("The PR was closed without a merge.")
+            raise Stop(CLOSED_UNMERGED)
         if pull["isDraft"] or not pull.get("autoMergeRequest"):
             raise Stop(f"CI is green and the PR waits{' (a draft)' if pull['isDraft'] else ''}: auto-merge is off. "
                        f"`gh pr merge {pull['number']} --auto --merge` (`--merge` when gh says it is in clean "
@@ -490,7 +491,7 @@ def wait_outcome(pr: str) -> str:
                        f"{pull['mergeStateStatus']}, auto-merge {'on' if pull.get('autoMergeRequest') else 'off'}).")
         time.sleep(POLL)
     if pull["state"] == "CLOSED":
-        raise Stop("The PR was closed without a merge.")
+        raise Stop(CLOSED_UNMERGED)
     return f"Merged as {pull['mergeCommit']['oid'][:7]}"
 
 
@@ -631,7 +632,7 @@ def follow(pr: str, routes: list[str], session_cwd: str = "") -> str:
     try:
         pull = wait_ci(pr, start)
         if pull["state"] == "CLOSED":
-            raise Stop("The PR was closed without a merge.")
+            raise Stop(CLOSED_UNMERGED)
         lines += checks_lines(repo_of(pull), pull["statusCheckRollup"], merged=pull["state"] == "MERGED")
         found, open_ = sonar_lines(pull)
         lines += found
@@ -737,6 +738,25 @@ def interrupted(signum: int, _frame: object) -> None:
                f"{HARD_LIMIT // 60} min) or was killed.")
 
 
+def watched(pr: str, args: argparse.Namespace, session_cwd: str) -> str:
+    """The report of one watch, --avisar's or the whole one, under the alarm."""
+    os.chdir(main_checkout())  # the session may remove the worktree it ran from while this waits
+    signal.signal(signal.SIGALRM, interrupted)
+    signal.signal(signal.SIGTERM, interrupted)
+    signal.alarm(HARD_LIMIT)
+    try:
+        if args.avisar:
+            body, ending = wait_outcome(pr), "Verdict: merged; the deploy was not followed."
+        else:
+            body, ending = follow(pr, args.routes, session_cwd), "Verdict: merged and on prod; close the bead."
+    except Stop as stop:
+        body, ending = str(stop), (f"Verdict: stopped, act on what is above. `python3 scripts/dev/pr_watch.py "
+                                   f"{pr}{' --avisar' if args.avisar else ''}` follows it again from where it is.")
+    finally:
+        signal.alarm(0)
+    return "\n".join([headline(pr), body, ending, "", FOOTER])
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("pr", nargs="?")
@@ -759,23 +779,11 @@ def main(argv: list[str]) -> int:
             print(f"Another watcher of {pr} already runs and reports to the session that started it. To be told of "
                   f"the merge here too, in the background: `python3 scripts/dev/pr_watch.py {pr} --avisar`.", file=sys.stderr)
             return 0
-        os.chdir(main_checkout())  # the session may remove the worktree it ran from while this waits
-        signal.signal(signal.SIGALRM, interrupted)
-        signal.signal(signal.SIGTERM, interrupted)
-        signal.alarm(HARD_LIMIT)
         try:
-            if args.avisar:
-                body, ending = wait_outcome(pr), "Verdict: merged; the deploy was not followed."
-            else:
-                body, ending = follow(pr, args.routes, session_cwd), "Verdict: merged and on prod; close the bead."
-        except Stop as stop:
-            body, ending = str(stop), (f"Verdict: stopped, act on what is above. `python3 scripts/dev/pr_watch.py "
-                                       f"{pr}{' --avisar' if args.avisar else ''}` follows it again from where it is.")
+            report = watched(pr, args, session_cwd)
         finally:
-            signal.alarm(0)
             if held:
                 held.close()
-        report = "\n".join([headline(pr), body, ending, "", FOOTER])
     except Stop as stop:  # before the watch: the hook could not tell which PR
         report = f"{stop}\n\n{FOOTER}"
     except Exception:  # noqa: BLE001 -- any failure must reach the session so it fixes the watcher
