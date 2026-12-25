@@ -283,11 +283,11 @@ def test_the_register_script_refuses_without_the_start_script_beside_it(instalad
 
 
 class _FakeServer(BaseHTTPRequestHandler):
-    """/ answers 200, every other route 401, except those in the class's `answers`."""
+    """The two pages answer 200, every other route 401, except those in the class's `answers`."""
     answers: ClassVar[dict[str, int]] = {}
 
     def do_GET(self):
-        code = self.answers.get(self.path, 200 if self.path == "/" else 401)
+        code = self.answers.get(self.path, 200 if self.path in ("/", "/calendario/") else 401)
         self.send_response(code)
         self.send_header("Content-Length", "0")
         self.end_headers()
@@ -312,19 +312,20 @@ def _smoke(servidor, *extra: str) -> subprocess.CompletedProcess:
     return _powershell(PROD / "ninho-task.ps1", "-Smoke", "-BaseUrl", servidor["url"], *extra)
 
 
-def test_the_smoke_test_passes_when_the_root_is_open_and_the_rest_asks_for_a_login(servidor):
+def test_the_smoke_test_passes_when_the_pages_are_open_and_the_rest_asks_for_a_login(servidor):
     """df-8x0m.23.67: what deploy.sh checks after it starts the server."""
     r = _smoke(servidor)
     assert r.returncode == 0, r.stdout + r.stderr
     lines = r.stdout.splitlines()
     assert "/ 200" in lines
+    assert "/calendario/ 200" in lines
     for route in ("/api/eu", "/api/financas/meses", "/api/lista/itens", "/api/desejos", "/api/calendario/dias"):
         assert f"{route} 401" in lines
     assert not [line for line in lines if line.startswith("/api/pessoas")]   # open with no session (df-szrn9)
     assert "SMOKE OK" in r.stdout
 
 
-@pytest.mark.parametrize(("route", "code"), [("/", 503), ("/api/eu", 200), ("/api/lista/itens", 500)])
+@pytest.mark.parametrize(("route", "code"), [("/", 503), ("/calendario/", 404), ("/api/eu", 200), ("/api/lista/itens", 500)])
 def test_the_smoke_test_fails_on_any_other_answer(servidor, route, code):
     servidor["answers"][route] = code
     r = _smoke(servidor, "-TimeoutSeconds", "2")
