@@ -285,7 +285,8 @@ def write_parquet_partition(connection_name, entity, records, ingestion_date):
     frame = pl.DataFrame(rows, schema={k: pl.Utf8 for k in all_keys})
     # Atomic (df-ahua.10.5): write a temp file in the partition, flush it to disk, then os.rename it to
     # its final name in one step, so a crash leaves the whole file or none, never a torn one. rename and
-    # not replace: on Windows (prod) it refuses a name that already exists. The temp name is fixed, so a leftover from a crashed run is overwritten by the next write of the same partition.
+    # not replace: on Windows (prod) it refuses a name that already exists. The temp name is
+    # fixed, so a leftover from a crashed run is overwritten by the next write of the same partition.
     tmp_path = partition_dir / RAW_PARTITION_TEMP
     frame.write_parquet(str(tmp_path))
     with open(tmp_path, "r+b") as f:
