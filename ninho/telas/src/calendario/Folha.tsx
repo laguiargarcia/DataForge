@@ -44,6 +44,13 @@ export function Folha({ rotulo, aoFechar, presa = false, foco, children }: Props
     }
   }, [foco])
 
+  // Trocar o que a folha mostra tira da página o botão tocado: o foco fica nela, e o leitor de tela diz o nome novo.
+  const nome = useRef(rotulo)
+  useEffect(() => {
+    if (nome.current !== rotulo) dialogo.current?.focus({ preventScroll: true })
+    nome.current = rotulo
+  }, [rotulo])
+
   const mover = (y: number) => {
     puxado.current = y
     if (folha.current) folha.current.style.transform = y > 0 ? `translateY(${y}px)` : ''
@@ -71,8 +78,8 @@ export function Folha({ rotulo, aoFechar, presa = false, foco, children }: Props
   }
 
   return (
-    <dialog ref={dialogo} aria-label={rotulo} onCancel={e => { e.preventDefault(); descer() }} onClose={() => { if (presa) dialogo.current?.showModal(); else aoFechar() }}
-      className="fixed inset-0 m-0 p-0 w-full h-full max-w-none max-h-none overflow-hidden bg-transparent font-sans text-[16px] text-texto backdrop:bg-transparent">
+    <dialog ref={dialogo} tabIndex={-1} aria-label={rotulo} onCancel={e => { e.preventDefault(); descer() }} onClose={() => { if (presa) dialogo.current?.showModal(); else aoFechar() }}
+      className="fixed inset-0 m-0 p-0 outline-none w-full h-full max-w-none max-h-none overflow-hidden bg-transparent font-sans text-[16px] text-texto backdrop:bg-transparent">
       <button ref={veu} type="button" aria-label="Fechar" onClick={descer} className="absolute inset-0 w-full bg-texto/40 touch-none" />
       <div ref={folha} style={{ bottom: teclado, maxHeight: `calc(92dvh - ${teclado}px)` }}
         className="absolute inset-x-0 max-w-[480px] mx-auto rounded-t-[28px] bg-fundo flex flex-col">

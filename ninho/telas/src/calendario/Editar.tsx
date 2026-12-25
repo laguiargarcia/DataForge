@@ -1,10 +1,11 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import type { Pessoa } from '../pessoas'
 import { apagar, mudar, type Etiqueta, type Item, type ItemDoDia } from './api'
 import { Formulario, rascunhoDe } from './Formulario'
 import { useMandados } from './mandados'
+import { Ver } from './Ver'
 
-// Editar ou apagar um item, com um toque nele (df-8j22x.21).
+// A folha que um toque num item abre: primeiro só o mostra (df-8j22x.46), e em Editar se muda ou se apaga (df-8j22x.21).
 
 type Campos = Omit<Item, 'id'>
 
@@ -23,6 +24,7 @@ type Props = Readonly<{
 }>
 
 export function Editar({ item, hoje, eu, pessoas, etiquetas, relerEtiquetas, aoMudar, aoFechar }: Props) {
+  const [vendo, setVendo] = useState(true)
   const inicial = rascunhoDe(item, item.ocorrencia ?? hoje)
   const mandados = useMandados()
   // Os grupos já mandados vão de novo, mesmo de volta ao que eram: sem resposta, a mudança pode ter valido.
@@ -40,8 +42,8 @@ export function Editar({ item, hoje, eu, pessoas, etiquetas, relerEtiquetas, aoM
     aoMudar(null, ops)
   }
   return (
-    <Formulario rotulo="Editar" botao="Salvar" enviando="Salvando…" inicial={inicial} eu={eu} pessoas={pessoas}
-      etiquetas={etiquetas} relerEtiquetas={relerEtiquetas}
-      enviar={enviar} apagar={tirar} aoFechar={aoFechar} />
+    <Formulario rotulo={vendo ? 'Ver' : 'Editar'} botao="Salvar" enviando="Salvando…" inicial={inicial} eu={eu} pessoas={pessoas}
+      etiquetas={etiquetas} relerEtiquetas={relerEtiquetas} enviar={enviar} apagar={tirar} aoFechar={aoFechar}
+      ver={vendo && <Ver item={item} hoje={hoje} eu={eu} pessoas={pessoas} etiquetas={etiquetas} aoEditar={() => setVendo(false)} />} />
   )
 }

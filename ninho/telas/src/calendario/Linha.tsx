@@ -70,7 +70,7 @@ const Circulo = ({ titulo, feito, cor, aoTocar }: Readonly<{ titulo: string; fei
 
 type Props = Readonly<{
   item: ItemDoDia; dia: string; hoje: string; pessoas: readonly Pessoa[]
-  /** Um toque no título: abre a folha de editar. */
+  /** Um toque no título: abre a folha do item. */
   aoAbrir: (item: ItemDoDia) => void
   /** Marca o afazer como feito, ou o desmarca. */
   aoAlternar: (item: ItemDoDia) => void

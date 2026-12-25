@@ -209,7 +209,8 @@ Hoje as built:
   whose it is (Meu, the other, Nós dois), only when it is Meu whether to hide it, and the tag; an item starts as of the person in the filter,
   else of who creates it. The id is made on the phone, one for
   each content: sending the same item again after a lost answer saves it once.
-- A tap on an item opens the same form filled in, with "Mais opções" open, Salvar and Apagar (`Editar.tsx::Editar`). Salvar sends only the group
+- A tap on an item opens its sheet to read only (`Ver.tsx::Ver`): title, type, when, whose, hidden, tag, done, and the button Editar (Lucas asked
+  for it in use, df-8j22x.46). Editar turns the same sheet into the form filled in, with "Mais opções" open, Salvar and Apagar (`Editar.tsx::Editar`). Salvar sends only the group
   the person touched (the title; type and when; whose and hidden; the tag), so what the other changed meanwhile in the rest stays; with nothing touched
   it only closes. Desfazer undoes every change the sheet sent, as in Remarcar (`mandados.ts::useMandados`). A compromisso with hours of
   several days, which the sheet cannot make, keeps its length when moved. A hidden item has a crossed-out eye in its row.
@@ -228,7 +229,7 @@ Sem data as built (`ninho/telas/src/calendario/SemData.tsx::SemData`):
   (`ninho/telas/src/calendario/puxar.tsx::usePuxar`): the day under the finger is filled, and letting go moves the item there; let go elsewhere, nothing changes. It leaves
   the list before the answer and stays out until a reading that has it on the day (`ninho/telas/src/calendario/levar.ts::useLevar`);
   when the change fails it comes back, with a message under the title. Taken again after an answer was lost, Desfazer still leaves it with no date.
-- Who does not drag taps the item: in the sheet, "Sem data" off asks for the day.
+- Who does not drag taps the item, then Editar: "Sem data" off asks for the day.
 - "+" here starts as an afazer with no date.
 
 In every screen:
