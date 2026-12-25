@@ -10,13 +10,12 @@ status: pronto
 # Zips do backup
 
 A folder of zip files, outside any repository, written only by the `backup` job of GetFinance
-(df-sgyf). It holds what cannot be rebuilt, except
-`fact_investment_position` (below). It exists only in prod; there is no code in it.
+(df-sgyf). It holds what cannot be rebuilt. It exists only in prod; there is no code in it.
 
 ## What it does, and what not
 
 - Each run writes one `getfinance-<UTC instant>.zip`. What goes in it and what is left out
-  (cleansed, curated, and the one curated table a restore loses: df-0xtw, df-nuyz):
+  (the rest of cleansed and curated):
   [backup](casa.pipeline.backupDados.md).
 - Keeps the 8 newest and deletes the rest (`scripts/backup/backup_dados.py::antigos`; `manter: 8` in
   `jobs/backup/job.yaml::tasks.params.manter`).

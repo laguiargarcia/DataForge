@@ -88,6 +88,7 @@ The state folder must sit at the same depth as the workspace, so `../../ninho-da
 | `data/cleansed/` | Yes | Rebuilt from all of `data/raw/` on every run (`finance_daily`) |
 | `data/cleansed/holding_identities/` (the identity of each investment holding; DataForge df-jppv.1) | **No.** Never delete it with the rest of cleansed | Same backup (DataForge df-jppv.9) |
 | `data/curated/` | Yes | Dropped and recreated on every run (`finance_daily` or `refazer`) |
+| `data/curated/fact_investment_position/` (one position a day of each investment; it accumulates) | **No** job rebuilds it. Never delete it with the rest of curated | Same backup (DataForge df-rd0i0) |
 | `data/validation/`, `data/avisos/` (the checks' findings, the pending notices and when the last good run ended) | Yes | Rewritten on every `finance_daily` and `refazer` run (each Aplicar and statement upload), and by a `coleta` that found something new (a `coleta` with nothing new writes nothing); `avisos/ultima_rodada_boa.json` only on a `finance_daily` where nothing failed |
 
 Rules that follow from this table:
