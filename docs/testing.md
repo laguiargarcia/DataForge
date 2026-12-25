@@ -61,7 +61,10 @@ status: pronto
   keeps both; when the session's shell was in the removed worktree, the report says to `cd` out first. By hand, in the background: `python3 scripts/dev/pr_watch.py <n>`; on a merged PR it follows it
   from the deploy; every stopped report ends with that command. On a branch that has its PR, `pr_open.py`
   pushes, adds the `--routes` to the PR body and turns auto-merge on again; a title or body given then is said to be left aside. Exit 2 always carries the report; 0 means nothing to watch, a PR of another repository,
-  or another watcher of that PR already runs (a lock the kernel drops when it ends). Linux only (WSL).
+  or another watcher of that PR already runs (a lock the kernel drops when it ends). A session that waits for
+  another session's PR asks to be told, in the background: `python3 scripts/dev/pr_watch.py <n> --avisar` runs
+  beside that PR's watcher, only reads, and ends once, with a report, at the merge or at what stops it (a red
+  check, a conflict, a PR closed, or still open 14 minutes after the CI went green); no Sonar wait, deploy, routes or cleanup (df-wm2ys). Linux only (WSL).
   The hook reads the Bash command with `scripts/shellwords.py`, which drops here-document bodies first, as
   bash does (an apostrophe in one made the line unreadable and no watcher started: df-2c0aq); a command it
   still cannot read that names `pr_open.py`, `gh pr create` or a `git push`, or a push from a folder it
