@@ -498,7 +498,7 @@ describe('Remarcar', () => {
 
   it('leva o atrasado a outro dia, e Desfazer o devolve com a data que tinha', async () => {
     await abrirFolha()
-    expect(botoes()).toEqual(['Hoje', 'Amanhã', 'Segunda, 28'])
+    expect(botoes()).toEqual(['Hoje', 'Amanhã', 'Segunda, 28', 'Sem data'])
     escolher('Amanhã')
     await waitFor(() => expect(aviso()).toBe('Foi para amanhãDesfazer'))
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -508,18 +508,28 @@ describe('Remarcar', () => {
     await waitFor(() => expect(linhas('Atrasados')).toEqual(['Pintarera para sáb 19RRemarcar']))
   })
 
+  it('Sem data tira o dia, e Desfazer o devolve', async () => {
+    await abrirFolha()
+    escolher('Sem data')
+    await waitFor(() => expect(aviso()).toBe('Ficou sem dataDesfazer'))
+    expect(await screen.findByText('Dia livre')).toBeTruthy()
+    expect(servidor.itens[0]).toMatchObject({ de: null, ate: null })
+    tocar('Desfazer')
+    await waitFor(() => expect(linhas('Atrasados')).toEqual(['Pintarera para sáb 19RRemarcar']))
+  })
+
   it('num domingo, a segunda já é amanhã', async () => {
     servidor.hoje = '2026-12-27'
     vi.setSystemTime(new Date(2026, 11, 27, 9, 15))
     await abrirFolha()
-    expect(botoes()).toEqual(['Hoje', 'Amanhã'])
+    expect(botoes()).toEqual(['Hoje', 'Amanhã', 'Sem data'])
   })
 
   it('outro dia só vai com o botão, e nunca para um que já passou', async () => {
     await abrirFolha()
     const campo = folha().getByLabelText('Outro dia')
     fireEvent.change(campo, { target: { value: '2026-12-20' } })
-    expect(botoes()).toHaveLength(3)
+    expect(botoes()).toHaveLength(4)
     fireEvent.change(campo, { target: { value: '2026-12-30' } })
     expect(quantos(PATCH)).toBe(0)
     escolher('Remarcar para qua 30')
@@ -642,6 +652,16 @@ describe('Editar', () => {
     expect(aviso()).toBe('SalvoDesfazer')
     tocar('Desfazer')
     expect(await screen.findByText('Dentista')).toBeTruthy()
+  })
+
+  it('um afazer pode ficar sem data', async () => {
+    servidor.novo({ tipo: 'afazer', titulo: 'Lixo' })
+    await abrirItem('Lixo')
+    fireEvent.click(folha().getByRole('switch', { name: 'Sem data' }))
+    expect(folha().queryByLabelText('De')).toBeNull()
+    naFolha('Salvar')
+    await waitFor(() => expect(aviso()).toBe('Ficou sem dataDesfazer'))
+    expect(mandados).toEqual([{ tipo: 'afazer', de: null, ate: null, inicio: null, fim: null }])
   })
 
   it('sem mudar nada, Salvar só fecha', async () => {

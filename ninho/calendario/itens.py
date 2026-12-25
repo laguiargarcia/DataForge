@@ -61,7 +61,8 @@ _COLUNAS = ", ".join(_CAMPOS)
 _VISIVEIS = """(SELECT i.rowid, i.criado_em, i.id, tipo, titulo, de, ate, inicio, fim, dono, e.id AS etiqueta_id, escondido_por
     FROM calendario_itens i LEFT JOIN calendario_etiquetas e ON e.id = etiqueta_id
     WHERE escondido_por IS NULL OR escondido_por = ?)"""
-_COM_FEITO = f"{_VISIVEIS} LEFT JOIN calendario_feitos ON item_id = id AND ocorrencia = de"   # with the mark of when each was done
+_SEM_DATA = ""   # the occurrence of an afazer with no date, in the tables: a mark hangs on a day, and it has none
+_COM_FEITO = f"{_VISIVEIS} LEFT JOIN calendario_feitos ON item_id = id AND ocorrencia = coalesce(de, '{_SEM_DATA}')"   # with the mark of when each was done
 # Reminders, to-dos, then the compromissos: whole days first (without hours the text is NULL, which sorts before
 # any other), then by when each starts, so one that began on an earlier day comes before those of the day.
 _ORDEM = "CASE tipo WHEN 'lembrete' THEN 0 WHEN 'afazer' THEN 1 ELSE 2 END, de || inicio, ate || fim, criado_em, rowid"
@@ -78,6 +79,11 @@ def _dia_da_casa(instante: datetime) -> str:
 def hoje() -> str:
     """What day today is in the house, whatever the clock of the server or of the phone says."""
     return _dia_da_casa(_agora())
+
+
+def _comeco(dia: date) -> str:
+    """The instant <dia> begins in the house, as ``feito_em`` is saved."""
+    return datetime.combine(dia, time(), ZoneInfo(FUSO)).astimezone(UTC).isoformat()
 
 
 def _tabelas(conn: sqlite3.Connection) -> None:
@@ -217,7 +223,7 @@ def mudar(conn: sqlite3.Connection, item_id: str, pedido: Mapping[str, object], 
             else:
                 del mudado["etiqueta_id"]  # a deleted one reads as none: written, undoing its deletion would not give it back
             if any(mudado[campo] != item[campo] for campo in ("tipo", "de", "ate")) and conn.execute(
-                    "SELECT 1 FROM calendario_feitos WHERE item_id = ? AND ocorrencia = ?", (item_id, item["de"])).fetchone():
+                    "SELECT 1 FROM calendario_feitos WHERE item_id = ? AND ocorrencia = ?", (item_id, item["de"] or _SEM_DATA)).fetchone():
                 raise Conflito("o afazer já foi marcado como feito")
             operacoes.aplicar(conn, op, _agora(), lambda: conn.execute(
                 f"UPDATE calendario_itens SET {', '.join(f'{campo} = ?' for campo in mudado)} WHERE id = ?",  # noqa: S608 -- the columns of _valido
@@ -241,17 +247,19 @@ def apagar(conn: sqlite3.Connection, item_id: str, pedido: Mapping[str, object],
 
 
 def _conferir_marca(item: Mapping[str, object], ocorrencia: str) -> None:
-    """A done mark is only for an afazer and the day it has: elsewhere it would show nowhere, until the item came back to it."""
+    """A done mark is only for an afazer and the day it has, or for none when it has none: elsewhere it would show nowhere, until
+    the item came back to it."""
     if item["tipo"] != "afazer":
         raise Conflito("o item não é mais um afazer")
-    if item["de"] != ocorrencia:
+    if (item["de"] or _SEM_DATA) != ocorrencia:
         raise Conflito("o afazer mudou de dia")
 
 
 def marcar(conn: sqlite3.Connection, item_id: str, pedido: Mapping[str, object], feito: bool, eu: str) -> dict:
-    """Marks the ``ocorrencia`` of an afazer (its first day) as done, or takes the mark away; ``op_id`` is optional. One
+    """Marks the ``ocorrencia`` of an afazer (its first day, None without a date) as done, or takes the mark away; ``op_id`` is optional. One
     already as asked stays as it is, with who marked it first, and ``mudou`` is false: there is nothing to undo."""
-    dia = _dia(pedido.get("ocorrencia"), "ocorrencia").isoformat()
+    ocorrencia = pedido.get("ocorrencia")
+    dia = _SEM_DATA if ocorrencia is None else _dia(ocorrencia, "ocorrencia").isoformat()
     op = Operacao(eu, operacoes.id_valido(pedido.get("op_id"), "op_id"), item_id, f"{'marcar' if feito else 'desmarcar'} {dia}", dia)
     _tabelas(conn)
     with operacoes.escrita(conn):
@@ -296,9 +304,11 @@ def _na_tela(linha: tuple) -> tuple[dict, str | None]:
 
 def _periodos(item: Mapping[str, str], feito_no: str | None) -> list[tuple[str, str]]:
     """From which day to which <item> shows. Done, it leaves the days still ahead: it stays on the day it was done (the first
-    one, when that was before it) and, when it is of a single day, also on that one."""
+    one, when that was before it) and, when it is of a single day, also on that one. One with no date is only on the day it was done."""
     if feito_no is None:
         return [(item["de"], _ultimo_dia(item))]
+    if item["de"] is None:
+        return [(feito_no, feito_no)]
     quando = max(feito_no, item["de"])
     return [(quando, quando)] + ([(item["de"], item["de"])] if item["de"] == item["ate"] else [])
 
@@ -312,9 +322,8 @@ def dias(conn: sqlite3.Connection, de: str, ate: str, eu: str) -> dict:
     if not 1 <= quantos <= LIMITE_DIAS:
         raise Invalido(f"o intervalo de de a ate tem de ter de 1 a {LIMITE_DIAS} dias")
     _tabelas(conn)
-    comeco = datetime.combine(primeiro, time(), ZoneInfo(FUSO)).astimezone(UTC).isoformat()
     linhas = conn.execute(f"SELECT {_COLUNAS}, feito_em FROM {_COM_FEITO} WHERE (de <= ? AND ate >= ?) OR feito_em >= ? ORDER BY {_ORDEM}",  # noqa: S608 -- constants
-                          (eu, ate, de, comeco)).fetchall()
+                          (eu, ate, de, _comeco(primeiro))).fetchall()
     com_periodos = [(item, _periodos(item, feito_no)) for item, feito_no in map(_na_tela, linhas)]
     do_intervalo = [(primeiro + timedelta(days=n)).isoformat() for n in range(quantos)]
     agora = hoje()
@@ -326,6 +335,16 @@ def dias(conn: sqlite3.Connection, de: str, ate: str, eu: str) -> dict:
                                  " ORDER BY ate, criado_em, rowid", (eu, agora))
         resposta["atrasados"] = [_na_tela(linha)[0] for linha in atrasados]
     return resposta
+
+
+def sem_data(conn: sqlite3.Connection, eu: str) -> dict:
+    """The afazeres with no date that <eu> sees, the oldest first: the ones to do and those done today, which on another day
+    are only on the one they were done. And what day today is."""
+    _tabelas(conn)
+    agora = hoje()
+    linhas = conn.execute(f"SELECT {_COLUNAS}, feito_em FROM {_COM_FEITO} WHERE de IS NULL AND (feito_em IS NULL OR feito_em >= ?)"  # noqa: S608 -- constants
+                          " ORDER BY criado_em, rowid", (eu, _comeco(date.fromisoformat(agora))))
+    return {"hoje": agora, "itens": [_na_tela(linha)[0] for linha in linhas]}
 
 
 def carimbo(conn: sqlite3.Connection, eu: str) -> str:

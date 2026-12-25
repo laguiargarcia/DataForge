@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { CORES } from '../listas'
 import { ESPERA } from './api'
 import { completarOJsdom, RUI, ServidorFalso } from './servidorFalso'
+import { SemData } from './SemData'
 import { TelasComData, type Vista } from './TelasComData'
 
 // As etiquetas (df-8j22x.24) contra um servidor falso: nas folhas Criar e Editar, e a cor delas nas telas.
@@ -197,6 +198,17 @@ it('no Mês, a marca tem o tom escuro da etiqueta, e a de um item sem etiqueta �
   await screen.findByText('Dentista')
   const marcas = screen.getByRole('button', { name: /^seg, 21 de dezembro/ }).querySelectorAll<HTMLElement>('[data-tipo]')
   expect([...marcas].map(m => m.style.color)).toEqual([rgb(VERDE.escura), ''])
+})
+
+it('em Sem data, o afazer tem a cor da etiqueta, a marca do dia também, e a folha as oferece', async () => {
+  servidor.etiquetas = [CASA]
+  servidor.novo({ tipo: 'afazer', titulo: 'Pintar', de: null, ate: null, etiqueta_id: CASA.id })
+  servidor.novo({ tipo: 'compromisso', titulo: 'Dentista', etiqueta_id: CASA.id })
+  render(<SemData aberta eu={RUI.id} de={null} conta={null} filtro={null} aoLerPessoas={() => {}} />)
+  fireEvent.click(await screen.findByText('Pintar'))
+  expect(escolhida('casa')).toBe('true')
+  expect(screen.getByRole<HTMLElement>('checkbox', { name: 'Pintar', hidden: true }).nextElementSibling?.getAttribute('style')).toContain(rgb(VERDE.escura))
+  expect(document.querySelector<HTMLElement>('[data-tipo=compromisso]')?.style.color).toBe(rgb(VERDE.escura))
 })
 
 /** O contraste entre duas cores (WCAG 2). */

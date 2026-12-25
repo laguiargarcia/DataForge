@@ -42,12 +42,16 @@ describe('api do calendário', () => {
     await mudar('i1', { de: '2026-03-12' }, 'o3')
     await apagar('i1', 'o4')
     await desfazer(['o3'])
+    await marcar({ ...afazer, ocorrencia: null }, true, 'o5')
+    await marcar({ ...afazer, ocorrencia: null }, false, 'o6')
     expect(f.mock.calls.map(([url, opcoes]) => [opcoes?.method, url, opcoes?.body])).toEqual([
       ['PUT', '/api/calendario/itens/i1/feito', '{"ocorrencia":"2026-03-09","op_id":"o1"}'],
       ['DELETE', '/api/calendario/itens/i1/feito?ocorrencia=2026-03-09&op_id=o2', undefined],
       ['PATCH', '/api/calendario/itens/i1', '{"de":"2026-03-12","op_id":"o3"}'],
       ['DELETE', '/api/calendario/itens/i1?op_id=o4', undefined],
       ['POST', '/api/calendario/desfazer', '{"op_id":"o3"}'],
+      ['PUT', '/api/calendario/itens/i1/feito', '{"ocorrencia":null,"op_id":"o5"}'],
+      ['DELETE', '/api/calendario/itens/i1/feito?op_id=o6', undefined],
     ])
   })
 

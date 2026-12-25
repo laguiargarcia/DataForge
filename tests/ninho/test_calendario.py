@@ -21,6 +21,7 @@ OP = "f" * 32
 TABELAS = {"calendario_itens", "calendario_feitos", "calendario_etiquetas", "calendario_operacoes"}
 AZUL, VERDE = etiquetas.CORES[:2]
 ROTAS = [("get", f"/api/calendario/dias?de={DIA}&ate={DIA}", None), ("get", "/api/calendario/carimbo", None),
+         ("get", "/api/calendario/sem-data", None),
          ("post", "/api/calendario/itens", {"tipo": "afazer", "titulo": "regar as plantas"}),
          ("patch", f"/api/calendario/itens/{ID}", {"de": DIA}), ("delete", f"/api/calendario/itens/{ID}", None),
          ("put", f"/api/calendario/itens/{ID}/feito", {"ocorrencia": DIA}),
@@ -52,6 +53,12 @@ def _dias(calendario, de=DIA, ate=DIA, auth=ANA):
     r = calendario.get(f"/api/calendario/dias?de={de}&ate={ate}", auth=auth)
     assert r.status_code == 200, r.text
     return r.json()["dias"]
+
+
+def _sem_data(calendario, auth=ANA):
+    r = calendario.get("/api/calendario/sem-data", auth=auth)
+    assert r.status_code == 200, r.text
+    return r.json()["itens"]
 
 
 def _titulos(calendario, de=DIA, ate=DIA, auth=ANA):
@@ -110,6 +117,18 @@ def test_um_afazer_sem_data_se_cria_e_nao_vem_em_dia_nenhum(calendario):
     criado = _criar(calendario)
     assert (criado["de"], criado["ate"]) == (None, None)
     assert _titulos(calendario) == {DIA: []}
+
+
+def test_os_sem_data_vem_do_mais_velho_ao_mais_novo_so_os_que_a_pessoa_ve(calendario, monkeypatch):
+    monkeypatch.setattr(itens, "_agora", lambda: datetime(2026, 3, 11, 1, tzinfo=UTC))   # still the 10th in the house
+    velho = _criar(calendario, titulo="pintar")
+    _criar(calendario, titulo="dentista", de=DIA)
+    _criar(calendario, titulo="presente surpresa", escondido=True)
+    _criar(calendario, BETO, titulo="arrumar a gaveta")
+    r = calendario.get("/api/calendario/sem-data", auth=BETO).json()
+    assert (r["hoje"], [i["titulo"] for i in r["itens"]]) == (DIA, ["pintar", "arrumar a gaveta"])
+    assert r["itens"][0] == velho | {"ocorrencia": None, "feito": False}
+    assert [i["titulo"] for i in _sem_data(calendario)] == ["pintar", "presente surpresa", "arrumar a gaveta"]
 
 
 def test_a_ordem_do_dia(calendario):
@@ -352,7 +371,7 @@ def _marcar(calendario, item, auth=ANA, **corpo):
 
 
 def _desmarcar(calendario, item, auth=ANA, op_id=None):
-    params = {"ocorrencia": item["de"]} | ({"op_id": op_id} if op_id else {})
+    params = {campo: valor for campo, valor in (("ocorrencia", item["de"]), ("op_id", op_id)) if valor}
     return calendario.delete(f"/api/calendario/itens/{item['id']}/feito", params=params, auth=auth)
 
 
@@ -439,6 +458,34 @@ def test_em_que_dias_fica_um_afazer_feito(calendario, relogio, periodo, feito_em
     assert _feitos(calendario) == [feito, []]   # and there it stays
 
 
+def test_o_sem_data_feito_fica_no_dia_em_que_se_fez_e_na_lista_dele_so_nesse_dia(calendario, relogio):
+    item = _criar(calendario)
+    relogio(DIA, 23)   # already the next day in UTC
+    marca = _op(_marcar(calendario, item))
+    assert [i["feito"] for i in _sem_data(calendario)] == [True]
+    assert _feitos(calendario) == [["10"], []]
+    assert _mudar_item(calendario, item, de="2026-03-12").status_code == 409   # as any other already done
+    relogio("2026-03-11", 0)
+    assert _sem_data(calendario) == []
+    assert _feitos(calendario) == [["10"], []]
+    _op(_desfazer(calendario, marca))
+    assert [i["feito"] for i in _sem_data(calendario)] == [False]
+    _op(_marcar(calendario, item))
+    _op(_desmarcar(calendario, item, BETO))
+    assert [i["feito"] for i in _sem_data(calendario)] == [False]
+    assert _feitos(calendario) == [[], []]
+
+
+def test_dar_um_dia_a_um_sem_data_o_tira_da_lista_e_tirar_o_dia_o_devolve(calendario, relogio):
+    item = _criar(calendario)
+    r = _mudar_item(calendario, item, de="2026-03-12")
+    assert r.json() == item | {"de": "2026-03-12", "ate": "2026-03-12", "op_id": _op(r)}
+    assert (_sem_data(calendario), _feitos(calendario)) == ([], [[], ["12"]])
+    assert _marcar(calendario, item).status_code == 409   # the screen still showed it without a date
+    _op(_mudar_item(calendario, item, de=None))
+    assert ([i["id"] for i in _sem_data(calendario)], _feitos(calendario)) == ([item["id"]], [[], []])
+
+
 def test_feito_em_outra_semana_vem_so_no_dia_em_que_foi_feito(calendario, relogio):
     """The item's own days are out of the interval asked for: the day it was done brings it."""
     _op(_marcar(calendario, _criar(calendario, de="2026-02-01")))
@@ -463,7 +510,8 @@ def test_so_um_afazer_se_marca(calendario, tipo):
 
 @pytest.mark.parametrize(("corpo", "status"), [
     ({"ocorrencia": "2026-03-09"}, 409),   # the item moved since the screen read it
-    ({"ocorrencia": "ontem"}, 422), ({"ocorrencia": None}, 422), ({"op_id": "x"}, 422), ({"outro": 1}, 422)])
+    ({"ocorrencia": None}, 409),   # it had no date then
+    ({"ocorrencia": "ontem"}, 422), ({"ocorrencia": ""}, 422), ({"op_id": "x"}, 422), ({"outro": 1}, 422)])
 def test_uma_marca_que_nao_vale_e_recusada_e_nada_fica(calendario, banco, corpo, status):
     item = _criar(calendario, de=DIA)
     antes = _salvo(banco)
@@ -481,7 +529,7 @@ def test_remarcar_leva_o_item_a_outro_dia_ou_a_outros_dias(calendario, relogio):
     assert _feitos(calendario) == [[], ["12", "13"]]
 
 
-@pytest.mark.parametrize("corpo", [{}, {"de": None}, {"de": "amanhã"}, {"de": DIA, "ate": "2026-03-09"},
+@pytest.mark.parametrize("corpo", [{}, {"de": None, "ate": DIA}, {"de": None, "tipo": "lembrete"}, {"de": "amanhã"}, {"de": ""}, {"de": DIA, "ate": "2026-03-09"},
                                    {"de": DIA, "op_id": "x"}, {"op_id": OP}, {"titulo": " "}, {"titulo": None}, {"tipo": "plano"}, {"tipo": None},
                                    {"tipo": "compromisso", "inicio": "09:00"}, {"inicio": "09:00", "fim": "10:00"}, {"ate": "2026-03-09"},
                                    {"dono": "ninguem"}, {"dono": None, "escondido": True}, {"dono": IDS["beto"], "escondido": True},
@@ -560,11 +608,12 @@ def _mudancas(calendario, item, auth=ANA):
     return {"marcar": lambda op_id: _marcar(calendario, item, auth, op_id=op_id),
             "desmarcar": lambda op_id: _desmarcar(calendario, item, auth, op_id=op_id),
             "remarcar": lambda op_id: _mudar_item(calendario, item, auth, de="2026-03-12", op_id=op_id),
+            "tirar a data": lambda op_id: _mudar_item(calendario, item, auth, de=None, op_id=op_id),
             "editar": lambda op_id: _mudar_item(calendario, item, auth, titulo="regar tudo", dono=None, op_id=op_id),
             "apagar": lambda op_id: _apagar(calendario, item, auth, op_id=op_id)}
 
 
-MUDANCAS = ["marcar", "desmarcar", "remarcar", "editar", "apagar"]
+MUDANCAS = ["marcar", "desmarcar", "remarcar", "tirar a data", "editar", "apagar"]
 
 
 @pytest.mark.parametrize("qual", MUDANCAS)
@@ -789,7 +838,7 @@ def test_o_que_foi_escondido_depois_da_mudanca_do_outro_e_404_para_ele(calendari
 
 _DIA_PERTO = st.dates(date(2026, 3, 6), date(2026, 3, 14)).map(date.isoformat)
 # What each kind of edit sends, given the day drawn.
-_CAMPOS_MUDADOS = {"remarcar": lambda dia: {"de": dia}, "editar": lambda dia: {"titulo": f"pintar no dia {dia}"},
+_CAMPOS_MUDADOS = {"remarcar": lambda dia: {"de": dia}, "tirar a data": lambda _: {"de": None}, "editar": lambda dia: {"titulo": f"pintar no dia {dia}"},
                    "tipo": lambda dia: {"tipo": "lembrete", "de": dia}, "dar": lambda _: {"dono": None}, "esconder": lambda _: {"escondido": True}}
 _MUDANCA = st.tuples(st.sampled_from(["marcar", "desmarcar", "desfazer", "apagar", *_CAMPOS_MUDADOS]), _DIA_PERTO, st.integers(0, 9))
 
@@ -834,23 +883,25 @@ def test_desfazer_a_ultima_mudanca_devolve_as_linhas_exatamente(antes, ultima):
 
 @given(st.lists(_MUDANCA, max_size=8), _DIA_PERTO)
 def test_nada_do_que_se_faz_num_item_escondido_chega_ao_outro(mudancas, de):
-    """At every step the other person reads the same days, overdue ones and stamp as if the item had never been."""
+    """At every step the other person reads the same days, overdue ones, dateless ones and stamp as if the item had never been."""
+    def lido(conn):
+        return itens.dias(conn, "2026-03-06", "2026-03-14", "p2"), itens.sem_data(conn, "p2"), itens.carimbo(conn, "p2")
+
     with closing(sqlite3.connect(":memory:")) as conn:
         visivel = itens.criar(conn, {"tipo": "afazer", "titulo": "pintar", "de": "2026-03-07"}, "p1", {"p1", "p2"})
         itens.marcar(conn, visivel["id"], {"ocorrencia": "2026-03-07"}, True, "p2")
-        antes = itens.dias(conn, "2026-03-06", "2026-03-14", "p2"), itens.carimbo(conn, "p2")
+        antes = lido(conn)
         item = itens.criar(conn, {"tipo": "afazer", "titulo": "surpresa", "de": de, "escondido": True}, "p1", {"p1", "p2"})
         ops = [item["id"]]
         for mudanca in mudancas:
             _mudar(conn, item["id"], mudanca, "p1", ops)
-            depois = (itens.dias(conn, "2026-03-06", "2026-03-14", "p2"), itens.carimbo(conn, "p2"))
-            assert depois == antes
+            assert lido(conn) == antes
             assert _mudar(conn, item["id"], mudanca, "p2", list(ops)) is False
 
 
 def _pedido_de_cada_rota(item_id, op_id):
     """How the other person asks each route of the calendar about the item; a route added without a line here fails the test."""
-    corpos = {("GET", "/dias"): {"params": {"de": "2026-03-01", "ate": "2026-03-31"}}, ("GET", "/carimbo"): {},
+    corpos = {("GET", "/dias"): {"params": {"de": "2026-03-01", "ate": "2026-03-31"}}, ("GET", "/carimbo"): {}, ("GET", "/sem-data"): {},
               ("POST", "/itens"): {"json": {"id": item_id, "tipo": "afazer", "titulo": "pintar"}},
               ("PATCH", "/itens/{id_}"): {"json": {"titulo": "pintar"}}, ("DELETE", "/itens/{id_}"): {},
               ("PUT", "/itens/{id_}/feito"): {"json": {"ocorrencia": DIA}}, ("DELETE", "/itens/{id_}/feito"): {"params": {"ocorrencia": DIA}},
@@ -876,7 +927,8 @@ def test_nenhuma_rota_devolve_ao_outro_o_titulo_ou_o_id_de_um_item_escondido(cal
                 "esconder": lambda op: _mudar_item(calendario, item, escondido=True, op_id=op),
                 "mostrar": lambda op: _mudar_item(calendario, item, escondido=False, op_id=op)}
             op_id = mandar[qual](None).json().get("op_id", op_id)
-        lido = [i for i in _dias(calendario, "2026-03-01", "2026-03-31") for i in i["itens"] if i["id"] == item["id"]]
+        por_dia = [i for dia in _dias(calendario, "2026-03-01", "2026-03-31") for i in dia["itens"]]
+        lido = [i for i in por_dia + _sem_data(calendario) if i["id"] == item["id"]]
         if lido and lido[0]["escondido"]:
             for metodo, rota, pedido in _pedido_de_cada_rota(item["id"], op_id):
                 r = calendario.request(metodo, rota, auth=BETO, **pedido)

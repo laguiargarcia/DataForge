@@ -8,14 +8,16 @@ import { Etiquetas } from './Etiquetas'
 import { Folha } from './Folha'
 
 // O que as folhas Criar e Editar têm em comum (df-8j22x.18, df-8j22x.21): o título, o tipo e quando; em "Mais opções", de quem é,
-// se fica escondido e a etiqueta (df-8j22x.24). O compromisso tem horas ou, com "Dia inteiro", os dias De e Até. A repetição e o
-// afazer sem data entram com as telas que os mostram.
+// se fica escondido e a etiqueta (df-8j22x.24). O compromisso tem horas ou, com "Dia inteiro", os dias De e Até; o afazer pode
+// ficar sem data (df-8j22x.23). A repetição entra com as telas que a mostram.
 
 /** O que a pessoa preenche. */
 export type Rascunho = {
   titulo: string; tipo: Tipo; de: string; ate: string; diaInteiro: boolean; inicio: string; fim: string
   /** Quantos dias um compromisso com horas dura além do que elas dizem. A folha não os pede, mas não os perde ao editar. */
   aMais: number
+  /** O afazer não tem dia. Os dias ficam guardados, para quando se escolher um. */
+  semData: boolean
   dono: string | null; etiqueta_id: string | null; escondido: boolean
 }
 
@@ -26,8 +28,10 @@ const maior = (a: string, b: string) => (a > b ? a : b)
 
 /** Um compromisso de uma hora no dia, a começar em `inicio`. */
 export const comecar = (dia: string, inicio: string, dono: string): Rascunho => ({
-  titulo: '', tipo: 'compromisso', de: dia, ate: dia, diaInteiro: false, inicio, fim: hora(minutos(inicio) + 60), aMais: 0, dono, etiqueta_id: null, escondido: false,
+  titulo: '', tipo: 'compromisso', de: dia, ate: dia, diaInteiro: false, inicio, fim: hora(minutos(inicio) + 60), aMais: 0, semData: false, dono, etiqueta_id: null, escondido: false,
 })
+
+const semDia = (r: Rascunho) => r.tipo === 'afazer' && r.semData
 
 const comHoras = (r: Rascunho) => r.tipo === 'compromisso' && !r.diaInteiro
 
@@ -41,17 +45,17 @@ const ultimoDia = (r: Rascunho) => (comHoras(r) ? somar(r.de, r.aMais + Number(v
 
 /** O item como o servidor o recebe. Só se esconde o que é só de quem entrou (`eu`). */
 export const itemDe = (r: Rascunho, eu: string): Omit<Item, 'id'> => ({
-  tipo: r.tipo, titulo: r.titulo.trim(), de: r.de, ate: ultimoDia(r),
+  tipo: r.tipo, titulo: r.titulo.trim(), de: semDia(r) ? null : r.de, ate: semDia(r) ? null : ultimoDia(r),
   inicio: comHoras(r) ? r.inicio : null, fim: comHoras(r) ? r.fim : null,
   dono: r.dono, etiqueta_id: r.etiqueta_id, escondido: r.escondido && r.dono === eu,
 })
 
-/** O item salvo como a folha o mostra. */
+/** O item salvo como a folha o mostra; sem data, `dia` é o que ela propõe quando se quer uma. */
 export function rascunhoDe({ tipo, titulo, de, ate, inicio, fim, dono, etiqueta_id, escondido }: Item, dia: string): Rascunho {
   const primeiro = de ?? dia
   const salvo = {
     titulo, tipo, de: primeiro, ate: ate ?? primeiro, diaInteiro: inicio === null, inicio: inicio ?? INICIO, fim: fim ?? hora(minutos(INICIO) + 60),
-    aMais: 0, dono, etiqueta_id, escondido,
+    aMais: 0, semData: de === null, dono, etiqueta_id, escondido,
   }
   const aMais = comHoras(salvo) ? entre(salvo.de, salvo.ate) - Number(viraODia(salvo)) : 0
   return { ...salvo, aMais, ate: comHoras(salvo) ? somar(primeiro, aMais) : salvo.ate }
@@ -68,12 +72,17 @@ function terminaDepois(de: string, ultimo: string) {
 
 type QuandoProps = Readonly<{ rascunho: Rascunho; mudar: (parte: Partial<Rascunho>) => void }>
 
-/** Os dias De e Até ou, num compromisso com horas, o dia e o horário. */
+/** Os dias De e Até ou, num compromisso com horas, o dia e o horário; um afazer pode não ter nenhum. */
 function Quando({ rascunho, mudar }: QuandoProps) {
   const { tipo, de, ate, diaInteiro, inicio, fim } = rascunho
   const mudarDia = (dia: string) => mudar({ de: dia, ate: somar(dia, entre(de, ate)) })
+  const chaveSemData = tipo === 'afazer' && (
+    <Chave id="sem-data" rotulo="Sem data" ligada={rascunho.semData} mudar={ligada => mudar({ semData: ligada })} />
+  )
+  if (semDia(rascunho)) return chaveSemData
   return (
     <>
+      {chaveSemData}
       {tipo === 'compromisso' && (
         <Chave id="dia-inteiro" rotulo="Dia inteiro" ligada={diaInteiro} mudar={ligada => mudar({ diaInteiro: ligada, aMais: 0 })} />
       )}
