@@ -543,6 +543,29 @@ def test_fast_check_lowers_only_its_own_files(repo):
     }
 
 
+@pytest.mark.parametrize("code", sorted(gate.MID_EDIT_RULES))
+def test_a_mid_edit_check_leaves_the_rules_of_an_unfinished_edit_to_the_stop(repo, monkeypatch, code):
+    """df-voysr: neither a block nor a fall that lowers the baseline; the full check still counts them."""
+    write_baseline(gate.BASELINE, {"pub.py": {code: 2}, "other.py": {code: 1}})
+    monkeypatch.setenv(gate.MID_EDIT_ENV, "1")
+    repo["findings"] = [finding("pub.py", code)] * 3
+    pub = str(gate.ROOT / "pub.py")
+    assert gate.check([pub], None, full=False) == 0
+    repo["findings"] = []
+    assert gate.check([pub], None, full=False) == 0
+    assert gate.load(gate.BASELINE) == {"pub.py": {code: 2}, "other.py": {code: 1}}
+    repo["findings"] = [finding("pub.py", code)] * 3
+    assert gate.check([pub], None, full=True) == 1
+    monkeypatch.delenv(gate.MID_EDIT_ENV)
+    assert gate.check([pub], None, full=False) == 1
+
+
+def test_a_mid_edit_check_still_fails_on_any_other_rule(repo, monkeypatch):
+    monkeypatch.setenv(gate.MID_EDIT_ENV, "1")
+    repo["findings"] = [finding("pub.py", "B904")]
+    assert gate.check([str(gate.ROOT / "pub.py")], None, full=False) == 1
+
+
 def test_full_check_of_files_ignores_other_files(repo):
     write_baseline(gate.BASELINE, {"pub.py": {"F401": 1}})
     repo["findings"] = [finding("pub.py", "F401"), finding("other.py", "B904")]

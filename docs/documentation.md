@@ -221,4 +221,4 @@ Only what every session needs whatever the task: the rules that must be known be
 to work, the basic commands, and a pointer to each doc. A procedure (how a deploy runs, what an exit
 code means, which labels the bead hook asks for) lives here and is reached through the INDEX. Each
 subject has one section there, with the rule in force; the whole file is the project's own and is
-edited with a `modo` bead (`docs/rules-contract.md`).
+edited with a `modo` bead.

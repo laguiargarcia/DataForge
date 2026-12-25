@@ -128,4 +128,6 @@ def test_a_broken_check_tells_the_session_and_still_exits_0(prod, tmp_path):
     env = {"PATH": str(tmp_path), "DATAFORGE_PROD_CONFIG": str(tmp_path / "prod.env")}
     done = subprocess.run([sys.executable, "-S", str(SCRIPT)], capture_output=True, text=True, env=env, check=False)
     assert done.returncode == 0
-    assert "a conferência falhou" in done.stdout
+    answer = json.loads(done.stdout)["hookSpecificOutput"]
+    assert answer["hookEventName"] == "SessionStart"
+    assert "a conferência falhou" in answer["additionalContext"]

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Claude Code hooks for the quality gate (docs/quality-gate.md).
-#   post: after Edit/Write of a .py file, run the fast gate on it and remember it for this session;
+#   post: after Edit/Write of a .py file, run the fast gate on it, without the rules an unfinished edit
+#         breaks (F401, F821, F841: the stop judges them), and remember it for this session;
 #         when the gate passes with a warning, hand the warning back as context, once per turn.
 #   stop: when Claude ends a turn, run the full gate judging only the files this session edited,
 #         so another session's work in progress never blocks this one; when it passes, hand back
@@ -97,7 +98,9 @@ case "${1:-}" in
     file=$(printf '%s' "$input" | jq -r '.tool_input.file_path // .tool_response.filePath // empty')
     case "$file" in *.py) ;; *) exit 0 ;; esac
     grep -qxF "$file" "$edited" 2>/dev/null || printf '%s\n' "$file" >> "$edited"
-    out=$(run_gate "$(checkout_of "$file")" "$file") || { printf '%s\n' "$out" >&2; exit 2; }
+    # Rules a two-step edit breaks half way wait for the stop (gate.py, MID_EDIT_RULES). By environment, not a
+    # flag: the gate is the one of the file's checkout, and an older one would refuse an unknown flag.
+    out=$(QUALITY_GATE_MID_EDIT=1 run_gate "$(checkout_of "$file")" "$file") || { printf '%s\n' "$out" >&2; exit 2; }
     # A passing gate's warning reaches the session only as context (exit 0 shows no stderr).
     new=$(printf '%s\n' "$out" | warnings | grep -vxFf <(cat "$shown" 2>/dev/null) || true)
     [[ -n "$new" ]] || exit 0

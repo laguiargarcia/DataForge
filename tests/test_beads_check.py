@@ -86,6 +86,16 @@ def refusals(command):
     return [s.message for s in check.read_line(command) if s.kind == "refuse"]
 
 
+def unread(command):
+    """The warnings of the line: what the hook could not read, and lets run (df-reweb)."""
+    return [s.message for s in check.read_line(command) if s.kind == "unread"]
+
+
+def check_quiet(command):
+    """The line is neither refused nor warned about."""
+    return refusals(command) == [] and unread(command) == []
+
+
 def create_gaps(command, monkeypatch, model=MODEL):
     """Every gap of the line with origin/main's model faked as `model`."""
     monkeypatch.setattr(check, "model_on_main", lambda _repo: model)
@@ -118,20 +128,20 @@ WRAPPER = "Rode o bd direto"
     'timeout 30 ./bd done df-x --reason "r"',
     'echo "bd close df-x" > notes.txt',
 ])
-def test_a_checked_verb_behind_a_wrapper_is_refused(command):
-    assert any(WRAPPER in m for m in refusals(command))
+def test_a_checked_verb_behind_a_wrapper_is_unread(command):
+    assert any(WRAPPER in m for m in unread(command))
 
 
 TEXT_IN_FILE = ['claude --bg "$(cat prompt.md)"', 'bd update df-x --append-notes "$(cat nota.md)"']
 
 
 @pytest.mark.parametrize("command", TEXT_IN_FILE)
-def test_the_workaround_the_refusal_gives_passes(command):
-    """df-rdl75: a verb cited in a text is refused, and the refusal itself says how to pass the text,
+def test_the_workaround_the_warning_gives_passes(command):
+    """df-rdl75: a verb cited in a text is unread, and the warning itself says how to pass the text,
     so no memory has to teach it; each form it gives must pass."""
-    message = refusals('claude --bg "rode bd close df-x"')[0]
+    message = unread('claude --bg "rode bd close df-x"')[0]
     assert all(form.replace("df-x", "<id>") in message for form in TEXT_IN_FILE)
-    assert refusals(command) == []
+    assert check_quiet(command)
 
 
 @pytest.mark.parametrize("command", ['"bd" close df-x --reason r', "'bd' close df-x --reason r",
@@ -152,7 +162,7 @@ def test_a_direct_close_keeps_its_checks_and_may_cite_bd_close_in_its_reason():
     "git commit -m 'hook do bd'",
 ])
 def test_reads_paths_and_prose_without_a_checked_verb_pass(command):
-    assert refusals(command) == []
+    assert check_quiet(command)
 
 
 @pytest.mark.parametrize("command", [
@@ -163,13 +173,13 @@ def test_reads_paths_and_prose_without_a_checked_verb_pass(command):
     'gh issue comment 3 -b "bd create T"',
 ])
 def test_a_checked_verb_cited_in_a_commit_or_pr_message_passes(command):
-    assert refusals(command) == []
+    assert check_quiet(command)
 
 
 @pytest.mark.parametrize("command", ['git commit -F msg.txt && sh -c "bd close df-x"',
                                      'gh pr view 3 "bd close df-x"'])
 def test_only_the_message_flags_of_commit_and_pr_are_exempt(command):
-    assert any(WRAPPER in m for m in refusals(command))
+    assert any(WRAPPER in m for m in unread(command))
 
 
 @pytest.mark.parametrize("command", [
@@ -177,7 +187,7 @@ def test_only_the_message_flags_of_commit_and_pr_are_exempt(command):
     'git commit -m "b""d close" ; timeout 3 bd close df-x',
 ])
 def test_quotes_that_split_the_word_do_not_hide_a_wrapped_call(command):
-    assert any(WRAPPER in m for m in refusals(command))
+    assert any(WRAPPER in m for m in unread(command))
 
 
 @pytest.mark.parametrize("command", [
@@ -185,7 +195,7 @@ def test_quotes_that_split_the_word_do_not_hide_a_wrapped_call(command):
     'bd --db "/tmp/a b/beads.db" update df-z --priority 2 && xargs bd close df-y < /dev/null',
 ])
 def test_a_direct_call_the_regex_misses_lends_no_credit_to_another_command(command):
-    assert any(WRAPPER in m for m in refusals(command))
+    assert any(WRAPPER in m for m in unread(command))
 
 
 @pytest.mark.parametrize("command", [
@@ -200,12 +210,12 @@ def test_a_direct_call_the_regex_misses_lends_no_credit_to_another_command(comma
     "bd --actor 2>&1 x update df-x --title t ; tee >(sh) <<< 'bd close df-y'",
 ])
 def test_a_bd_run_by_a_process_substitution_or_here_string_gets_no_credit(command):
-    assert any(WRAPPER in m for m in refusals(command))
+    assert any(WRAPPER in m for m in unread(command))
 
 
 @pytest.mark.parametrize("redirect", ["2>/dev/null", ">/dev/null", "2>&1"])
-def test_a_redirect_before_the_verb_is_refused(redirect):
-    assert any("depois do comando bd" in m for m in refusals(f"bd {redirect} close df-x --reason r"))
+def test_a_redirect_before_the_verb_is_unread(redirect):
+    assert any("depois do comando bd" in m for m in unread(f"bd {redirect} close df-x --reason r"))
 
 
 def test_a_hash_inside_a_word_does_not_hide_a_direct_close():
@@ -218,13 +228,13 @@ def test_a_hash_inside_a_word_does_not_hide_a_direct_close():
     "bd 2>/dev/null update df-x --title t ; echo a#b ; sh -c 'bd close df-y'",
 ])
 def test_a_hash_inside_a_word_does_not_hide_a_wrapped_call(command):
-    assert any(WRAPPER in m for m in refusals(command))
+    assert any(WRAPPER in m for m in unread(command))
 
 
 @pytest.mark.parametrize("redirect", [">| /tmp/f", ">&/dev/null", '2>>"/tmp/a b"', "<> /tmp/f"])
 def test_a_redirect_and_an_escaped_hash_leave_no_spare_credit(redirect):
     command = f"bd {redirect} update df-x --title t ; echo a\\ #b ; timeout 3 bd close df-y"
-    assert any(WRAPPER in m for m in refusals(command))
+    assert any(WRAPPER in m for m in unread(command))
 
 
 @pytest.mark.parametrize("command", [
@@ -232,7 +242,7 @@ def test_a_redirect_and_an_escaped_hash_leave_no_spare_credit(redirect):
     "echo a\r#b ; timeout 3 bd close df-y",
 ])
 def test_ansi_c_quotes_and_a_carriage_return_hide_nothing(command):
-    assert refusals(command) != []
+    assert unread(command) != []
 
 
 def test_a_direct_bd_with_a_carriage_return_goes_to_the_close_checks():
@@ -243,15 +253,15 @@ def test_a_redirect_after_the_verb_passes_to_the_close_checks():
     assert kinds(check.read_line("bd close df-x --reason r 2>/dev/null")) == [("close", "df-x")]
 
 
-def test_a_checked_verb_in_a_comment_is_refused():
-    assert any(WRAPPER in m for m in refusals("bd show df-x # depois bd close df-x"))
+def test_a_checked_verb_in_a_comment_is_unread():
+    assert any(WRAPPER in m for m in unread("bd show df-x # depois bd close df-x"))
 
 
 def test_a_quote_in_a_heredoc_body_hides_no_close():
     """The body's quote does not pair with one after it: the close after the heredoc is read as a
-    direct call, and one behind a wrapper is still refused."""
+    direct call, and one behind a wrapper is unread."""
     head = "cat <<EOF\n'\nEOF\necho ' #' ; "
-    assert any(WRAPPER in m for m in refusals(head + "timeout 3 bd close df-y --reason x"))
+    assert any(WRAPPER in m for m in unread(head + "timeout 3 bd close df-y --reason x"))
     assert kinds(check.read_line(head + "bd close df-y --reason x")) == [("close", "df-y")]
 
 
@@ -284,9 +294,9 @@ def test_a_heredoc_body_that_is_data_may_cite_a_checked_verb(command):
 ])
 def test_a_heredoc_body_that_may_run_stays_checked(command):
     """A body fed to a shell, or one whose substitutions bash runs, is read as before: its create is
-    a direct call checked by the create rule, or refused when the hook cannot read it as one."""
+    a direct call checked by the create rule, or unread when the hook cannot read it as one."""
     steps = check.read_line(command)
-    assert {"create", "refuse"} & {s.kind for s in steps}, steps
+    assert {"create", "unread"} & {s.kind for s in steps}, steps
 
 
 def test_a_bd_split_by_quotes_is_checked_as_a_direct_call():
@@ -307,12 +317,12 @@ def test_a_bd_split_by_quotes_is_checked_as_a_direct_call():
     'git log --grep "bd close df-x" --oneline',
 ])
 def test_a_checked_verb_in_a_text_that_never_runs_passes(command):
-    assert refusals(command) == []
+    assert check_quiet(command)
 
 
 @pytest.mark.parametrize("command", ['grep x "bd close df-x"', 'git -C /tmp commit -F "bd close df-x"'])
 def test_only_the_pattern_or_message_is_exempt(command):
-    assert any(WRAPPER in m for m in refusals(command))
+    assert any(WRAPPER in m for m in unread(command))
 
 
 @pytest.mark.parametrize("command", [
@@ -331,11 +341,11 @@ def test_only_the_pattern_or_message_is_exempt(command):
     'echo "$(date)" ; git commit -m "bd close df-x"',
 ])
 def test_a_hit_in_a_command_substitution_or_a_running_grep_gets_no_credit(command):
-    assert any(WRAPPER in m for m in refusals(command))
+    assert any(WRAPPER in m for m in unread(command))
 
 
 def test_a_single_quoted_citation_of_a_substitution_passes():
-    assert refusals("git commit -m 'rodei `bd close df-x` e $(bd update df-y --claim)'") == []
+    assert check_quiet("git commit -m 'rodei `bd close df-x` e $(bd update df-y --claim)'")
 
 
 @pytest.mark.parametrize("command", [
@@ -455,7 +465,6 @@ def test_the_help_of_a_close_verb_is_not_a_close(command):
     "bd close df-x --claim-next --reason r",
     'bd close "$ID" --reason r',
     "bd update `cat id` --claim",
-    'bd close df-x --reason "unbalanced',
     "bd todo add Uma tarefa",
     "bd todo add 'Uma tarefa' -p 1",
     "bd todo -qd add T U",
@@ -673,9 +682,9 @@ def test_a_short_reason_run_together_is_the_close_reason(command):
     assert [(s.kind, s.bead, s.reason) for s in check.read_line(command)] == [("close", "df-a", "x")]
 
 
-def test_a_create_the_parser_cannot_tie_to_a_direct_call_is_refused():
-    """A quoted `$(bd q ...)` stays closed (df-8x0m.23.51 b)."""
-    assert refusals('X="$(bd q Nova -l vol:1)"') != []
+def test_a_create_the_parser_cannot_tie_to_a_direct_call_is_unread():
+    """A quoted `$(bd q ...)` is not read (df-8x0m.23.51 b)."""
+    assert unread('X="$(bd q Nova -l vol:1)"') != []
 
 
 @pytest.mark.parametrize("head", ["cat <<EOF\nit's\nEOF\n", f"python3 - <<'EOF'\nprint('{CITED} X')\nEOF\n"])
@@ -1298,6 +1307,23 @@ def run_hook(repo, command):
     return json.loads(r.stdout)["hookSpecificOutput"]["permissionDecisionReason"] if r.stdout else None
 
 
+UNREAD = ['echo "bd close df-x" > notes.txt', "timeout 30 bd close df-x", 'bd close df-x --reason "sem par']
+
+
+@pytest.mark.parametrize("command", UNREAD)
+def test_a_line_the_hook_cannot_read_runs_with_a_warning(command, tmp_path):
+    """df-reweb: no permission decision, so the command runs, and the session is told what went unchecked."""
+    answer = check.hook(bash_event(command, tmp_path), tmp_path)["hookSpecificOutput"]
+    assert set(answer) == {"hookEventName", "additionalContext"}
+    assert "não li todo este comando" in answer["additionalContext"]
+
+
+@pytest.mark.parametrize("command", UNREAD[:2])
+def test_an_unread_part_does_not_let_a_real_gap_through(command, tmp_path):
+    answer = check.hook(bash_event(f"{command}; bd update df-x --status closed", tmp_path), tmp_path)
+    assert answer["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
 @NEEDS_BD
 def test_end_to_end_claim_needs_the_acceptance_criterion(bdrepo):
     bead = bd_create(bdrepo, "Sem critério", "-t", "feature", "-l", "vol:1,inc:1")
@@ -1748,9 +1774,9 @@ def test_set_state_and_propagate_of_other_labels_pass(command, monkeypatch):
 @pytest.mark.parametrize("command", ["timeout 5 bd tag df-x c4:casaHoje",
                                      "sh -c 'bd set-state df-x c4=casaHoje'",
                                      "xargs bd label propagate df-x c4:casaHoje"])
-def test_tag_set_state_and_propagate_behind_a_wrapper_are_refused(command, monkeypatch):
-    found = line_gaps(command, monkeypatch, BOXED)
-    assert any("wrapper" in f for f in found)
+def test_tag_set_state_and_propagate_behind_a_wrapper_are_unread(command, monkeypatch):
+    assert line_gaps(command, monkeypatch, BOXED) == []
+    assert any("wrapper" in m for m in unread(command))
 
 
 @pytest.mark.parametrize("command", ["bd tag --help", "bd tag -h", "bd tag df-x c4:naoExiste --help"])
