@@ -118,12 +118,12 @@ def sonar(path: str, **params: str) -> dict:
         return json.load(answer)
 
 
-def retried(read, *args: str):
-    """`read(*args)`, tried again on a gh that fails or hangs for a moment, up to GH_RETRIES times."""
+def retried(read, *args: str, **params: str):
+    """`read(*args, **params)`, tried again on a gh or Sonar that fails or hangs for a moment, up to GH_RETRIES times."""
     for attempt in range(GH_RETRIES):
         try:
-            return read(*args)
-        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            return read(*args, **params)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):  # OSError: urllib's, a timeout too
             if attempt == GH_RETRIES - 1:
                 raise
             time.sleep(POLL)
@@ -408,14 +408,14 @@ def sonar_lines(pull: dict) -> tuple[list[str], bool]:
     try:
         analysed = None
         for _ in range(SONAR_WAIT // POLL + 1):
-            pulls = sonar("project_pull_requests/list", project=key)["pullRequests"]
+            pulls = retried(sonar, "project_pull_requests/list", project=key)["pullRequests"]
             analysed = next((p["commit"]["sha"] for p in pulls if p["key"] == pr), None)
             if analysed == sha:
                 break
             time.sleep(POLL)
-        gate = sonar("qualitygates/project_status", projectKey=key, pullRequest=pr)["projectStatus"]
-        found = sonar("issues/search", componentKeys=key, pullRequest=pr, resolved="false", ps="100")
-        spots = sonar("hotspots/search", projectKey=key, pullRequest=pr, status="TO_REVIEW", ps="100")
+        gate = retried(sonar, "qualitygates/project_status", projectKey=key, pullRequest=pr)["projectStatus"]
+        found = retried(sonar, "issues/search", componentKeys=key, pullRequest=pr, resolved="false", ps="100")
+        spots = retried(sonar, "hotspots/search", projectKey=key, pullRequest=pr, status="TO_REVIEW", ps="100")
         issues, hotspots = found["issues"], spots["hotspots"]
     except (OSError, ValueError, KeyError) as error:
         return [f"Sonar: could not read ({error})"], True

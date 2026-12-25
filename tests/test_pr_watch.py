@@ -222,6 +222,25 @@ def test_sonar_not_yet_analysing_the_head_is_waited_for_then_said(fake):
     assert "not the head" in pr_watch.follow(URL, routes=[])
 
 
+@pytest.mark.parametrize("path", list(sonar_clean()))
+def test_a_sonar_read_that_times_out_once_is_tried_again(fake, monkeypatch, path):
+    """df-ta9kl: one slow answer hid two open issues."""
+    f = fake(Fake([pr(checks=GREEN), pr("MERGED", GREEN)], sonar=sonar_clean([ISSUE])))
+    slow = [path]
+
+    def sonar(asked, **params):
+        if asked in slow:
+            slow.remove(asked)
+            raise TimeoutError("The read operation timed out")
+        return f.sonar(asked, **params)
+
+    monkeypatch.setattr(pr_watch, "sonar", sonar)
+    out = pr_watch.follow(URL, routes=[])
+    assert not slow
+    assert "issue python:S1 MAJOR scripts/a.py:3 m" in out
+    assert "could not read" not in out
+
+
 def test_sonar_that_does_not_answer_is_said(fake, monkeypatch):
     fake(Fake([pr(checks=GREEN), pr("MERGED", GREEN)]))
     monkeypatch.setattr(pr_watch, "sonar", lambda path, **p: (_ for _ in ()).throw(TimeoutError("timed out")))
