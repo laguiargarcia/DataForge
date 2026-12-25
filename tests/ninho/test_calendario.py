@@ -1073,7 +1073,8 @@ def test_a_etiqueta_de_um_item_escondido_nao_diz_nada_dele(calendario):
     antes = _dias(calendario, auth=BETO), _etiquetas(calendario, BETO), _carimbo(calendario, BETO)
     item = _criar(calendario, de=DIA, escondido=True)
     _op(_mudar_item(calendario, item, etiqueta_id=etiqueta["id"]))
-    assert (_dias(calendario, auth=BETO), _etiquetas(calendario, BETO), _carimbo(calendario, BETO)) == antes
+    depois = _dias(calendario, auth=BETO), _etiquetas(calendario, BETO), _carimbo(calendario, BETO)
+    assert depois == antes
 
 
 _MUDANCA_DE_ETIQUETA = st.one_of(

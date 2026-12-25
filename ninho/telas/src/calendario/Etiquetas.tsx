@@ -130,7 +130,7 @@ export function Etiquetas({ etiquetas, atual, escolher, ocupada, mandar, reler }
   const voltar = ({ ops, criada }: Feito) => mandarDaqui('desfazer', async () => {
     await desfazer(ops)
     await reler()
-    if (criada && criada.id === atual) escolher(criada.antes)
+    if (criada?.id === atual) escolher(criada.antes)
     setFeito(null)
   })
   return (
