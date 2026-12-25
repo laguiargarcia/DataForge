@@ -1196,7 +1196,7 @@
       "title": "Servidor da casa (ninho)"
     },
     {
-      "description": "Rotas /api/calendario e as regras dos itens (compromisso, afazer ou lembrete, num registro só com tipo) e do item escondido, que a outra pessoa nunca recebe, nas tabelas calendario_* do ninho.db, criadas no primeiro uso: cria, muda e apaga um item, diz de quem ele é e o esconde da outra pessoa, marca um afazer como feito, guarda as etiquetas da casa, com nome e cor, e desfaz cada mudança pelo op_id dela, uma vez só; devolve os dias de um intervalo com os itens de cada um, os afazeres atrasados e que dia é hoje na casa, e os afazeres sem data. Muda: repetição (df-8j22x.25); passos (df-8j22x.27); busca (df-8j22x.28); e puxa os eventos do Google, só leitura (df-8j22x.31)",
+      "description": "Rotas /api/calendario e as regras dos itens (compromisso, afazer ou lembrete, num registro só com tipo) e do item escondido, que a outra pessoa nunca recebe, nas tabelas calendario_* do ninho.db, criadas no primeiro uso: cria, muda e apaga um item, diz de quem ele é e o esconde da outra pessoa, marca um afazer como feito, guarda as etiquetas da casa, com nome e cor, e desfaz cada mudança pelo op_id dela, uma vez só; devolve os dias de um intervalo com os itens de cada um, os afazeres atrasados e que dia é hoje na casa, e os afazeres sem data; guarda a regra do que se repete e a abre em ocorrências, com mudança em só esta, nesta e nas próximas ou em todas. Muda: passos (df-8j22x.27); busca (df-8j22x.28); e puxa os eventos do Google, só leitura (df-8j22x.31)",
       "id": "casaAlvo.servidorAlvo.calendarioAlvo",
       "kind": "componente",
       "links": [
@@ -1207,7 +1207,6 @@
       ],
       "metadata": {
         "bead": [
-          "df-8j22x.25",
           "df-8j22x.27",
           "df-8j22x.28",
           "df-8j22x.31"
@@ -1711,7 +1710,7 @@
       "title": "Servidor ninho"
     },
     {
-      "description": "Rotas /api/calendario e as regras dos itens (compromisso, afazer ou lembrete, num registro só com tipo) e do item escondido, que a outra pessoa nunca recebe, nas tabelas calendario_* do ninho.db, criadas no primeiro uso: cria, muda e apaga um item, diz de quem ele é e o esconde da outra pessoa, marca um afazer como feito, guarda as etiquetas da casa, com nome e cor, e desfaz cada mudança pelo op_id dela, uma vez só; devolve os dias de um intervalo com os itens de cada um, os afazeres atrasados e que dia é hoje na casa, e os afazeres sem data",
+      "description": "Rotas /api/calendario e as regras dos itens (compromisso, afazer ou lembrete, num registro só com tipo) e do item escondido, que a outra pessoa nunca recebe, nas tabelas calendario_* do ninho.db, criadas no primeiro uso: cria, muda e apaga um item, diz de quem ele é e o esconde da outra pessoa, marca um afazer como feito, guarda as etiquetas da casa, com nome e cor, e desfaz cada mudança pelo op_id dela, uma vez só; devolve os dias de um intervalo com os itens de cada um, os afazeres atrasados e que dia é hoje na casa, e os afazeres sem data; guarda a regra do que se repete e a abre em ocorrências, com mudança em só esta, nesta e nas próximas ou em todas",
       "id": "casaHoje.ninhoHoje.calendarioHoje",
       "kind": "componente",
       "links": [
@@ -1726,7 +1725,7 @@
       "tags": [
         "servidoPelaProd"
       ],
-      "technology": "Python, FastAPI, SQLite",
+      "technology": "Python, FastAPI, SQLite, python-dateutil",
       "title": "Calendário"
     },
     {
@@ -4905,7 +4904,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.servidorAlvo.calendarioAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve os itens, o que foi feito, o que cada mudança trocou, as etiquetas e os passos",
+      "id": "casaAlvo.servidorAlvo.calendarioAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve os itens, o que foi feito, o que saiu de uma série, o que cada mudança trocou, as etiquetas e os passos",
       "kind": null,
       "links": [],
       "metadata": {
@@ -4922,7 +4921,7 @@
       ],
       "target": "casaAlvo.bancoAppAlvo",
       "technology": null,
-      "title": "Lê e escreve os itens, o que foi feito, o que cada mudança trocou, as etiquetas e os passos"
+      "title": "Lê e escreve os itens, o que foi feito, o que saiu de uma série, o que cada mudança trocou, as etiquetas e os passos"
     },
     {
       "description": null,
@@ -4933,6 +4932,7 @@
         "codigo": [
           "ninho/calendario/rotas.py",
           "ninho/calendario/itens.py",
+          "ninho/calendario/repeticao.py",
           "ninho/calendario/etiquetas.py",
           "ninho/calendario/operacoes.py"
         ]
@@ -6400,7 +6400,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje.calendarioHoje -> casaHoje.bancoNinhoHoje: Lê e escreve os itens do calendário, o que foi feito, as etiquetas e o que cada mudança trocou",
+      "id": "casaHoje.ninhoHoje.calendarioHoje -> casaHoje.bancoNinhoHoje: Lê e escreve os itens do calendário, o que foi feito, o que saiu de uma série, as etiquetas e o que cada mudança trocou",
       "kind": null,
       "links": [],
       "metadata": {
@@ -6414,7 +6414,7 @@
       "tags": [],
       "target": "casaHoje.bancoNinhoHoje",
       "technology": null,
-      "title": "Lê e escreve os itens do calendário, o que foi feito, as etiquetas e o que cada mudança trocou"
+      "title": "Lê e escreve os itens do calendário, o que foi feito, o que saiu de uma série, as etiquetas e o que cada mudança trocou"
     },
     {
       "description": null,
@@ -6425,6 +6425,7 @@
         "codigo": [
           "ninho/calendario/rotas.py",
           "ninho/calendario/itens.py",
+          "ninho/calendario/repeticao.py",
           "ninho/calendario/etiquetas.py",
           "ninho/calendario/operacoes.py"
         ]

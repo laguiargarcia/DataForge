@@ -846,12 +846,12 @@ curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/listas/<id>   
 
 - Tests: `pytest tests/ninho/test_desejos.py` (~7 s).
 
-**The calendar** (`ninho/calendario`, df-8j22x.16, df-8j22x.20, df-8j22x.21, df-8j22x.23, df-8j22x.24; contract in `docs/architecture-v2/calendar.md`): the items
-of each person or of both, in the table `calendario_itens` of `NINHO_BANCO`; what was done is in `calendario_feitos`, and what each
-change replaced, for 30 days, in `calendario_operacoes`. An item is `{id, tipo, titulo, de, ate, inicio, fim, dono, etiqueta_id, escondido}`:
+**The calendar** (`ninho/calendario`, df-8j22x.16, df-8j22x.20, df-8j22x.21, df-8j22x.23, df-8j22x.24, df-8j22x.25; contract in `docs/architecture-v2/calendar.md`): the items
+of each person or of both, in the table `calendario_itens` of `NINHO_BANCO`; what was done is in `calendario_feitos`, the days that left a series in `calendario_excecoes`, and what each
+change replaced, for 30 days, in `calendario_operacoes`. An item is `{id, tipo, titulo, de, ate, inicio, fim, dono, etiqueta_id, escondido, repete, depois_de_feito}`:
 `tipo` is `compromisso`, `afazer` or `lembrete`; `de` and `ate` are its first and last days (`2026-12-25`), both
 `null` only on an afazer without a date; `inicio` and `fim` (`09:30`) are the hours of a compromisso,
-which starts on `de` at `inicio` and ends, later, on `ate` at `fim`: both or neither (neither: whole days); `dono` is the id of a person who has the module, or `null` for both; `etiqueta_id` is one of the tags of the house (table `calendario_etiquetas`), or `null`. Title up to 200 characters, in
+which starts on `de` at `inicio` and ends, later, on `ate` at `fim`: both or neither (neither: whole days); `dono` is the id of a person who has the module, or `null` for both; `etiqueta_id` is one of the tags of the house (table `calendario_etiquetas`), or `null`; `repete` is the rule of a series, an RRULE like `FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH;UNTIL=20271231` (`FREQ` also `DAILY`, `MONTHLY` or `YEARLY`), and `depois_de_feito`, only of an afazer, how many days after it is done it comes back: one, the other or neither (`null`). Title up to 200 characters, in
 one line. An item with `escondido` true, only on one's own, never reaches the other person, in no route, and does
 not move their stamp. Every route needs a person with the module `calendario`; 422 with the reason for a value
 that does not hold; 404 for an id that is not there or is hidden from who asks; 409 when what is saved does not allow the
@@ -859,16 +859,16 @@ change; 503 without `NINHO_BANCO`. Every change answers its `op_id` (a UUID in 3
 server): sent again with the same one it counts once, and `POST /desfazer` undoes it.
 
 ```bash
-curl -b ninho.cookies 'http://127.0.0.1:8100/api/calendario/dias?de=2026-12-01&ate=2026-12-31'   # {"hoje": "<today in the house>", "dias": [{dia, itens}]}: every day asked for (at most 42), its items in order (reminders, to-dos, whole days, then by when each starts), each with ocorrencia, its first day, and feito; an item is on every day it touches, and one that ends at 00:00 not on that last day; an afazer that is done, on the day it was done and, of a single day, on its own. With today among the days, also "atrasados": the afazeres not done whose last day has passed
+curl -b ninho.cookies 'http://127.0.0.1:8100/api/calendario/dias?de=2026-12-01&ate=2026-12-31'   # {"hoje": "<today in the house>", "dias": [{dia, itens}]}: every day asked for (at most 42), its items in order (reminders, to-dos, whole days, then by when each starts), each with ocorrencia, its first day, and feito; a series is there once for each occurrence, with the same id and its own de and ate; an item is on every day it touches, and one that ends at 00:00 not on that last day; an afazer that is done, on the day it was done and, of a single day, on its own. With today among the days, also "atrasados": the afazeres not done whose last day has passed
 curl -b ninho.cookies http://127.0.0.1:8100/api/calendario/sem-data  # {"hoje", "itens"}: the afazeres without a date, the oldest first, to do and done today; ocorrencia null
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' \
   -d '{"tipo": "compromisso", "titulo": "dentista", "de": "2026-12-25", "inicio": "09:00", "fim": "10:00"}' \
-  http://127.0.0.1:8100/api/calendario/itens                       # 201 with the item and op_id, which is its id; ate? (without it, one day), dono? (without it, who creates), etiqueta_id? (one that is not there: 422), escondido?, id? (made on the phone, a UUID in 32 hex digits: sent again with the same item, the one saved as it is now; another item's id: 409)
+  http://127.0.0.1:8100/api/calendario/itens                       # 201 with the item and op_id, which is its id; ate? (without it, one day), dono? (without it, who creates), etiqueta_id? (one that is not there: 422), escondido?, repete? or depois_de_feito?, id? (made on the phone, a UUID in 32 hex digits: sent again with the same item, the one saved as it is now; another item's id: 409)
 curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"de": "2026-12-28"}' \
-  http://127.0.0.1:8100/api/calendario/itens/<id>                  # the item with only the fields sent changed, with op_id: any of the creation's but id; de without ate: that one day; de null: no date, only an afazer; op_id?; another type or day of an afazer already done: 409
-curl -b ninho.cookies -X DELETE 'http://127.0.0.1:8100/api/calendario/itens/<id>'   # {"op_id"}: deleted, with its done mark; op_id?
+  http://127.0.0.1:8100/api/calendario/itens/<id>                  # the item with only the fields sent changed, with op_id: any of the creation's but id; de without ate: that one day; de null: no date, only an afazer; op_id?; another type or day of an afazer already done: 409. A series also needs ocorrencia, the one touched, and alcance: so (it alone, which stops repeating), proximos (it and the next ones) or todos; the first two answer a new item, whose id is the op_id; de and ate are of that occurrence; a day the series does not have: 409
+curl -b ninho.cookies -X DELETE 'http://127.0.0.1:8100/api/calendario/itens/<id>'   # {"op_id"}: deleted, with its done marks; op_id?; of a series, ?alcance=so&ocorrencia=2026-12-25, as in the PATCH
 curl -b ninho.cookies -X PUT -H 'Content-Type: application/json' -d '{"ocorrencia": "2026-12-25"}' \
-  http://127.0.0.1:8100/api/calendario/itens/<id>/feito            # {"op_id", "mudou"}: the afazer is done, and mudou is false when it already was; op_id?; ocorrencia is its first day, null without a date; not the one it has now: 409; not an afazer: 422
+  http://127.0.0.1:8100/api/calendario/itens/<id>/feito            # {"op_id", "mudou"}: the afazer is done, and mudou is false when it already was; op_id?; ocorrencia is its first day, null without a date; not one it has now: 409; one with depois_de_feito goes to today plus those days, and its mark is on today; not an afazer: 422
 curl -b ninho.cookies -X DELETE 'http://127.0.0.1:8100/api/calendario/itens/<id>/feito?ocorrencia=2026-12-25'   # {"op_id", "mudou"}: not done; no ocorrencia for one without a date; op_id?
 curl -b ninho.cookies http://127.0.0.1:8100/api/calendario/etiquetas   # {"etiquetas": [{id, nome, cor}]}: the same for everyone, the oldest first
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"nome": "casa", "cor": "#addcaa"}' \
@@ -881,7 +881,7 @@ curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"op_id": 
 curl -b ninho.cookies http://127.0.0.1:8100/api/calendario/carimbo  # {"carimbo": "<16 hex>"}: another one after any change to what the person sees
 ```
 
-- Tests: `pytest tests/ninho/test_calendario.py` (~5 s).
+- Tests: `pytest tests/ninho/test_calendario.py tests/ninho/test_calendario_repeticao.py` (~20 s).
 
 **People** (`ninho/servidor/pessoas.py`, df-8x0m.23.6.1, df-szrn9; contract in
 `docs/architecture-v2/people-and-visibility.md`): the people of the house, in the table `pessoas` of

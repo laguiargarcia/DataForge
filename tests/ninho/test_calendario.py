@@ -18,7 +18,7 @@ from tests.ninho.conftest import ANA, BETO, IDS, Cliente
 DIA = "2026-03-10"
 ID = "0123456789abcdef0123456789abcdef"
 OP = "f" * 32
-TABELAS = {"calendario_itens", "calendario_feitos", "calendario_etiquetas", "calendario_operacoes"}
+TABELAS = {"calendario_itens", "calendario_feitos", "calendario_excecoes", "calendario_etiquetas", "calendario_operacoes"}
 AZUL, VERDE = etiquetas.CORES[:2]
 ROTAS = [("get", f"/api/calendario/dias?de={DIA}&ate={DIA}", None), ("get", "/api/calendario/carimbo", None),
          ("get", "/api/calendario/sem-data", None),
@@ -94,7 +94,7 @@ def test_sem_ninho_banco_e_503(calendario, monkeypatch, metodo, caminho, corpo):
 def test_cada_tipo_se_cria_e_se_le(calendario, pedido, lido):
     criado = _criar(calendario, titulo="  consulta  ", **pedido)
     assert criado == {"id": criado["id"], "tipo": pedido["tipo"], "titulo": "consulta", "de": DIA, "dono": IDS["ana"],
-                      "etiqueta_id": None, "escondido": False} | lido
+                      "etiqueta_id": None, "escondido": False, "repete": None, "depois_de_feito": None} | lido
     assert len(criado["id"]) == 32
     assert _dias(calendario) == [{"dia": DIA, "itens": [criado | {"ocorrencia": DIA, "feito": False}]}]
 
@@ -547,7 +547,7 @@ def test_editar_muda_so_o_que_foi_mandado(calendario):
     assert r.json() == item | {"titulo": "regar tudo", "op_id": _op(r)}
     mudado = {"tipo": "compromisso", "titulo": "dentista", "de": DIA, "ate": DIA, "inicio": "09:00", "fim": "10:00", "dono": IDS["ana"], "escondido": True}
     r = _mudar_item(calendario, item, **mudado)
-    assert r.json() == {"id": item["id"], "op_id": _op(r), "etiqueta_id": None} | mudado
+    assert r.json() == {"id": item["id"], "op_id": _op(r), "etiqueta_id": None, "repete": None, "depois_de_feito": None} | mudado
     assert _titulos(calendario, auth=BETO) == {DIA: []}
 
 

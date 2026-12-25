@@ -6,8 +6,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, StrictBool
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, StrictBool, StrictInt
 
 from ninho.calendario import etiquetas, itens
 from ninho.servidor.dependencias import Pessoa, com_modulo, conexao
@@ -29,6 +29,8 @@ class NovoItem(BaseModel, extra="forbid"):   # a misspelt field is 422, not sile
     dono: str | None = None     # not sent: who creates it; null: both
     etiqueta_id: str | None = None
     escondido: StrictBool = False
+    repete: str | None = None                  # an RRULE: a series
+    depois_de_feito: StrictInt | None = None   # days: an afazer that comes back after it is done
 
 
 class Mudado(BaseModel, extra="forbid"):   # a field not sent stays as it is
@@ -41,6 +43,10 @@ class Mudado(BaseModel, extra="forbid"):   # a field not sent stays as it is
     dono: str | None = None     # null: both
     etiqueta_id: str | None = None   # null: none
     escondido: StrictBool = False
+    repete: str | None = None                  # null: does not repeat
+    depois_de_feito: StrictInt | None = None
+    alcance: str | None = None      # on a series: so, proximos or todos, from the ``ocorrencia`` on
+    ocorrencia: str | None = None
     op_id: str | None = None    # made on the phone
 
 
@@ -54,6 +60,12 @@ class EtiquetaMudada(BaseModel, extra="forbid"):   # a field not sent stays as i
     nome: str = ""
     cor: str = ""
     op_id: str | None = None
+
+
+class Apagado(BaseModel, extra="forbid"):
+    op_id: str | None = None
+    alcance: str | None = None      # as in Mudado
+    ocorrencia: str | None = None
 
 
 class Feito(BaseModel, extra="forbid"):
@@ -106,9 +118,9 @@ def mudar(id_: str, corpo: Mudado, conn: Conexao, quem: Pessoa, com_calendario: 
 
 
 @rotas.delete("/itens/{id_}")
-def apagar(id_: str, conn: Conexao, quem: Pessoa, op_id: str | None = None) -> dict:
+def apagar(id_: str, pedido: Annotated[Apagado, Query()], conn: Conexao, quem: Pessoa) -> dict:
     with _recusas():
-        return itens.apagar(conn, id_, {"op_id": op_id}, quem["id"])
+        return itens.apagar(conn, id_, pedido.model_dump(), quem["id"])
 
 
 @rotas.put("/itens/{id_}/feito")
