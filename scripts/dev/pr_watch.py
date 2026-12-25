@@ -1,6 +1,8 @@
 """Follow one pull request from its CI to prod, doing what every session did by hand after `gh pr create` (df-6wq4j).
 
     pr_watch.py [<pr number or url>] [--routes ROUTE...]
+    pr_watch.py <pr number or url> --avisar    for a session that waits for another session's PR: ends with a report
+                          at the merge or at what stops it, beside the PR's own watcher, and changes nothing
     pr_watch.py --hook    Claude Code PostToolUse and PostToolUseFailure hook (asyncRewake, .claude/settings.json): reads the hook's
                           JSON on stdin and follows the PR a `gh pr create` or scripts/dev/pr_open.py made,
                           or the open PR of the branch a `git push` pushed
@@ -65,6 +67,7 @@ STILL = 50 * 60  # nothing watched changed for this long, above the longest job'
 NO_RUN_LIMIT = 10 * 60
 SONAR_WAIT = 5 * 60
 MERGE_WAIT = 3 * 60
+GREEN_WAIT = SONAR_WAIT + 3 * MERGE_WAIT  # --avisar: above what the PR's own watcher takes to read Sonar and rearm the merge
 GH_RETRIES = 5
 GH_TIMEOUT = 90
 ROUTES_TIMEOUT = 180
@@ -477,6 +480,20 @@ def wait_merged(pull: dict) -> dict:
     return pull
 
 
+def wait_outcome(pr: str) -> str:
+    """--avisar: the merge, or a Stop with why there is none. It only reads: the PR's own watcher may be turning
+    auto-merge off and on meanwhile, so auto-merge seen off is no failure here (df-wm2ys)."""
+    start, green = time.monotonic(), {}
+    while (pull := wait_ci(pr, start))["state"] == "OPEN":
+        if time.monotonic() - green.setdefault(pull["headRefOid"], time.monotonic()) > GREEN_WAIT:
+            raise Stop(f"CI is green, yet the PR is still open after {GREEN_WAIT // 60} min (merge state "
+                       f"{pull['mergeStateStatus']}, auto-merge {'on' if pull.get('autoMergeRequest') else 'off'}).")
+        time.sleep(POLL)
+    if pull["state"] == "CLOSED":
+        raise Stop("The PR was closed without a merge.")
+    return f"Merged as {pull['mergeCommit']['oid'][:7]}"
+
+
 def contains(repo: str, sha: str, commit: str) -> bool:
     """True when `sha` is `commit` or comes after it on its history."""
     status = gh("api", f"repos/{repo}/compare/{commit}...{sha}", "-q", ".status").strip()
@@ -725,6 +742,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("pr", nargs="?")
     parser.add_argument("--hook", action="store_true")
     parser.add_argument("--routes", nargs="+", default=[])
+    parser.add_argument("--avisar", action="store_true", help="only wait for the merge or what stops it")
     args = parser.parse_args(argv)
     if not args.hook and not args.pr:
         parser.error("give a PR number or url")
@@ -736,21 +754,27 @@ def main(argv: list[str]) -> int:
         session_cwd = os.path.realpath(event.get("cwd") or os.getcwd())  # where the session's shell was
         if not pr or PR_URL.match(pr).group(1) != home_repo():
             return 0
-        held = claim(pr)
-        if held is None:
+        held = None if args.avisar else claim(pr)
+        if held is None and not args.avisar:
+            print(f"Another watcher of {pr} already runs and reports to the session that started it. To be told of "
+                  f"the merge here too, in the background: `python3 scripts/dev/pr_watch.py {pr} --avisar`.", file=sys.stderr)
             return 0
         os.chdir(main_checkout())  # the session may remove the worktree it ran from while this waits
         signal.signal(signal.SIGALRM, interrupted)
         signal.signal(signal.SIGTERM, interrupted)
         signal.alarm(HARD_LIMIT)
         try:
-            body, ending = follow(pr, args.routes, session_cwd), "Verdict: merged and on prod; close the bead."
+            if args.avisar:
+                body, ending = wait_outcome(pr), "Verdict: merged; the deploy was not followed."
+            else:
+                body, ending = follow(pr, args.routes, session_cwd), "Verdict: merged and on prod; close the bead."
         except Stop as stop:
             body, ending = str(stop), (f"Verdict: stopped, act on what is above. `python3 scripts/dev/pr_watch.py "
-                                       f"{pr}` follows it again from where it is.")
+                                       f"{pr}{' --avisar' if args.avisar else ''}` follows it again from where it is.")
         finally:
             signal.alarm(0)
-            held.close()
+            if held:
+                held.close()
         report = "\n".join([headline(pr), body, ending, "", FOOTER])
     except Stop as stop:  # before the watch: the hook could not tell which PR
         report = f"{stop}\n\n{FOOTER}"

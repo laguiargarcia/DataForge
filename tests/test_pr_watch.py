@@ -672,16 +672,38 @@ def test_the_hook_without_a_pr_says_nothing(entry, monkeypatch):
     assert pr_watch.main(["--hook"]) == 0
 
 
-def test_a_second_watcher_of_the_same_pr_steps_aside_until_the_first_ends(entry, monkeypatch):
+def test_a_second_watcher_of_the_same_pr_steps_aside_until_the_first_ends(entry, monkeypatch, capsys):
     held = pr_watch.claim(URL)
     assert held is not None
     assert pr_watch.claim(URL) is None
     monkeypatch.setattr(pr_watch, "follow", lambda *a: pytest.fail("a second watcher ran"))
     assert pr_watch.main(["7"]) == 0
+    assert f"pr_watch.py {URL} --avisar" in capsys.readouterr().err
     held.close()  # the first one ended, or was killed: the kernel drops its lock
     again = pr_watch.claim(URL)
     assert again is not None
     again.close()
+
+
+@pytest.mark.usefixtures("entry")
+@pytest.mark.parametrize(("views", "expected"), [
+    # auto-merge off for a moment: the PR's own watcher is turning it off and on
+    ([pr(checks=GREEN, autoMergeRequest=None), pr("MERGED", GREEN)], "Merged as bbbbbbb\nVerdict: merged;"),
+    ([pr(checks=[check("tests", conclusion="FAILURE")])], "✗ tests: failure"),
+    ([pr("CLOSED")], "closed without a merge"),
+    ([pr(checks=GREEN)], "still open after 14 min (merge state CLEAN, auto-merge on)"),
+])
+def test_avisar_reports_the_outcome_while_another_watcher_holds_the_pr(fake, monkeypatch, capsys, views, expected):
+    """df-wm2ys: a session that waits for another session's PR wakes once, and touches nothing."""
+    f = fake(Fake(views))
+    clock(monkeypatch, 60)
+    held = pr_watch.claim(URL)
+    assert pr_watch.main(["7", "--avisar"]) == 2
+    held.close()
+    err = capsys.readouterr().err
+    assert expected in err
+    assert ("--avisar` follows it again" in err) == ("Merged as" not in err)
+    assert not [c for c in f.calls if c[:2] == ("pr", "merge")]
 
 
 THIRD_SESSION = "cccccccc-3333-4000-8000-000000000003"

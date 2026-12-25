@@ -71,6 +71,8 @@ Work knowledge and handoffs go on the **issue** bead.
   count the old process, which Claude Code may leave running (df-5ra8k). A turn after the record (the old
   session resumed) undoes it. Every start shows, once, the PR watcher's reports left in
   `df-sessions/pr-reports/` for its conversation; one left for 7 days is dropped.
+- A session that waits for the merge of another session's PR runs, in the background,
+  `python3 scripts/dev/pr_watch.py <n> --avisar` (`docs/testing.md`; df-wm2ys).
 - SessionEnd releases the claims still held (back to `open`, unassigned, note in Portuguese), so the
   next session can `--claim` them.
 - Reaper (each SessionStart, in the background, under a lock): a `live` session bead of this host
