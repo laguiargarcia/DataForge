@@ -20,8 +20,8 @@ Scheduler task \ninho\servidor (register-ninho-task.ps1, start-ninho.ps1; df-8x0
 -Start  Starts the task when it is registered, enabled and runs the server from -VenvPath (exit 0
         when it does not; it says which).
 -Smoke  From this machine, with no session: waits up to -TimeoutSeconds for / to answer
-        200, then /api/eu and one route of each module must answer 401. Prints one
-        "<route> <status>" line each; exit 0 when all match, 1 otherwise.
+        200, then /calendario/ must answer 200, and /api/eu and one route of each module 401.
+        Prints one "<route> <status>" line each; exit 0 when all match, 1 otherwise.
 
 Windows PowerShell 5.1 compatible. Text is ASCII on purpose: 5.1 reads a BOM-less file as ANSI.
 #>
@@ -111,11 +111,14 @@ while ($root -ne 200 -and (Get-Date) -lt $limit) {
 }
 $ok = $root -eq 200
 Write-Host "/ $root"
+$calendar = Get-Status "/calendario/"
+Write-Host "/calendario/ $calendar"
+if ($calendar -ne 200) { $ok = $false }
 foreach ($route in $closedRoutes) {
     $code = Get-Status $route
     Write-Host "$route $code"
     if ($code -ne 401) { $ok = $false }
 }
 if ($ok) { Write-Host "SMOKE OK: $BaseUrl"; exit 0 }
-Write-Host "SMOKE FAILED: $BaseUrl (expected / 200 and 401 on the rest)"
+Write-Host "SMOKE FAILED: $BaseUrl (expected / and /calendario/ 200 and 401 on the rest)"
 exit 1

@@ -14,8 +14,8 @@
 # installs, runs `pip check` and `dataforge --help`, and records the release;
 # scripts/prod/mirror_workspace.py copies the finance workspace of that same commit over prod's,
 # leaving prod's own files (data/, .env, triggers/, local settings) alone (df-bsb2.2.6.2); last,
-# ninho-task.ps1 -Start starts the server again and -Smoke checks it answers (/ 200, /api/eu and one
-# route of each module 401). Without the task (not registered yet, disabled, or another venv's) the
+# ninho-task.ps1 -Start starts the server again and -Smoke checks it answers (/ and /calendario/
+# 200, /api/eu and one route of each module 401). Without the task (not registered yet, disabled, or another venv's) the
 # server is neither stopped, started nor checked. A deploy killed (HUP, TERM, INT) while the server
 # is stopped starts it again on its way out and says so; a SIGKILL cannot be caught. Its output is
 # also in $PROD_TMP/df-deploy.log, and a reader that died (a closed session) does not stop it.
