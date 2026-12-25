@@ -234,7 +234,7 @@ it('à meia-noite os sete dias passam a contar do dia novo', async () => {
   await act(() => vi.advanceTimersByTimeAsync(INTERVALO + 1000))   // a primeira volta do carimbo, que relê sempre
   servidor.hoje = '2026-12-22'
   vi.setSystemTime(new Date(2026, 11, 22, 0, 1))
-  await act(() => vi.advanceTimersByTimeAsync(60_000))
+  for (const ms of [20_000, 30_000]) await act(() => vi.advanceTimersByTimeAsync(ms))   // o tique do relógio, e a espera pelo dia do servidor
   await waitFor(() => expect(ditos()[0]).toBe('ter, 22 de dezembro'))
 })
 
