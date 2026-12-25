@@ -78,6 +78,24 @@ def test_a_diff_that_calls_for_a_review_is_said_and_still_pushed(world, capsys, 
     assert any(c[:2] == ["git", "push"] for c in world["calls"])
 
 
+@pytest.mark.parametrize(("listed", "argv"), [
+    ("", ["--title", "t", "--body", "b", "--routes", "/api/a", "POST=20:/api/b"]),
+    ("", ["--title", "t", "--body", "b\n\nprod-routes: /api/a POST=20:/api/b"]),
+    (URL, ["--routes", "POST=20:/api/b"]),
+])
+def test_a_route_the_watcher_could_not_ask_is_refused_before_the_push(world, listed, argv):
+    world["listed"] = listed
+    with pytest.raises(SystemExit, match=r"Not a route: POST=20:/api/b .*\[METODO\[=STATUS\]:\]/api/rota"):
+        pr_open.main(argv)
+    assert not any(c[:2] == ["git", "push"] or c[1:2] == ["api"] for c in world["calls"])
+
+
+def test_a_write_route_with_fields_goes_to_the_body_as_given(world):
+    assert pr_open.main(["--title", "t", "--body", "b", "--routes", "PUT=422:/api/a", "POST=202:/api/b#campo=valor"]) == 0
+    create = next(c for c in world["calls"] if c[1:3] == ["pr", "create"])
+    assert create[create.index("--body") + 1] == "b\n\nprod-routes: PUT=422:/api/a POST=202:/api/b#campo=valor\n"
+
+
 def test_a_new_pr_needs_a_title_and_a_body(world):
     with pytest.raises(SystemExit, match="needs --title"):
         pr_open.main(["--title", "t"])

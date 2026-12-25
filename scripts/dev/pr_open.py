@@ -20,7 +20,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "prod"))  # scripts/prod: deploy_status
 from deploy_status import finance_data
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))  # scripts/dev: review_trigger
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # scripts/dev: prod_routes, review_trigger
+import prod_routes
 import review_trigger
 
 BASE = "main"
@@ -151,6 +152,8 @@ def main(argv: list[str]) -> int:
     if not url and not (args.title and given):
         sys.exit("A new PR needs --title and --body (or --body-file).")
     text = body_of(args)
+    if refused := prod_routes.refusal(args.routes + ([] if url else prod_routes.in_body(text))):
+        sys.exit(f"Refused before the push: the watcher could not ask prod for it after the deploy. {refused}")
     routes = f"prod-routes: {' '.join(args.routes)}" if args.routes else ""
     if FORBIDDEN.search(f"{args.title or ''}\n{text}\n{run('git', 'log', f'origin/{BASE}..HEAD', '--format=%B')}"):
         sys.exit("Refused: the title, body or a commit carries a Co-Authored-By or 'Generated with Claude Code' line "
