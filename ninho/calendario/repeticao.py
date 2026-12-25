@@ -26,7 +26,7 @@ _FORMAS = {"FREQ": "|".join(_PARTES), "INTERVAL": r"[1-9]\d?", "UNTIL": r"\d{8}"
 
 
 def _partes(regra: str) -> dict[str, str]:
-    return dict(parte.split("=") for parte in regra.split(";"))
+    return {nome: valor for nome, _, valor in (parte.partition("=") for parte in regra.split(";"))}
 
 
 def _texto(partes: Mapping[str, str]) -> str:
@@ -38,7 +38,7 @@ def _lidas(regra: str) -> dict[str, str]:
     pares = [parte.partition("=")[::2] for parte in regra.split(";")]
     partes = dict(pares)
     aceitas = {"FREQ", "INTERVAL", "UNTIL", "WKST"} | _PARTES.get(partes.get("FREQ", ""), set())
-    if "FREQ" not in partes or len(partes) != len(pares) or not partes.keys() <= aceitas or not all(
+    if "FREQ" not in partes or len(partes) != len(pares) or partes.keys() - aceitas or not all(
             re.fullmatch(_FORMAS[nome], valor, re.ASCII) for nome, valor in pares):
         raise Invalido("repete tem de ser uma regra como FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;UNTIL=20271231")
     return partes

@@ -482,12 +482,15 @@ def test_depois_de_feito_so_a_ultima_vez_se_desmarca_e_desfazer_devolve_o_dia(co
 
 def test_a_serie_escondida_nao_chega_ao_outro_e_o_carimbo_dele_nao_muda(conn, hoje):
     visivel = _criar(conn, titulo="mercado")
-    antes = _marco(conn, "p2"), itens.carimbo(conn, "p2")
+
+    def visto():
+        return _marco(conn, "p2"), itens.carimbo(conn, "p2")
+    antes = visto()
     serie = _criar(conn, escondido=True)
     _marcar(conn, serie, SEGUNDA)
     _apagar(conn, serie, "so", "2026-03-09")
     _mudar(conn, serie, "proximos", "2026-03-16", titulo="x")
-    assert (_marco(conn, "p2"), itens.carimbo(conn, "p2")) == antes
+    assert visto() == antes
     for mudar in (lambda: _mudar(conn, serie, "so", SEGUNDA, "p2", titulo="x"), lambda: _apagar(conn, serie, "todos", SEGUNDA, "p2")):
         with pytest.raises(NaoExiste):
             mudar()

@@ -74,6 +74,21 @@ _SEM_DATA = ""   # the occurrence of an afazer with no date, in the tables: a ma
 _COM_FEITO = f"{_VISIVEIS} LEFT JOIN calendario_feitos ON item_id = id AND ocorrencia = coalesce(de, '{_SEM_DATA}')"   # with the mark of when each was done
 _COM_REGRA = "repeticao LIKE 'FREQ=%'"   # the series; what comes back after it is done has one day at a time, like the rest
 _SEM_REGRA = "(repeticao IS NULL OR repeticao NOT LIKE 'FREQ=%')"
+_LIDAS = (*_CAMPOS, "criado_em", "rowid", "ocorrencia", "feito_em")
+
+
+def _ler(onde: str, de: str = _COM_FEITO) -> str:
+    """The query of ``_lidos`` for the items that fit <onde>. Only for the constants below: what a person sends is a value of theirs."""
+    return f"SELECT {', '.join(_LIDAS)} FROM {de} WHERE {onde} ORDER BY criado_em, rowid"  # noqa: S608 -- constants
+
+
+_NOS_DIAS = _ler(f"((de <= ? AND ate >= ?) OR feito_em >= ?) AND {_SEM_REGRA}")
+_SERIES = _ler(_COM_REGRA)
+_VOLTAS = _ler(f"repeticao IS NOT NULL AND {_SEM_REGRA} AND ocorrencia <> '{_SEM_DATA}' AND feito_em >= ?",
+               f"{_VISIVEIS} JOIN calendario_feitos ON item_id = id")
+_ATRASADOS = _ler(f"tipo = 'afazer' AND ate < ? AND feito_em IS NULL AND {_SEM_REGRA}")
+_SERIES_DE_AFAZER = _ler(f"tipo = 'afazer' AND {_COM_REGRA}")
+_SEM_DIA = _ler("de IS NULL AND (feito_em IS NULL OR feito_em >= ?)")
 _NO_DIA = ("lembrete", "afazer", "compromisso")   # the order of a day
 
 
@@ -367,6 +382,39 @@ def _conferir_feito(conn: sqlite3.Connection, antes: Mapping[str, object], quer:
         raise Conflito("o afazer já foi marcado como feito")
 
 
+def _mudanca(conn: sqlite3.Connection, item: Mapping[str, object], novos: Mapping[str, object], corte: tuple[str | None, str | None],
+             pessoas: tuple[str, Collection[str]]) -> tuple[dict, set[str] | None]:
+    """The columns of the item <novos> makes of <item>, or of what the <corte> (the reach and the occurrence, on a series) takes from it; and
+    the days that are not in its series, None when they stay as they are. <pessoas>: who asks, and who may have an item."""
+    _, dia = corte
+    antes = _na_ocorrencia(item, dia) if dia else item
+    quer = _vista(antes) | ({"ate": None} if "de" in novos else {}) | novos
+    fora = _excecoes(conn, item["id"])
+    pedido, novas = _pedido_na_serie(item, quer, corte, fora) if dia else (quer, None)
+    mudado = _valido(pedido, *pessoas)
+    if "etiqueta_id" in novos:
+        _conferir_etiqueta(conn, mudado["etiqueta_id"])
+    else:
+        del mudado["etiqueta_id"]  # a deleted one reads as none: written, undoing its deletion would not give it back
+    _conferir_feito(conn, antes, quer, mudado)
+    if novas is None and _regra(mudado) != _regra(item):
+        novas = _fora_da_nova_regra(item, mudado, {d for d in fora if d >= mudado["de"]}) if _regra(item) and _regra(mudado) else set()
+    return mudado, novas
+
+
+def _gravar_mudanca(conn: sqlite3.Connection, item: Mapping[str, object], novo_id: str, corte: tuple[str | None, str | None],
+                    mudanca: tuple[dict, set[str] | None]) -> None:
+    mudado, novas = mudanca
+    separado = corte[0] in ("so", "proximos")
+    if separado:
+        _separar(conn, item, mudado, novo_id, corte)
+    else:
+        conn.execute(f"UPDATE calendario_itens SET {', '.join(f'{campo} = ?' for campo in mudado)} WHERE id = ?",  # noqa: S608 -- the columns of _valido
+                     (*mudado.values(), item["id"]))
+    if novas is not None:
+        _trocar_excecoes(conn, novo_id if separado else item["id"], novas)
+
+
 def mudar(conn: sqlite3.Connection, item_id: str, pedido: Mapping[str, object], eu: str, com_modulo: Collection[str]) -> dict:
     """The item with what <pedido> says in place of what it had: any field of a new one but the id; ``de`` alone is only that
     day; ``op_id`` is optional. On a series <pedido> speaks of the ``ocorrencia``, and ``alcance`` says how far it goes: ``so`` and
@@ -381,31 +429,10 @@ def mudar(conn: sqlite3.Connection, item_id: str, pedido: Mapping[str, object], 
         if not operacoes.ja_aplicada(conn, op):
             item = _achar(conn, item_id, eu)
             _conferir_livre(conn, op.op_id)
-            alcance, dia = _alcance(conn, item, pedido)
-            antes = _na_ocorrencia(item, dia) if dia else item
-            quer = _vista(antes) | ({"ate": None} if "de" in novos else {}) | novos
-            fora = _excecoes(conn, item_id)
-            pedido_todo, novas = _pedido_na_serie(item, quer, (alcance, dia), fora) if dia else (quer, None)
+            corte = _alcance(conn, item, pedido)
             # Whose it already is stays valid, also when that person no longer has the module.
-            mudado = _valido(pedido_todo, eu, {*com_modulo, item["dono"]})
-            if "etiqueta_id" in novos:
-                _conferir_etiqueta(conn, mudado["etiqueta_id"])
-            else:
-                del mudado["etiqueta_id"]  # a deleted one reads as none: written, undoing its deletion would not give it back
-            _conferir_feito(conn, antes, quer, mudado)
-            if novas is None and _regra(mudado) != _regra(item):
-                novas = _fora_da_nova_regra(item, mudado, {d for d in fora if d >= mudado["de"]}) if _regra(item) and _regra(mudado) else set()
-
-            def gravar() -> None:
-                separado = alcance in ("so", "proximos")
-                if separado:
-                    _separar(conn, item, mudado, op.op_id, (alcance, dia))
-                else:
-                    conn.execute(f"UPDATE calendario_itens SET {', '.join(f'{campo} = ?' for campo in mudado)} WHERE id = ?",  # noqa: S608 -- the columns of _valido
-                                 (*mudado.values(), item_id))
-                if novas is not None:
-                    _trocar_excecoes(conn, op.op_id if separado else item_id, novas)
-            operacoes.aplicar(conn, op, _agora(), gravar)
+            mudanca = _mudanca(conn, item, novos, corte, (eu, {*com_modulo, item["dono"]}))
+            operacoes.aplicar(conn, op, _agora(), lambda: _gravar_mudanca(conn, item, op.op_id, corte, mudanca))
         return _vista(_achar(conn, operacoes.item_que_ficou(conn, op), eu)) | {"op_id": op.op_id}
 
 
@@ -509,11 +536,10 @@ def desfazer(conn: sqlite3.Connection, op_id: str, eu: str) -> dict:
     return {"op_id": op_id}
 
 
-def _lidos(conn: sqlite3.Connection, eu: str, onde: str, *valores: str, de: str = _COM_FEITO) -> list[dict]:
-    """The items <eu> sees that fit <onde>, with when each was made (``criado_em``, ``rowid``), the ``ocorrencia`` that is done and when (``feito_em``)."""
-    colunas = (*_CAMPOS, "criado_em", "rowid", "ocorrencia", "feito_em")
-    linhas = conn.execute(f"SELECT {', '.join(colunas)} FROM {de} WHERE {onde} ORDER BY criado_em, rowid", (eu, *valores))  # noqa: S608 -- constants
-    return [dict(zip(colunas, linha, strict=True)) for linha in linhas]
+def _lidos(conn: sqlite3.Connection, consulta: str, valores: tuple[str, ...]) -> list[dict]:
+    """The items a query of ``_ler`` gives, the first of <valores> being who sees them: with when each was made (``criado_em``, ``rowid``), the
+    ``ocorrencia`` that is done and when (``feito_em``)."""
+    return [dict(zip(_LIDAS, linha, strict=True)) for linha in conn.execute(consulta, valores)]
 
 
 def _da_serie(conn: sqlite3.Connection, serie: Mapping[str, object], primeiro: date, ultimo: date) -> list[dict]:
@@ -533,16 +559,14 @@ def _da_serie(conn: sqlite3.Connection, serie: Mapping[str, object], primeiro: d
 
 def _voltas_feitas(conn: sqlite3.Connection, eu: str, primeiro: date) -> list[dict]:
     """The times an afazer that comes back after it is done was done since <primeiro>, each on the day it was."""
-    feitas = _lidos(conn, eu, f"repeticao IS NOT NULL AND {_SEM_REGRA} AND ocorrencia <> '{_SEM_DATA}' AND feito_em >= ?", _comeco(primeiro),
-                    de=f"{_VISIVEIS} JOIN calendario_feitos ON item_id = id")
-    return [_na_ocorrencia(feita, feita["ocorrencia"]) for feita in feitas]
+    return [_na_ocorrencia(feita, feita["ocorrencia"]) for feita in _lidos(conn, _VOLTAS, (eu, _comeco(primeiro)))]
 
 
 def _atrasados(conn: sqlite3.Connection, eu: str, agora: str) -> list[dict]:
     """The afazeres whose last day is before today and are not done, the one that waits longest first. Of a series only the last
     occurrence up to today counts, whatever became of it: neither marking nor deleting it brings up an older one."""
-    atrasados = _lidos(conn, eu, f"tipo = 'afazer' AND ate < ? AND feito_em IS NULL AND {_SEM_REGRA}", agora)
-    for serie in _lidos(conn, eu, f"tipo = 'afazer' AND {_COM_REGRA}"):
+    atrasados = _lidos(conn, _ATRASADOS, (eu, agora))
+    for serie in _lidos(conn, _SERIES_DE_AFAZER, (eu,)):
         ultima = repeticao.ultima(_regra(serie), date.fromisoformat(serie["de"]), date.fromisoformat(agora))
         if ultima is None or any(ultima.isoformat() <= dia <= agora for dia in _excecoes(conn, serie["id"])):
             continue
@@ -585,8 +609,8 @@ def dias(conn: sqlite3.Connection, de: str, ate: str, eu: str) -> dict:
     if not 1 <= quantos <= LIMITE_DIAS:
         raise Invalido(f"o intervalo de de a ate tem de ter de 1 a {LIMITE_DIAS} dias")
     _tabelas(conn)
-    lidos = _lidos(conn, eu, f"((de <= ? AND ate >= ?) OR feito_em >= ?) AND {_SEM_REGRA}", ate, de, _comeco(primeiro)) + _voltas_feitas(conn, eu, primeiro)
-    for serie in _lidos(conn, eu, _COM_REGRA):
+    lidos = _lidos(conn, _NOS_DIAS, (eu, ate, de, _comeco(primeiro))) + _voltas_feitas(conn, eu, primeiro)
+    for serie in _lidos(conn, _SERIES, (eu,)):
         lidos += _da_serie(conn, serie, primeiro, ultimo)
     com_periodos = [(item, _periodos(item, feito_no)) for item, feito_no in map(_na_tela, sorted(lidos, key=_ordem))]
     do_intervalo = [(primeiro + timedelta(days=n)).isoformat() for n in range(quantos)]
@@ -604,7 +628,7 @@ def sem_data(conn: sqlite3.Connection, eu: str) -> dict:
     are only on the one they were done. And what day today is."""
     _tabelas(conn)
     agora = hoje()
-    lidos = _lidos(conn, eu, "de IS NULL AND (feito_em IS NULL OR feito_em >= ?)", _comeco(date.fromisoformat(agora)))
+    lidos = _lidos(conn, _SEM_DIA, (eu, _comeco(date.fromisoformat(agora))))
     return {"hoje": agora, "itens": [_na_tela(item)[0] for item in lidos]}
 
 
