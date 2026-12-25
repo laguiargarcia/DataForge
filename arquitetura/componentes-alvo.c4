@@ -273,7 +273,7 @@ model {
     backupDadosAlvo = componente 'backup' {
       #muda
       link ../docs/caixas/casa.pipeline.backupDados.md 'doc'
-      description 'Task backup do job backup: zip datado de raw, ninho.db e extratos, guarda os mais novos. Muda: a cópia vai para fora deste disco quando a v2 estiver estável (operations.md, df-8x0m.19)'
+      description 'Task backup do job backup: zip datado de raw, ninho.db, extratos e as duas tabelas do lago que nenhum job refaz, guarda os mais novos. Muda: a cópia vai para fora deste disco quando a v2 estiver estável (operations.md, df-8x0m.19)'
       technology 'Python'
       metadata {
         bead 'df-8x0m.19'
@@ -1003,7 +1003,7 @@ model {
       codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py']
     }
   }
-  casaAlvo.pipelineAlvo.backupDadosAlvo -[leitura]-> casaAlvo.lagoAlvo 'Copia o raw e cleansed.holding_identities' {
+  casaAlvo.pipelineAlvo.backupDadosAlvo -[leitura]-> casaAlvo.lagoAlvo 'Copia o raw, cleansed.holding_identities e curated.fact_investment_position' {
     metadata {
       codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py']
     }
