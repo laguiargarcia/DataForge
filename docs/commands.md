@@ -443,10 +443,11 @@ deploy the deleted route answers 404 and the screens that stay still answer 200.
 
 **The job's notices become beads** (df-mdug). `finance_daily` keeps its pending notices in
 `<prod>/ninho-dados/financas/data/avisos/pendentes.jsonl` (df-hsey). At each session start the
-SessionStart hook runs `scripts/beads/avisos_financas.py`, which only reads that file: a notice whose
+SessionStart hook runs `scripts/beads/avisos_financas.py` in the background (`async`: it took 20 s of each
+start; df-tvipw), which only reads that file: a notice whose
 key has no open bead gets one (labels `getfinance`, `aviso:<hash of the key>`), an open one gets a
 `visto de novo em <date>` note once per date, and a notice the last closed bead of its key already
-handled creates nothing. The session sees one line per bead created or noted.
+handled creates nothing. The session sees one line per bead created or noted, with its next message.
 
 ## Registering triggers with the OS scheduler
 

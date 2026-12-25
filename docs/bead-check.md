@@ -1,6 +1,6 @@
 ---
 topic: Bead check (a create names its C4 box; a child is created without the parent's labels; claim needs an acceptance criterion; close needs the outcome labels and the note, no architecture mark left on the bead, and the prod check of a box prod serves)
-read_when: "Closing a bead (scripts/beads/fechar.py, one command); a \"Conferência do bead\" refusal on bd create/new/q, bd update --claim or bd close; which c4: box a new bead gets; changing which labels a close needs; the cutoff date; the escape hatch; a close refused because arquitetura/ still marks the bead; a close refused for a missing `Servido pela prod:`; the docs a claim hands the session; a \"Subagente sem bead\" refusal (participants hook); what each priority P0-P4 means; which ready bead to pick next; a \"Prioridade herdada\" notice"
+read_when: "Closing a bead (scripts/beads/fechar.py, one command); a \"Conferência do bead\" refusal on bd create/new/q, bd update --claim or bd close; which c4: box a new bead gets; changing which labels a close needs; the cutoff date; the escape hatch; a close refused because arquitetura/ still marks the bead; a close refused for a missing `Servido pela prod:`; the docs a claim hands the session; what each priority P0-P4 means; which ready bead to pick next; a \"Prioridade herdada\" notice"
 related_issues: [df-9s6fw, df-gz7ve, df-7zrsq, df-m60c, df-b89w, df-081f, df-ugnz, df-8x0m.23.37, df-8x0m.23.36, df-8x0m.23.42, df-8x0m.23.40]
 transversal: true
 ---
@@ -86,14 +86,14 @@ one, `--remove-label`, `--set-labels` without a `c4:`). To move a bead to anothe
 one first, then remove the old. When an edit of `arquitetura/*.c4` renames or removes a box, the
 beads still labelled with the old id are refused at claim and at close, with the valid ids, until
 relabelled: otherwise the prod check (`served_hits`) would find no tagged box and pass silently.
-`label` is a checked verb of the fail-closed rule, so a `bd label` hidden behind `xargs` or `sh -c`
-is refused.
+`label` is a checked verb, so a `bd label` hidden behind `xargs` or `sh -c` gets the warning of a line
+the hook cannot read (below).
 
 **The other label writers (df-5gto):** `bd tag <id> <label>` is bd's shorthand for `bd update <id>
 --add-label <label>` and is checked the same way. `bd set-state <id> c4=<v>` and `bd label propagate
 <parent> c4:<v>` change a `c4:` without the check, so they are refused with the advice to use `bd
 label add`/`remove`; with any other dimension or label they pass. `tag` and `set-state` are checked
-verbs, so behind a wrapper they are refused. Known limit: `bd mol pour <proto>` and `bd promote
+verbs, so behind a wrapper they are unread (below). Known limit: `bd mol pour <proto>` and `bd promote
 <wisp>` create beads but take no label argument (pour copies the proto's labels, promote keeps the
 wisp's), so the hook does not read them. The gap is closed at claim and close instead: a bad `c4:`
 is refused there, and so is a bead created at or after 2026-11-28T10:49:16Z (`C4_CUTOFF`, the merge
@@ -118,7 +118,7 @@ So `bd create --parent` without `--no-inherit-labels` is refused, whatever label
 `vol-real:`/`inc-real:` at close and never reaches the claudemain 3x3 table, silently. The create is
 not checked for it: the claim is the last moment before the work.
 
-The allowed values live in the script (`ORIGENS`, `CAMADAS`, `ACHADO_POR`, `ETAPAS`) and are printed
+`origem:` is `planejado`, `descoberto` or `defeito`. The allowed values live in the script (`ORIGENS`, `CAMADAS`, `ACHADO_POR`, `ETAPAS`) and are printed
 in each refusal; `erro:` takes any value. Since df-ygqm `CAMADAS` is the claudemain base list
 (`teste`, `propriedade`, `gui`, `estatica`, `tipos`, `mutacao`, `fim-a-fim`, `sonar`, `nenhuma`);
 the old values `dados`, `crash`, `windows`, `instavel`, `dependencias` are kinds of error now, and
@@ -198,30 +198,32 @@ so do `bd update --add-label/--set-labels/--acceptance` earlier in the line.
 close`), `bd duplicates --auto-merge` (close each with `bd duplicate <id> --of <x>`), every `bd
 batch` (its ops come from stdin or a file, and reading them from the line before it cannot be made
 safe: `;`, `&&`, redirects, heredocs, `$VAR`, `$(...)` and printf escapes all hide a `close`; run
-each op as its own bd command, which the hook checks), an id from a variable (`bd close "$ID"`), and
-a close or claim the script cannot read (unbalanced quotes). `--dry-run`, `--help` and `-h` are read
+each op as its own bd command, which the hook checks), an id from a variable (`bd close "$ID"`). `--dry-run`, `--help` and `-h` are read
 by their value: `--dry-run=false` is no dry run, `--help=false` no help. bd called by path (`./bd`,
 `~/.local/bin/bd`) gets the same checks.
 
-**Wrappers fail closed (df-x7cm):** a line with the word bd (bare, quoted, escaped or by path, in
+**What it cannot read runs, with a warning (df-reweb; until 2026-12-25 it was refused, df-x7cm, and most of
+those refusals were a bd cited in a text).** The warning says to check the labels and the reason by hand when
+the line does write a bead. A direct bd call of the same line is still checked, and its gaps refuse the line, except when
+the quotes do not pair: then nothing of the line is read.
+Unread are a line whose quotes do not pair, and a line with the word bd (bare, quoted, escaped or by path, in
 any position, inside a `sh -c "..."` string or an `echo` too) followed by a checked verb (`create`,
 `new`, `q`, `update`, `close`, `done`, `todo`, `duplicate`, `duplicates`, `supersede`, `batch`,
-`epic`, `label`, `tag`, `set-state`) that the parser does not read as a direct bd call is refused
-with "rode o bd direto, sem wrapper": `timeout 30 bd close`, `nice -n 5 bd ...`, `sudo -u x bd ...`,
+`epic`, `label`, `tag`, `set-state`) that the parser does not read as a direct bd call: `timeout 30 bd close`, `nice -n 5 bd ...`, `sudo -u x bd ...`,
 `time -p bd ...`, `xargs bd close`, `sh -c "bd close ..."`. A `bd close` cited inside the arguments
 of a direct bd call (its reason) counts as read, and so does one in a text that never runs: the
 message of `git commit -m` (`--message`, `-am`, `-qm`; git's `-C`/`-c` before the subcommand are
 skipped), `git tag -m`, the `--title`/`--body`/`-t`/`-b` of `gh pr|issue create|edit|comment` and
 `gh pr merge`, the `--grep` of `git log`, the pattern of `grep`, `rg` and `git grep`, and the text
 flags of `scripts/beads/fechar.py` (`--motivo`, `--conferi`, `--nao-conferi`, `--assumi`, `--servido`). `echo`,
-`printf`, `sh -c`, `xargs` and wrappers stay refused, and so does a verb cited in any other text
+`printf`, `sh -c`, `xargs` and wrappers stay unread, and so does a verb cited in any other text
 (the prompt of `claude --bg "..."`, a note): every rule that gave such a text credit had a way
-around it (df-rdl75), so the refusal says how to pass it instead: write the text to a file and pass
+around it (df-rdl75), so the warning says how to pass it instead: write the text to a file and pass
 it with `"$(cat arquivo)"`, one bd per call (`claude --bg "$(cat prompt.md)"`, `bd update <id>
 --append-notes "$(cat nota.md)"`). No hit gets credit from the first `$(`,
 backtick, process substitution (`<(`, `>(`) or here-string (`<<<`) outside single quotes to the end
 of the line (it runs, even inside a commit message, and where it ends is not parsed): `$(bd create
-...)` and everything after a substitution are refused, a single-quoted citation of one passes; a
+...)` and everything after a substitution are unread, a single-quoted citation of one passes; a
 grep or rg with `--pre` gets no pattern credit, and a flag's value (`-A 3`, `-g glob`) is not taken
 for the pattern. Quotes and backslashes are dropped before counting, on the line and in the words
 alike, so `b""d close` and `'b''d close'` count as `bd close`. `"bd" close` and `\bd close` are read
@@ -231,8 +233,8 @@ text with quotes, backslashes and redirections (`2>/dev/null`, `2>&1`, `>x`, `<x
 direct call the pattern misses (a global flag's value with a space, `bd --actor "a b" update ...`)
 lends no credit to a wrapped `timeout 3 bd close ...` in the same line. The line is counted twice,
 raw (the whole line, comments too) and on the lexer's tokens (redirections dropped), and both must
-hold. A redirection between bd and its verb (`bd 2>/dev/null close`) is refused: put it after the
-command. A line with `$'...'` (ANSI-C quotes) and a checked verb is refused, and so is a checked
+hold. A redirection between bd and its verb (`bd 2>/dev/null close`) is unread: put it after the
+command. A line with `$'...'` (ANSI-C quotes) and a checked verb is unread, and so is a checked
 verb in a comment (`bd show x # bd close`): a heredoc body can make a comment out of a line that
 runs. Read-only verbs (`show`, `list`, `ready`, `search`, `memories`, `dep tree`) and a bd that is
 only a path or a word in prose pass, wrapped or not.
@@ -370,25 +372,6 @@ The hook, in `.claude/settings.json` (private), under PostToolUse:
 
 It fails open (no bd, an error: nothing happens) and costs one `bd list` of the open beads, ~3 s
 with 300 of them, only after those commands.
-
-## Participants hook (claudemain, df-9cq5)
-
-Wired in the same `.claude/settings.json`, from claudemain's published copy of its hooks
-(`~/claudemain/publicado/atual/catalogo/participar.py`, not this repo and not claudemain's working
-tree, so a half-done edit there never reaches a live session; df-c1dt): it records who took part in
-each bead in `~/claudemain/data/participantes.jsonl` (ids only) for the measurement.
-
-- PostToolUse and PostToolUseFailure, matcher `Bash`: a `bd update <id> --claim` or `bd close <id>`
-  that ran. PostToolUse only fires when the command exits 0; a claim inside a command that ends
-  with an error reaches the hook through PostToolUseFailure. A claim or close this check refused
-  never runs, so it is never recorded.
-- PreToolUse, matcher `Agent|Task`, with `--exigir`: each subagent launch, filed under the bead
-  cited in its description or prompt, else the one this conversation has claimed. A launch with
-  neither is **refused**, except read-only types (Explore, Plan, claude-code-guide,
-  statusline-setup). Cite the bead id in the description, or claim one first.
-
-Same `[ -f ] ... ; exit 0` wrapper as above, so a machine without claudemain is not blocked.
-Problems with the hook itself go to claudemain (a `cm-` bead in `~/claudemain`).
 
 ## Known limits
 

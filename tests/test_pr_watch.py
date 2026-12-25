@@ -422,7 +422,25 @@ def test_a_route_prod_does_not_serve_or_a_prod_that_hangs_stops(monkeypatch):
         pr_watch.ask_routes(["/api/eu"])
 
 
-@pytest.mark.parametrize("word", ["--force", "https://x/api", "/api/x;rm", "api/x", "/api/$(id)"])
+@pytest.mark.parametrize("route", [
+    "PUT=422:/api/x", "DELETE:/api/x/1", "GET=404:/api/x?a=b", "POST=202:/api/x#origem=tela", "PATCH:/api/x#a=1&b=",
+])
+def test_a_write_route_of_the_pr_body_is_asked_with_its_status_and_fields(fake, monkeypatch, route):
+    fake(Fake([pr("MERGED", GREEN, body=f"x\nprod-routes: /api/eu {route}\n")]))
+    calls = []
+    monkeypatch.setattr(pr_watch, "wait_deploy", lambda *a: [])
+    monkeypatch.setattr(pr_watch, "clean", lambda *a: [])
+    monkeypatch.setattr(pr_watch.subprocess, "run", lambda args, **k: calls.append(args) or subprocess.CompletedProcess(
+        args, 0, stdout=f"/api/eu 200\n{route} 202\n", stderr=""))
+    assert f"Servido pela prod: /api/eu 200; {route} 202" in pr_watch.follow(URL, routes=[])
+    assert [call[1:] for call in calls] == [["/api/eu", route]]
+    assert calls[0][0].endswith("scripts/prod/ninho-com-login.sh")
+
+
+@pytest.mark.parametrize("word", [
+    "--force", "https://x/api", "/api/x;rm", "api/x", "/api/$(id)", "HEAD:/api/x", "POST=20:/api/x", "POST=202:api/x",
+    "/api/x#a=b", "GET:/api/x#a=b", "POST:/api/x#", "POST:/api/x#a", "POST:/api/x#a=b#c=d", "POST:/api/$(id)#a=b",
+])
 def test_a_word_of_the_pr_body_that_is_no_route_never_reaches_the_script(monkeypatch, word):
     monkeypatch.setattr(pr_watch.subprocess, "run", lambda *a, **k: pytest.fail("the script ran"))
     with pytest.raises(pr_watch.Stop, match="Not a route"):

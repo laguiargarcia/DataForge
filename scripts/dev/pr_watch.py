@@ -19,8 +19,8 @@ Steps, each one stopping the watch with a report when it goes wrong:
    (even with a newer run going on, unless it was red before this watch got here: then it follows the newer
    run) or on the newest run after it, a failed deploy or one refused because prod is busy stop it; another
    refusal is tried again by itself;
-5. the routes prod must serve: --routes, else the PR body's line `prod-routes: /api/a /api/b`, asked through
-   scripts/prod/ninho-com-login.sh; the report gives the `Servido pela prod:` line;
+5. the routes prod must serve: --routes, else the PR body's line `prod-routes: /api/a POST=202:/api/b#campo=valor`, asked
+   through scripts/prod/ninho-com-login.sh, which takes the same forms; the report gives the `Servido pela prod:` line;
 6. the cleanup of the PR's worktree under .worktrees/ and its local branch, when nothing but the merged
    commits and rebuildable caches would go.
 
@@ -83,7 +83,9 @@ CLOSED_UNMERGED = "The PR was closed without a merge."
 PR_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)")
 JOB_URL = re.compile(r"/actions/runs/(\d+)/job/(\d+)")
 ROUTES_LINE = re.compile(r"^prod-routes:(.*)$", re.MULTILINE)
-ROUTE = re.compile(r"/[\w/.?=&-]*")
+# The forms of scripts/prod/ninho-com-login.sh: [METODO[=STATUS]:]/rota, and #campo=valor&... after a method that has a body.
+ROUTE = re.compile(r"(?:(?:GET|POST|PUT|PATCH|DELETE)(?:=[0-9]{3})?:)?/[\w/.?=&-]*"
+                   r"|(?:POST|PUT|PATCH|DELETE)(?:=[0-9]{3})?:/[\w/.?=&-]*#[^&=#\s]+=[^&#\s]*(?:&[^&=#\s]+=[^&#\s]*)*")
 # What, in a command the hook cannot read, may have opened a PR or pushed to one.
 MAY_OPEN = re.compile(r"pr_open\.py|\bgh\s+pr\s+create\b|\bgit\b[^\n]*\bpush\b")
 BY_HAND = ("If the command opened a PR or pushed to one, follow it in the background: "
@@ -602,7 +604,8 @@ def ask_routes(routes: list[str]) -> list[str]:
     if not routes:
         return []
     if bad := [route for route in routes if not ROUTE.fullmatch(route)]:
-        raise Stop(f"Not a route: {' '.join(bad)} (a route starts with / and holds letters, digits and /_.-?=&).")
+        raise Stop(f"Not a route: {' '.join(bad)} (a route is [METODO[=STATUS]:]/api/rota[#campo=valor&...], "
+                   "its path of letters, digits and /_.-?=&; only POST, PUT, PATCH and DELETE take the #).")
     safe = [ROUTE.fullmatch(route).group(0) for route in routes]
     try:
         done = subprocess.run([str(SCRIPTS / "prod/ninho-com-login.sh"), *safe], capture_output=True,

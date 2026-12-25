@@ -25,6 +25,7 @@ import argparse
 import ast
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -99,6 +100,9 @@ PACKAGE_CALLER_FILES = ("pyproject.toml", ".github/workflows/*.y*ml", "scripts/*
                         "scripts/**/*.ps1")
 # Findings that only the full gate produces; the fast gate leaves their counts alone.
 FULL_ONLY_PREFIXES = ("vulture:", "import-contract", "deptry:", "DF004")
+# Unused import, undefined name, unused variable: what the first of two edits leaves behind (`_deferred`).
+MID_EDIT_RULES = frozenset({"F401", "F821", "F841"})
+MID_EDIT_ENV = "QUALITY_GATE_MID_EDIT"  # set to 1 by the post-edit stage of hook.sh
 # The installed package: its files import each other by package name, never as bare siblings.
 PACKAGE = "dataforge/"
 
@@ -768,6 +772,12 @@ def _report_rises(rises: list[tuple[str, str, int, int]], findings: list[Finding
     )
 
 
+def _deferred() -> frozenset[str]:
+    """The rules left to the end of the turn when the hook judges one edit (df-voysr): the first of two edits
+    leaves an import unused or a name undefined until the second. The Stop hook, the commit and CI count them."""
+    return MID_EDIT_RULES if os.environ.get(MID_EDIT_ENV) == "1" else frozenset()
+
+
 def _only(counts: Counts, files: set[str], skip_full_only: bool = False) -> Counts:
     return {
         f: {c: n for c, n in counts.get(f, {}).items() if not (skip_full_only and c.startswith(FULL_ONLY_PREFIXES))}
@@ -796,6 +806,10 @@ def _judge(paths: list[str], full: bool) -> tuple[list[Finding], Counts, list, l
         return findings, now, increases(old, now), decreases(old, now)
     findings = ruff(sorted(files)) + project_rules(sorted(files))
     old, now = _only(baseline, files, skip_full_only=True), _only(count(findings), files)
+    for counts in (old, now):  # out of both sides: neither a rise nor a fall that lowers the baseline
+        for codes in counts.values():
+            for code in _deferred():
+                codes.pop(code, None)
     return findings, now, increases(old, now), decreases(old, now)
 
 
