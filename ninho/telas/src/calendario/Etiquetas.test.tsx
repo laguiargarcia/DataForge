@@ -34,7 +34,7 @@ const tocar = (nome: string) => fireEvent.click(folha().getByRole('button', { na
 const nomear = (nome: string) => fireEvent.change(folha().getByLabelText('Nome da etiqueta'), { target: { value: nome } })
 const chip = (nome: string) => within(folha().getByRole('group', { name: 'Etiqueta' })).queryByRole('button', { name: nome })
 const escolhida = (nome: string) => chip(nome)?.getAttribute('aria-pressed')
-const abrirItem = async (nome: string) => { abrir(); fireEvent.click(await screen.findByText(nome)) }
+const abrirItem = async (nome: string) => { abrir(); fireEvent.click(await screen.findByText(nome)); tocar('Editar') }
 /** Uma cor como o jsdom a escreve. */
 const rgb = (cor: string) => `rgb(${[1, 3, 5].map(k => parseInt(cor.slice(k, k + 2), 16)).join(', ')})`
 
@@ -206,6 +206,8 @@ it('em Sem data, o afazer tem a cor da etiqueta, a marca do dia também, e a fol
   servidor.novo({ tipo: 'compromisso', titulo: 'Dentista', etiqueta_id: CASA.id })
   render(<SemData aberta eu={RUI.id} de={null} conta={null} filtro={null} aoLerPessoas={() => {}} />)
   fireEvent.click(await screen.findByText('Pintar'))
+  expect(folha().getByText('Etiqueta').closest('dl')?.textContent).toContain('Etiquetacasa')   // a de ver diz o nome dela
+  tocar('Editar')
   expect(escolhida('casa')).toBe('true')
   expect(screen.getByRole<HTMLElement>('checkbox', { name: 'Pintar', hidden: true }).nextElementSibling?.getAttribute('style')).toContain(rgb(VERDE.escura))
   expect(document.querySelector<HTMLElement>('[data-tipo=compromisso]')?.style.color).toBe(rgb(VERDE.escura))

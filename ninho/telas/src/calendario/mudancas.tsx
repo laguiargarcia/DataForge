@@ -77,11 +77,11 @@ export function useMudancas({ dados, reler, eu }: Opcoes) {
     relerAgora, relerEtiquetas, avisar, falhar, alternar, estaSaindo,
     /** O item como a tela o mostra: com a marca que a pessoa acabou de lhe dar e a cor da etiqueta. */
     naTela: (i: ItemDoDia): ItemDoDia => ({ ...comMarca(i), cor: cores.get(i.etiqueta_id ?? '') }),
-    /** Abre a folha de editar. */
+    /** Abre a folha do item, que primeiro só o mostra. */
     editar: setEditando,
     /** Para o cabeçalho da tela. */
     falhas: falhas.size > 0 && <Falhas falhas={falhas} aoFechar={() => setFalhas(new Map())} />,
-    /** A folha de editar e o aviso com Desfazer: vão no fim da tela. */
+    /** A folha do item e o aviso com Desfazer: vão no fim da tela. */
     porCima: (
       <>
         {editando && dados && (
