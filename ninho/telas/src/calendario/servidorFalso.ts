@@ -32,17 +32,17 @@ export class ServidorFalso {
 
   desmarcado(id: string) { this.feitos.delete(id) }
 
-  private doDia(i: Item, dia: string): ItemDoDia {
-    return { ...i, ocorrencia: i.de ?? dia, feito: this.feitos.has(i.id) }
+  private doDia(i: Item): ItemDoDia {
+    return { ...i, ocorrencia: i.de, feito: this.feitos.has(i.id) }
   }
 
   private atrasados(): ItemDoDia[] {
-    return this.itens.filter(i => i.tipo === 'afazer' && i.ate !== null && i.ate < this.hoje && !this.feitos.has(i.id)).map(i => this.doDia(i, this.hoje))
+    return this.itens.filter(i => i.tipo === 'afazer' && i.ate !== null && i.ate < this.hoje && !this.feitos.has(i.id)).map(i => this.doDia(i))
   }
 
   /** Muda e guarda como era, para Desfazer. */
   private mudar(op_id: string, acao: () => object | undefined, status = 200) {
-    this.antes.set(op_id, { itens: [...this.itens], feitos: [...this.feitos] })
+    if (!this.antes.has(op_id)) this.antes.set(op_id, { itens: [...this.itens], feitos: [...this.feitos] })
     return Response.json({ ...acao(), op_id }, { status })
   }
 
@@ -60,7 +60,7 @@ export class ServidorFalso {
     const id = caminho.split('/')[4]
     if (metodo === 'PATCH') {
       return this.mudar(op_id, () => {
-        const soODia = corpo.de ? { ate: corpo.de } : {}
+        const soODia = corpo.de === undefined ? {} : { ate: corpo.de }
         this.itens = this.itens.map(i => (i.id === id ? { ...i, ...soODia, ...corpo, id } : i))
         return this.itens.find(i => i.id === id)
       })
@@ -81,15 +81,15 @@ export class ServidorFalso {
 
   /** Um feito vem no dia em que se fez (aqui, hoje) e, sendo de um dia só, também no dele. */
   private esta(i: Item, dia: string) {
-    if (i.de === null || i.ate === null) return false
     if (this.feitos.has(i.id)) return dia === this.hoje || (i.de === i.ate && i.de === dia)
+    if (i.de === null || i.ate === null) return false
     return i.de <= dia && dia <= ultimoDia(i.ate, i.fim)
   }
 
   private dias(de: string, ate: string): Dia[] {
     const dias: Dia[] = []
     for (let dia = de; dia <= ate; dia = somar(dia, 1)) {
-      dias.push({ dia, itens: this.itens.filter(i => this.esta(i, dia)).map(i => this.doDia(i, dia)) })
+      dias.push({ dia, itens: this.itens.filter(i => this.esta(i, dia)).map(i => this.doDia(i)) })
     }
     return dias
   }
@@ -120,6 +120,8 @@ export class ServidorFalso {
         const temHoje = de <= this.hoje && this.hoje <= ate
         return Response.json({ hoje: this.hoje, dias: this.dias(de, ate), ...(temHoje ? { atrasados: this.atrasados() } : {}) })
       }
+      case 'GET /api/calendario/sem-data':
+        return Response.json({ hoje: this.hoje, itens: this.itens.filter(i => i.de === null).map(i => this.doDia(i)) })
       case 'POST /api/calendario/itens': return this.mudar(op_id, () => {
         this.novo(corpo as NovoItem)
         return this.itens.at(-1)

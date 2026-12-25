@@ -1,0 +1,85 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { mensagem } from '../dados'
+import { useDesfazer } from '../desfazer'
+import type { Pessoa } from '../pessoas'
+import { ErroPedido } from '../pedido'
+import { desfazer, type Item, type ItemDoDia } from './api'
+import { curto } from './dias'
+import { Editar } from './Editar'
+import { useMarcar } from './marcar'
+
+// O que toda tela do calendário faz com um item que mostra (df-8j22x.20, df-8j22x.21): marcar, editar, dizer o que mudou com
+// Desfazer e deixar à vista o que falhou.
+
+/** O que não se conseguiu marcar ou desfazer, com a tela rolada ou não. */
+const Falhas = ({ falhas, aoFechar }: Readonly<{ falhas: ReadonlyMap<string, string>; aoFechar: () => void }>) => (
+  <div className="max-w-[444px] mx-auto mt-2 rounded-[18px] bg-alerta-fundo pl-4 pr-1 py-1 flex items-center gap-1 text-alerta">
+    <div role="alert" className="flex-1 min-w-0 py-2 max-h-[30dvh] overflow-y-auto">
+      {[...falhas].map(([qual, texto]) => <p key={qual} className="m-0 [overflow-wrap:anywhere]">{texto}</p>)}
+    </div>
+    <button type="button" onClick={aoFechar} className="h-11 px-3 shrink-0 font-semibold underline">Fechar</button>
+  </div>
+)
+
+/** O que o aviso diz de um item que passou a `de`. */
+export const ondeFicou = (de: string | null, hoje: string) => (de === null ? 'Ficou sem data' : `Foi para ${curto(de, hoje)}`)
+
+type Opcoes = Readonly<{
+  /** O que se leu por último: outro objeto a cada leitura. */
+  dados: Readonly<{ hoje: string; pessoas: readonly Pessoa[] }> | null
+  reler: (manterFalha?: boolean) => Promise<boolean>
+  eu: string
+}>
+
+export function useMudancas({ dados, reler, eu }: Opcoes) {
+  const { aviso, oferecer } = useDesfazer()
+  const [editando, setEditando] = useState<ItemDoDia | null>(null)
+
+  // Uma resposta chega, e o aviso se toca, com a tela talvez noutro dia: relê-se o que está à vista agora, não o de quando se pediu.
+  const relerDeAgora = useRef(reler)
+  useEffect(() => { relerDeAgora.current = reler }, [reler])
+  const relerAgora = useCallback((manterFalha?: boolean) => relerDeAgora.current(manterFalha), [])
+
+  // O que falhou fica à vista até a pessoa o fechar ou tentar de novo: o aviso de outra mudança não o tira.
+  const [falhas, setFalhas] = useState<ReadonlyMap<string, string>>(new Map())
+  const falhar = (qual: string, texto?: string) =>
+    setFalhas(f => new Map([...f].filter(([outra]) => outra !== qual).concat(texto ? [[qual, texto]] : [])))
+
+  /** Diz o que mudou e oferece desfazer. Sem resposta do servidor, desfazer se oferece de novo; recusado (alguém mexeu no item
+   * depois), não. */
+  const avisar = (texto: string, ops: readonly string[] = []) => oferecer(texto, ops.length === 0 ? undefined : () => {
+    const qual = ops.join(' ')
+    falhar(qual)
+    desfazer(ops).then(() => relerAgora(), (e: unknown) => {
+      falhar(qual, `Não foi possível desfazer: ${mensagem(e)}`)
+      if (!(e instanceof ErroPedido && e.status < 500)) avisar(texto, ops)
+      return relerAgora(true)
+    })
+  })
+  const { alternar, comMarca, estaSaindo } = useMarcar({ lido: dados, reler: relerAgora, avisar, falhar })
+
+  const aoEditar = (antes: ItemDoDia, novo: Item | null, ops: readonly string[], hoje: string) => {
+    setEditando(null)
+    const mudou = novo && novo.de !== antes.de ? ondeFicou(novo.de, hoje) : 'Salvo'
+    avisar(novo ? mudou : 'Apagado', ops)
+    void relerAgora()
+  }
+
+  return {
+    relerAgora, avisar, falhar, alternar, comMarca, estaSaindo,
+    /** Abre a folha de editar. */
+    editar: setEditando,
+    /** Para o cabeçalho da tela. */
+    falhas: falhas.size > 0 && <Falhas falhas={falhas} aoFechar={() => setFalhas(new Map())} />,
+    /** A folha de editar e o aviso com Desfazer: vão no fim da tela. */
+    porCima: (
+      <>
+        {editando && dados && (
+          <Editar item={editando} hoje={dados.hoje} eu={eu} pessoas={dados.pessoas}
+            aoMudar={(novo, ops) => aoEditar(editando, novo, ops, dados.hoje)} aoFechar={() => setEditando(null)} />
+        )}
+        {aviso}
+      </>
+    ),
+  }
+}

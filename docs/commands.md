@@ -846,7 +846,7 @@ curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/listas/<id>   
 
 - Tests: `pytest tests/ninho/test_desejos.py` (~7 s).
 
-**The calendar** (`ninho/calendario`, df-8j22x.16, df-8j22x.20, df-8j22x.21; contract in `docs/architecture-v2/calendar.md`): the items
+**The calendar** (`ninho/calendario`, df-8j22x.16, df-8j22x.20, df-8j22x.21, df-8j22x.23; contract in `docs/architecture-v2/calendar.md`): the items
 of each person or of both, in the table `calendario_itens` of `NINHO_BANCO`; what was done is in `calendario_feitos`, and what each
 change replaced, for 30 days, in `calendario_operacoes`. An item is `{id, tipo, titulo, de, ate, inicio, fim, dono, escondido}`:
 `tipo` is `compromisso`, `afazer` or `lembrete`; `de` and `ate` are its first and last days (`2026-12-25`), both
@@ -860,15 +860,16 @@ server): sent again with the same one it counts once, and `POST /desfazer` undoe
 
 ```bash
 curl -b ninho.cookies 'http://127.0.0.1:8100/api/calendario/dias?de=2026-12-01&ate=2026-12-31'   # {"hoje": "<today in the house>", "dias": [{dia, itens}]}: every day asked for (at most 42), its items in order (reminders, to-dos, whole days, then by when each starts), each with ocorrencia, its first day, and feito; an item is on every day it touches, and one that ends at 00:00 not on that last day; an afazer that is done, on the day it was done and, of a single day, on its own. With today among the days, also "atrasados": the afazeres not done whose last day has passed
+curl -b ninho.cookies http://127.0.0.1:8100/api/calendario/sem-data  # {"hoje", "itens"}: the afazeres without a date, the oldest first, to do and done today; ocorrencia null
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' \
   -d '{"tipo": "compromisso", "titulo": "dentista", "de": "2026-12-25", "inicio": "09:00", "fim": "10:00"}' \
   http://127.0.0.1:8100/api/calendario/itens                       # 201 with the item and op_id, which is its id; ate? (without it, one day), dono? (without it, who creates), escondido?, id? (made on the phone, a UUID in 32 hex digits: sent again with the same item, the one saved as it is now; another item's id: 409)
 curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"de": "2026-12-28"}' \
-  http://127.0.0.1:8100/api/calendario/itens/<id>                  # the item with only the fields sent changed, with op_id: any of the creation's but id; de without ate: that one day; op_id?; another type or day of an afazer already done: 409
+  http://127.0.0.1:8100/api/calendario/itens/<id>                  # the item with only the fields sent changed, with op_id: any of the creation's but id; de without ate: that one day; de null: no date, only an afazer; op_id?; another type or day of an afazer already done: 409
 curl -b ninho.cookies -X DELETE 'http://127.0.0.1:8100/api/calendario/itens/<id>'   # {"op_id"}: deleted, with its done mark; op_id?
 curl -b ninho.cookies -X PUT -H 'Content-Type: application/json' -d '{"ocorrencia": "2026-12-25"}' \
-  http://127.0.0.1:8100/api/calendario/itens/<id>/feito            # {"op_id", "mudou"}: the afazer is done, and mudou is false when it already was; op_id?; ocorrencia not the day it has now: 409; not an afazer: 422
-curl -b ninho.cookies -X DELETE 'http://127.0.0.1:8100/api/calendario/itens/<id>/feito?ocorrencia=2026-12-25'   # {"op_id", "mudou"}: not done; op_id?
+  http://127.0.0.1:8100/api/calendario/itens/<id>/feito            # {"op_id", "mudou"}: the afazer is done, and mudou is false when it already was; op_id?; ocorrencia is its first day, null without a date; not the one it has now: 409; not an afazer: 422
+curl -b ninho.cookies -X DELETE 'http://127.0.0.1:8100/api/calendario/itens/<id>/feito?ocorrencia=2026-12-25'   # {"op_id", "mudou"}: not done; no ocorrencia for one without a date; op_id?
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"op_id": "<op_id>"}' \
   http://127.0.0.1:8100/api/calendario/desfazer                    # {"op_id"}: as it was before that change, also when asked twice; changed since by anyone: 409; not a change of who asks, or older than 30 days: 404
 curl -b ninho.cookies http://127.0.0.1:8100/api/calendario/carimbo  # {"carimbo": "<16 hex>"}: another one after any change to what the person sees

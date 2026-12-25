@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 /** O alto de uma tela do calendário: o nome dela, o que o completa (`sub`, a data) e, à direita, os botões; embaixo, o `filtro` e, na
- * Semana, os `dias`. O nome nunca quebra nem se corta: sem lugar ao lado dele, num celular estreito, os botões descem uma linha. O `aviso` fica à vista sob ele, também com a tela rolada. */
+ * Semana e em Sem data, os `dias`. O nome nunca quebra nem se corta: sem lugar ao lado dele, num celular estreito, os botões descem uma linha. O `aviso` fica à vista sob ele, também com a tela rolada. */
 type Props = Readonly<{ titulo: string; sub?: string; filtro: ReactNode; dias?: ReactNode; aviso?: ReactNode; children: ReactNode }>
 
 export function Cabecalho({ titulo, sub, filtro, dias, aviso, children }: Props) {

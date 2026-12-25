@@ -5,7 +5,8 @@ import { Horas, type ComHoras } from './Horas'
 import { Linha } from './Linha'
 
 // Os itens de um dia, em grupos: os atrasados, os lembretes, o que há a fazer, os horários e os feitos, recolhidos no fim
-// (df-8j22x.18, df-8j22x.20). É o conteúdo da tela Hoje e, embaixo dos dias, o das telas Semana e Mês (df-8j22x.22).
+// (df-8j22x.18, df-8j22x.20). É o conteúdo da tela Hoje e, embaixo dos dias, o das telas Semana e Mês (df-8j22x.22); a Sem data
+// mostra os seus como os de hoje (df-8j22x.23).
 
 /** O compromisso que toma o dia: sem horas, ou com horas que começaram antes e acabam depois dele. */
 const tomaODia = (i: ItemDoDia, dia: string) => i.inicio === null || (i.de !== null && i.ate !== null && i.de < dia && i.ate > dia)
@@ -49,17 +50,21 @@ type DiaProps = Readonly<{
   faixa?: Readonly<{ minuto: number; criarNaHora: (inicio: string) => void }>
   /** O nome de quem se escolheu no filtro, sem ser quem entrou: primeiro vem quando está ocupado. */
   outro?: string
+  /** O que se diz quando não há nada. */
+  vazio?: string
   abrir: (item: ItemDoDia) => void
-  alternar: (item: ItemDoDia) => void; estaSaindo: (item: ItemDoDia) => boolean; remarcar: (item: ItemDoDia) => void
+  alternar: (item: ItemDoDia) => void; estaSaindo: (item: ItemDoDia) => boolean; remarcar?: (item: ItemDoDia) => void
+  /** O que há no fim de cada linha de A fazer. */
+  puxador?: (item: ItemDoDia) => ReactNode
 }>
 
-export function UmDia({ itens, dia, hoje, pessoas, faixa, outro, abrir, alternar, estaSaindo, remarcar }: DiaProps) {
-  if (itens.length === 0) return <p className="m-0 p-5 rounded-[18px] bg-cartao text-secundario text-center">Dia livre</p>
+export function UmDia({ itens, dia, hoje, pessoas, faixa, outro, vazio = 'Dia livre', abrir, alternar, estaSaindo, remarcar, puxador }: DiaProps) {
+  if (itens.length === 0) return <p className="m-0 p-5 rounded-[18px] bg-cartao text-secundario text-center">{vazio}</p>
   const { atrasados, lembretes, aFazer, inteiros, comHoras, feitos } = partesDoDia(itens, dia, hoje, estaSaindo)
-  const lista = (rotulo: string, linhas: readonly ItemDoDia[], aoRemarcar?: (item: ItemDoDia) => void) => linhas.length > 0 && (
+  const lista = (rotulo: string, linhas: readonly ItemDoDia[], { aoRemarcar, noFim }: { aoRemarcar?: typeof remarcar; noFim?: typeof puxador } = {}) => linhas.length > 0 && (
     <ul aria-label={rotulo} className="m-0 p-0 list-none rounded-[18px] bg-cartao overflow-hidden">
       {linhas.map(i => (
-        <Linha key={i.id} item={i} dia={dia} hoje={hoje} pessoas={pessoas} aoAbrir={abrir} aoAlternar={alternar} aoRemarcar={aoRemarcar} saindo={estaSaindo(i)} />
+        <Linha key={i.id} item={i} dia={dia} hoje={hoje} pessoas={pessoas} aoAbrir={abrir} aoAlternar={alternar} aoRemarcar={aoRemarcar} puxador={noFim?.(i)} saindo={estaSaindo(i)} />
       ))}
     </ul>
   )
@@ -78,14 +83,14 @@ export function UmDia({ itens, dia, hoje, pessoas, faixa, outro, abrir, alternar
       {atrasados.length > 0 && (
         <section className="grid gap-[7px]">
           <h2 className={`${classeTitulo} text-alerta`}>Atrasados</h2>
-          {lista('Atrasados', atrasados, remarcar)}
+          {lista('Atrasados', atrasados, { aoRemarcar: remarcar })}
         </section>
       )}
       {!outro && lista('Lembretes', lembretes)}
       {aFazer.length > 0 && (
         <section className="grid gap-[7px]">
           <h2 className={`${classeTitulo} text-secundario`}>A fazer</h2>
-          {lista('A fazer', aFazer)}
+          {lista('A fazer', aFazer, { noFim: puxador })}
         </section>
       )}
       {!outro && horarios}

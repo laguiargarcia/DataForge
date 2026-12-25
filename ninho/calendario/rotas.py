@@ -33,7 +33,7 @@ class NovoItem(BaseModel, extra="forbid"):   # a misspelt field is 422, not sile
 class Mudado(BaseModel, extra="forbid"):   # a field not sent stays as it is
     tipo: str = ""
     titulo: str = ""
-    de: str = ""
+    de: str | None = None       # null: no date
     ate: str | None = None      # not sent with ``de``: the item is only on that day
     inicio: str | None = None
     fim: str | None = None
@@ -43,7 +43,7 @@ class Mudado(BaseModel, extra="forbid"):   # a field not sent stays as it is
 
 
 class Feito(BaseModel, extra="forbid"):
-    ocorrencia: str
+    ocorrencia: str | None      # null: an afazer without a date
     op_id: str | None = None
 
 
@@ -69,6 +69,12 @@ def dias(de: str, ate: str, conn: Conexao, quem: Pessoa) -> dict:
     """Each day of the interval with its items, the overdue ones when today is among them, and what day today is."""
     with _recusas():
         return itens.dias(conn, de, ate, quem["id"])
+
+
+@rotas.get("/sem-data")
+def sem_data(conn: Conexao, quem: Pessoa) -> dict:
+    """The afazeres without a date, to do or done today, and what day today is."""
+    return itens.sem_data(conn, quem["id"])
 
 
 @rotas.post("/itens", status_code=status.HTTP_201_CREATED)
@@ -98,7 +104,8 @@ def marcar(id_: str, corpo: Feito, conn: Conexao, quem: Pessoa) -> dict:
 
 
 @rotas.delete("/itens/{id_}/feito")
-def desmarcar(id_: str, ocorrencia: str, conn: Conexao, quem: Pessoa, op_id: str | None = None) -> dict:
+def desmarcar(id_: str, conn: Conexao, quem: Pessoa, ocorrencia: str | None = None, op_id: str | None = None) -> dict:
+    """Without ``ocorrencia``, the mark of an afazer without a date."""
     with _recusas():
         return itens.marcar(conn, id_, {"ocorrencia": ocorrencia, "op_id": op_id}, False, quem["id"])
 

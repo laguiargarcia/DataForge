@@ -1,22 +1,20 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { mensagem, useDados } from '../dados'
-import { useDesfazer } from '../desfazer'
+import { useDados } from '../dados'
 import { Esqueleto } from '../Esqueleto'
-import { classeBotao } from '../listas'
 import { entrarDeLado, useDeslizar } from '../partes'
 import { lerPessoas, type Pessoa } from '../pessoas'
-import { ErroPedido } from '../pedido'
-import { desfazer, lerCarimbo, lerDias, type Item, type ItemDoDia, type Leitura, type Mudanca } from './api'
+import { lerCarimbo, lerDias, type Item, type ItemDoDia, type Leitura, type Mudanca } from './api'
 import { Cabecalho } from './Cabecalho'
 import { Criar } from './Criar'
 import { classeTitulo, UmDia } from './Dia'
-import { curto, diaLongo, doAparelho, gradeDoMes, mesAoLado, primeiroDoMes, semana, somar, tituloDaSemana, tituloDoDia, tituloDoMes } from './dias'
-import { Editar } from './Editar'
+import { curto, diaLongo, gradeDoMes, mesAoLado, primeiroDoMes, semana, somar, tituloDaSemana, tituloDoDia, tituloDoMes } from './dias'
 import { passa, type De } from './Filtro'
 import { useFocoQueFica } from './foco'
 import { INICIO } from './Formulario'
-import { useMarcar } from './marcar'
 import { Mes } from './Mes'
+import { ondeFicou, useMudancas } from './mudancas'
+import { BotaoCriar, classeDoMais, NaoLeu } from './pecas'
+import { useDiaQueVira, useRelogio } from './relogio'
 import { Remarcar } from './Remarcar'
 import { Semana } from './Semana'
 
@@ -33,8 +31,6 @@ export type Vista = 'hoje' | 'semana' | 'mes'
 const NOMES: Record<Vista, string> = { hoje: 'Hoje', semana: 'Semana', mes: 'Mês' }
 
 const VOLTA = 7               // dias lidos de cada lado do que está à vista: o vizinho já está na mão quando o dedo passa
-const TIQUE = 20_000
-const ATE_O_DIA_VIRAR = 30_000   // de quanto em quanto tempo relê com o dia do servidor diferente do do aparelho
 
 type Dados = Leitura & { pessoas: Pessoa[] }
 
@@ -87,33 +83,10 @@ async function lerDados(vista: Vista, escolhido: string | null, palpite: string)
   return { ...(falta ? await lerDias(certo.de, certo.ate) : lido), pessoas }
 }
 
-/** O relógio do aparelho enquanto a tela está aberta: a linha de agora anda, e à meia-noite a tela relê. */
-function useRelogio(aberta: boolean) {
-  const [agora, setAgora] = useState(() => doAparelho(new Date()))
-  useEffect(() => {
-    if (!aberta) return
-    const olhar = () => setAgora(doAparelho(new Date()))
-    olhar()
-    const relogio = setInterval(olhar, TIQUE)
-    return () => clearInterval(relogio)
-  }, [aberta])
-  return agora
-}
-
 const Seta = ({ rotulo, traco, aoTocar }: Readonly<{ rotulo: string; traco: string; aoTocar: () => void }>) => (
   <button type="button" aria-label={rotulo} onClick={aoTocar} className="size-11 shrink-0 rounded-full grid place-items-center text-acento active:bg-ativa">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={traco} /></svg>
   </button>
-)
-
-/** O que não se conseguiu marcar ou desfazer, com a tela rolada ou não. */
-const Falhas = ({ falhas, aoFechar }: Readonly<{ falhas: ReadonlyMap<string, string>; aoFechar: () => void }>) => (
-  <div className="max-w-[444px] mx-auto mt-2 rounded-[18px] bg-alerta-fundo pl-4 pr-1 py-1 flex items-center gap-1 text-alerta">
-    <div role="alert" className="flex-1 min-w-0 py-2 max-h-[30dvh] overflow-y-auto">
-      {[...falhas].map(([qual, texto]) => <p key={qual} className="m-0 [overflow-wrap:anywhere]">{texto}</p>)}
-    </div>
-    <button type="button" onClick={aoFechar} className="h-11 px-3 shrink-0 font-semibold underline">Fechar</button>
-  </div>
 )
 
 type Props = Readonly<{
@@ -135,49 +108,20 @@ export function TelasComData({ aberta, vista, eu, de, conta, filtro, aoLerPessoa
   const lida = escolhido && pagina(escolhido)   // de um dia a outro da mesma semana ou do mesmo mês não relê; de hoje (null) ou para ele, sim
   const ler = useCallback(() => lerDados(vista, lida, relogio.dia), [vista, lida, relogio.dia])
   const { carga, falha, reler, tentar } = useDados(aberta, ler, 'o calendário', lerCarimbo)
-  const { aviso, oferecer } = useDesfazer()
   const [remarcando, setRemarcando] = useState<ItemDoDia | null>(null)
-  const [editando, setEditando] = useState<ItemDoDia | null>(null)
   const dados = carga.fase === 'ok' ? carga.valor : null
+  const { relerAgora, avisar, alternar, comMarca, estaSaindo, editar, falhas, porCima } = useMudancas({ dados, reler, eu })
   const hoje = dados?.hoje ?? null
   const dia = escolhido ?? hoje
   useEffect(() => { if (dados) aoLerPessoas(dados.pessoas) }, [dados, aoLerPessoas])
   const outro = dados?.pessoas.find(p => p.id === de && p.id !== eu)
 
-  // Uma resposta chega, e o aviso se toca, com a tela talvez noutro dia: relê-se o que está à vista agora, não o de quando se pediu.
-  const relerDeAgora = useRef(reler)
-  useEffect(() => { relerDeAgora.current = reler }, [reler])
-  const relerAgora = useCallback((manterFalha?: boolean) => relerDeAgora.current(manterFalha), [])
-
-  // O que falhou fica à vista até a pessoa o fechar ou tentar de novo: o aviso de outra mudança não o tira.
-  const [falhas, setFalhas] = useState<ReadonlyMap<string, string>>(new Map())
-  const falhar = (qual: string, texto?: string) =>
-    setFalhas(f => new Map([...f].filter(([outra]) => outra !== qual).concat(texto ? [[qual, texto]] : [])))
-
-  /** Diz o que mudou e oferece desfazer. Sem resposta do servidor, desfazer se oferece de novo; recusado (alguém mexeu no item
-   * depois), não. */
-  const avisar = (texto: string, ops: readonly string[] = []) => oferecer(texto, ops.length === 0 ? undefined : () => {
-    const qual = ops.join(' ')
-    falhar(qual)
-    desfazer(ops).then(() => relerAgora(), (e: unknown) => {
-      falhar(qual, `Não foi possível desfazer: ${mensagem(e)}`)
-      if (!(e instanceof ErroPedido && e.status < 500)) avisar(texto, ops)
-      return relerAgora(true)
-    })
-  })
-  const { alternar, comMarca, estaSaindo } = useMarcar({ lido: dados, reler: relerAgora, avisar, falhar })
   const naTela = (lista: readonly ItemDoDia[]) => lista.filter(i => passa(i, de)).map(comMarca)
   const doDia = (qual: string | null) => dados?.dias.find(d => d.dia === qual)?.itens
   const lidos = doDia(dia)
   const itens = lidos && naTela([...(dia === hoje ? dados?.atrasados ?? [] : []), ...lidos])
 
-  // O relógio do servidor atrás do daqui: à meia-noite a leitura ainda disse o dia velho, e o carimbo não muda quando ele vira.
-  const desacertado = hoje !== null && hoje !== relogio.dia
-  useEffect(() => {
-    if (!aberta || !desacertado) return
-    const espera = setInterval(() => { if (document.visibilityState === 'visible') void reler(true) }, ATE_O_DIA_VIRAR)
-    return () => clearInterval(espera)
-  }, [aberta, desacertado, reler])
+  useDiaQueVira(aberta, hoje, relogio.dia, reler)
 
   const irPara = (novo: string) => setEscolhido(novo === hoje ? null : novo)
   const andar = (n: number) => { if (dia && hoje) irPara(aoLado(dia, n, hoje)) }
@@ -194,22 +138,16 @@ export function TelasComData({ aberta, vista, eu, de, conta, filtro, aoLerPessoa
     else if (antes.lugar && lugar && antes.lugar !== lugar) entrarDeLado(conteudo.current, lugar > antes.lugar ? 1 : -1)
   }, [vista, lugar])
 
-  const aoRemarcar = (novo: string, ops: readonly string[]) => {
+  const aoRemarcar = (novo: string | null, ops: readonly string[]) => {
     setRemarcando(null)
-    if (hoje) avisar(`Foi para ${curto(novo, hoje)}`, ops)
-    void relerAgora()
-  }
-
-  const aoEditar = (antes: ItemDoDia, novo: Item | null, ops: readonly string[]) => {
-    setEditando(null)
-    const foiPara = hoje && novo?.de && novo.de !== antes.de ? `Foi para ${curto(novo.de, hoje)}` : 'Salvo'
-    avisar(novo ? foiPara : 'Apagado', ops)
+    if (hoje) avisar(ondeFicou(novo, hoje), ops)
     void relerAgora()
   }
 
   const aoCriar = (item: Item & Mudanca) => {
     setCriando(null)
-    if (!item.de || !hoje) return
+    if (!hoje) return
+    if (item.de === null) return avisar('Criado sem data', [item.op_id])
     avisar(`Criado para ${curto(item.de, hoje)}`, [item.op_id])
     irPara(item.de)
     // Noutra página, a troca já relê; na mesma, só pedindo.
@@ -220,11 +158,10 @@ export function TelasComData({ aberta, vista, eu, de, conta, filtro, aoLerPessoa
   const dias = dia && hoje ? { dia, hoje, itensDe, escolher: irPara } : null
   const falta = !itens || VISTAS[vista].dias(dia ?? '').some(d => !doDia(d))
   return (
-    // O aviso de criado fica acima do "+", que ocupa este tanto a partir da barra.
-    <div className="[--altura-do-polegar:76px]">
+    <div className={classeDoMais}>
       <Cabecalho titulo={dia && hoje ? titulo(dia, hoje) : NOMES[vista]} sub={dia && hoje ? sub(dia, hoje) : undefined} filtro={filtro}
         dias={dias && vista === 'semana' && <div {...gesto}><Semana {...dias} /></div>}
-        aviso={falhas.size > 0 && <Falhas falhas={falhas} aoFechar={() => setFalhas(new Map())} />}>
+        aviso={falhas}>
         {dia && dia !== hoje && (
           <button type="button" onClick={() => setEscolhido(null)} className="h-11 px-1.5 shrink-0 text-[14px] font-bold text-acento">Hoje</button>
         )}
@@ -234,18 +171,7 @@ export function TelasComData({ aberta, vista, eu, de, conta, filtro, aoLerPessoa
       </Cabecalho>
       <main {...gesto} className={`${vista === 'semana' ? 'min-h-[calc(100dvh-303px)]' : 'min-h-[calc(100dvh-206px)]'} max-w-[480px] mx-auto px-[18px] pt-1 pb-[110px]`}>
         <div ref={conteudo} {...foco} className="grid gap-3.5 content-start outline-none">
-          {falha && (
-            <div role="alert" className="rounded-[18px] bg-alerta-fundo px-4 py-3 text-alerta">
-              <p className="m-0 break-words">{falha}</p>
-              {falta && <button type="button" onClick={() => void reler()} className="h-11 font-semibold underline">Tentar de novo</button>}
-            </div>
-          )}
-          {carga.fase === 'erro' && (
-            <div className="rounded-[18px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
-              <p className="m-0 break-words">Não foi possível carregar o calendário: {carga.mensagem}</p>
-              <button type="button" onClick={tentar} className={classeBotao}>Tentar de novo</button>
-            </div>
-          )}
+          <NaoLeu carga={carga} falha={falha} falta={falta} reler={() => void reler()} tentar={tentar} />
           {dias && vista === 'mes' && (
             <>
               <Mes {...dias} />
@@ -254,26 +180,18 @@ export function TelasComData({ aberta, vista, eu, de, conta, filtro, aoLerPessoa
           )}
           {carga.fase !== 'erro' && !itens && !falha && <Esqueleto className="rounded-[18px] bg-cartao" />}
           {itens && dia && hoje && dados && (
-            <UmDia itens={itens} dia={dia} hoje={hoje} pessoas={dados.pessoas} outro={outro?.nome} abrir={setEditando}
+            <UmDia itens={itens} dia={dia} hoje={hoje} pessoas={dados.pessoas} outro={outro?.nome} abrir={editar}
               faixa={vista === 'hoje' ? { minuto: relogio.minuto, criarNaHora: setCriando } : undefined}
               alternar={alternar} estaSaindo={estaSaindo} remarcar={setRemarcando} />
           )}
         </div>
       </main>
-      {dia && (
-        <button type="button" aria-label="Criar" onClick={() => setCriando(INICIO)}
-          className="fixed z-20 right-[max(18px,calc(50vw-222px))] bottom-[calc(80px+env(safe-area-inset-bottom))] size-[60px] rounded-[22px] bg-marca grid place-items-center shadow-[0_6px_18px_rgb(4_30_66/.25)] motion-safe:transition-transform active:scale-90">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-        </button>
-      )}
+      {dia && <BotaoCriar aoTocar={() => setCriando(INICIO)} />}
       {criando !== null && dia && dados && (
         <Criar dia={dia} inicio={criando} dono={outro?.id ?? eu} eu={eu} pessoas={dados.pessoas} aoCriar={aoCriar} aoFechar={() => setCriando(null)} />
       )}
-      {editando && dados && (
-        <Editar item={editando} eu={eu} pessoas={dados.pessoas} aoMudar={(novo, ops) => aoEditar(editando, novo, ops)} aoFechar={() => setEditando(null)} />
-      )}
       {remarcando && hoje && <Remarcar item={remarcando} hoje={hoje} aoRemarcar={aoRemarcar} aoFechar={() => setRemarcando(null)} />}
-      {aviso}
+      {porCima}
     </div>
   )
 }

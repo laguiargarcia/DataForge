@@ -51,6 +51,9 @@ export function tituloDoDia(dia: string, hoje: string) {
 /** Os `quantos` dias a partir de `de`. */
 const seguidos = (de: string, quantos: number) => Array.from({ length: quantos }, (_, n) => somar(de, n))
 
+/** Os sete dias a partir de hoje. */
+export const proximosSete = (hoje: string) => seguidos(hoje, 7)
+
 const domingo = (dia: string) => somar(dia, -data(dia).getUTCDay())
 
 /** Os sete dias da semana do dia, de domingo a sábado. */
