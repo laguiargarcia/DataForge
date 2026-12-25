@@ -149,7 +149,7 @@ command and the code that read `edicao.db` were removed, and the file was delete
 What is left as a way back is the backup: every zip since the move holds `ninho.db` with the edits in
 it. The zip taken just before it, the last with `edicao.db`, had already been rotated out when the
 zips were looked at on 2026-12-25 (df-x6b87). Putting a `ninho.db` back also undoes what the
-list, the wishes and the people got since that zip.
+list, the wishes and the people got since the zip it came from.
 
 **The scheduled triggers find the workspace** (checked read-only on prod, 2026-12-07; the code
 move, df-8x0m.23.14.3, reached prod on 2026-12-04). Prod has no registry: the two tasks of the
