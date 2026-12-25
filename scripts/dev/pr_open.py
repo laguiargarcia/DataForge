@@ -102,15 +102,20 @@ def body_of(args: argparse.Namespace) -> str:
     return args.body_file.read_text(encoding="utf-8") if args.body_file else ""
 
 
-def add_routes(url: str, routes: str, kept: bool) -> None:
-    """The `prod-routes:` line on the body of a PR that exists, through the REST API (gh pr edit fails on
-    this repository's GraphQL); a title or body given is said to be left aside."""
+def routes_line(routes: list[str]) -> str:
+    return f"prod-routes: {' '.join(routes)}" if routes else ""
+
+
+def add_routes(url: str, routes: list[str], kept: bool) -> None:
+    """A `prod-routes:` line with the routes the body of a PR that exists does not ask yet, through the REST API
+    (gh pr edit fails on this repository's GraphQL); a title or body given is said to be left aside."""
     if kept:
         print(f"{url} exists: its title and body are left as they are.", file=sys.stderr)
     old = run("gh", "pr", "view", url, "--json", "body", "-q", ".body")
-    if routes and routes not in old:
+    asked = prod_routes.in_body(old)
+    if new := routes_line([route for route in routes if route not in asked]):
         run("gh", "api", "-X", "PATCH", f"repos/{{owner}}/{{repo}}/pulls/{url.rsplit('/', 1)[-1]}",
-            "-f", f"body={old.rstrip()}\n\n{routes}\n")
+            "-f", f"body={old.rstrip()}\n\n{new}\n")
 
 
 def auto_merge(url: str) -> None:
@@ -154,7 +159,7 @@ def main(argv: list[str]) -> int:
     text = body_of(args)
     if refused := prod_routes.refusal(args.routes + ([] if url else prod_routes.in_body(text))):
         sys.exit(f"Refused before the push: the watcher could not ask prod for it after the deploy. {refused}")
-    routes = f"prod-routes: {' '.join(args.routes)}" if args.routes else ""
+    routes = routes_line(args.routes)
     if FORBIDDEN.search(f"{args.title or ''}\n{text}\n{run('git', 'log', f'origin/{BASE}..HEAD', '--format=%B')}"):
         sys.exit("Refused: the title, body or a commit carries a Co-Authored-By or 'Generated with Claude Code' line "
                  "(CLAUDE.md forbids them).")
@@ -167,7 +172,7 @@ def main(argv: list[str]) -> int:
         url = run("gh", "pr", "create", "--base", BASE, "--head", branch, "--title", args.title, "--body",
                   f"{text.rstrip()}\n\n{routes}\n" if routes else text)
     else:
-        add_routes(url, routes, kept=args.title or given)
+        add_routes(url, args.routes, kept=args.title or given)
     auto_merge(url)
     print(url)
     return 0

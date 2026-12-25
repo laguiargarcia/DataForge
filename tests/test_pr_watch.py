@@ -405,6 +405,14 @@ def test_the_routes_come_from_the_pr_body_and_give_the_close_line(fake, monkeypa
     assert asked == ["/api/eu", "/api/x"]
 
 
+def test_every_routes_line_of_the_pr_body_is_asked_and_a_repeated_route_once(fake, monkeypatch):
+    fake(Fake([pr("MERGED", GREEN, body="x\r\nprod-routes: /api/a /api/b\r\n\r\nprod-routes: /api/b POST=202:/api/c#d=e\r\n")]))
+    asked = []
+    monkeypatch.setattr(pr_watch, "ask_routes", lambda routes: asked.extend(routes) or ["Servido pela prod: ok"])
+    pr_watch.follow(URL, routes=[])
+    assert asked == ["/api/a", "/api/b", "POST=202:/api/c#d=e"]
+
+
 def test_no_routes_is_said(fake):
     fake(Fake([pr("MERGED", GREEN)]))
     assert "No routes asked" in pr_watch.follow(URL, routes=[])
