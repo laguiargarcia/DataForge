@@ -164,8 +164,8 @@ def test_a_partition_write_replaces_through_a_temp_file(fn, raw_at):
     (raw_at / fn.RAW_PARTITION_TEMP).write_bytes(b"torn")
     fn.write_parquet_partition("raw", "bills", [{"id": "b1"}], day)
     out = fn.write_parquet_partition("raw", "bills", [{"id": "b2"}], day)
-    assert out == raw_at / "data_02.parquet"
-    assert sorted(p.name for p in raw_at.iterdir()) == ["data.parquet", "data_02.parquet"]
+    assert out == raw_at / "data_002.parquet"
+    assert sorted(p.name for p in raw_at.iterdir()) == ["data.parquet", "data_002.parquet"]
     assert pl.read_parquet(raw_at / "data.parquet")["id"].to_list() == ["b1"]
     assert pl.read_parquet(out)["id"].to_list() == ["b2"]
 

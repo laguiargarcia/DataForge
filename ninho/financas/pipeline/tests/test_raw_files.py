@@ -1,5 +1,6 @@
-"""Every reader of raw gives the same tables whether a day's fetches are in one file (the days before
-df-8x0m.23.78) or in one file each."""
+"""The readers of raw that write a table give the same one whether a day's fetches are in one file (the days before
+df-8x0m.23.78) or in one file each. novidade.py is in test_novidade.py; the balance check reads through the same
+raw_files, all files in one frame."""
 import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
@@ -45,7 +46,7 @@ def layouts(tmp_path):
     for entity in fetches[0]:
         fp.write_partition(one / "raw", entity, DAY, fetches[0][entity] + fetches[1][entity])
         later = fp.write_partition(each / "raw", entity, DAY, fetches[1][entity])
-        later.rename(later.with_name("data_02.parquet"))
+        later.rename(later.with_name("data_002.parquet"))
         fp.write_partition(each / "raw", entity, DAY, fetches[0][entity])
     return one, each
 

@@ -24,7 +24,7 @@ below are under `ninho/financas/pipeline/`.
   last sync went: `executionStatus`, `nextAutoSyncAt` and, from `statusDetail.transactions`, `transactionsIsUpdated`
   (`True`/`False`) and `transactionsLastUpdatedAt`, null when the Pluggy gives none; df-gfr7f, which nothing reads yet), stamps every record with `ingested_at`, the fetch's UTC instant
   (`YYYY-MM-DDTHH:MM:SS.ffffffZ`, df-5exw.1), and writes one new parquet file per entity in the partition of the UTC day,
-  `raw/<entity>/ingestion_date=<day>/data.parquet`, or `data_02.parquet`, `data_03.parquet`, ... for a later fetch of the
+  `raw/<entity>/ingestion_date=<day>/data.parquet`, or `data_002.parquet`, `data_003.parquet`, ... for a later fetch of the
   day (`scripts/landing/landing2raw.py`, df-8x0m.23.78).
 - An item Pluggy no longer has (`GET /items/{id}` answers 404, df-6kpd8) does not stop the others: its row lands with the
   status `NOT_FOUND` (`functions.py::ITEM_GONE`), nothing else is asked of it, and `transform_accounts` warns by its

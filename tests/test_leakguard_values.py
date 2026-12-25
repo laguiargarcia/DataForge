@@ -205,7 +205,7 @@ def test_amounts_are_read_from_every_partition_past_a_value_that_is_not_one(tmp_
     pl.DataFrame({"id": ["t-3"], "amount": ["250.75"]}).write_parquet(
         transactions / "ingestion_date=2026-11-02" / "data.parquet")
     pl.DataFrame({"id": ["t-4"], "amount": ["360.25"]}).write_parquet(   # the day's second fetch (df-8x0m.23.78)
-        transactions / "ingestion_date=2026-11-02" / "data_02.parquet")
+        transactions / "ingestion_date=2026-11-02" / "data_002.parquet")
     amounts = {v for v, src in leakguard_values.real_values(tmp_path).items() if src == "raw.transactions.amount"}
     assert amounts == {AMOUNT, "250.75", "360.25"}
 

@@ -261,7 +261,7 @@ RAW_PARTITION_TEMP = ".data.parquet.tmp"
 
 def raw_files(raw_root, entity):
     # Every file of an entity's raw partitions, the oldest fetch first: a day has data.parquet and, for each
-    # later fetch of it, data_02.parquet, data_03.parquet, ... (df-8x0m.23.78; "_" sorts after ".").
+    # later fetch of it, data_002.parquet, data_003.parquet, ... (df-8x0m.23.78; "_" sorts after ".").
     return sorted((raw_root / entity).glob("ingestion_date=*/data*.parquet"))
 
 
@@ -274,7 +274,7 @@ def write_parquet_partition(connection_name, entity, records, ingestion_date):
     partition_dir.mkdir(parents=True, exist_ok=True)
     # Raw only grows (df-8x0m.23.78): each fetch is a file of its own, never written over an earlier one, and its
     # rows carry the fetch's instant (ingested_at, df-5exw.1). Two fetches never run at once: the run lock.
-    names = itertools.chain(["data.parquet"], (f"data_{n:02d}.parquet" for n in itertools.count(2)))
+    names = itertools.chain(["data.parquet"], (f"data_{n:03d}.parquet" for n in itertools.count(2)))
     out_path = next(path for name in names if not (path := partition_dir / name).exists())
     all_keys, seen = [], set()
     for r in records:
@@ -283,14 +283,14 @@ def write_parquet_partition(connection_name, entity, records, ingestion_date):
                 all_keys.append(k); seen.add(k)
     rows = {k: [(str(r[k]) if r.get(k) is not None else None) for r in records] for k in all_keys}
     frame = pl.DataFrame(rows, schema={k: pl.Utf8 for k in all_keys})
-    # Atomic (df-ahua.10.5): write a temp file in the partition, flush it to disk, then os.replace it to
-    # its final name in one step, so a crash leaves the whole file or none, never a torn one. The temp
-    # name is fixed, so a leftover from a crashed run is overwritten by the next write of the same partition.
+    # Atomic (df-ahua.10.5): write a temp file in the partition, flush it to disk, then os.rename it to
+    # its final name in one step, so a crash leaves the whole file or none, never a torn one. rename and
+    # not replace: on Windows (prod) it refuses a name that already exists. The temp name is fixed, so a leftover from a crashed run is overwritten by the next write of the same partition.
     tmp_path = partition_dir / RAW_PARTITION_TEMP
     frame.write_parquet(str(tmp_path))
     with open(tmp_path, "r+b") as f:
         os.fsync(f.fileno())
-    os.replace(tmp_path, out_path)
+    os.rename(tmp_path, out_path)
     return out_path
 
 

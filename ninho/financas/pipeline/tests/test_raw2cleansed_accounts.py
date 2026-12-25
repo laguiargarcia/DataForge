@@ -395,7 +395,7 @@ def test_only_the_days_last_fetch_of_the_items_counts(tmp_path):
     # df-8x0m.23.78: a later fetch of the day is a file of its own, and it is the one that counts.
     part = tmp_path / "raw" / "items" / "ingestion_date=2026-06-20"
     pl.read_parquet(part / "data.parquet").head(1).with_columns(
-        ingested_at=pl.lit("2026-06-20T22:00:00.000000Z")).write_parquet(part / "data_02.parquet")
+        ingested_at=pl.lit("2026-06-20T22:00:00.000000Z")).write_parquet(part / "data_002.parquet")
     assert [f["keys"] for f in _item_findings(tmp_path)] == [["1"]]
 
 

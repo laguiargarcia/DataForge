@@ -27,9 +27,9 @@ It does not hold business rules of classification or edits: those are [regras](c
 
 ## Rules and invariants
 
-- The raw write is atomic: temp file, `fsync`, `os.replace` (`scripts/functions/functions.py::write_parquet_partition`; df-ahua.10.5).
+- The raw write is atomic: temp file, `fsync`, `os.rename`, which on Windows refuses an existing name (`scripts/functions/functions.py::write_parquet_partition`; df-ahua.10.5).
 - A raw write never touches an earlier file: in a day partition that already has one, it is a new file,
-  `data_02.parquet` on (`scripts/functions/functions.py::write_parquet_partition`; df-8x0m.23.78).
+  `data_002.parquet` on (`scripts/functions/functions.py::write_parquet_partition`; df-8x0m.23.78).
 - `validate` raises `DataValidationError` on any `impossible` finding and writes the suspicious ones
   to the check's findings file: what that file holds and why it quotes only ids and dates is
   [achados](casa.pipeline.achados.md).

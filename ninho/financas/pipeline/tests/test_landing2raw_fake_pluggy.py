@@ -876,7 +876,7 @@ def test_two_runs_the_same_day_leave_a_file_each(pluggy, ws, raw):
     assert today(raw, "bills").select("id", "ingested_at").rows() == [("b-1", FETCH)]
     after = fp.hashes(raw)
     assert {k: after[k] for k in before} == before
-    assert sorted(set(after) - set(before)) == [f"{e}/ingestion_date={TODAY}/data_02.parquet"
+    assert sorted(set(after) - set(before)) == [f"{e}/ingestion_date={TODAY}/data_002.parquet"
                                                 for e in ("accounts", "investments", "items", "transactions")]
 
 
@@ -1024,7 +1024,7 @@ def test_no_glob_in_the_scripts_sees_the_temp_file():
     ((_, pattern),) = readers
     part = PurePosixPath("transactions", f"ingestion_date={TODAY}")
     assert part.joinpath("data.parquet").match(pattern)
-    assert part.joinpath("data_02.parquet").match(pattern)
+    assert part.joinpath("data_002.parquet").match(pattern)
     assert not part.joinpath(TEMP).match(pattern)
     seeing_temp = {(f, kind, pattern) for f, pats in found.items() for kind, pattern in pats
                    if PurePosixPath("transactions", f"ingestion_date={TODAY}", TEMP).match(pattern)}
@@ -1090,9 +1090,9 @@ def test_crash_sweep_leaves_each_partition_whole(sweep):
 
 
 def test_crash_sweep_reaches_the_publish_step(sweep):
-    """The sweep kills before each os.replace too: the moment a whole temp file waits to be published."""
+    """The sweep kills before each os.rename too: the moment a whole temp file waits to be published."""
     _, _, runs = sweep
-    assert sum(1 for (_, point, how), _ in runs if point == crash.REPLACE and how == "before") == len(fp.ENTITIES)
+    assert sum(1 for (_, point, how), _ in runs if point == crash.RENAME and how == "before") == len(fp.ENTITIES)
 
 
 def test_crash_sweep_never_loses_todays_earlier_partition(sweep):
@@ -1135,8 +1135,8 @@ def test_a_retry_after_any_crash_lands_one_whole_fetch_and_no_partial_one(sweep,
         reruns = list(pool.map(lambda c: _child(c[1], 0, "before", retry), copies))
     for ((k, point, how), copy), rerun in zip(copies, reruns, strict=True):
         assert rerun.returncode == 0, ((k, point, how), rerun.stdout + rerun.stderr)
-        published = (sum(1 for j in range(1, k) if point_at[j] == crash.REPLACE)
-                     + (point == crash.REPLACE and how == "after"))
+        published = (sum(1 for j in range(1, k) if point_at[j] == crash.RENAME)
+                     + (point == crash.RENAME and how == "after"))
         wraw = copy / "data" / "raw"
         assert not list(wraw.rglob(TEMP)), (k, point, how)
         for n, entity in enumerate(fp.ENTITIES):
