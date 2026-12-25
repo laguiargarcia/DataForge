@@ -37,7 +37,10 @@ def test_a_binary_file_has_no_lines():
     "ninho/banco.py", "ninho/servidor/banco.py", "ninho/servidor/app.py", "ninho/servidor/dependencias.py",
     "ninho/servidor/pessoas.py", "ninho/servidor/sessoes.py", "ninho/telas/src/Entrar.tsx",
     "ninho/telas/src/sessao.tsx", "ninho/telas/src/pedido.ts",
-    "ninho/financas/pipeline/scripts/backup/backup_dados.py"])
+    "ninho/financas/pipeline/scripts/backup/backup_dados.py", "scripts/leakguard.py", "scripts/leakguard_values.py",
+    ".gitleaks.toml", ".pre-commit-config.yaml", "scripts/beads/check.py", "scripts/sessions/guard.py",
+    "scripts/quality/gate.py", "scripts/quality/hook.sh", "scripts/dev/pr_open.py",
+    "scripts/dev/review_trigger.py"])
 def test_one_line_in_a_risk_area_is_enough(path):
     assert (ROOT / path).is_file(), "the file moved: the pattern has to follow it"
     assert path in review_trigger.reason(numstat((1, 0, path)))
@@ -48,7 +51,8 @@ def test_a_file_to_come_that_is_named_for_a_risk_area_is_one(path):
     assert path in review_trigger.reason(numstat((1, 0, path)))
 
 
-@pytest.mark.parametrize("path", ["dataforge/async_run.py", "ninho/financas/bancos.py", "ninho/lista/rotas.py"])
+@pytest.mark.parametrize("path", ["dataforge/async_run.py", "ninho/financas/bancos.py", "ninho/lista/rotas.py",
+                                  "scripts/quality/baseline.json"])
 def test_a_name_that_only_looks_like_a_risk_area_is_not_one(path):
     assert review_trigger.reason(numstat((1, 0, path))) == ""
 

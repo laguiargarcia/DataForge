@@ -16,9 +16,11 @@ LINES = 150  # changed lines of code, added and removed
 NAMED = 3  # risk files the line names
 NOT_CODE = re.compile(r"^(docs|arquitetura)/|\.md$|\.lock$|(^|/)package-lock\.json$"
                       r"|(^|/)(tests?|e2e|fixtures|__snapshots__)/|\.(test|spec)\.|(^|/)(test_|conftest\.py)")
-# Prod's deploy, the CI, the two databases, ninho's login, and any file named for a migration, a login, a sync
-# or a backup. A new file of these areas with another name goes in this list.
+# Prod's deploy, the CI, the leak guard, the working mode (the bead, session and quality hooks and the PR tools;
+# df-tmdwn), the two databases, ninho's login, and any file named for a migration, a login, a sync or a backup. A new file of these areas with another name goes in this list.
 RISK = re.compile(r"^scripts/prod/|^\.github/(workflows|actions)/|^dataforge/db\.py$|(^|/)banco\.py$"
+                  r"|leakguard|^\.gitleaks\.toml$|^\.pre-commit-config\.yaml$"
+                  r"|^scripts/(beads|sessions|quality|dev)/.*\.(py|sh)$"
                   r"|^ninho/servidor/(app|dependencias|pessoas|sessoes)\.py$"
                   r"|^ninho/telas/src/(Entrar|sessao|pedido)\.tsx?$"
                   r"|migra|auth|login|sinc|(?<!a)sync|backup")

@@ -147,7 +147,7 @@ it carried the edits tables, with what was edited after the move, back into `edi
 them out of the app database. Lucas said on 2026-12-07 that the move had settled (df-mqlg5), so the
 command and the code that read `edicao.db` were removed, and the file was deleted from prod (df-mqlg5.4).
 What is left as a way back is the backup: the zip taken just before the move holds `edicao.db` as
-it was (the weekly job keeps the 8 newest zips, so that one goes out after 8 more runs), and every
+it was (the weekly job keeps zips of the 8 newest weeks, so that one goes out in time), and every
 zip since holds `ninho.db` with the edits in it. Putting a `ninho.db` back also undoes what the
 list, the wishes and the people got since that zip.
 

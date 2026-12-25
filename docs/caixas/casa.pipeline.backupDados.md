@@ -44,8 +44,8 @@ cannot be rebuilt.
   (`::conteudo`). The run's output records `conferência ok`; a failure keeps the older zips and fails the job
   with the cause (`::problemas`). Any exit before the rename, foreseen or not, deletes the `.parcial`
   (the `finally` around it): the rotation only sees finished zips.
-- Names in UTC (`getfinance-<timestamp>Z.zip`, `scripts/backup/backup_dados.py::nome`) and keeps the newest `--manter`
-  (`::antigos`).
+- Names in UTC (`getfinance-<timestamp>Z.zip`, `scripts/backup/backup_dados.py::nome`) and keeps the last
+  zip of each of the newest `--manter` weeks, plus all of the newest week (`::antigos`; df-x6b87).
 - After it, the job records how the run ended (df-fghwr): the trip-wire `backup_falhou` (`type: error`)
   makes the run `failed` when the zip failed, and `scripts/backup/registrar_backup.py` runs at the end of
   every run and rewrites `backup.json` under the `avisos` connection. A good run sets `ultimo_sucesso`

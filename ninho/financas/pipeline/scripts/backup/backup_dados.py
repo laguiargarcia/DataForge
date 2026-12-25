@@ -14,14 +14,14 @@ import tempfile
 import zipfile
 import zlib
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--destino", required=True)        # pasta dos zips, relativa à pasta de estado
-parser.add_argument("--manter", type=int, required=True)  # quantos zips mais novos ficam
+parser.add_argument("--manter", type=int, required=True)  # de quantas semanas (as mais novas com zip) fica cópia
 args = parser.parse_args()
 if args.manter < 1:
     raise SystemExit("--manter precisa ser pelo menos 1")
@@ -96,7 +96,13 @@ try:
 finally:
     parcial.unlink(missing_ok=True)
 
-antigos = sorted(destino.glob("getfinance-*.zip"))[:-args.manter]
+# De cada semana fechada fica só o último zip, para uma rodada à mão não empurrar para fora o de outra semana
+# (df-x6b87). Na semana mais nova ficam todos: o zip tirado antes de mexer no raw não some na rodada seguinte.
+zips = sorted(destino.glob("getfinance-????-??-??T*.zip"))
+semana = {z: date.fromisoformat(z.name[11:21]).isocalendar()[:2] for z in zips}
+ultimo = {semana[z]: z for z in zips}
+semanas = sorted(ultimo)[-args.manter:]
+antigos = [z for z in zips if semana[z] != semanas[-1] and z not in [ultimo[s] for s in semanas]]
 for velho in antigos:
     velho.unlink()
 
@@ -106,4 +112,5 @@ print(f"backup: {destino / nome} ({len(arquivos_raw)} arquivos de raw + {ninho.n
       f"{len(arquivos_extratos)} extrato(s) + {tabelas}, "
       f"{tamanho_mb:.1f} MB)"
       f" | conferência ok: restaurado numa pasta temporária, {len(conteudo)} arquivo(s) iguais à origem, "
-      f"integrity_check do {ninho.name} ok | {len(antigos)} antigo(s) apagado(s), ficam {args.manter}")
+      f"integrity_check do {ninho.name} ok | {len(antigos)} antigo(s) apagado(s), ficam {len(zips) - len(antigos)} "
+      f"de {len(semanas)} semana(s)")
