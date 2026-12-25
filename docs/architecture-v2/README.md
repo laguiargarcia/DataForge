@@ -17,7 +17,7 @@ contract does not name.
 
 | Piece | What it is | What it never does |
 | --- | --- | --- |
-| **House server** (ninho, `ninho/`) | The only process always on and the only one that knows people and sessions. Modules: finances, list, wishes (`server-modules.md`). Serves phones and the PC the same way. | Run a pipeline itself; write to the lake. |
+| **House server** (ninho, `ninho/`) | The only process always on and the only one that knows people and sessions. Modules: finances, list, wishes, calendar (`server-modules.md`). Serves phones and the PC the same way. | Run a pipeline itself; write to the lake. |
 | **App database** | Everything a person typed: people, list, wishes, the finance edits (`edits.md`). Beside it, in the same backup, the folder of the bank statement PDFs a person sends (`ninho-dados/extratos`; df-8x0m.23.35). It cannot be rebuilt, so it is the one that needs a real backup. | Hold anything the pipeline can compute again. |
 | **Lake** | The pipeline's tables: raw in Parquet, today and in the target (Lucas, 2026-11-30, df-sgo8), which in the target only grows; cleansed and curated in Delta Lake, rebuilt from raw (except `fact_investment_position`, which accumulates); the published tables are the curated ones the server reads (`published-tables.md`). | Take a write from the server. |
 | **DataForge** (`dataforge/`) | A generic orchestrator and nothing else: engine, scheduler, run history, CLI, an admin screen. It runs and ends. | Serve product data, host an app, know a user. |

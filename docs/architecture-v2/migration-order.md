@@ -14,6 +14,19 @@ A starting plan, not a frozen spec (see `README.md`). Decided by Lucas on 2026-1
 There is no big bang. The daily job and the screens in use keep working until the step that
 replaces them, and each step can be undone without touching the data.
 
+## State
+
+All five steps are done and on prod; the rest of this file is the plan as it was followed. What the plan left for
+"after step 5" may start now.
+
+| Step | State |
+| --- | --- |
+| 1. Operate | Done on 2026-12-02. |
+| 2. Finish finances in ninho | Done on 2026-12-03. Findings of the reviews of the finances per person are still open, as children of df-8x0m.23.6.8. |
+| 3. Remove what the product no longer uses | Done on 2026-12-03. |
+| 4. Let a workspace live anywhere | Done on 2026-12-04. |
+| 5. The walls | Done on 2026-12-11; the edits moved on 2026-12-07 and prod's own files on 2026-12-10. Left over: the seed of the edits, which the pipeline still writes in `finance_demo` (df-8x0m.23.77). |
+
 ## What crosses
 
 What goes from one step to the next: prod working, checked on the Windows server. A step is done
@@ -174,10 +187,8 @@ that only grows (df-8x0m.23.10), the phone working without a network and the And
   the one before). Between steps, bd holds only this: step 3 cannot start before df-8x0m.23.19 is
   closed. The rest of step 2 is not a bd dependency of step 3: the passage is Lucas's word, given
   when he looks at what ninho has.
-- Step 5 waiting for steps 3 and 4 is not in bd yet: df-8x0m.23.14 writes those dependencies when
-  it creates the beads of step 5.
-- Each step ends with the prod check of its beads (`CLAUDE.md`, df-p0pu) and, once df-8x0m.23.67
-  is done, with the deploy's smoke test.
+- Each step ends with the prod check of its beads (`CLAUDE.md`, df-p0pu) and with the deploy's
+  smoke test (df-8x0m.23.67).
 - A change of one step is deployed and checked on prod before a change of another step is merged.
   Nothing enforces this: whoever merges looks at what is waiting to be deployed.
 
