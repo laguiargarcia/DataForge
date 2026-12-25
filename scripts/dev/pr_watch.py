@@ -93,6 +93,7 @@ NOT_A_PUSH = {"--dry-run", "-n", "--delete", "-d", "--tags", "--help"}
 LOG_LINE = re.compile(r"^﻿?(?:[^\t]*\t[^\t]*\t)?\d{4}-\d\d-\d\dT[\d:.]+Z ?")
 # Ignored paths a worktree may lose: caches and builds a command makes again.
 REBUILT = re.compile(r"(?:^|/)(?:\.venv|__pycache__|[^/]+\.egg-info|\.pytest_cache|\.ruff_cache|\.mypy_cache|\.hypothesis|"
+                     r"\.import_linter_cache|\.testloop|"
                      r"node_modules|dist|test-results|playwright-report|\.vitest)/$|(?:^|/)\.coverage$")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 SEED = re.compile(r"--randomly-seed=(\d+)")
@@ -600,7 +601,7 @@ def ask_routes(routes: list[str]) -> list[str]:
 def clean(pull: dict, session_cwd: str = "") -> list[str]:
     """Step 6: the PR's worktree under .worktrees/ and its local branch, only when nothing but the merged
     commits and rebuildable caches would go: a local commit the PR does not have, a change, an untracked
-    file or an ignored one outside REBUILT (a dataforge.db, ninho-dados/, .testloop/) keeps both."""
+    file or an ignored one outside REBUILT (a dataforge.db, ninho-dados/) keeps both."""
     root, branch, head = main_checkout(), pull["headRefName"], pull["headRefOid"]
     tip = git(root, "rev-parse", "--verify", "-q", f"refs/heads/{branch}").stdout.strip()
     if not tip:
@@ -623,8 +624,9 @@ def clean(pull: dict, session_cwd: str = "") -> list[str]:
             return [*lines, f"Cleanup: {tree} not removed: {gone.stderr.strip()}"]
         lines.append(f"Cleanup: removed {tree}")
         if session_cwd == tree or session_cwd.startswith(f"{tree}/"):
-            lines.append(f"Cleanup: YOUR SHELL WAS IN {tree}: run `cd {root}` before any other command, or each "
-                         "one fails with 'Working directory no longer exists'.")
+            lines.append(f"Cleanup: YOUR SHELL WAS IN {tree}: Claude Code does not run your next command, whatever "
+                         f"it is, even one that starts with `cd` (an error, or an empty answer). Spend it on `cd {root}` alone, "
+                         "then go on; if you already sent another one, run it again.")
     if git(root, "update-ref", "-d", f"refs/heads/{branch}", head).returncode == 0:  # only while it is still the head
         lines.append(f"Cleanup: deleted the local branch {branch} (its commits are in the merge)")
     return lines
