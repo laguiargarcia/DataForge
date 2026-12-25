@@ -56,7 +56,9 @@ status: pronto
   up to 5 times (Sonar: df-ta9kl). On the way it reads Sonar once it analysed the head (gate, issues, hotspots; what is left open
   after the merge is said, to fix in a new PR or a bead; a gate NONE, a branch's first analysis, says to run the job again), waits until `$PROD_TMP/df-deploy.state` says a
   deploy that holds the merge went through, asks the routes of `--routes` or of the PR body's
-  `prod-routes: /api/a /api/b` line (giving the `Servido pela prod:` line for the bead's close), and removes
+  `prod-routes: /api/a /api/b` line (giving the `Servido pela prod:` line for the bead's close; a write route in the
+  forms of `ninho-com-login.sh`, `PUT=422:/api/a` or `'POST=202:/api/b#campo=valor'`: it runs for real on prod, and again
+  each time the watcher is run again on the merged PR: df-5dzyj, df-45iw1, df-f9j3a), and removes
   the PR's worktree under `.worktrees/` and its local branch only when its branch is at the merged head and it
   holds nothing but rebuildable caches (`.venv/`, `node_modules/`, `__pycache__/`...): a local commit the PR
   lacks, a change, an untracked file or another ignored one (a `dataforge.db`, `ninho-dados/`, `.testloop/`)
