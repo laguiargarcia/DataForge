@@ -16,8 +16,9 @@ Steps, each one stopping the watch with a report when it goes wrong:
 3. the merge that auto-merge makes (a PR left open with auto-merge off is said; a clean one left open with it
    on gets it turned off and on again once);
 4. the deploy of the merge (needs ~/.config/dataforge/prod.env): main's CI red on the merge's own run
-   (even with a newer run going on) or on the newest run after it, a
-   failed deploy or one refused because prod is busy stop it; another refusal is tried again by itself;
+   (even with a newer run going on, unless it was red before this watch got here: then it follows the newer
+   run) or on the newest run after it, a failed deploy or one refused because prod is busy stop it; another
+   refusal is tried again by itself;
 5. the routes prod must serve: --routes, else the PR body's line `prod-routes: /api/a POST=202:/api/b#campo=valor`, asked
    through scripts/prod/ninho-com-login.sh, which takes the same forms; the report gives the `Servido pela prod:` line;
 6. the cleanup of the PR's worktree under .worktrees/ and its local branch, when nothing but the merged
@@ -77,6 +78,7 @@ LOG_TAIL = 30
 LOG_MARKS = 20
 OK = {"SUCCESS", "SKIPPED", "NEUTRAL"}
 BUSY = "3"
+SONAR_CHECKS = {"sonar", "SonarCloud Code Analysis"}  # the CI's job, and SonarCloud's own check, which may end first
 CLOSED_UNMERGED = "The PR was closed without a merge."
 PR_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)")
 JOB_URL = re.compile(r"/actions/runs/(\d+)/job/(\d+)")
@@ -359,7 +361,7 @@ def only_orders(checks: list[dict]) -> bool:
 
 
 def stop_on_red(pull: dict, ended: bool) -> None:
-    """Stop at a conflict with the base or at the first check that failed (a failed sonar says why); a failed
+    """Stop at a conflict with the base or at the first check that failed (Sonar's says why); a failed
     `orders` alone stops only once the CI `ended`, when its failed jobs can be run again."""
     rollup = pull["statusCheckRollup"]
     if pull["mergeStateStatus"] == "DIRTY":
@@ -367,7 +369,7 @@ def stop_on_red(pull: dict, ended: bool) -> None:
                    "it and push (no CI runs on a PR that conflicts).")
     bad = [c for c in rollup if failed(c)]
     if bad and (ended or not only_orders(bad)):
-        sonar_failed = any(failed(c) and name(c) == "sonar" for c in rollup)
+        sonar_failed = any(failed(c) and name(c) in SONAR_CHECKS for c in rollup)
         raise Stop("\n".join(checks_lines(repo_of(pull), rollup) + (sonar_lines(pull)[0] if sonar_failed else [])))
 
 
@@ -549,6 +551,30 @@ def red_jobs(repo: str, run: dict) -> list[str]:
     return lines
 
 
+def runs_of_main(pull: dict) -> list[dict]:
+    return json.loads(retried(gh, "run", "list", "-R", repo_of(pull), "--branch", pull["baseRefName"], "--event", "push",
+                              "--workflow", "ci", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,url,createdAt"))
+
+
+def newer(runs: list[dict], run: dict) -> list[dict]:
+    return [r for r in runs if r["createdAt"] > run["createdAt"]]
+
+
+def red_before(runs: list[dict], commit: str) -> dict | None:
+    """The run of main already red at the first look, with a newer one going on: it ended before this watch
+    got to the deploy, so an earlier watch reported it and this one follows the newer run (df-i0zdw)."""
+    red = main_red(runs, commit)
+    return red if red and newer(runs, red) else None
+
+
+def stop_on_red_main(repo: str, commit: str, red: dict, later: list[dict]) -> None:
+    after = (f"; a newer run of main ({later[0]['headSha'][:7]} {later[0]['status']})"
+             " may still deploy it: run the watcher again on this PR to follow it" if later
+             else "; nothing deploys until a fix is merged")
+    raise Stop("\n".join([f"Main's CI is red at {red['headSha'][:7]}, which holds the merge {commit[:7]}: "
+                          f"{red['url']}{after}.", *red_jobs(repo, red)]))
+
+
 def wait_deploy(pull: dict, start: float) -> list[str]:
     """Step 4: the merge on prod, or why not."""
     config = Path(os.environ.get("DATAFORGE_PROD_CONFIG") or Path.home() / ".config/dataforge/prod.env")
@@ -556,20 +582,15 @@ def wait_deploy(pull: dict, start: float) -> list[str]:
         return ["Deploy: not followed (no prod.env: this is not the prod machine)"]
     tmp = Path(read_config(config)["PROD_TMP"])
     repo, commit = repo_of(pull), pull["mergeCommit"]["oid"]
-    moving = Moving()
+    moving, known = Moving(), red_before(runs_of_main(pull), commit)
+    lines = [f"Main's CI was already red at {known['headSha'][:7]} ({known['url']}): followed the newer run"] if known else []
     while True:
         what, sha, code = deploy_state(tmp)
         if what == "finished" and sha and retried(contains, repo, sha, commit) and (done := deployed(tmp, sha, code)):
-            return [f"{done} {commit[:7]}"]
-        runs = json.loads(retried(gh, "run", "list", "-R", repo, "--branch", pull["baseRefName"], "--event", "push",
-                                  "--workflow", "ci", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,url,createdAt"))
-        if red := main_red(runs, commit):
-            later = [r for r in runs if r["createdAt"] > red["createdAt"]]
-            after = (f"; a newer run of main ({later[0]['headSha'][:7]} {later[0]['status']})"
-                     " may still deploy it: run the watcher again on this PR to follow it" if later
-                     else "; nothing deploys until a fix is merged")
-            raise Stop("\n".join([f"Main's CI is red at {red['headSha'][:7]}, which holds the merge {commit[:7]}: "
-                                  f"{red['url']}{after}.", *red_jobs(repo, red)]))
+            return [*lines, f"{done} {commit[:7]}"]
+        runs = runs_of_main(pull)
+        if (red := main_red(runs, commit)) and red != known:
+            stop_on_red_main(repo, commit, red, newer(runs, red))
         seen = f"df-deploy.state: {what} {sha[:7]} {code}; main's last runs: " + (
             ", ".join(f"{r['headSha'][:7]} {r['status']} {r['conclusion']}".strip() for r in runs[:3]) or "none")
         moving.check(seen, f"{seen}. docs/commands.md, 'The automatic deploy'.")

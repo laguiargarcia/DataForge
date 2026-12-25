@@ -51,13 +51,13 @@ def main_run(status="completed", conclusion="success", sha=MERGE, created="2"):
 
 class Fake:
     """gh and Sonar: each `gh pr view` answers the next of `views` (the last one repeats).
-    Options: runs (the head's run statuses, one tuple per poll), main_runs, compare, sonar, rearmed (what
-    `gh pr view` answers once `gh pr merge` ran)."""
+    Options: runs (the head's run statuses, one tuple per poll), main_runs (main's runs, one list per
+    poll), compare, sonar, rearmed (what `gh pr view` answers once `gh pr merge` ran)."""
 
     def __init__(self, views, **options):
         self.views, self.calls, self.heads = list(views), [], []
         self.runs = [list(r) for r in options.get("runs", [("completed",)])]
-        self.main_runs = list(options.get("main_runs", []))
+        self.main_runs = list(options.get("main_runs", [[]]))
         self.compare = options.get("compare", "ahead")
         self.sonar_answers = options.get("sonar") or sonar_clean()
         self.rearmed = options.get("rearmed")
@@ -75,7 +75,7 @@ class Fake:
 
     def _runs(self, args):
         if "push" in args:
-            return json.dumps(self.main_runs)
+            return json.dumps(self.main_runs.pop(0) if len(self.main_runs) > 1 else self.main_runs[0])
         statuses = self.runs.pop(0) if len(self.runs) > 1 else self.runs[0]
         return json.dumps([{"status": s} for s in statuses])
 
@@ -185,13 +185,18 @@ def test_a_new_head_pushed_mid_wait_is_the_one_followed_and_gets_its_own_time_to
     assert ("run", "list", "-R", "owner/repo", "--commit", other, "--json", "status") in f.calls
 
 
-def test_a_failed_sonar_check_says_why_its_gate_failed(fake):
+@pytest.mark.parametrize("checks", [
+    [check("classify"), check("sonar", conclusion="FAILURE")],
+    # df-h0qc0: SonarCloud's own check fails while the CI's sonar job still runs
+    [check("SonarCloud Code Analysis", conclusion="FAILURE"), check("sonar", "IN_PROGRESS", None)],
+])
+def test_a_failed_sonar_check_says_why_its_gate_failed(fake, checks):
     answers = sonar_clean([ISSUE])
     answers["qualitygates/project_status"] = {"projectStatus": {"status": "ERROR", "conditions": [
         {"status": "ERROR", "metricKey": "new_coverage", "actualValue": "61.0", "comparator": "LT", "errorThreshold": "80"}]}}
-    fake(Fake([pr(checks=[check("classify"), check("sonar", conclusion="FAILURE")])], sonar=answers))
+    fake(Fake([pr(checks=checks)], sonar=answers))
     text = stopped()
-    assert "✗ sonar: failure" in text
+    assert f"✗ {next(c['name'] for c in checks if c['conclusion'] == 'FAILURE')}: failure" in text
     assert "gate new_coverage: 61.0 against LT 80" in text
     assert "issue python:S1 MAJOR scripts/a.py:3 m" in text
 
@@ -316,7 +321,7 @@ def test_a_busy_or_failed_deploy_of_the_merge_stops(fake, prod, code, expected):
 
 def test_a_red_main_after_the_merge_stops(fake, prod):
     (prod / "df-deploy.state").write_text("finished " + "0" * 40 + " 0\n", encoding="utf-8")
-    fake(Fake([pr("MERGED", GREEN)], main_runs=[main_run(conclusion="failure", created="2")], compare="behind"))
+    fake(Fake([pr("MERGED", GREEN)], main_runs=[[main_run(conclusion="failure", created="2")]], compare="behind"))
     text = stopped()
     assert "Main's CI is red at bbbbbbb, which holds the merge bbbbbbb: u2" in text
     assert "✗ sonar: failure  https://github.com/owner/repo/actions/runs/2/job/77\n    FAILED tests/test_x.py::test_y" in text
@@ -325,12 +330,41 @@ def test_a_red_main_after_the_merge_stops(fake, prod):
 
 def test_a_red_run_of_the_merge_stops_at_once_while_a_newer_run_goes_on(fake, prod):
     (prod / "df-deploy.state").write_text("finished " + "0" * 40 + " 0\n", encoding="utf-8")
-    runs = [main_run("in_progress", "", NEXT, "3"), main_run(conclusion="failure")]
+    newer = main_run("in_progress", "", NEXT, "3")
+    runs = [[newer, main_run("in_progress", "")], [newer, main_run(conclusion="failure")]]
     fake(Fake([pr("MERGED", GREEN)], main_runs=runs, compare="behind"))
     text = stopped()
     assert "Main's CI is red at bbbbbbb, which holds the merge bbbbbbb: u2; a newer run of main (ddddddd in_progress)" in text
     assert "run the watcher again on this PR" in text
     assert "✗ sonar: failure" in text
+
+
+def test_run_again_on_a_red_merge_it_follows_the_newer_run_to_the_deploy(fake, prod, monkeypatch):
+    """df-i0zdw: the watcher run again gave the same report and ended, with the newer run still going on."""
+    state = prod / "df-deploy.state"
+    state.write_text("finished " + "0" * 40 + " 5\n", encoding="utf-8")
+    red = main_run(conclusion="failure")
+    going = [main_run("in_progress", "", NEXT, "3"), red]
+    f = fake(Fake([pr("MERGED", GREEN)], main_runs=[going, going, [main_run(sha=NEXT, created="3"), red]]))
+
+    def sleep(_seconds):
+        if len(f.main_runs) == 1:  # the newer run ended green: its deploy goes through
+            state.write_text(f"finished {NEXT} 0\n", encoding="utf-8")
+
+    monkeypatch.setattr(pr_watch.time, "sleep", sleep)
+    out = pr_watch.follow(URL, routes=[])
+    assert "Main's CI was already red at bbbbbbb (u2): followed the newer run" in out
+    assert "Deploy: prod runs ddddddd, which holds the merge bbbbbbb" in out
+    assert "run the watcher again" not in out
+
+
+def test_run_again_on_a_red_merge_it_stops_when_the_newer_run_ends_red_too(fake, prod):
+    (prod / "df-deploy.state").write_text("finished " + "0" * 40 + " 0\n", encoding="utf-8")
+    red = main_run(conclusion="failure")
+    runs = [[main_run("in_progress", "", NEXT, "3"), red], [main_run(conclusion="failure", sha=NEXT, created="3"), red]]
+    fake(Fake([pr("MERGED", GREEN)], main_runs=runs, compare="behind"))
+    text = stopped()
+    assert "Main's CI is red at ddddddd, which holds the merge bbbbbbb: u3; nothing deploys until a fix is merged" in text
 
 
 NEXT = "d" * 40
@@ -646,7 +680,7 @@ def test_a_job_quiet_for_less_than_the_stall_limit_is_waited_for(fake, monkeypat
 
 def test_a_deploy_left_running_is_said_once_nothing_changes(fake, prod, monkeypatch):
     (prod / "df-deploy.state").write_text(f"running {MERGE} 2026-01-01\n", encoding="utf-8")
-    fake(Fake([pr("MERGED", GREEN)], main_runs=[main_run()]))
+    fake(Fake([pr("MERGED", GREEN)], main_runs=[[main_run()]]))
     clock(monkeypatch, 120)
     text = stopped()
     assert "Nothing changed for 50 min" in text
