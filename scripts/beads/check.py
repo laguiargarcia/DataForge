@@ -7,25 +7,26 @@ claim (`bd update --claim` or `--status in_progress`), a close (`bd close`, `don
 closed`, `bd epic close-eligible` and `bd duplicates --auto-merge` (both pass with `--dry-run`, read
 by its value: `--dry-run=false` is no dry run), and every `bd batch` (its ops come from stdin or a
 file, which cannot be read safely before the command runs; `--dry-run`, `--help`, `-h` pass).
-Unread lines (df-x7cm, df-reweb): a line with the word bd (bare, quoted, escaped, by path, anywhere, even
-inside a `sh -c "..."` string or an `echo`) followed by a checked verb (create, new, q, update,
+Unread lines (df-x7cm, df-reweb): a line with the word bd (bare, quoted, escaped, by path, anywhere,
+even inside a `sh -c "..."` string or an `echo`) followed by a checked verb (create, new, q, update,
 close, done, todo, duplicate, duplicates, supersede, batch, epic, label, tag, set-state) that the
 parser does not read as a direct bd call runs with a warning, never a refusal: `timeout`, `xargs`,
-`sh -c` and the like hide the call. The direct calls of the same line are still checked, and a gap of
-theirs refuses it. A line whose quotes do not pair is not read at all, and runs with the warning too. A hit inside the arguments of a direct
-bd call (a reason that cites `bd close`) counts as read. Read-only verbs and a bd that is only a path or a word in prose pass. Known limits: `bd sql`
-and `bd import` write to the database directly and are not read, nor is bd called by a computed
-command (`$(which bd) close ...`, `$BD close ...`), a computed verb (`bd $v df-x`), a shell function
-or alias that forwards to bd, or bd glued to a short option (`env -S'bd close ...'`,
-`git grep -O'bd close'`), nor a script given on a heredoc to a program that is not a shell
-(`python3 - <<'EOF'` calling bd through subprocess), read like a script file: the heredoc's body is
-data unless it can run (df-c1y6, `heredoc_data`). No hit from the first `$(`, backtick, `<(`, `>(` or `<<<` outside single
-quotes to the end of the line gets credit: bash runs it. The count is per simple command (df-g1ko):
-in each, its own hits (its text with quotes,
-backslashes and redirections dropped) must not pass its credit, and a direct call's credit never
-passes the hits of that same text; the line's hits, raw (the whole line) and on the lexer's
-tokens, must not pass the line's credit. A redirection before the verb of a direct call, and
-`$'...'` quotes next to a checked verb, are unread too. The rules:
+`sh -c` and the like hide the call. The direct calls of the same line are still checked, and a gap
+of theirs refuses it. A line whose quotes do not pair is not read at all, and runs with the warning
+too. A hit inside the arguments of a direct bd call (a reason that cites `bd close`) counts as read.
+Read-only verbs and a bd that is only a path or a word in prose pass. Known limits: `bd sql` and `bd
+import` write to the database directly and are not read, nor is bd called by a computed command
+(`$(which bd) close ...`, `$BD close ...`), a computed verb (`bd $v df-x`), a shell function or
+alias that forwards to bd, or bd glued to a short option (`env -S'bd close ...'`, `git grep -O'bd
+close'`), nor a script given on a heredoc to a program that is not a shell (`python3 - <<'EOF'`
+calling bd through subprocess), read like a script file: the heredoc's body is data unless it can
+run (df-c1y6, `heredoc_data`). No hit from the first `$(`, backtick, `<(`, `>(` or `<<<` outside
+single quotes to the end of the line gets credit: bash runs it. The count is per simple command
+(df-g1ko): in each, its own hits (its text with quotes, backslashes and redirections dropped) must
+not pass its credit, and a direct call's credit never passes the hits of that same text; the line's
+hits, raw (the whole line) and on the lexer's tokens, must not pass the line's credit. A redirection
+before the verb of a direct call, and `$'...'` quotes next to a checked verb, are unread too.
+The rules:
 
 - `bd create` (`bd new`, `bd q`): needs a `c4:` label, and each `c4:<v>` it carries names an element
   of the architecture model on origin/main (`arquitetura/modelo.json`, its fqn) or `transversal`; the
