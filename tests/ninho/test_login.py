@@ -11,6 +11,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.routing import APIRoute
 
+from ninho.calendario import etiquetas
 from ninho.calendario import itens as calendario
 from ninho.calendario.rotas import rotas as rotas_calendario
 from ninho.desejos import desejos
@@ -101,7 +102,11 @@ CALENDARIO = [("GET", "/api/calendario/dias?de=2026-01-01&ate=2026-01-02", None,
               ("DELETE", "/api/calendario/itens/{afazer}", None, 200),
               ("PUT", "/api/calendario/itens/{afazer}/feito", {"ocorrencia": "2026-01-01"}, 200),
               ("DELETE", "/api/calendario/itens/{afazer}/feito?ocorrencia=2026-01-01", None, 200),
-              ("POST", "/api/calendario/desfazer", {"op_id": "{afazer}"}, 200)]
+              ("POST", "/api/calendario/desfazer", {"op_id": "{afazer}"}, 200),
+              ("GET", "/api/calendario/etiquetas", None, 200),
+              ("POST", "/api/calendario/etiquetas", {"nome": "casa", "cor": etiquetas.CORES[0]}, 201),
+              ("PATCH", "/api/calendario/etiquetas/{etiqueta}", {"nome": "lar"}, 200),
+              ("DELETE", "/api/calendario/etiquetas/{etiqueta}", None, 200)]
 ROTAS = ([("financas", *r) for r in FINANCAS] + [("lista", *r) for r in LISTA]
          + [("desejos", *r) for r in DESEJOS] + [("calendario", *r) for r in CALENDARIO])
 IDS = [f"{metodo} {caminho}" for _, metodo, caminho, *_ in ROTAS]
@@ -177,7 +182,8 @@ def _pedir(servidor, banco, rota, auth):
                        "anotacao": desejo["anotacoes"][0]["id"], "lista": lista["id"],
                        "compras": itens.criar_lista(conn, {"nome": "Farmácia", "icone": "F", "cor": "#f2c6c2"})["id"],
                        "afazer": calendario.criar(conn, {"tipo": "afazer", "titulo": "pintar", "de": "2026-01-01", "dono": None},
-                                                  beto, {beto})["id"]}
+                                                  beto, {beto})["id"],
+                       "etiqueta": etiquetas.criar(conn, {"nome": "jardim", "cor": etiquetas.CORES[0]}, beto)["id"]}
             caminho = caminho.format(**valores)
             corpo = corpo and {k: v.format(**valores) if isinstance(v, str) else v for k, v in corpo.items()}
     if caminho.startswith("/api/financas/extratos?"):   # the upload: the raw PDF, not JSON
