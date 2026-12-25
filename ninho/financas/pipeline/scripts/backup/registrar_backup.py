@@ -20,7 +20,8 @@ if failed_tasks():
     status["falha"] = {"em": agora}
 else:
     pasta = (_state_root() / args.destino).resolve()
-    zips = sorted(pasta.glob("getfinance-*.zip"))
+    zips = sorted(pasta.glob("getfinance-[0-9]*Z.zip"))
+    # O nome termina em Z: uma cópia renomeada à mão não é o zip desta rodada (df-x6b87).
     if not zips:   # o destino aqui difere do da task backup (job.yaml): sem isto o painel só veria em 8 dias
         raise SystemExit(f"registrar: nenhum zip em {pasta}; o destino é o mesmo da task backup?")
     status = {"ultimo_sucesso": {"em": agora, "bytes": zips[-1].stat().st_size}, "falha": None}

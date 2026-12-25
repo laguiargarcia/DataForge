@@ -135,7 +135,7 @@ back is never "restore `ninho.db`": it is to carry the edits tables back.
 2. Run prod's `backup` job. Its zip holds `edicao.db` and `ninho.db`, copied by the SQLite backup
    API ([backup](../caixas/casa.pipeline.backupDados.md)). Check the new zip: `testzip`,
    `PRAGMA integrity_check` on both databases, and the row count of each edits table equal to the
-   live file. The run pushes the oldest weekly zip out (it keeps 8).
+   live file.
 3. Write down the row count of each edits table and each person's version (counts only, never a
    value), in the bead.
 4. Run the migration (`python -m ninho financas migrar-edicoes`, with prod's `.venv-prod`, `NINHO_BANCO`
@@ -146,9 +146,9 @@ back is never "restore `ninho.db`": it is to carry the edits tables back.
 it carried the edits tables, with what was edited after the move, back into `edicao.db` and took
 them out of the app database. Lucas said on 2026-12-07 that the move had settled (df-mqlg5), so the
 command and the code that read `edicao.db` were removed, and the file was deleted from prod (df-mqlg5.4).
-What is left as a way back is the backup: the zip taken just before the move holds `edicao.db` as
-it was (the weekly job keeps zips of the 8 newest weeks, so that one goes out in time), and every
-zip since holds `ninho.db` with the edits in it. Putting a `ninho.db` back also undoes what the
+What is left as a way back is the backup: every zip since the move holds `ninho.db` with the edits in
+it. The zip taken just before it, the last with `edicao.db`, had already been rotated out when the
+zips were looked at on 2026-12-25 (df-x6b87). Putting a `ninho.db` back also undoes what the
 list, the wishes and the people got since that zip.
 
 **The scheduled triggers find the workspace** (checked read-only on prod, 2026-12-07; the code

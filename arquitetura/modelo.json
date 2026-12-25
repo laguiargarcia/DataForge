@@ -509,7 +509,7 @@
       "title": "Tela da lista de compras"
     },
     {
-      "description": "Zip semanal de raw, ninho.db, extratos e as duas tabelas do lago que nenhum job refaz, fora de qualquer repositório; guarda os 8 mais novos. Ainda no mesmo disco (df-8x0m.19). Muda: a cópia vai para fora deste disco quando a v2 estiver estável (operations.md, df-8x0m.19)",
+      "description": "Zip semanal de raw, ninho.db, extratos e as duas tabelas do lago que nenhum job refaz, fora de qualquer repositório; guarda um por semana, de 8 semanas. Ainda no mesmo disco (df-8x0m.19). Muda: a cópia vai para fora deste disco quando a v2 estiver estável (operations.md, df-8x0m.19)",
       "id": "casaAlvo.backupAlvo",
       "kind": "banco",
       "links": [
@@ -1338,7 +1338,7 @@
       "title": "Sistema da casa"
     },
     {
-      "description": "Zip semanal de raw, ninho.db, extratos e as duas tabelas do lago que nenhum job refaz, fora de qualquer repositório; guarda os 8 mais novos. Ainda no mesmo disco (df-8x0m.19)",
+      "description": "Zip semanal de raw, ninho.db, extratos e as duas tabelas do lago que nenhum job refaz, fora de qualquer repositório; guarda um por semana, de 8 semanas. Ainda no mesmo disco (df-8x0m.19)",
       "id": "casaHoje.backupHoje",
       "kind": "banco",
       "links": [

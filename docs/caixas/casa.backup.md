@@ -18,7 +18,7 @@ A folder of zip files, outside any repository, written only by the `backup` job 
   (the rest of cleansed and curated):
   [backup](casa.pipeline.backupDados.md).
 - Keeps the last zip of each of the 8 newest weeks that have one (Monday to Sunday, in UTC), plus every
-  zip of the newest week, and deletes the rest (`scripts/backup/backup_dados.py::antigos`; `manter: 8` in
+  zip of the week of the run, and deletes the rest (`scripts/backup/backup_dados.py::antigos`; `manter: 8` in
   `jobs/backup/job.yaml::tasks.params.manter`; df-x6b87).
 - It does **not** leave the disk: the folder is `../../../_backups/GetFinance` from the workspace,
   same disk as prod (`jobs/backup/job.yaml`). Moving it off the disk waits until v2 is stable (Lucas,
@@ -40,7 +40,7 @@ A folder of zip files, outside any repository, written only by the `backup` job 
 
 ## Known traps
 
-- A zip taken by hand goes away once a newer week has a zip, unless it was the last of its own week. To
+- A zip taken by hand goes away at the first run of a later week, unless it was the last of its own week. To
   keep one longer, copy it with another name: the job deletes only names it wrote.
 
 ## Who it talks to

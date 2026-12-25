@@ -452,7 +452,7 @@ def _run_backup(tmp_path, db_url, global_engine, run_id, tamanho):
              "if tamanho is None:\n    raise SystemExit(1)\n"
              "destino = Path(__file__).parents[2] / sys.argv[sys.argv.index('--destino') + 1]\n"
              "destino.mkdir(exist_ok=True)\n"
-             f"(destino / 'getfinance-{run_id}.zip').write_bytes(bytes(tamanho))\n")
+             f"(destino / 'getfinance-2026-12-0{run_id[-1]}T130000-000000Z.zip').write_bytes(bytes(tamanho))\n")
     (ws / "scripts" / "backup" / "backup_dados.py").write_text(falso, encoding="utf-8")
     job = load_job(WORKSPACE, "backup")
     for t in job.tasks:

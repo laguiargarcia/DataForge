@@ -199,7 +199,7 @@ def test_with_a_state_folder_the_data_and_the_destination_are_found_there(tmp_pa
 
 def test_runs_by_hand_push_out_no_zip_of_another_week(tmp_path, capsys):
     """df-x6b87: of each closed week the last zip stays, for the newest `--manter` weeks that have one; the
-    newest week keeps all of its zips. A file the job did not name is not touched."""
+    week of the run keeps all of its zips. A renamed copy is not touched."""
     backups = tmp_path / "backups"
     backups.mkdir()
     now = datetime.now(timezone.utc)
@@ -213,14 +213,25 @@ def test_runs_by_hand_push_out_no_zip_of_another_week(tmp_path, capsys):
     zipped(5, 9)                                          # older than the 3 newest weeks with a zip
     zipped(3, 8)                                          # not the last of its week
     kept = {zipped(3, 9), zipped(1, 9)}                   # a week without a zip in between takes no place
-    (backups / "getfinance-antes-da-mudanca.zip").write_bytes(b"by hand")
+    copies = {"getfinance-antes-da-mudanca.zip", zipped(3, 7).replace("Z.zip", "Z - Copia.zip")}
+    for copy in copies:
+        (backups / copy).write_bytes(b"by hand")
     ws = _workspace(tmp_path)
     for _ in range(4):
         assert _run(ws, "../backups", 3) == 0
-    assert "ficam 6 de 3 semana(s)" in capsys.readouterr().out
+    assert "ficam 6 de até 3 semana(s)" in capsys.readouterr().out
     names = {p.name for p in backups.iterdir()}
-    assert kept | {"getfinance-antes-da-mudanca.zip"} < names
-    assert len(names) == len(kept) + 1 + 4
+    assert kept | copies < names
+    assert len(names) == len(kept) + len(copies) + 4
+
+
+def test_a_zip_dated_ahead_by_a_wrong_clock_does_not_close_the_week_of_the_run(tmp_path):
+    ws = _workspace(tmp_path)
+    (tmp_path / "backups").mkdir()
+    (tmp_path / "backups" / "getfinance-9998-03-01T090000-000000Z.zip").write_bytes(b"zip")
+    for _ in range(3):
+        assert _run(ws, "../backups", 1) == 0
+    assert len(list((tmp_path / "backups").iterdir())) == 4
 
 
 def test_a_missing_app_database_fails_and_creates_nothing(tmp_path):

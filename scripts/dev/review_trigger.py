@@ -17,7 +17,8 @@ NAMED = 3  # risk files the line names
 NOT_CODE = re.compile(r"^(docs|arquitetura)/|\.md$|\.lock$|(^|/)package-lock\.json$"
                       r"|(^|/)(tests?|e2e|fixtures|__snapshots__)/|\.(test|spec)\.|(^|/)(test_|conftest\.py)")
 # Prod's deploy, the CI, the leak guard, the working mode (the bead, session and quality hooks and the PR tools;
-# df-tmdwn), the two databases, ninho's login, and any file named for a migration, a login, a sync or a backup. A new file of these areas with another name goes in this list.
+# df-tmdwn), the two databases, ninho's login, and any file named for a migration, a login, a sync or a backup.
+# A new file of these areas with another name goes in this list.
 RISK = re.compile(r"^scripts/prod/|^\.github/(workflows|actions)/|^dataforge/db\.py$|(^|/)banco\.py$"
                   r"|leakguard|^\.gitleaks\.toml$|^\.pre-commit-config\.yaml$"
                   r"|^scripts/(beads|sessions|quality|dev)/.*\.(py|sh)$"

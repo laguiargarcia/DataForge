@@ -9,6 +9,7 @@
 # a raiz do workspace), como as conexões; vale igual no WSL e no Windows.
 import argparse
 import filecmp
+import re
 import sqlite3
 import tempfile
 import zipfile
@@ -97,12 +98,13 @@ finally:
     parcial.unlink(missing_ok=True)
 
 # De cada semana fechada fica só o último zip, para uma rodada à mão não empurrar para fora o de outra semana
-# (df-x6b87). Na semana mais nova ficam todos: o zip tirado antes de mexer no raw não some na rodada seguinte.
-zips = sorted(destino.glob("getfinance-????-??-??T*.zip"))
+# (df-x6b87). Na semana do zip de agora ficam todos: o tirado antes de mexer no raw não some na rodada seguinte.
+# Só entra o nome que este script escreve: uma cópia renomeada fica.
+zips = sorted(z for z in destino.iterdir() if re.fullmatch(r"getfinance-\d{4}-\d\d-\d\dT\d{6}-\d{6}Z\.zip", z.name))
 semana = {z: date.fromisoformat(z.name[11:21]).isocalendar()[:2] for z in zips}
 ultimo = {semana[z]: z for z in zips}
 semanas = sorted(ultimo)[-args.manter:]
-antigos = [z for z in zips if semana[z] != semanas[-1] and z not in [ultimo[s] for s in semanas]]
+antigos = [z for z in zips if semana[z] != semana[destino / nome] and z not in [ultimo[s] for s in semanas]]
 for velho in antigos:
     velho.unlink()
 
@@ -113,4 +115,4 @@ print(f"backup: {destino / nome} ({len(arquivos_raw)} arquivos de raw + {ninho.n
       f"{tamanho_mb:.1f} MB)"
       f" | conferência ok: restaurado numa pasta temporária, {len(conteudo)} arquivo(s) iguais à origem, "
       f"integrity_check do {ninho.name} ok | {len(antigos)} antigo(s) apagado(s), ficam {len(zips) - len(antigos)} "
-      f"de {len(semanas)} semana(s)")
+      f"de até {args.manter} semana(s)")

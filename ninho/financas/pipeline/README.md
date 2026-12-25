@@ -108,7 +108,7 @@ Rules that follow from this table:
 `jobs/backup` (trigger `triggers/backup.yaml`, weekly) zips `data/raw/`, the statement PDFs of `../../ninho-dados/extratos/` (the connection `extratos`), the Delta folder
 `data/cleansed/holding_identities/` (where the lake has it) and a consistent copy of the house app's
 database (`../../ninho-dados/ninho.db`, the `banco_app` connection, with the finance edits in it; the job fails without it) into `../../../_backups/GetFinance/` (relative to the state folder, so
-`projects/_backups/GetFinance/` on the same disk, outside every repo) and keeps the newest few. The
+`projects/_backups/GetFinance/` on the same disk, outside every repo) and keeps one zip per week of the newest few weeks. The
 destination and how many to keep are params in `jobs/backup/job.yaml`. To restore, unzip `raw/` over
 `data/raw/`, `extratos/` over `../../ninho-dados/extratos/` and
 `cleansed/holding_identities/` over `data/cleansed/holding_identities/`, then run `finance_daily`, which rebuilds the rest of
