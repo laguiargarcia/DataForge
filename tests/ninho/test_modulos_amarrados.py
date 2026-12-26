@@ -17,8 +17,9 @@ RAIZ = Path(__file__).resolve().parents[2]
 CONTRATO = "ninho modules do not import one another"
 # Packages of ninho/ that are not a module: the server itself.
 PACOTES_QUE_NAO_SAO_MODULO = {"servidor"}
-# Screen folders that are not a module: the admin's control panel (soAdmin in App.tsx, no module to have).
-TELAS_QUE_NAO_SAO_MODULO = {"admin"}
+# Screen folders that are not a module: the admin's control panel (soAdmin in App.tsx, no module to have) and
+# the local copy every screen shares (docs/caixas/casa.appCelular.copiaLocal.md).
+TELAS_QUE_NAO_SAO_MODULO = {"admin", "guarda"}
 # Modules the bottom bar does not have: the calendar's screens are an app of their own, at /calendario/
 # (docs/architecture-v2/calendar.md, "The shell").
 FORA_DA_BARRA = {"calendario"}

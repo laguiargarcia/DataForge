@@ -35,6 +35,15 @@ model {
         codigo ['ninho/telas/src/pedido.ts', 'ninho/telas/src/dados.ts', 'ninho/telas/src/desfazer.tsx', 'ninho/telas/src/DoisToques.tsx', 'ninho/telas/src/Esqueleto.tsx', 'ninho/telas/src/Logo.tsx', 'ninho/telas/src/pessoas.ts', 'ninho/telas/src/listas.tsx', 'ninho/telas/src/partes.tsx', 'ninho/telas/src/quando.ts', 'ninho/telas/src/voltar.ts', 'ninho/telas/src/Canto.tsx', 'ninho/telas/src/segurar.ts']
       }
     }
+    copiaLocalHoje = componente 'Cópia local' {
+      #servidoPelaProd
+      link ../docs/caixas/casa.appCelular.copiaLocal.md 'doc'
+      description 'A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). Nenhuma tela a usa ainda'
+      technology 'TypeScript, IndexedDB (idb)'
+      metadata {
+        codigo ['ninho/telas/src/guarda']
+      }
+    }
     calendarioTelasHoje = componente 'App do calendário' {
       #servidoPelaProd
       link ../docs/architecture-v2/calendar.md 'doc'
@@ -130,6 +139,11 @@ model {
   casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Usa o tipo de quem entrou: só o admin escolhe de quem são os dados, e só quem conectou um banco mexe nele' {
     metadata {
       codigo ['ninho/telas/src/financas/deQuem.ts', 'ninho/telas/src/financas/Bancos.tsx', 'ninho/telas/src/financas/Financas.tsx']
+    }
+  }
+  casaHoje.telasNinhoHoje.copiaLocalHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Usa o tipo de quem entrou, que o registro do aparelho guarda' {
+    metadata {
+      codigo ['ninho/telas/src/guarda/copia.ts']
     }
   }
   casaHoje.telasNinhoHoje.financasTelasHoje -> pluggyHoje 'Abre o Pluggy Connect no navegador da pessoa, só com o MeuPluggy, com o token que o servidor deu (df-qrc49.10)' {

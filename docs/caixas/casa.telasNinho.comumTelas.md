@@ -24,7 +24,10 @@ status: pronto
 
 - **`pedir`** (`src/pedido.ts::pedir`): one `fetch` with the browser's session cookie, the
   address (`api/...`) counted from the server's root (`::naRaiz`), so a page in another folder, the calendar's `/calendario/`, asks the same; JSON body (a `Blob` goes raw, with its own type: the PDF of a statement); a refusal throws `ErroPedido` with the server's `detail` or the HTTP status. With `prazo` (ms) it gives up on a server that does not answer; only the calendar's
-  changes pass one, because there the same request can be sent again.
+  changes pass one, because there the same request can be sent again. With no network, or when the `prazo` runs out, it throws
+  `::SemResposta`; `::semResposta` is true for that error and for a 5xx (a deploy stops the server and `tailscale
+  serve` answers 502), and false for a refusal or any other error. Nothing calls it yet: the queue, the shell and the
+  reads of the [local copy](casa.appCelular.copiaLocal.md) will (df-4x4ht).
 - **401.** Besides refusing, it calls the shell's listener so the screens give way to "Quem é você?"
   (`src/pedido.ts::aoFicarSemSessao`, `::pedir`).
 - **`segmento`** encodes an id as one path segment, `.` included (`src/pedido.ts::segmento`).

@@ -426,7 +426,7 @@
       "title": "Comum às telas"
     },
     {
-      "description": "A parte do Comum às telas que faz o ninho funcionar sem rede: guarda no aparelho o que as telas mostram e a fila das mudanças feitas sem rede, envia a fila ao servidor quando a rede volta (vence a última a chegar ao servidor, por campo), mostra à pessoa a lista das mudanças recusadas e tem o service worker, que guarda só os arquivos das telas para o app abrir sem rede. Compras e Desejos enfileiram; Finanças só lê a cópia, e editar e aplicar exigem rede (df-8x0m.23.8.5). Contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht",
+      "description": "A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). Nenhuma tela a usa ainda. Muda: passa a se chamar Cópia local e fila e a fazer o ninho funcionar sem rede: ganha a fila das mudanças feitas sem rede, que envia ao servidor quando a rede volta (vence a última a chegar ao servidor, por campo), a lista das mudanças recusadas, que mostra à pessoa, e o service worker, que guarda só os arquivos das telas para o app abrir sem rede; e as telas passam a usá-la: Compras e Desejos enfileiram; Finanças só lê a cópia, e editar e aplicar exigem rede (df-8x0m.23.8.5). Contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht",
       "id": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
       "kind": "componente",
       "links": [
@@ -436,14 +436,15 @@
         }
       ],
       "metadata": {
-        "bead": "df-4x4ht"
+        "bead": "df-4x4ht",
+        "codigo": "ninho/telas/src/guarda"
       },
       "tags": [
-        "novo",
+        "muda",
         "servidoPelaProd"
       ],
-      "technology": "TypeScript",
-      "title": "Cópia local e fila"
+      "technology": "TypeScript, IndexedDB (idb), service worker",
+      "title": "Cópia local"
     },
     {
       "description": "Os desejos de cada pessoa da casa e os dos dois (Nós dois): abre na última parte usada neste aparelho, senão na de quem entrou; criar, editar, mover de parte, marcar realizado, apagar, anotar e marcar presente nos desejos dos outros. Muda: sem rede, mostra a cópia local e põe as mudanças na fila (df-4x4ht)",
@@ -2245,6 +2246,25 @@
       "title": "Comum às telas"
     },
     {
+      "description": "A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). Nenhuma tela a usa ainda",
+      "id": "casaHoje.telasNinhoHoje.copiaLocalHoje",
+      "kind": "componente",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/caixas/casa.appCelular.copiaLocal.md"
+        }
+      ],
+      "metadata": {
+        "codigo": "ninho/telas/src/guarda"
+      },
+      "tags": [
+        "servidoPelaProd"
+      ],
+      "technology": "TypeScript, IndexedDB (idb)",
+      "title": "Cópia local"
+    },
+    {
       "description": "Os desejos de cada pessoa da casa e os dos dois (Nós dois): abre na última parte usada neste aparelho, senão na de quem entrou; criar, editar, mover de parte, marcar realizado, apagar, anotar e marcar presente nos desejos dos outros",
       "id": "casaHoje.telasNinhoHoje.desejosTelasHoje",
       "kind": "componente",
@@ -2715,6 +2735,20 @@
       "target": "casaAlvo.servidorAlvo.nucleoAlvo",
       "technology": null,
       "title": "Pergunta se o ninho responde (/api/eu) e abre a página dele (/)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.appCelularAlvo.cascaAlvo: Usa o tipo de quem entrou, que o registro do aparelho guarda",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/telas/src/guarda/copia.ts"
+      },
+      "source": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
+      "tags": [],
+      "target": "casaAlvo.appCelularAlvo.cascaAlvo",
+      "technology": null,
+      "title": "Usa o tipo de quem entrou, que o registro do aparelho guarda"
     },
     {
       "description": null,
@@ -7688,6 +7722,20 @@
       "target": "casaHoje.telasNinhoHoje.listaTelasHoje",
       "technology": null,
       "title": "Monta a tela da lista, a parte Compras das Listas"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.telasNinhoHoje.copiaLocalHoje -> casaHoje.telasNinhoHoje.cascaHoje: Usa o tipo de quem entrou, que o registro do aparelho guarda",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/telas/src/guarda/copia.ts"
+      },
+      "source": "casaHoje.telasNinhoHoje.copiaLocalHoje",
+      "tags": [],
+      "target": "casaHoje.telasNinhoHoje.cascaHoje",
+      "technology": null,
+      "title": "Usa o tipo de quem entrou, que o registro do aparelho guarda"
     },
     {
       "description": null,
