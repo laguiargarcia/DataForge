@@ -21,8 +21,12 @@ const lembrar = (eu: Eu | null): Promise<void> => lembrarQuemEntrou(eu).catch(()
 const lembrarNoPrazo = (eu: Eu | null): Promise<void> =>
   Promise.race([lembrar(eu), new Promise<void>(pronto => { setTimeout(pronto, PRAZO_DE_LEMBRAR) })])
 // Quem saiu e a saída ainda não chegou ao servidor não está mais dentro, mesmo que o aparelho ainda o lembre: a
-// página fechada logo depois de sair pode não ter apagado o lembrado.
-const lembrado = (): Promise<Eu | null> => (haSaidaPendente() ? Promise.resolve(null) : quemEntrouPorUltimo().catch(() => null))
+// página fechada logo depois de sair pode não ter apagado o lembrado, e o apagar é refeito aqui.
+function lembrado(): Promise<Eu | null> {
+  if (!haSaidaPendente()) return quemEntrouPorUltimo().catch(() => null)
+  void lembrar(null)
+  return Promise.resolve(null)
+}
 
 /** Pergunta quem entrou ao montar e ouve o 401 de qualquer pedido, que devolve a casca à pergunta. Quando o
  * servidor não responde, quem entrou por último neste aparelho segue dentro, e sem ninguém lembrado a casca diz

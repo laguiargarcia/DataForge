@@ -120,6 +120,8 @@ it('quem saiu sem rede não volta a entrar na página reaberta sem rede, mesmo q
   render(<Casca />)
   await pedeRede()
   expect(mostrou).toEqual(['carregando', 'ana', 'fora', 'carregando', 'semRede'])
+  // O apagar que não deu tempo é refeito: a saída que chegar ao servidor não deixa a ana lembrada.
+  await waitFor(async () => expect(await quemEntrouPorUltimo()).toBeNull())
 })
 
 it('onde o navegador recusa guardar, quem o servidor diz que entrou fica dentro do mesmo jeito', async () => {
