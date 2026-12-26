@@ -25,7 +25,8 @@ status: pronto
   says how many of my marks are still to give and opens `src/desejos/MeusPresentes.tsx::MeusPresentes`: the
   wishes I marked, grouped "Para <name>" by the list's owner, the ones still to give first
   (`src/desejos/api.ts::meusPresentes`, `::resumoDosPresentes`), each with "Falta dar" or "Dei", its list and
-  "Dei" / "Ainda não dei". It uses the index's data (no read of its own); the step changes optimistically.
+  "Dei" / "Ainda não dei". It uses the index's data (no read of its own); the step goes into the queue and the row
+  shows what was asked in the button's place until the server answers ("Without a network", below).
 - The screen of one list (`src/desejos/Desejos.tsx::Desejos`) gets the list the index opened and
   `aoVoltar`; it reads what the index reads (`src/desejos/api.ts::lerTudo`: the wishes of every list, the lists
   and the people, `/api/desejos`, `/api/desejos/listas`, `/api/pessoas`), shows the wishes of its list, and
@@ -34,10 +35,10 @@ status: pronto
 - "Mover para" offers this list and the others not archived (`src/desejos/api.ts::destinos`), each
   with its owner (`::donoDaLista`); a moved wish leaves the screen on the tap.
 - Create, edit title, move to another list, mark fulfilled, delete, add and delete notes, mark, give and unmark the
-  gift: the client is `src/desejos/api.ts`, `::lerDesejos` to `::desfazerDado`; the screen's description is
+  gift: the client is `src/desejos/api.ts`, `::lerDesejos` to `::presenteNaFila`; the screen's description is
   `src/desejos/Desejos.tsx:19-33`. The behaviour in full: [commands.md, "The ninho screen"](../commands.md).
 - Loading and re-reading come from `useDados` ([Comum às telas](casa.telasNinho.comumTelas.md)).
-- **Without a network** (df-4x4ht.13, df-4x4ht.14, [Cópia local e fila](casa.appCelular.copiaLocal.md)): the index and the
+- **Without a network** (df-4x4ht.13, df-4x4ht.14, df-4x4ht.18, [Cópia local e fila](casa.appCelular.copiaLocal.md)): the index and the
   screen of one list pass the same `copia` (`src/desejos/api.ts::PARTES`: the wishes, the lists and the people,
   each a whole resource) and show it when the server does not answer; a page reopened without a network reaches a
   list through the index. On the screen of one list every change to a wish shows at the touch and waits in the
@@ -56,7 +57,19 @@ status: pronto
   and takes wishes before the network is back: the queue sends the list first, then its wishes. The new-list form
   closes and the edit on a list's screen closes or goes back to the index with the change kept in the queue and in
   the copy; in a browser that keeps nothing, only when the server did it, so a refusal there leaves the form open
-  with the notice. Still asking for the network: the gift and "Meus presentes" (df-4x4ht.18).
+  with the notice.
+- **The gift without a network** (df-4x4ht.18): "Vou dar este", "Não vou mais dar", "Dei" and "Ainda não dei", on
+  the card and in "Meus presentes", go into the queue like any change (`src/desejos/api.ts::VOU_DAR`,
+  `::NAO_VOU_MAIS_DAR`, `::DEI`, `::AINDA_NAO_DEI`, each a button label and its `Mudanca`), but the screen does
+  not show them done: the wish on the screen and in the copy stays as the server last sent it. While a request
+  waits, the card and the row of "Meus presentes" say what was asked, "Vou dar este: a enviar", in the place of the
+  gift buttons (`::presenteNaFila` reads it from the person's queue, `src/guarda/rede.ts::usePendentes`; the last
+  request when there are several), and "Meus presentes" keeps its count. A reloaded page says the same, since the
+  queue is on the device. When the queue has gone the screen re-reads and shows the mark the server decided; a
+  request it refused (the other person marked first: 409) shows in the refused list with its sentence ("Marcar que
+  vou dar <title>") and the server's reason. Why not at the touch: the answer depends on what the other person did
+  meanwhile, and a guessed mark could show the wrong person giving. In a browser that keeps nothing the request
+  goes straight to the server, as before.
 
 ## Rules and invariants
 
@@ -70,8 +83,10 @@ status: pronto
   not see is never in it, and a wish moved to a list of another owner loses the mark the screen showed, as on the
   server (`src/desejos/api.ts::movido`, `ninho/desejos/desejos.py::_mover`). The server also drops the mark of a
   wish moved to a list hidden from who marked it; the screen learns that at the next read.
-- The gift goes straight to the server, after what waits in the queue (`src/desejos/Desejos.tsx::Desejos`,
-  `marcar`): a wish created a moment ago is there when its mark arrives.
+- The gift goes into the queue behind what already waits (`src/desejos/Desejos.tsx::Desejos`, `marcar`): a wish
+  created a moment ago is on the server when its mark arrives. The queue is the person's and goes out only in that
+  person's session (`src/guarda/fila.ts::enviar`): a request for a gift never leaves in the session of someone who
+  logged in on the same phone afterwards, and that person does not see it waiting.
 - The new-item field takes no text and the pencil opens no edit until the list is on the screen: without it the
   change could not go into the queue and would go straight to the server, with no deadline (as in Compras).
 - A closed wish shows its title and its marks (priority, gift), never its notes (df-haihx, asked by Lucas on
@@ -83,7 +98,7 @@ status: pronto
   the phone's back or closing the wish puts them away. The link field adds "https://" to an address typed without it and sends nothing with a space inside
   (`src/desejos/api.ts::comoLink`); the server still stores one kind of note and decides which part each one is in.
 - The gift mark only shows what the server sends (`presente` is null for the owner) and is never
-  optimistic; "Vou dar este", then "Dei", show only on a list of another person (`src/desejos/Desejos.tsx::MarcaDoPresente`, `src/desejos/api.ts::passoDoPresente`); the secret is the
+  optimistic, in the queue included; "Vou dar este", then "Dei", show only on a list of another person (`src/desejos/Desejos.tsx::MarcaDoPresente`, `src/desejos/api.ts::passoDoPresente`); the secret is the
   server's ([people-and-visibility](../architecture-v2/people-and-visibility.md), "The first hidden
   data").
 - The priority shows with its stars and its label in text ("Prioridade alta", média, baixa), never by colour
@@ -96,7 +111,9 @@ status: pronto
 
 `npm test` runs `src/desejos/api.test.ts` and `src/desejos/Listas.test.tsx` (the index and the screen of a
 list over a fake server, the real queue and the copy on a fake IndexedDB: a list created, edited, pinned, archived
-and deleted without a network, and the same in a browser that keeps nothing); browser tests `e2e/tela.spec.ts` "nas Listas, cria um desejo dos dois…"
+and deleted without a network, the gift waiting in the queue without its mark on the card and in "Meus presentes",
+refused when the other person marked first and never sent in another person's session, and the same in a browser
+that keeps nothing); browser tests `e2e/tela.spec.ts` "nas Listas, cria um desejo dos dois…"
 (create, link, move to another list, fulfil, delete), "nas Listas, cria uma lista dos dois…" (create,
 pin, open, add, back, archive), "o presente-surpresa…" (the gift in its two steps, seen by two people), "nas Listas, um item de prioridade alta…" (the priority), "nas Listas, o campo
 do item novo espera os desejos da lista chegarem…" (the field before the load), "nas Listas, um título recusado…"
@@ -109,7 +126,9 @@ Without a network, with the service worker on: `npm run build && npx playwright 
 network back and the server holding it all; a second person on the same phone, who sees nothing of the copy
 of the first, the gift marked for her included; and the index: a list hidden from a person created with the
 network cut, opened and given a wish, another archived, the page reloaded, the network back, the server holding
-it all and that person not seeing the hidden list).
+it all and that person not seeing the hidden list; and the gift: "Vou dar este" on two wishes of another person
+and "Dei" in "Meus presentes" with the network cut, the page reloaded saying the same, the network back with the
+server holding two and the one another person marked first in the refused list).
 
 ## Known traps
 
@@ -126,6 +145,4 @@ it all and that person not seeing the hidden list).
 | Desejos → [Desejos](casa.ninho.desejos.md) (`/api/desejos`) | [server-modules](../architecture-v2/server-modules.md); the gift: [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 | Desejos → [ninho server](casa.ninho.servidor.md) (`/api/pessoas`) | [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 | Desejos → Comum às telas, Casca (`Eu`) | none; TS import |
-| Desejos → [Cópia local](casa.appCelular.copiaLocal.md) (the `copia` of the index and of one list, the `Mudanca` of each change to a wish and to a list, `src/guarda/fila.ts::novoId`) | [mobile-client](../architecture-v2/mobile-client.md) |
-
-Target (`desejosTelasAlvo`): the gift waits in the queue too (df-4x4ht).
+| Desejos → [Cópia local](casa.appCelular.copiaLocal.md) (the `copia` of the index and of one list, the `Mudanca` of each change to a wish, to a list and to the gift, `src/guarda/fila.ts::novoId`, what waits in the queue by `src/guarda/rede.ts::usePendentes`) | [mobile-client](../architecture-v2/mobile-client.md) |

@@ -7,8 +7,9 @@ import { Desejos } from './Desejos'
 import { MeusPresentes } from './MeusPresentes'
 import type { Eu } from '../eu'
 import type { Pessoa } from '../pessoas'
-import { useDados } from '../dados'
+import { mandar, useDados } from '../dados'
 import { novoId, type Mudanca } from '../guarda/fila'
+import { usePendentes } from '../guarda/rede'
 import { useVoltar } from '../voltar'
 import {
   comLista, FormularioNovaLista, IconeDaLista, IndiceDeListas, mudarListas, semLista, type AcoesDaLista, type Aparencia, type Marcas,
@@ -26,7 +27,8 @@ import {
 // Sem rede (df-4x4ht.13, df-4x4ht.14) o índice mostra a cópia local do que leu, a mesma da tela de uma lista
 // (src/desejos/api.ts::PARTES), e é por ele que se chega a uma lista com a página reaberta sem rede. Criar, editar,
 // fixar, arquivar e apagar uma lista aparecem no toque e esperam na fila (src/guarda): a lista criada sem rede abre
-// e recebe desejos. Os presentes de "Meus presentes" ainda pedem rede.
+// e recebe desejos. O passo de um presente, em "Meus presentes", também espera na fila (df-4x4ht.18), sem a tela o
+// mostrar feito.
 
 type Props = Readonly<{ aberta: boolean; eu: Eu; partes?: ReactNode }>
 // Uma mudança nas listas: `antes` a mostra no toque e a refaz na cópia, e ela vai para a fila. `depois` é o que a
@@ -118,6 +120,10 @@ export function Listas({ aberta, eu, partes }: Props) {
   }
   useVoltar(vendoPresentes, () => verPresentes(false))
   const mudar: Mudar = (mudanca, antes, depois) => mudarListas(alterar, mudanca, antes, depois)
+  // Um pedido sobre o presente vai para a fila sem mudar o que a tela mostra (`antes` devolve o que recebeu): quem
+  // decide a marca é o servidor.
+  const pendentes = usePendentes(eu.id)
+  const marcar = (pedido: Mudanca) => alterar(() => mandar(pedido), v => v, pedido)
   const editar = (lista: Lista, mudancas: Partial<Aparencia> & Marcas) => mudar(editarLista(lista, mudancas), comLista(lista.id, mudancas))
   const acoes: AcoesDaLista<Lista> = { salvar: editar, marcar: editar, apagar: lista => mudar(apagarLista(lista), semLista(lista.id)) }
   // Nos grupos por dono o dono não se repete; nas fixadas e nas arquivadas, que juntam donos, ele aparece.
@@ -139,8 +145,8 @@ export function Listas({ aberta, eu, partes }: Props) {
         novaLista={<NovaListaDeDesejos pessoas={pessoas} eu={eu.id} ocupado={ocupado} mudar={mudar} fechar={() => setCriando(false)} />}
         topo={<EntradaDosPresentes faltam={presentes.faltam} abrir={() => verPresentes(true)} />} />
       {vendoPresentes && (
-        <MeusPresentes grupos={presentes.grupos} faltam={presentes.faltam} ocupado={ocupado} aoVoltar={() => verPresentes(false)}
-          alterar={(acao, antes) => alterar(acao, antes && (v => ({ ...v, desejos: antes(v.desejos) })))} />
+        <MeusPresentes grupos={presentes.grupos} faltam={presentes.faltam} ocupado={ocupado} pendentes={pendentes} marcar={marcar}
+          aoVoltar={() => verPresentes(false)} />
       )}
       {listaAberta && <Desejos key={listaAberta.id} aberta={aberta} eu={eu} lista={listaAberta} aoVoltar={() => trocar(null)} aoApagar={reler} />}
     </>

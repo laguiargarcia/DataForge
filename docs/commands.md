@@ -969,7 +969,7 @@ Lista's mould (same loading, empty, error and re-read states): it reads what the
 (`GET /api/desejos`, `/api/desejos/listas` and `/api/pessoas`) and shows the wishes of its list. Without a
 network it shows the local copy of that, and a change to a wish, or to the list by the edit on top, shows at the
 touch and waits in the queue (df-4x4ht.13, df-4x4ht.14, `docs/caixas/casa.telasNinho.desejosTelas.md`); the gift
-still asks for the network. On top, a back button to the
+waits in the queue too, without showing done (df-4x4ht.18, below). On top, a back button to the
 index, the list's icon on its colour, its name and its owner (a person's name or "Nós dois"). At the
 bottom, above the bar, a field adds to this list ("Novo item"); each
 item shows its title and its notes, and a note the server marks `link: true` is an
@@ -989,8 +989,11 @@ own, not of "Nós dois") shows "Vou dar este" (`PUT /api/desejos/{id}/presente`)
 under its title and the open wish "Dei" (`PUT .../presente/dado`) and "Não vou mais dar" (`DELETE`); once
 given, "Você deu" and "Ainda não dei" (`DELETE .../presente/dado`, back to "vou dar", df-yataq); a mark
 of someone else shows "<name> vai dar" or "<name> deu" with no button. The screen only shows the `presente` the server sends (always null
-for the owner) and has no optimistic mark; a refused mark (409, 422) shows the server's message like
-any failed change. Browser test: `caio` (wishlist only) marks a wish of `ana` and then gives it in a context of his
+for the owner) and has no optimistic mark: a tap puts the request in the queue, and until the server answers
+the card (and the row of "Meus presentes") shows what was asked in the place of the gift buttons, "Vou dar este: a
+enviar", with the mark the server last sent (df-4x4ht.18); without a network it stays so, a reloaded page included.
+A refused mark (409, 422) shows in the refused list with the server's message; in a browser that keeps nothing it
+shows like any failed change. Browser test: `caio` (wishlist only) marks a wish of `ana` and then gives it in a context of his
 own, and every `/api/desejos` answer `ana`'s page gets has `presente` null on her wishes.
 
 ```bash
