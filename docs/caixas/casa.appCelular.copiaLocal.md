@@ -178,11 +178,13 @@ status: pronto
   the index and the screen of one list pass their `copia`, and the changes to the lists and to the items of a
   list go into the queue. It is the screen to copy from: each change is one `Mudanca` written in the screen's `api.ts`, which the
   queue sends, or the screen itself where nothing is kept.
-- **The other screens still need the network.** Desejos reads through `ninho/telas/src/dados.ts::useDados` with
-  no `copia`, Finanças through `ninho/telas/src/financas/api.ts::pedir`, both by `fetch`
-  (`ninho/telas/src/pedido.ts::pedir`); offline, a change fails and the screen goes back to what it showed
-  (`ninho/telas/src/dados.ts::useDados`, df-8x0m.23.22.7).
-- Still to build (df-4x4ht): those screens passing their `copia` and queuing their changes.
+- **Built: the wishes of a Desejos list without a network** (df-4x4ht.13, [Tela dos desejos](casa.telasNinho.desejosTelas.md)):
+  the index and the screen of one list pass their `copia` (`src/desejos/api.ts::PARTES`), and the changes to the
+  wishes of a list go into the queue. The changes to a list and the gift still go straight to the server: offline
+  they fail and the screen goes back to what it showed (`ninho/telas/src/dados.ts::useDados`, df-8x0m.23.22.7).
+- **Finanças still needs the network**: it reads through `ninho/telas/src/financas/api.ts::pedir`, by `fetch`
+  (`ninho/telas/src/pedido.ts::pedir`).
+- Still to build (df-4x4ht): Desejos queuing the changes to a list and the gift, and Finanças reading its copy.
 
 The signatures other code builds on (`src/guarda/copia.ts`, `src/guarda/fila.ts`, `src/guarda/leitura.ts`,
 `src/guarda/rede.ts`, `src/dados.ts`, `src/pedido.ts`):
@@ -281,7 +283,7 @@ src/guarda/Recusadas.test.tsx`, over a fake server and the real queue on the fak
 stays in the module (`rede.test.ts` cannot load it again, React would be loaded twice): each test starts from an
 answered request. In a browser, `e2e/semrede.spec.ts` cuts the network with a change in the queue (the notice and
 its count), brings it back (the server refuses the change, which shows until dismissed) and leaves a capture of
-each in `test-results/`. A whole screen without a network: `e2e/semrede-compras.spec.ts`, with the service worker
+each in `test-results/`. A whole screen without a network: `e2e/semrede-compras.spec.ts` and `e2e/semrede-desejos.spec.ts`, with the service worker
 on (the reloaded page comes from it, the data from the copy).
 
 The service worker: `npx vitest run src/guarda/Versao.test.tsx` (the notice, over a fake registration), and in a
@@ -330,6 +332,10 @@ from the service worker, and a request to `/api` fails; and a new version: the n
   test that fired the re-read by hand. A screen that leaves at the change (the screen of a list, deleted from its
   own edit, goes back to the index, which reads) must not land there: it leaves in the `depois` of `alterar`,
   which runs after both steps.
+- A change shows on the screen at the touch, before the queue has written it (an IndexedDB write, tens of
+  milliseconds). A page closed or reloaded in that window loses the change: neither the queue nor the server has
+  it. Seen in a browser test that reloaded right after the tap (df-4x4ht.13); such a test waits for the server to
+  have the change before it reloads.
 - The record of the device stores `Eu` as it was read (`VERSAO_DE_EU`); a change to the shape of `Eu` raises it.
 
 ## Who it talks to
@@ -342,8 +348,9 @@ from the service worker, and a request to `/api` fails; and a new version: the n
 | Comum às telas → Cópia local (`src/dados.ts::useDados` reads through `src/guarda/leitura.ts::lerPartes` and queues with `src/guarda/fila.ts::enfileirar`; the header's corner shows the notice, `src/Canto.tsx::Canto`) | none |
 | [Compras](casa.telasNinho.listaTelas.md) → Cópia local (the `copia` of the index and of one list, the `Mudanca` of each change to the items, `src/guarda/fila.ts::novoId`, `src/guarda/leitura.ts::podeGuardar`) | [mobile-client](../architecture-v2/mobile-client.md) |
 | Cópia local → [Lista de compras](casa.ninho.lista.md) (the queue sends the changes to `/api/lista`, each with its `op_id`) | [server-modules](../architecture-v2/server-modules.md); [mobile-client](../architecture-v2/mobile-client.md) |
+| [Desejos](casa.telasNinho.desejosTelas.md) → Cópia local (the `copia` of the index and of one list, the `Mudanca` of each change to a wish, `src/guarda/fila.ts::novoId`) | [mobile-client](../architecture-v2/mobile-client.md) |
+| Cópia local → [Lista de desejos](casa.ninho.desejos.md) (the queue sends the changes to `/api/desejos`, each with its `op_id`) | [server-modules](../architecture-v2/server-modules.md); [mobile-client](../architecture-v2/mobile-client.md) |
 
 | Arrow (target) | Contract |
 | --- | --- |
-| Desejos → Cópia local (reads it and queues changes); Finanças → Cópia local (only reads it); Compras queues the changes to a list itself too | [mobile-client](../architecture-v2/mobile-client.md), to build in df-4x4ht |
-| Cópia local → [Desejos](casa.ninho.desejos.md) | [server-modules](../architecture-v2/server-modules.md); [mobile-client](../architecture-v2/mobile-client.md) |
+| Desejos → Cópia local (queues the changes to a list and the gift too); Finanças → Cópia local (only reads it) | [mobile-client](../architecture-v2/mobile-client.md), to build in df-4x4ht |

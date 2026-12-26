@@ -27,20 +27,41 @@ status: pronto
   (`src/desejos/api.ts::meusPresentes`, `::resumoDosPresentes`), each with "Falta dar" or "Dei", its list and
   "Dei" / "Ainda não dei". It uses the index's data (no read of its own); the step changes optimistically.
 - The screen of one list (`src/desejos/Desejos.tsx::Desejos`) gets the list the index opened and
-  `aoVoltar`; it reads that list's wishes, the lists and the people together (`/api/desejos?lista=`,
-  `/api/desejos/listas`, `/api/pessoas`) and shows the list as the server sends it now, else as the
-  index gave it. Whoever mounts it keys it by the list id, so another list starts afresh.
+  `aoVoltar`; it reads what the index reads (`src/desejos/api.ts::lerTudo`: the wishes of every list, the lists
+  and the people, `/api/desejos`, `/api/desejos/listas`, `/api/pessoas`), shows the wishes of its list, and
+  shows the list as the server sends it now, else as the index gave it. Whoever mounts it keys it by the list id,
+  so another list starts afresh.
 - "Mover para" offers this list and the others not archived (`src/desejos/api.ts::destinos`), each
   with its owner (`::donoDaLista`); a moved wish leaves the screen on the tap.
 - Create, edit title, move to another list, mark fulfilled, delete, add and delete notes, mark, give and unmark the
   gift: the client is `src/desejos/api.ts`, `::lerDesejos` to `::desfazerDado`; the screen's description is
-  `src/desejos/Desejos.tsx:16-27`. The behaviour in full: [commands.md, "The ninho screen"](../commands.md).
+  `src/desejos/Desejos.tsx:18-31`. The behaviour in full: [commands.md, "The ninho screen"](../commands.md).
 - Loading and re-reading come from `useDados` ([Comum às telas](casa.telasNinho.comumTelas.md)).
+- **Without a network** (df-4x4ht.13, [Cópia local e fila](casa.appCelular.copiaLocal.md)): the index and the
+  screen of one list pass the same `copia` (`src/desejos/api.ts::PARTES`: the wishes, the lists and the people,
+  each a whole resource) and show it when the server does not answer; a page reopened without a network reaches a
+  list through the index. On the screen of one list every change to a wish shows at the touch and waits in the
+  queue: creating one and adding a note (each with the id made on the phone, `src/guarda/fila.ts::novoId`), the
+  title, moving, fulfilling, the priority, deleting a note and deleting the wish (queued when its Desfazer notice
+  ends). Each is one `Mudanca` written in `src/desejos/api.ts` (`::adicionar` to `::desanotar`; a `PATCH`
+  carries the one field changed), with the function that does it over the value the screen shows and over the copy
+  (`::comDesejo`, `::mudado`, `::semDesejo`, `::comAnotacao`, `::semAnotacao`). A change the server refuses
+  shows in the shell's refused list. Still asking for the network: the gift and "Meus presentes" (df-4x4ht.18),
+  and the changes to a list, on the index and in the edit on top of a list's screen (df-4x4ht.14).
 
 ## Rules and invariants
 
 - A note is a link only when the server says so, and its text goes in `href` as text, never as built
-  HTML (`src/desejos/Desejos.tsx::TextoDaAnotacao`).
+  HTML (`src/desejos/Desejos.tsx::TextoDaAnotacao`). Until the server answers, a note just added shows in the part
+  the same rule gives it on the phone (`src/desejos/api.ts::eLink`, the mirror of
+  `ninho/desejos/desejos.py::e_link`); the next read of the server decides.
+- A change shown at the touch leaves the wish where the next read will leave it: `src/desejos/api.ts::ordenar` is
+  the order of `ninho/desejos/desejos.py::listar`.
+- The copy is what the server answered to that person, kept in that person's database: a gift mark the person does
+  not see is never in it, and a wish moved to a list with no gift (of both, or the person's own) loses the mark the
+  screen showed (`src/desejos/api.ts::movido`).
+- The new-item field takes no text until the list is on the screen: without it the change could not go into the
+  queue and would go straight to the server, with no deadline (as in Compras).
 - A closed wish shows its title and its marks (priority, gift), never its notes (df-haihx, asked by Lucas on
   2026-12-19: the list was too crowded). Open, it only shows (df-zfrqh, asked by Lucas on 2026-12-19): the notes in
   two parts (`src/desejos/Desejos.tsx::Parte`), "Descrição" (the notes that are not links) and "Link" (the ones the
@@ -63,9 +84,16 @@ status: pronto
 
 `npm test` runs `src/desejos/api.test.ts`; browser tests `e2e/tela.spec.ts` "nas Listas, cria um desejo dos dois…"
 (create, link, move to another list, fulfil, delete), "nas Listas, cria uma lista dos dois…" (create,
-pin, open, add, back, archive), "o presente-surpresa…" (the gift in its two steps, seen by two people), "nas Listas, um item de prioridade alta…" (the priority), "nas Listas, o Enter
-antes de os desejos da lista chegarem…" (an Enter before the load) and "nas Listas, um título recusado…"
-(refused title, long text, collapsed Realizados), and "nas Listas, \"Meus presentes\" no alto…" (the entry, its count and the two steps there). Commands: [commands.md, "The ninho screen"](../commands.md).
+pin, open, add, back, archive), "o presente-surpresa…" (the gift in its two steps, seen by two people), "nas Listas, um item de prioridade alta…" (the priority), "nas Listas, o campo
+do item novo espera os desejos da lista chegarem…" (the field before the load), "nas Listas, um título recusado…"
+(a queued title the server refuses, long text, collapsed Realizados), "no Safari do iPhone fora da tela de início…"
+(where nothing is queued: a refused title and a refused description stay in their fields, with the notice),
+"sem rede, na Lista e nos Desejos o apagar espera na fila…" (a delete queued with the server silent) and "nas Listas, \"Meus presentes\" no alto…" (the entry, its count and the two steps there). Commands: [commands.md, "The ninho screen"](../commands.md).
+
+Without a network, with the service worker on: `npm run build && npx playwright test e2e/semrede-desejos.spec.ts`
+(a wish created, noted, given a priority and another fulfilled with the network cut, the page reloaded, the
+network back and the server holding it all; and a second person on the same phone, who sees nothing of the copy
+of the first, the gift marked for her included).
 
 ## Known traps
 
@@ -82,6 +110,6 @@ antes de os desejos da lista chegarem…" (an Enter before the load) and "nas Li
 | Desejos → [Desejos](casa.ninho.desejos.md) (`/api/desejos`) | [server-modules](../architecture-v2/server-modules.md); the gift: [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 | Desejos → [ninho server](casa.ninho.servidor.md) (`/api/pessoas`) | [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 | Desejos → Comum às telas, Casca (`Eu`) | none; TS import |
+| Desejos → [Cópia local](casa.appCelular.copiaLocal.md) (the `copia` of the index and of one list, the `Mudanca` of each change to a wish, `src/guarda/fila.ts::novoId`) | [mobile-client](../architecture-v2/mobile-client.md) |
 
-Target (`desejosTelasAlvo`): without a network it shows the [local copy](casa.appCelular.copiaLocal.md) and
-queues its changes (df-4x4ht).
+Target (`desejosTelasAlvo`): the changes to a list and the gift wait in the queue too (df-4x4ht).

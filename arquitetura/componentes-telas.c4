@@ -38,7 +38,7 @@ model {
     copiaLocalHoje = componente 'Cópia local' {
       #servidoPelaProd
       link ../docs/caixas/casa.appCelular.copiaLocal.md 'doc'
-      description 'A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). E a fila: cada mudança feita sem rede fica no banco da pessoa, com um op_id, e vai ao servidor em ordem, uma de cada vez, só na sessão de quem a fez; a que o servidor recusa vai para a lista das recusadas. E a leitura com cópia, que a leitura dos dados de uma tela usa quando a tela dá a sua cópia: lê do servidor e guarda, e sem resposta, ou com mudança da pessoa na fila, devolve a cópia. Compras dá a sua cópia e enfileira as mudanças nas listas e nos itens de uma lista; as outras telas ainda não. E o que a pessoa vê: o aviso de sem rede, no canto do cabeçalho de cada tela, com quantas mudanças esperam o envio, e as mudanças que o servidor recusou, uma de cada vez, até ela dispensar; sabe que não há rede pelos pedidos sem resposta, nunca só pelo navegador. E registra o service worker, que guarda os arquivos do build das duas páginas, nunca uma resposta de /api, para o ninho e o calendário abrirem sem rede; avisa quando há uma versão nova, que só entra no toque da pessoa'
+      description 'A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). E a fila: cada mudança feita sem rede fica no banco da pessoa, com um op_id, e vai ao servidor em ordem, uma de cada vez, só na sessão de quem a fez; a que o servidor recusa vai para a lista das recusadas. E a leitura com cópia, que a leitura dos dados de uma tela usa quando a tela dá a sua cópia: lê do servidor e guarda, e sem resposta, ou com mudança da pessoa na fila, devolve a cópia. Compras dá a sua cópia e enfileira as mudanças nas listas e nos itens de uma lista; Desejos dá a sua e enfileira as mudanças nos desejos de uma lista; Finanças ainda não. E o que a pessoa vê: o aviso de sem rede, no canto do cabeçalho de cada tela, com quantas mudanças esperam o envio, e as mudanças que o servidor recusou, uma de cada vez, até ela dispensar; sabe que não há rede pelos pedidos sem resposta, nunca só pelo navegador. E registra o service worker, que guarda os arquivos do build das duas páginas, nunca uma resposta de /api, para o ninho e o calendário abrirem sem rede; avisa quando há uma versão nova, que só entra no toque da pessoa'
       technology 'TypeScript, IndexedDB (idb), service worker (Workbox, pelo vite-plugin-pwa)'
       metadata {
         codigo ['ninho/telas/src/guarda']
@@ -65,7 +65,7 @@ model {
     desejosTelasHoje = componente 'Tela dos desejos' {
       #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.desejosTelas.md 'doc'
-      description 'Os desejos de cada pessoa da casa e os dos dois (Nós dois): abre na última parte usada neste aparelho, senão na de quem entrou; criar, editar, mover de parte, marcar realizado, apagar, anotar e marcar presente nos desejos dos outros'
+      description 'O índice das listas de desejos, por dono (criar, editar, fixar, arquivar e apagar a vazia), os Meus presentes e a tela de uma lista: criar um desejo, mudar o título, mover de lista, marcar realizado, dar prioridade, apagar, anotar e marcar presente nos desejos dos outros. Sem rede, o índice e a lista aberta mostram a cópia local do que leram, e as mudanças num desejo (criar, o título, mover, realizar, a prioridade, apagar, anotar e tirar a anotação) aparecem no toque e esperam na fila; as mudanças nas listas e o presente ainda pedem rede'
       technology 'React, TypeScript'
       metadata {
         codigo ['ninho/telas/src/desejos']
@@ -172,6 +172,17 @@ model {
     }
   }
   casaHoje.telasNinhoHoje.copiaLocalHoje -> casaHoje.ninhoHoje.listaHoje 'Envia a fila quando a rede volta (/api/lista)' {
+    metadata {
+      chamada 'http'
+      codigo ['ninho/telas/src/guarda/fila.ts', 'ninho/telas/src/pedido.ts']
+    }
+  }
+  casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje 'O índice e a tela de uma lista dão a sua cópia à leitura dos dados; a tela de uma lista descreve cada mudança nos desejos para a fila e faz o id do desejo e da anotação novos com o da fila' {
+    metadata {
+      codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx']
+    }
+  }
+  casaHoje.telasNinhoHoje.copiaLocalHoje -> casaHoje.ninhoHoje.desejosHoje 'Envia a fila quando a rede volta (/api/desejos)' {
     metadata {
       chamada 'http'
       codigo ['ninho/telas/src/guarda/fila.ts', 'ninho/telas/src/pedido.ts']

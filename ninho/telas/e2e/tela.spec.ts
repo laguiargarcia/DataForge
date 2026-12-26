@@ -1147,26 +1147,30 @@ const menorLado = async (alvo: Locator) => {
 const AVISO_DE_DESFAZER = 8000
 const cabeNaLargura = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
 
-test('nas Listas, o Enter antes de os desejos da lista chegarem já manda o desejo, que aparece quando chegam (df-js3pv)', async ({ page }) => {
+test('nas Listas, o campo do item novo espera os desejos da lista chegarem, e aí o Enter põe o desejo na tela (df-js3pv, df-4x4ht.13)', async ({ page }) => {
   let soltar = () => {}
   const solto = new Promise<void>(r => { soltar = r })
-  await page.route(u => u.pathname === '/api/desejos' && u.searchParams.has('lista'), async r => {
+  await page.goto('?tela=listas&tipo=desejos')
+  await expect(linhaDaLista(page, 'De ana')).toBeVisible()
+  // Só a leitura da tela da lista fica presa: a do índice já voltou.
+  await page.route(u => u.pathname === '/api/desejos', async r => {
     if (r.request().method() === 'GET') await solto
     await r.fallback()
   })
-  await page.goto('?tela=listas&tipo=desejos')
   await linhaDaLista(page, 'De ana').click()
   const novo = page.getByRole('textbox', { name: 'Novo item' })
+  // Sem a lista na tela o desejo não teria como ir para a fila: o campo não aceita texto até ela chegar.
+  await expect(itensDaLista(page).getByText('Carregando…')).toBeVisible()
+  await expect(novo).toBeDisabled()
+  soltar()
   await novo.fill('rede de dormir')
   await novo.press('Enter')
-  await expect(itensDaLista(page).getByText('Carregando…')).toBeVisible()
   await expect(novo).toHaveValue('')
-  soltar()
   await expect(abertosDe(page).getByRole('button', { name: 'rede de dormir', exact: true })).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
-test('nas Listas, um título recusado fica no campo, um título e um endereço longos cabem, e os Realizados recolhem ao trocar de lista', async ({ page }) => {
+test('nas Listas, um título recusado aparece nas recusadas e o cartão volta ao de antes, um título e um endereço longos cabem, e os Realizados recolhem ao trocar de lista', async ({ page }) => {
   const LONGO = `${'desejo-'.repeat(28)}fim!`   // 200 caracteres sem espaço
   const ENDERECO = `https://exemplo.invalid/${'a'.repeat(300)}`
   await esvaziarDesejos(page)
@@ -1199,14 +1203,20 @@ test('nas Listas, um título recusado fica no campo, um título e um endereço l
   const salvar = page.getByRole('button', { name: 'Salvar' })
   await expect(campoTitulo).toHaveValue('violão')
 
-  // O servidor recusa o título: o cartão fica com o de antes e o campo com o que foi digitado.
+  // O servidor recusa o título que a fila manda (df-4x4ht.13): o cartão volta ao de antes, e a recusa aparece no
+  // alto, com o que era e o motivo, até a pessoa dispensar.
   await page.route('**/api/desejos/*', r => (r.request().method() === 'PATCH' ? r.fulfill(recusa(422, 'o servidor recusou')) : r.fallback()))
   await campoTitulo.fill('violão de nylon')
   await salvar.click()
-  await expect(page.getByRole('alert')).toContainText('o servidor recusou')
-  await expect(campoTitulo).toHaveValue('violão de nylon')
+  const recusada = page.getByText('Chamar violão de violão de nylon', { exact: true })
+  await expect(recusada).toBeVisible()
+  await expect(page.getByText('Não foi feito: o servidor recusou')).toBeVisible()
   await expect(abertos.getByRole('button', { name: 'violão', exact: true })).toBeVisible()
+  await expect(campoTitulo).toHaveValue('violão')
+  await page.getByRole('button', { name: 'Dispensar', exact: true }).click()
+  await expect(recusada).toHaveCount(0)
   await page.unrouteAll()
+  await campoTitulo.fill('violão de nylon')
   await salvar.click()
   await expect(abertos.getByRole('button', { name: 'violão de nylon', exact: true })).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
@@ -1236,9 +1246,17 @@ test('nas Listas, um título recusado fica no campo, um título e um endereço l
   await expect(anotacoes.getByRole('link')).toHaveAttribute('href', ENDERECO)
   await page.getByRole('button', { name: 'Editar', exact: true }).click()
 
+  // A tela mostra a mudança no toque, antes de a fila a guardar e mandar: recarregar espera o servidor a ter.
+  const noServidor = async () => {
+    const { desejos } = (await (await page.request.get('api/desejos')).json()) as { desejos: { titulo: string; realizado: boolean; anotacoes: unknown[] }[] }
+    const { realizado, anotacoes } = desejos.find(d => d.titulo === LONGO)!
+    return { realizado, anotacoes: anotacoes.length }
+  }
+
   // Apagar uma anotação vale também depois de recarregar.
   await page.getByRole('button', { name: `Apagar a anotação ${ENDERECO}` }).click()
   await expect(anotacoes).toHaveCount(0)
+  await expect.poll(noServidor).toEqual({ realizado: false, anotacoes: 0 })
   await page.reload()
   await abrirLista(page, 'De ana')
   await expect(longo).toBeVisible()
@@ -1260,6 +1278,7 @@ test('nas Listas, um título recusado fica no campo, um título e um endereço l
   await realizados.getByRole('button', { name: LONGO, exact: true }).click()
   await page.getByRole('button', { name: 'Desmarcar realizado' }).click()
   await expect(longo).toBeVisible()
+  await expect.poll(noServidor).toEqual({ realizado: false, anotacoes: 0 })
   await page.reload()
   await abrirLista(page, 'De ana')
   await expect(longo).toBeVisible()
@@ -1269,11 +1288,56 @@ test('nas Listas, um título recusado fica no campo, um título e um endereço l
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 422'))
 })
 
-test('sem rede, na Lista o apagar espera na fila e sai quando a rede volta; nos Desejos apagar falha, a releitura também, e a tela volta ao que mostrava', async ({ page }) => {
+test('no Safari do iPhone fora da tela de início, que não guarda a fila, um título e uma descrição recusados nos Desejos ficam no campo, com o aviso (df-4x4ht.13)', async ({ page }) => {
+  // Só lá o navigator.standalone é false (src/guarda/leitura.ts::podeGuardar): a mudança vai direto ao servidor.
+  await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: false }))
+  await esvaziarDesejos(page)
+  await page.goto('?tela=listas&tipo=desejos')
+  await abrirLista(page, 'De ana')
+  const abertos = abertosDe(page)
+  const novo = page.getByRole('textbox', { name: 'Novo item' })
+  await novo.fill('violão')
+  await novo.press('Enter')
+  await abertos.getByRole('button', { name: 'violão', exact: true }).click()
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
+
+  // O título: o cartão volta ao de antes e o campo fica com o que foi digitado, que o salvar seguinte manda.
+  const campoTitulo = page.getByRole('textbox', { name: 'Título' })
+  const salvar = page.getByRole('button', { name: 'Salvar' })
+  await page.route('**/api/desejos/*', r => (r.request().method() === 'PATCH' ? r.fulfill(recusa(422, 'o servidor recusou')) : r.fallback()))
+  await campoTitulo.fill('violão de nylon')
+  await salvar.click()
+  await expect(page.getByRole('alert')).toContainText('o servidor recusou')
+  await expect(campoTitulo).toHaveValue('violão de nylon')
+  await expect(abertos.getByRole('button', { name: 'violão', exact: true })).toBeVisible()
+  await page.unrouteAll()
+  await salvar.click()
+  await expect(abertos.getByRole('button', { name: 'violão de nylon', exact: true })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+
+  // A descrição: sai do cartão e o texto volta ao campo.
+  const descricao = page.getByRole('list', { name: 'Descrição de violão de nylon' })
+  const nota = page.getByRole('textbox', { name: 'Nova descrição' })
+  await page.route('**/api/desejos/*/anotacoes', r => r.fulfill(recusa(422, 'o servidor recusou')))
+  await nota.fill('de cordas novas')
+  await nota.press('Enter')
+  await expect(page.getByRole('alert')).toContainText('o servidor recusou')
+  await expect(nota).toHaveValue('de cordas novas')
+  await expect(descricao).toHaveCount(0)
+  await page.unrouteAll()
+  await nota.press('Enter')
+  await expect(descricao.getByRole('listitem')).toHaveText('de cordas novas')
+  await expect(nota).toHaveValue('')
+  await expect(page.getByText(/a enviar/)).toHaveCount(0)
+  problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 422'))
+})
+
+test('sem rede, na Lista e nos Desejos o apagar espera na fila e sai quando a rede volta', async ({ page }) => {
   await page.clock.install()   // o apagar de um desejo espera o fim do aviso de Desfazer: o teste o adianta
   const semRede = (caminho: string) => page.route(caminho, r => r.fulfill(recusa(503, 'sem rede')))
-  const releituraFalhou = (caminho: string) =>
-    page.waitForResponse(r => new URL(r.url()).pathname === caminho && r.request().method() === 'GET' && r.status() === 503)
+  const ficaNaFila = () => page.waitForResponse(r => r.request().method() === 'DELETE' && r.status() === 503)
+  const desejosNoServidor = async () =>
+    ((await (await page.request.get('api/desejos')).json()) as { desejos: { titulo: string }[] }).desejos.map(d => d.titulo)
 
   await page.goto('?tela=listas')
   await abrirCompras(page)
@@ -1285,7 +1349,7 @@ test('sem rede, na Lista o apagar espera na fila e sai quando a rede volta; nos 
   await expect.poll(() => comprasNoServidor(page)).toEqual(['sal grosso'])   // o acrescentar saiu da fila
   // A Lista tem cópia e fila (df-4x4ht.11): sem rede o apagar não volta atrás, espera na fila.
   await semRede('**/api/lista/**')
-  const ficouNaFila = page.waitForResponse(r => r.request().method() === 'DELETE' && r.status() === 503)
+  const ficouNaFila = ficaNaFila()
   await page.getByRole('button', { name: 'Apagar sal grosso' }).click()
   await expect(sal).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
@@ -1303,6 +1367,7 @@ test('sem rede, na Lista o apagar espera na fila e sai quando a rede volta; nos 
   await novo.fill('rede de descanso')
   await novo.press('Enter')
   const rede = abertosDe(page).getByRole('button', { name: 'rede de descanso', exact: true })
+  await expect.poll(desejosNoServidor).toContain('rede de descanso')   // o acrescentar saiu da fila
   await rede.click()
   await page.getByRole('button', { name: 'Editar', exact: true }).click()
   // O botão "Apagar item" fica onde o aviso de Desfazer nasce: depois de um clique o Chromium dá o ponteiro por
@@ -1312,22 +1377,19 @@ test('sem rede, na Lista o apagar espera na fila e sai quando a rede volta; nos 
     await page.mouse.move(0, 0)
     await page.getByRole('button', { name: 'Apagar item' }).press('Enter')
   }
+  // Os Desejos também têm cópia e fila (df-4x4ht.13): acabado o aviso de Desfazer, o apagar espera na fila.
   await semRede('**/api/desejos**')
-  const falhou = releituraFalhou('/api/desejos')
+  const desejoNaFila = ficaNaFila()
   await apagarItem()
   await expect(rede).toHaveCount(0)
   await page.clock.fastForward(AVISO_DE_DESFAZER)
-  await falhou
-  await expect(page.getByRole('alert')).toContainText('sem rede')
-  await expect(rede).toBeVisible()
+  await desejoNaFila
+  await expect(rede).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await page.unrouteAll()
-  await rede.click()
-  await page.getByRole('button', { name: 'Editar', exact: true }).click()
-  await apagarItem()
-  await expect(rede).toHaveCount(0)
-  const apagou = page.waitForResponse(r => r.request().method() === 'DELETE' && new URL(r.url()).pathname.startsWith('/api/desejos/'))
-  await page.clock.fastForward(AVISO_DE_DESFAZER)
-  expect((await apagou).status()).toBe(204)
+  expect(await desejosNoServidor()).toContain('rede de descanso')
+  await voltarAVer(page)
+  await expect.poll(desejosNoServidor).not.toContain('rede de descanso')
   await expect(rede).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 503'))

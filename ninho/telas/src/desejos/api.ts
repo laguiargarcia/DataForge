@@ -1,8 +1,9 @@
 // Cliente das rotas das listas e dos desejos (ninho/desejos/rotas.py) e das pessoas da casa
 // (/api/pessoas, ninho/servidor/app.py), e as contas da tela de uma lista.
 
+import type { Mudanca } from '../guarda/fila'
 import { pedir as pedirAoServidor, segmento } from '../pedido'
-import type { Pessoa } from '../pessoas'
+import { lerPessoas, type Pessoa } from '../pessoas'
 
 /** Uma anotação: `link` diz se o texto inteiro é um endereço http ou https (o servidor decide). */
 export type Anotacao = { id: string; texto: string; link: boolean }
@@ -74,13 +75,48 @@ export const editarLista = (id: string, mudancas: EdicaoLista) => pedir<Lista>('
 /** Só uma lista vazia se apaga: com itens, o servidor recusa. */
 export const apagarLista = (id: string) => pedir<void>('DELETE', `/listas/${segmento(id)}`)
 
-/** Os desejos da <lista>, ou de todas as que quem entrou vê: os não realizados primeiro (mais novos
- * em cima), depois os realizados. */
-export const lerDesejos = (lista?: string) =>
-  pedir<{ desejos: Desejo[] }>('GET', lista === undefined ? '' : `?${new URLSearchParams({ lista })}`).then(c => c.desejos)
-export const adicionar = (titulo: string, lista_id: string) => pedir<Desejo>('POST', '', { titulo, lista_id })
-export const editar = (id: string, mudancas: Edicao) => pedir<Desejo>('PATCH', `/${segmento(id)}`, mudancas)
-export const apagar = (id: string) => pedir<void>('DELETE', `/${segmento(id)}`)
+/** Os desejos de todas as listas que quem entrou vê, na ordem de `ordenar`. */
+export const lerDesejos = () => pedir<{ desejos: Desejo[] }>('GET', '').then(c => c.desejos)
+
+/** Onde cada recurso que as telas de Desejos leem fica na cópia local de quem entrou (src/guarda/leitura.ts). A
+ * chave é do recurso: o índice e a tela de uma lista leem os mesmos, e um vê o que a outra guardou. A cópia é o que
+ * o servidor respondeu a essa pessoa, no banco dela: a marca de presente que ela não vê não está lá. */
+export const PARTES = {
+  desejos: { chave: 'desejos/desejos', versao: 1 },
+  listas: { chave: 'desejos/listas', versao: 1 },
+  pessoas: { chave: 'pessoas', versao: 1 },
+} as const
+
+/** O que as telas de Desejos leem, cada parte um recurso de `PARTES`: os desejos são os de todas as listas, e a
+ * tela de uma lista mostra os dela. */
+export type Dados = { desejos: Desejo[]; listas: Lista[]; pessoas: Pessoa[] }
+export const lerTudo = (): Promise<Dados> =>
+  Promise.all([lerDesejos(), lerListas(), lerPessoas()]).then(([desejos, listas, pessoas]) => ({ desejos, listas, pessoas }))
+
+// As mudanças nos desejos, como a fila as guarda (src/guarda/fila.ts): a tela de uma lista põe cada uma na fila, que
+// a manda quando há rede. A `descricao` é o que a pessoa lê se o servidor recusar a mudança.
+const mudanca = (metodo: string, caminho: string, descricao: string, corpo?: object): Mudanca =>
+  ({ metodo, rota: `api/desejos${caminho}`, corpo, descricao })
+
+/** Leva já ao servidor uma mudança, sem a fila: é o que faz o navegador que não guarda (src/guarda/leitura.ts). */
+export const mandar = <T = unknown>(feita: Mudanca) => pedirAoServidor<T>(feita.metodo, feita.rota, feita.corpo)
+
+/** O desejo novo na lista dele, com o id feito no aparelho: mandado de novo, o servidor não o põe duas vezes. */
+export const adicionar = (desejo: Desejo) =>
+  mudanca('POST', '', `Acrescentar ${desejo.titulo}`, { id: desejo.id, titulo: desejo.titulo, lista_id: desejo.lista_id })
+
+// Cada edição da tela muda um campo só.
+function oQueMuda(desejo: Desejo, mudancas: Edicao): string {
+  if (mudancas.titulo !== undefined) return `Chamar ${desejo.titulo} de ${mudancas.titulo}`
+  if (mudancas.lista_id !== undefined) return `Mover ${desejo.titulo} para outra lista`
+  if (mudancas.realizado !== undefined) return mudancas.realizado ? `Marcar ${desejo.titulo} como realizado` : `Desmarcar ${desejo.titulo}`
+  const prioridade = PRIORIDADES.find(p => p.valor === mudancas.prioridade)
+  return prioridade ? `Dar a ${desejo.titulo} a prioridade ${prioridade.rotulo.toLowerCase()}` : `Tirar a prioridade de ${desejo.titulo}`
+}
+/** Muda do desejo só o que <mudancas> traz: o que a outra pessoa mudou dele fica. */
+export const editar = (desejo: Desejo, mudancas: Edicao) =>
+  mudanca('PATCH', `/${segmento(desejo.id)}`, oQueMuda(desejo, mudancas), mudancas)
+export const apagar = (desejo: Desejo) => mudanca('DELETE', `/${segmento(desejo.id)}`, `Apagar ${desejo.titulo}`)
 /** O que o campo do link manda: o endereço sem espaços nas pontas, com "https://" quando veio sem http(s); vazio
  * quando tem espaço no meio (o servidor não o teria por link). */
 export function comoLink(texto: string): string {
@@ -98,9 +134,40 @@ export function linkCurto(link: string): string {
   return sem.length > LIMITE_LINK_VISTO ? `${sem.slice(0, LIMITE_LINK_VISTO - 1)}…` : sem
 }
 
-export const anotar = (id: string, texto: string) => pedir<Desejo>('POST', `/${segmento(id)}/anotacoes`, { texto })
-export const desanotar = (id: string, anotacao: string) =>
-  pedir<void>('DELETE', `/${segmento(id)}/anotacoes/${segmento(anotacao)}`)
+/** A anotação nova no fim do desejo, com o id feito no aparelho: mandada de novo, o servidor não a põe duas vezes. */
+export const anotar = (desejo: Desejo, anotacao: Anotacao) =>
+  mudanca('POST', `/${segmento(desejo.id)}/anotacoes`, `Anotar em ${desejo.titulo}`, { id: anotacao.id, texto: anotacao.texto })
+export const desanotar = (desejo: Desejo, anotacao: Anotacao) =>
+  mudanca('DELETE', `/${segmento(desejo.id)}/anotacoes/${segmento(anotacao.id)}`, `Apagar uma anotação de ${desejo.titulo}`)
+
+/** Se o texto inteiro é um endereço http ou https, como o servidor decide (`e_link` de ninho/desejos/desejos.py):
+ * é o que a tela mostra de uma anotação até o servidor a devolver, e quem decide é ele. */
+export const eLink = (texto: string) => !/\s/.test(texto) && /^https?:\/\/[^/?#]/i.test(texto)
+
+/** Os desejos na ordem em que o servidor os dá (ninho/desejos/desejos.py, `listar`): os que faltam, da prioridade
+ * mais alta à mais baixa (sem prioridade conta como média) e do mais novo ao mais velho; depois os realizados, do
+ * realizado por último ao primeiro. Com ela, a mudança feita no toque deixa o desejo onde a próxima leitura o
+ * deixará. */
+export function ordenar(desejos: readonly Desejo[]): Desejo[] {
+  const peso = (d: Desejo) => (d.realizado ? 0 : d.prioridade ?? 2)
+  const quando = (d: Desejo) => Date.parse(d.realizado_em ?? d.criado_em)   // só o realizado tem realizado_em
+  return [...desejos].sort((a, b) => Number(a.realizado) - Number(b.realizado) || peso(b) - peso(a) || quando(b) - quando(a))
+}
+
+// Os desejos com cada mudança já feita: o que a tela mostra no toque e a cópia guarda (src/dados.ts, `antes`).
+export const comDesejo = (novo: Desejo) => (desejos: readonly Desejo[]): Desejo[] => ordenar([novo, ...desejos])
+export const semDesejo = (id: string) => (desejos: readonly Desejo[]): Desejo[] => desejos.filter(d => d.id !== id)
+export const mudado = (id: string, mudancas: Partial<Desejo>) => (desejos: readonly Desejo[]): Desejo[] =>
+  ordenar(desejos.map(d => (d.id === id ? { ...d, ...mudancas } : d)))
+export const comAnotacao = (id: string, anotacao: Anotacao) => (desejos: readonly Desejo[]): Desejo[] =>
+  desejos.map(d => (d.id === id ? { ...d, anotacoes: [...d.anotacoes, anotacao] } : d))
+export const semAnotacao = (id: string, anotacao: string) => (desejos: readonly Desejo[]): Desejo[] =>
+  desejos.map(d => (d.id === id ? { ...d, anotacoes: d.anotacoes.filter(a => a.id !== anotacao) } : d))
+
+/** O que muda num desejo movido para a lista <destino>, como <eu> o verá: numa lista dos dois ou de <eu> o servidor
+ * não manda marca de presente, e a tela não fica com a que mostrava. */
+export const movido = (destino: Lista, eu: string): Partial<Desejo> =>
+  ({ lista_id: destino.id, ...(destino.dono === null || destino.dono === eu ? { presente: null } : {}) })
 /** "Vou dar este": responde o desejo com a marca de quem pediu. */
 export const marcarPresente = (id: string) => pedir<Desejo>('PUT', `/${segmento(id)}/presente`)
 /** "Não vou mais dar": só quem marcou desmarca. */
