@@ -22,6 +22,15 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
 - Holds the checks of the fields the list, wishlist and calendar modules share (a text; a colour `#rrggbb`, a
   true-or-false mark, a place in the order within ±1 000 000) and their error `Invalido`, which each
   of those modules takes as its own (`ninho/servidor/campos.py`): the modules may not import each other.
+- Holds what the modules share to apply once a change the phone sends twice (`ninho/servidor/operacoes.py`,
+  df-4x4ht.8; [mobile-client](../architecture-v2/mobile-client.md), "The queue"): `::id_valido` checks an id or
+  `op_id` made on the phone (a UUID in 32 hex digits) or makes a new one; `::uma_vez` runs a change and keeps
+  `(pessoa, op_id, pedido, feita_em)` in the table the calling module names (`<modulo>_operacoes`, made on first
+  use, kept for `::GUARDADA`, 30 days), and the same `op_id` of the same person runs nothing the second time, or
+  raises `::Conflito` when it comes with another change (the route answers 409). It runs inside the caller's write
+  transaction (`BEGIN IMMEDIATE`) and refuses to run outside one. The calendar uses the id check and the error, and
+  keeps its own table, with what each change replaced, to undo it; the list and the wishes will use all of it
+  (df-4x4ht.9, df-4x4ht.10).
 - A text (`ninho/servidor/campos.py::texto`: an item, a title, a note, a list's name and icon) loses the spaces at its ends, has at
   most the characters its field allows, no line break, tab, other control character or half a character (a lone surrogate,
   which SQLite cannot store), and something that can be seen: only zero-width spaces is empty. An emoji's joiner stays.
@@ -61,6 +70,7 @@ Tests (fake people `ana` and `beto`, `tests/ninho/conftest.py`):
 
 ```bash
 pytest tests/ninho/test_login.py tests/ninho/test_sessao.py tests/ninho/test_pessoas.py tests/ninho/test_telas.py
+pytest tests/ninho/test_campos.py tests/ninho/test_operacoes.py   # what the modules share
 pytest tests/ninho/test_esqueleto.py   # the server end to end on a synthetic run
 ```
 
@@ -82,7 +92,7 @@ pytest tests/ninho/test_esqueleto.py   # the server end to end on a synthetic ru
 | Here → [Lista](casa.ninho.lista.md), [Desejos](casa.ninho.desejos.md), [Finanças](casa.ninho.financasNinho.md), [calendar](../architecture-v2/calendar.md): mounts their routers | `docs/architecture-v2/server-modules.md` |
 | Lista → here: person of the session, connection (`dependencias`) | `docs/architecture-v2/server-modules.md` |
 | Desejos → here: person of the session, people of the house, who has the module, connection (`ninho/servidor/dependencias.py::com_modulo`) | `docs/architecture-v2/server-modules.md` |
-| Calendar → here: person of the session, who has the module, connection (`dependencias`), the check of a text and its error (`campos`) | `docs/architecture-v2/calendar.md` |
+| Calendar → here: person of the session, who has the module, connection (`dependencias`), the check of a text and its error (`campos`), the id made on the phone and the conflict error (`operacoes`) | `docs/architecture-v2/calendar.md` |
 | Finanças → here: person of the session, connection (`dependencias`), the people with finances (`pessoas`), the app database's folder (`banco`) | `docs/architecture-v2/server-modules.md` |
 | CLI de pessoas → here: the rules of `pessoas` and the opening of `banco` | `docs/architecture-v2/people-and-visibility.md` |
 | Here → [ninho.db](casa.bancoNinho.md): `pessoas`, `sessoes` | `docs/architecture-v2/people-and-visibility.md` |

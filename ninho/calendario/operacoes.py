@@ -6,15 +6,13 @@ it touches as they were before (``antes``) and after it (``depois``): undoing pu
 second are still what is saved, so it never takes away a newer change. Everything here runs inside the write
 transaction of the caller (``itens``, ``etiquetas``), which also says who may see what it touches."""
 import json
-import re
 import sqlite3
-import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from ninho.servidor.campos import Invalido
+from ninho.servidor.operacoes import Conflito
 
 TABELA = """
 CREATE TABLE IF NOT EXISTS calendario_operacoes (
@@ -33,10 +31,6 @@ GUARDADA = timedelta(days=30)   # how long a change can be sent again or undone
 DE_ETIQUETA = "etiqueta: "      # how what is asked of a tag begins: its ``item_id`` is the tag's
 
 
-class Conflito(ValueError):
-    """What is asked does not fit what is saved now: the id is taken, or someone changed the item since."""
-
-
 class NaoExiste(LookupError):
     """No such item, tag or change for the person asking: also what the other person hid."""
 
@@ -48,15 +42,6 @@ def escrita(conn: sqlite3.Connection) -> Iterator[None]:
     with conn:
         conn.execute("BEGIN IMMEDIATE")
         yield
-
-
-def id_valido(valor: object, campo: str = "id") -> str:
-    """The id made on the phone (a UUID in 32 hex digits, as the server makes them), or a new one."""
-    if valor is None:
-        return uuid.uuid4().hex
-    if not isinstance(valor, str) or not re.fullmatch(r"[0-9a-f]{32}", valor):
-        raise Invalido(f"{campo} tem de ser um UUID em 32 dígitos hexadecimais")
-    return valor
 
 
 @dataclass(frozen=True)

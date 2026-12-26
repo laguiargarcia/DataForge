@@ -103,7 +103,7 @@ model {
       codigo ['ninho/lista/rotas.py', 'ninho/lista/itens.py']
     }
   }
-  casaHoje.ninhoHoje.calendarioHoje -> casaHoje.ninhoHoje.servidorHoje 'Pede a pessoa da sessão, quem tem o módulo e a conexão do ninho.db (dependencias); usa o erro comum dos campos (campos)' {
+  casaHoje.ninhoHoje.calendarioHoje -> casaHoje.ninhoHoje.servidorHoje 'Pede a pessoa da sessão, quem tem o módulo e a conexão do ninho.db (dependencias); usa o erro comum dos campos (campos), o id feito no celular e o erro de conflito (operacoes)' {
     metadata {
       codigo ['ninho/calendario/rotas.py', 'ninho/calendario/itens.py', 'ninho/calendario/repeticao.py', 'ninho/calendario/etiquetas.py', 'ninho/calendario/operacoes.py']
     }
