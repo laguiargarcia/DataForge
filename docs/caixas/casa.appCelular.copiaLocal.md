@@ -25,7 +25,9 @@ status: pronto
   - The first write of a page asks the browser once to keep the storage (`navigator.storage.persist()`,
     `::pedirParaManter`); refused, failing or absent, the write goes on.
   - `::quemEntrouPorUltimo` and `::lembrarQuemEntrou`: a record of the device, outside the per-person
-    databases, with the last person who logged in (`null` after they left).
+    databases, with the last person who logged in (`null` after they left). The shell writes it at each answer
+    about who is in and reads it when the server gives none (`src/sessao.tsx::useSessao`, df-4x4ht.6;
+    [Casca](casa.telasNinho.casca.md)).
 - **Built: knowing there is no network** (`src/pedido.ts::semResposta`, in Comum às telas): true for the
   `::SemResposta` that `pedir` throws when the `fetch` rejected or the `prazo` ran out, and for a 5xx; false for a
   refusal and for any other error (a body that is not JSON, a defect of the caller), so a bug never reads as "no
@@ -49,8 +51,8 @@ status: pronto
   `ninho/telas/src/dados.ts::useDados`, Finanças through `ninho/telas/src/financas/api.ts::pedir`, all by `fetch`
   (`ninho/telas/src/pedido.ts::pedir`); offline, a change fails and the screen goes back to what it showed
   (`ninho/telas/src/dados.ts::useDados`, df-8x0m.23.22.7).
-- Still to build (df-4x4ht): the queue and its sending, the list of refused changes, the "no network" notice, the
-  shell knowing who logged in without a network, and each screen reading the copy and queuing its changes.
+- Still to build (df-4x4ht): the queue and its sending, the list of refused changes, the "no network" notice, and
+  each screen reading the copy and queuing its changes.
 
 The signatures other code builds on (`src/guarda/copia.ts`, `src/pedido.ts`):
 

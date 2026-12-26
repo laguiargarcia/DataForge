@@ -44,6 +44,32 @@ test('sem rede um pedido a /api falha, em vez de vir de um cache', async ({ page
   expect(await pedir()).toBe('falhou')
 })
 
+test('sem rede a casca abre com quem entrou por último, e quem troca de pessoa sem rede não volta a entrar com a rede', async ({ page, context }) => {
+  expect((await context.request.post('api/entrar', { data: login })).status()).toBe(204)
+  await abrirEGuardar(page, './')
+  const barra = page.getByRole('navigation', { name: 'Módulos' })
+  await expect(barra).toBeVisible()
+
+  await context.setOffline(true)
+  await page.reload()
+  await expect(barra).toBeVisible()   // o /api/eu não respondeu: abriu com a ana, que o aparelho lembra
+
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).first().click()
+  const conta = page.getByRole('region', { name: 'Conta' })
+  await conta.getByRole('button', { name: 'Trocar de pessoa', exact: true }).click()
+  await conta.getByRole('button', { name: 'Trocar?', exact: true }).click()
+  await expect(barra).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByText('Entrar no ninho pede rede. Confira a rede e tente de novo.')).toBeVisible()
+
+  // A rede volta com o cookie da ana ainda valendo: a saída guardada vai antes da pergunta de quem entrou.
+  await context.setOffline(false)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Quem é você?', exact: true })).toBeVisible()
+  await expect(barra).toHaveCount(0)
+  expect((await context.request.get('api/eu')).status()).toBe(401)
+})
+
 /** Abre a página já entregue pelo service worker, com a ana dentro. */
 async function abrirControlada(page: Page, endereco: string) {
   await abrirEGuardar(page, endereco)

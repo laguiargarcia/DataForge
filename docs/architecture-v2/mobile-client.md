@@ -37,6 +37,10 @@ own pages; no screen is inside the APK.
 - The local copy and the queue live in IndexedDB, one store per person (two people may log in on the
   same phone). Each stored item carries the version of its shape, migrated when the app changes it.
 - The app asks the browser to keep this storage (`navigator.storage.persist()`).
+- The device remembers who logged in last. Without a network the shell opens with that person and their
+  modules; with nobody remembered it says that logging in needs the network. When the network returns it asks
+  the server again, and a 401 leads to the login. Leaving (Trocar de pessoa) without a network is kept on the
+  device and sent before the server is asked who is in, so who left does not come back in.
 - **iPhone:** Safari erases what a site stored after 7 days without use unless the site is installed
   on the home screen. So the iPhone keeps changes without a network only when ninho is installed
   there (df-caesf, the manifest); in plain Safari the screen says so and works only online.

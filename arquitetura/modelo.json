@@ -331,7 +331,7 @@
       "title": "App do calendário"
     },
     {
-      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta \"Quem é você?\" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, a escolha de quem são as finanças que a tela mostra e o painel de controle (src/admin), com o último backup e o último deploy. Muda: sem rede, saber quem entrou (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)",
+      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta \"Quem é você?\" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, a escolha de quem são as finanças que a tela mostra e o painel de controle (src/admin), com o último backup e o último deploy; sem resposta do servidor, abre com quem entrou por último neste aparelho, que o registro do aparelho guarda, e pergunta de novo quando a rede volta, e sem ninguém guardado diz que entrar pede rede; o Trocar de pessoa feito sem rede fica pendente e vai ao servidor antes da próxima pergunta de quem entrou",
       "id": "casaAlvo.appCelularAlvo.cascaAlvo",
       "kind": "componente",
       "links": [
@@ -341,7 +341,6 @@
         }
       ],
       "metadata": {
-        "bead": "df-4x4ht",
         "codigo": [
           "ninho/telas/index.html",
           "ninho/telas/public",
@@ -358,7 +357,6 @@
         ]
       },
       "tags": [
-        "muda",
         "servidoPelaProd"
       ],
       "technology": "React, TypeScript",
@@ -2181,7 +2179,7 @@
       "title": "Casca Android"
     },
     {
-      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta \"Quem é você?\" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, a escolha de quem são as finanças que a tela mostra e o painel de controle (src/admin), com o último backup e o último deploy",
+      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta \"Quem é você?\" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, a escolha de quem são as finanças que a tela mostra e o painel de controle (src/admin), com o último backup e o último deploy; sem resposta do servidor, abre com quem entrou por último neste aparelho, que o registro do aparelho guarda, e pergunta de novo quando a rede volta, e sem ninguém guardado diz que entrar pede rede; o Trocar de pessoa feito sem rede fica pendente e vai ao servidor antes da próxima pergunta de quem entrou",
       "id": "casaHoje.telasNinhoHoje.cascaHoje",
       "kind": "componente",
       "links": [
@@ -2662,17 +2660,20 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo: Monta o aviso de versão nova, que registra o service worker",
+      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo: Monta o aviso de versão nova, que registra o service worker; guarda e lê no registro do aparelho quem entrou por último",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/telas/src/main.tsx"
+        "codigo": [
+          "ninho/telas/src/main.tsx",
+          "ninho/telas/src/sessao.tsx"
+        ]
       },
       "source": "casaAlvo.appCelularAlvo.cascaAlvo",
       "tags": [],
       "target": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
       "technology": null,
-      "title": "Monta o aviso de versão nova, que registra o service worker"
+      "title": "Monta o aviso de versão nova, que registra o service worker; guarda e lê no registro do aparelho quem entrou por último"
     },
     {
       "description": null,
@@ -7710,17 +7711,20 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje: Monta o aviso de versão nova, que registra o service worker",
+      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje: Monta o aviso de versão nova, que registra o service worker; guarda e lê no registro do aparelho quem entrou por último",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/telas/src/main.tsx"
+        "codigo": [
+          "ninho/telas/src/main.tsx",
+          "ninho/telas/src/sessao.tsx"
+        ]
       },
       "source": "casaHoje.telasNinhoHoje.cascaHoje",
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.copiaLocalHoje",
       "technology": null,
-      "title": "Monta o aviso de versão nova, que registra o service worker"
+      "title": "Monta o aviso de versão nova, que registra o service worker; guarda e lê no registro do aparelho quem entrou por último"
     },
     {
       "description": null,

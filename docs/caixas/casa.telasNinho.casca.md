@@ -30,6 +30,14 @@ status: pronto
 - **Who is in.** Before mounting any screen the shell asks `GET /api/eu`; a 401 means nobody, and
   "Quem é você?" shows (`src/eu.ts::lerEuOuNinguem`, `src/sessao.tsx::useSessao`, `::SemNinguem`). The calendar's shell, another
   page of the same build ([calendar.md](../architecture-v2/calendar.md), "The shell"), uses the same two.
+- **Who is in, without a network** (df-4x4ht.6). Every answer of `/api/eu` is kept on the device (the record of the
+  [local copy](casa.appCelular.copiaLocal.md), `src/guarda/copia.ts::lembrarQuemEntrou`), a new name included. The question goes out
+  with a deadline of 4 s (`src/eu.ts`, `PRAZO`, the same the Android shell waits). When the server does not answer
+  (no network, the deadline, a 5xx), who logged in last on this device stays in, with their modules; with nobody
+  remembered the shell says "Entrar no ninho pede rede" with "Tentar de novo". When the network returns (`online`) or
+  the app comes back to the front, and the last question had no answer, the shell asks again without showing a wait:
+  an answer replaces who is in, a 401 leads to "Quem é você?", and no answer changes nothing. A 401 of any request and
+  Trocar de pessoa erase who the device remembers.
 - **Quem é você?** (df-szrn9: no password, the house's private network is the door). `Entrar` reads
   the people of the house (`GET /api/pessoas`, open without a session) and shows one button per
   person; one touch opens that person's session, which the device keeps in its cookie. Two quick
@@ -74,7 +82,10 @@ status: pronto
   `deploy.json` (a dev clone) nothing is asked of the deploy. Nothing is sent outside the house.
 - **Trocar de pessoa**, in the Conta section of the Ajustes: it ends this device's session and leads to "Quem é você?". Two taps (the second within 4 s, `src/DoisToques.tsx::DoisToques`, [Comum às telas](casa.telasNinho.comumTelas.md)),
   then the page leaves at once, with or without the server's answer (`src/sessao.tsx::useSessao`), and drops the screen, the month and
-  the open Ajustes of who left (`src/App.tsx::App`, `encerrar`).
+  the open Ajustes of who left (`src/App.tsx::App`, `encerrar`). Without an answer the session is still alive on the
+  server and the cookie still holds, so the leave stays pending on the device (`localStorage`, `ninho.saida-pendente`)
+  and is sent before the next question of who is in (`src/eu.ts::sair`, `::lerEuOuNinguem`): who left without a
+  network does not come back in when it returns. Entering as someone clears it (`::entrar`).
 - It does not read any module's data; each screen does.
 
 ## Rules and invariants
@@ -149,7 +160,7 @@ the app (built in df-ezrzv, `src/voltar.ts`).
 
 ## How to run and test
 
-Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test.ts`,
+Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test.ts`, `src/sessao.test.tsx` (the session with and without a network, over a fake server and a fake IndexedDB), `e2e/semrede.spec.ts` (in a browser with the service worker: the shell opens without a network with who logged in last, and who left without one does not come back in when it returns),
 `src/admin/saudeLogica.test.ts` (unit), `e2e/painel.spec.ts` (nobody else sees the panel, the admin with no module, the backup and deploy lines),
 `e2e/entrar.spec.ts` ("Quem é você?", Trocar de pessoa through the Ajustes, session ended on the server, the sliding bar at the iPhone widths), `e2e/voltar.spec.ts` (the phone's back with `page.goBack()`, the Ajustes and what they open), the bar tests of
 `e2e/tela.spec.ts` ("a barra embaixo abre a Lista…", "quem só tem a lista vê a barra…" and "deslizar o dedo de lado…") and the logo
