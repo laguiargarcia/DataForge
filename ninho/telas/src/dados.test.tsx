@@ -117,6 +117,7 @@ describe('useDados com cópia', () => {
   const LISTAS = { chave: 'lista/listas', versao: 1 }
   const PAO = { metodo: 'POST', rota: 'api/lista/itens', corpo: { id: 'a'.repeat(32), texto: 'pão' }, descricao: 'Acrescentar pão' }
   const comPao = (v: Tela) => ({ ...v, itens: [...v.itens, 'pão'] })
+  const comFarmacia = (v: Tela) => ({ ...v, listas: [...v.listas, 'farmácia'] })
 
   // O servidor de mentira: o que ele tem, se há rede, e como responde a uma mudança da fila.
   const servidor = { rede: true, valor: { itens: ['leite'], listas: ['mercado'] } as Tela, recusa: 0, mudancas: [] as string[] }
@@ -366,6 +367,11 @@ describe('useDados com cópia', () => {
     expect(naTela(tela)).toEqual({ fase: 'ok', valor: { itens: ['leite', 'pão'], listas: ['mercado'] } })
     expect(tela.result.current.falha).toBe('Não foi possível reler a lista: Failed to fetch')
     expect(tela.result.current.daCopia).toBe(false)
+    // O iPhone bloqueado e desbloqueado, ainda sem rede: a tela relê, e a mudança segue nela (com cópia, vinda da cópia).
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    await waitFor(() => expect(ler).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(tela.result.current.daCopia).toBe(comCopia))
+    expect(naTela(tela)).toEqual({ fase: 'ok', valor: { itens: ['leite', 'pão'], listas: ['mercado'] } })
   })
 
   it('a mudança sem naFila aceita com outra da pessoa na fila: a tela fica com as duas, sem aviso, e relê quando a fila sai', async () => {
@@ -374,10 +380,15 @@ describe('useDados com cópia', () => {
     acrescentar(tela)
     await waitFor(async () => expect(await naFila()).toEqual(['Acrescentar pão']))
     servidor.rede = true   // a rede voltou, e a fila ainda não saiu
-    act(() => tela.result.current.alterar(() => Promise.resolve(), v => ({ ...v, listas: [...v.listas, 'farmácia'] })))
+    act(() => tela.result.current.alterar(() => Promise.resolve(), comFarmacia))
     await waitFor(() => expect(tela.result.current.ocupado).toBe(false))
     expect(naTela(tela)).toEqual({ fase: 'ok', valor: { itens: ['leite', 'pão'], listas: ['mercado', 'farmácia'] } })
     expect(tela.result.current.falha).toBeNull()
+    expect(tela.result.current.daCopia).toBe(false)
+    // Uma leitura com a fila ainda por sair mostra a cópia, e a cópia tem as duas mudanças.
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    await waitFor(() => expect(tela.result.current.daCopia).toBe(true))
+    expect(naTela(tela)).toEqual({ fase: 'ok', valor: { itens: ['leite', 'pão'], listas: ['mercado', 'farmácia'] } })
     expect(ler).toHaveBeenCalledTimes(1)
     desligar = ligarEnvio(eu)
     await waitFor(() => expect(naTela(tela)).toEqual({ fase: 'ok', valor: { itens: ['leite', 'Pão'], listas: ['mercado'] } }))
@@ -393,8 +404,31 @@ describe('useDados com cópia', () => {
     expect(tela.result.current.daCopia).toBe(true)
   })
 
-  it('com carimbo, a releitura que caiu na cópia não conta o carimbo como visto: a volta seguinte lê do servidor', async () => {
-    // O relógio do carimbo na mão do teste; os outros setInterval (o do waitFor) seguem de verdade.
+  it('a mudança sem naFila que falha depois de outra aceita: a cópia que volta à tela tem a aceita', async () => {
+    const tela = await pronta(montar())
+    act(() => tela.result.current.alterar(async () => { servidor.rede = false }, comPao))
+    await waitFor(() => expect(tela.result.current.ocupado).toBe(false))
+    act(() => tela.result.current.alterar(() => Promise.reject(new SemResposta('Failed to fetch')), comFarmacia))
+    await waitFor(() => expect(tela.result.current.daCopia).toBe(true))
+    expect(naTela(tela)).toEqual({ fase: 'ok', valor: { itens: ['leite', 'pão'], listas: ['mercado'] } })
+    expect(tela.result.current.falha).toBe('Failed to fetch')
+  })
+
+  it('a mudança sem naFila que falha com outra, feita depois dela, na fila: a cópia tem a da fila e não a que falhou', async () => {
+    const tela = await pronta(montar())
+    servidor.rede = false
+    let falhar = (_: Error) => {}
+    act(() => tela.result.current.alterar(() => new Promise((_, recusar) => { falhar = recusar }), comFarmacia))
+    acrescentar(tela)   // sobre a tela que já mostra a farmácia
+    await waitFor(async () => expect(await guardado('lista/itens')).toEqual(['leite', 'pão']))
+    act(() => falhar(new SemResposta('Failed to fetch')))
+    await waitFor(() => expect(tela.result.current.ocupado).toBe(false))
+    expect(naTela(tela)).toEqual({ fase: 'ok', valor: { itens: ['leite', 'pão'], listas: ['mercado'] } })
+    expect(await guardado('lista/listas')).toEqual(['mercado'])
+  })
+
+  // O relógio do carimbo na mão do teste; os outros setInterval (o do waitFor) seguem de verdade.
+  const relogioDoCarimbo = () => {
     const voltas: (() => void)[] = []
     const deVerdade = globalThis.setInterval
     vi.spyOn(globalThis, 'setInterval').mockImplementation(((feito: () => void, ms?: number) => {
@@ -402,6 +436,26 @@ describe('useDados com cópia', () => {
       voltas.push(feito)
       return 0
     }) as typeof setInterval)
+    return voltas
+  }
+
+  it('com carimbo, a mudança sem naFila aceita com outra na fila segue na tela depois da volta do carimbo', async () => {
+    const voltas = relogioDoCarimbo()
+    const carimbo = async () => 'a'
+    const tela = await pronta(renderHook(() => useDados(true, ler, 'a lista', carimbo, copia)))
+    servidor.rede = false
+    acrescentar(tela)
+    await waitFor(async () => expect(await naFila()).toEqual(['Acrescentar pão']))
+    servidor.rede = true   // a rede voltou, e a fila ainda não saiu
+    act(() => tela.result.current.alterar(() => Promise.resolve(), comFarmacia))
+    await waitFor(() => expect(tela.result.current.ocupado).toBe(false))
+    act(() => voltas[0]())
+    await waitFor(() => expect(tela.result.current.daCopia).toBe(true))
+    expect(naTela(tela)).toEqual({ fase: 'ok', valor: { itens: ['leite', 'pão'], listas: ['mercado', 'farmácia'] } })
+  })
+
+  it('com carimbo, a releitura que caiu na cópia não conta o carimbo como visto: a volta seguinte lê do servidor', async () => {
+    const voltas = relogioDoCarimbo()
     let carimboDoServidor = 'a'
     const carimbo = vi.fn(async () => carimboDoServidor)
     const tela = renderHook(() => useDados(true, ler, 'a lista', carimbo, copia))

@@ -106,20 +106,28 @@ status: pronto
   - **Send before reading again.** While the person has a change in the queue, the screen shows the copy and does
     not read the server: the copy holds the result of the change, the server does not yet, and after a reload
     nothing can apply the change again over a fresh read (the `antes` is a function, and the queue does not keep
-    it). An answer of the server that arrives with a change already in the queue, or to a request that left before
-    the queue of this page changed (the change may have been sent meanwhile), is not written in the copy. With a
-    change in the queue and no whole copy to show, the screen shows what the server has and writes nothing.
+    it). An answer of the server that crossed a change of the person is not written in the copy, and the copy is
+    what comes back: an answer that arrives with a change in the queue or on its way straight to the server, or
+    to a request that left before the queue of this page changed or before such a change came back (the server
+    may have read before it applied the change). With a change in the queue and no whole copy to show, the screen
+    shows what the server has and writes nothing.
   - `alterar(acao, antes?, naFila?)`: with `naFila` (a `src/guarda/fila.ts::Mudanca`) and `antes`, on a screen
-    with `copia`, the change shows at the touch, goes into the queue and its result is written in the copy of each
-    part it changed (`src/guarda/leitura.ts::gravarPartes`, with the `lidaEm` the screen had), without waiting for
-    the server; `acao` is not called, and the screen is not `ocupado`. The queue is written before the copy: a
+    with `copia`, the change shows at the touch, goes into the queue and is done again over the copy
+    (`src/guarda/leitura.ts::mudarPartes` runs `antes` on what the copy holds and writes each part it changed,
+    with the `lidaEm` that part had), without waiting for the server; `acao` is not called, and the screen is not
+    `ocupado`. So `antes` runs twice, on the screen's value and on the copy's, and must depend only on the value
+    it is given. The queue is written before the copy: a
     page that dies between the two still sends a change the copy does not show, never the other way round. A queue
     that cannot keep the change (IndexedDB refused) sends it as a screen with no copy does, through `acao`. With
     no `naFila`, no `antes` or no `copia`, the change goes straight to the server, as it always did.
-  - A change that went straight to the server is not in the copy, so the read that follows it never puts the copy
-    on the screen: with no answer the screen keeps what it shows and says the re-read failed, as a screen with no
-    copy does (`src/guarda/leitura.ts::Lida` carries the `erro` of the read that fell to the copy); with another
-    change of the person still in the queue, the screen stays as it is and reads when the queue empties.
+  - A change that goes straight to the server on a screen with `copia` is done again over the copy, with its
+    `antes`, when the server accepts it (`src/guarda/leitura.ts::mudarDireto`): a later read that falls to the
+    copy (the phone unlocked with no network, the stamp with a change still in the queue) still shows it. One with
+    no `antes` cannot be done again: the copy has it only after the next read of the server. The read that closes
+    such a change does not swap the screen for the copy: with no answer the screen keeps what it shows and says
+    the re-read failed, as a screen with no copy does (`src/guarda/leitura.ts::Lida` carries the `erro` of the
+    read that fell to the copy); with another change of the person still in the queue, the screen stays as it is
+    and reads when the queue empties. One that fails shows the copy, which does not have it.
   - With a `carimbo`, a read that fell to the copy does not count the stamp as seen: the next round reads again.
   - When the queue of the person empties (the last change was sent, or refused), the screen reads the server
     again (`src/guarda/fila.ts::aoMudarAFila`). A change refused while others still wait stays on the screen until
@@ -167,7 +175,8 @@ type Copia<T> = { pessoa: string; partes: { [P in keyof T]: Parte } }
 podeGuardar(): boolean
 lerComCopia<T>(guarda: Guarda, chave: string, versao: number, ler: () => Promise<T>): Promise<Lida<T>>
 lerPartes<T>(copia: Copia<T>, ler: () => Promise<T>): Promise<Lida<T>>
-gravarPartes<T>(copia: Copia<T>, antes: T, depois: T, lidaEm: string): Promise<void>
+mudarPartes<T>(copia: Copia<T>, mudar: (valor: T) => T): Promise<void>   // does a change of the person again over the copy
+mudarDireto<T>(copia: Copia<T>, acao: () => Promise<unknown>, mudar?: (valor: T) => T): Promise<void>   // acao, then mudarPartes
 
 // src/dados.ts
 useDados<T>(aberta, ler, oQue, carimbo?, copia?: Copia<T>)
@@ -192,6 +201,9 @@ The contract's "What crosses": [mobile-client](../architecture-v2/mobile-client.
 - An answer of the server never goes over the copy while the person has a change in the queue
   (`src/guarda/leitura.ts::lerPartes`), and the queue is written before the copy
   (`ninho/telas/src/dados.ts::useDados`).
+- The copy holds what the server last said plus the changes of the person that are in the queue or that the server
+  accepted since, each done again over it, one at a time (`src/guarda/leitura.ts::mudarPartes`); never a change
+  still on its way straight to the server, which may fail.
 - A change that goes into the queue does not run its `acao`: what a screen did after the server answered (closing
   a form, offering Desfazer with the ids the server gave) it does itself when it queues.
 
@@ -220,9 +232,6 @@ from the service worker, and a request to `/api` fails; and a new version: the n
 
 ## Known traps
 
-- The result of a queued change is written in the copy from what its own page shows. Two windows side by side
-  with no network, each queuing over a screen that has not read the other's change, leave in the copy only the
-  last one's view: a reload hides the other change until the queue leaves. Nothing is lost: both are in the queue.
 - One connection per database is kept while the page lives (`src/guarda/copia.ts::abrir`). A change of
   `VERSAO_DO_BANCO` (a new object store) reaches a phone where a page with the older screens may still be open: that
   page drops its connection so the newer one does not wait for it, and from then on its own reads and writes fail.

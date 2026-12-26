@@ -66,33 +66,43 @@ function juntar<T>(copia: Copia<T>, partes: readonly Lida<unknown>[]): Lida<T> {
   }
 }
 
-// O valor da tela só da cópia; undefined quando falta alguma parte.
-async function soDaCopia<T>(copia: Copia<T>): Promise<Lida<T> | undefined> {
+// As partes da tela como a cópia as tem, na ordem de `nomes`; undefined quando falta alguma.
+async function partesDaCopia<T>(copia: Copia<T>): Promise<Lida<unknown>[] | undefined> {
   const guarda = guardaDe(copia.pessoa)
   const partes = await Promise.all(nomes(copia).map(nome =>
     guarda.ler<unknown>(copia.partes[nome].chave, copia.partes[nome].versao).catch(() => undefined)))
   const guardadas = partes.filter(parte => parte !== undefined)
   if (guardadas.length < partes.length) return undefined
-  return juntar(copia, guardadas.map(parte => ({ ...parte, daCopia: true })))
+  return guardadas.map(parte => ({ ...parte, daCopia: true }))
+}
+
+// O valor da tela só da cópia; undefined quando falta alguma parte.
+async function soDaCopia<T>(copia: Copia<T>): Promise<Lida<T> | undefined> {
+  const partes = await partesDaCopia(copia)
+  return partes && juntar<T>(copia, partes)
 }
 
 // Uma fila que não se lê é uma fila vazia: a tela segue com o servidor.
 const temPendente = (pessoa: string) => pendentes(pessoa).then(fila => fila.length > 0, () => false)
 
-// Quantas vezes a fila mudou nesta página: a resposta de um pedido que saiu antes de uma mudança pode não a ter,
-// mesmo com a mudança já enviada e a fila vazia de novo.
+// Quantas vezes, nesta página, a fila mudou ou uma mudança que foi direto ao servidor voltou dele: a resposta de um
+// pedido que saiu antes pode não ter a mudança, mesmo com ela já enviada e a fila vazia de novo.
 let mexidas = 0
 aoMudarAFila(() => {
   mexidas += 1
 })
 
-// A resposta do servidor chegou com uma mudança da pessoa na fila, ou depois de a fila mudar: pode não ter a mudança.
-const VELHA = new Error('a fila mudou com a leitura no caminho')
+// As mudanças que foram direto ao servidor e ainda não voltaram: a resposta de uma leitura que chega com uma delas
+// no caminho pode tê-la ou não.
+let noCaminho = 0
+
+// A resposta do servidor cruzou com uma mudança da pessoa (na fila, ou direto ao servidor): pode não ter a mudança.
+const VELHA = new Error('uma mudança cruzou com a leitura')
 
 /** Lê o valor de uma tela com cópia: do servidor, com `ler`, gravando cada parte na cópia (lerComCopia). Enquanto
  * a pessoa tem uma mudança na fila, devolve a cópia e não grava nela o que vem do servidor: a cópia tem o resultado
  * da mudança, o servidor ainda não, e depois de a página recarregar não há como refazer a mudança por cima. Também
- * não grava a resposta de um pedido que saiu antes de a fila mudar. */
+ * não grava a resposta que cruzou com uma mudança da pessoa (mudarPartes, mudarDireto): devolve a cópia. */
 export async function lerPartes<T>(copia: Copia<T>, ler: () => Promise<T>): Promise<Lida<T>> {
   // Com mudança na fila e sem a cópia inteira para mostrar: o que o servidor tem, sem gravar.
   const semGravar = async (): Promise<Lida<T>> => ({ valor: await ler(), daCopia: false, lidaEm: new Date().toISOString() })
@@ -101,7 +111,7 @@ export async function lerPartes<T>(copia: Copia<T>, ler: () => Promise<T>): Prom
   // Um pedido só para todas as partes. A mudança pode ter entrado na fila, e até saído dela, com ele no caminho.
   const aoSair = mexidas
   const tudo = ler().then(async valor => {
-    if (mexidas !== aoSair || await temPendente(copia.pessoa)) throw VELHA
+    if (mexidas !== aoSair || noCaminho > 0 || await temPendente(copia.pessoa)) throw VELHA
     return valor
   })
   try {
@@ -113,10 +123,39 @@ export async function lerPartes<T>(copia: Copia<T>, ler: () => Promise<T>): Prom
   }
 }
 
-/** Grava na cópia o resultado de uma mudança que foi para a fila: cada parte que ela trocou (`depois` diferente de
- * `antes`), com a hora de leitura que a tela tinha, porque o dado não é mais novo que aquela leitura. */
-export async function gravarPartes<T>(copia: Copia<T>, antes: T, depois: T, lidaEm: string): Promise<void> {
-  const guarda = guardaDe(copia.pessoa)
-  await Promise.all(nomes(copia).filter(nome => depois[nome] !== antes[nome]).map(nome =>
-    guarda.gravar(copia.partes[nome].chave, copia.partes[nome].versao, depois[nome], lidaEm)))
+// Uma mudança de cada vez na cópia: duas que lessem antes de a outra gravar perderiam uma.
+let vez: Promise<unknown> = Promise.resolve()
+
+/** Refaz na cópia, com `mudar`, uma mudança da pessoa que entrou na fila ou que o servidor aceitou: grava cada parte
+ * que ela trocou, com a hora de leitura que a parte tinha, porque o dado não é mais novo que aquela leitura. Parte
+ * do que a cópia tem, e não do que a tela mostra: a tela pode ter uma mudança que o servidor ainda vai recusar, e a
+ * cópia pode ter a que outra janela pôs na fila. Sem a cópia inteira não há sobre o que refazer. */
+export function mudarPartes<T>(copia: Copia<T>, mudar: (valor: T) => T): Promise<void> {
+  const feita = vez.then(async () => {
+    const partes = await partesDaCopia(copia)
+    if (!partes) return
+    const guarda = guardaDe(copia.pessoa)
+    const antes = juntar<T>(copia, partes).valor
+    const depois = mudar(antes)
+    await Promise.all(nomes(copia).map((nome, i) => {
+      if (depois[nome] === antes[nome]) return undefined
+      return guarda.gravar(copia.partes[nome].chave, copia.partes[nome].versao, depois[nome], partes[i].lidaEm)
+    }))
+  })
+  vez = feita.catch(() => undefined)
+  return feita
+}
+
+/** Leva ao servidor, com `acao`, uma mudança que não passa pela fila; aceita, refaz-a na cópia com `mudar` (quando
+ * a tela o dá), para a leitura seguinte que cair na cópia não a perder. Falha com o erro de `acao`; a cópia que não
+ * grava não é falha da mudança. */
+export async function mudarDireto<T>(copia: Copia<T>, acao: () => Promise<unknown>, mudar?: (valor: T) => T): Promise<void> {
+  noCaminho += 1
+  try {
+    await acao()
+    if (mudar) await mudarPartes(copia, mudar).catch(() => undefined)
+  } finally {
+    noCaminho -= 1
+    mexidas += 1
+  }
 }

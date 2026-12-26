@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { aoMudarAFila, enfileirar, pendentes as naFilaDe, type Mudanca } from './guarda/fila'
-import { gravarPartes, lerPartes, podeGuardar, type Copia, type Lida } from './guarda/leitura'
+import { lerPartes, mudarDireto, mudarPartes, podeGuardar, type Copia, type Lida } from './guarda/leitura'
 
 // O que uma tela de módulo lê do servidor e como ela muda (df-8x0m.23.22.3): comum à Lista e aos
 // Desejos. Os dados são dos dois: lidos ao abrir a tela e de novo cada vez que ela ou a página volta
@@ -53,9 +53,9 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
   // Com os dados já na tela, uma releitura que falha (o iPhone desbloqueado com a rede ainda voltando)
   // mantém o que está lá e mostra o aviso; o estado de erro com "Tentar de novo" é só para a primeira
   // carga. Uma releitura boa tira o aviso, salvo quando ela fecha uma mudança que falhou (`manterFalha`).
-  // `aposMudar`: a leitura que fecha uma mudança que foi direto ao servidor. A cópia não tem essa mudança,
-  // e por isso não vai para a tela: sem resposta do servidor, é a releitura que falhou, como numa tela sem
-  // cópia; com mudança da pessoa na fila, a tela fica como está e relê quando a fila esvaziar.
+  // `aposMudar`: a leitura que fecha uma mudança que foi direto ao servidor não troca a tela pela cópia: sem
+  // resposta do servidor, é a releitura que falhou, como numa tela sem cópia; com mudança da pessoa na fila,
+  // a tela fica como está e relê quando a fila esvaziar.
   const lerDeNovo = useCallback((manterFalha: boolean, aposMudar: boolean): Promise<Fim> => {
     const esta = ++ultima.current
     const naoLeu = (e: unknown) => {
@@ -134,8 +134,9 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
   // falha e a releitura também: aí a tela volta ao que mostrava antes do toque, em vez de ficar com
   // uma mudança que não aconteceu (df-8x0m.23.22.7).
   // Numa tela com cópia, a mudança com `antes` e `naFila` não espera o servidor nem chama `acao`: fica
-  // na tela, vai para a fila (que a envia quando há rede; a tela relê quando a fila esvazia) e o
-  // resultado dela é gravado na cópia, para a página recarregada e a outra tela do recurso o verem.
+  // na tela, vai para a fila (que a envia quando há rede; a tela relê quando a fila esvazia) e é refeita
+  // na cópia, com `antes`, para a página recarregada e a outra tela do recurso a verem. A que vai direto
+  // ao servidor é refeita na cópia quando ele a aceita: a leitura seguinte pode cair na cópia.
   const alterar = useCallback((acao: () => Promise<unknown>, antes?: (valor: T) => T, naFila?: Mudanca) => {
     setFalha(null)
     ++ultima.current   // uma leitura pedida antes do toque e respondida depois não desfaz a mudança
@@ -145,7 +146,8 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
     const pelaRede = () => {
       setPendentes(n => n + 1)
       emCurso.current += 1
-      acao()
+      const feita = guardada ? mudarDireto(guardada, acao, antes) : acao()
+      feita
         .then(() => lerDeNovo(false, true), async (e: unknown) => {
           setFalha(mensagem(e))
           if (await lerDeNovo(true, false) === 'falhou' && anterior) mostrar(anterior)
@@ -155,7 +157,7 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
           setPendentes(n => n - 1)
         })
     }
-    if (!naFila || !guardada || !anterior || !mudada) {
+    if (!naFila || !guardada || !antes || !mudada) {
       pelaRede()
       return
     }
@@ -163,7 +165,7 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
     // enviada; ao contrário, a cópia mostraria uma mudança que nunca sairia. A cópia que não grava não
     // segura a mudança, que já está na fila; a fila que não guarda manda a mudança como numa tela sem cópia.
     enfileirar(guardada.pessoa, naFila).then(
-      () => gravarPartes(guardada, anterior.valor, mudada.valor, anterior.lidaEm).catch(() => undefined),
+      () => mudarPartes(guardada, antes).catch(() => undefined),
       pelaRede,
     )
   }, [lerDeNovo, mostrar, guardada])
