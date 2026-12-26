@@ -21,6 +21,9 @@ program word (after `cd`, `env`, `nohup` and the like): not behind `timeout`, `s
 with `claude` is read as a command (write such a file with the Write tool); and, like every
 finding, `DF_GUARD_ALLOW=1` on the line passes it.
 
+Refused the same way (df-iow7x): the EnterWorktree tool, which moves the session's project folder to the
+worktree, so the project's hooks stop running from then on. `cd` into the worktree keeps them.
+
 Not reported: `git pull --ff-only` in the main checkout, which keeps it equal to origin/main and
 fires the post-merge hook that deploys to prod (df-n8ac.15); anything outside the repository (scratchpad, temp dirs, the memory directory, other
 repos), gitignored files of the main checkout (CLAUDE.md, .claude/, .beads/, docs/superpowers/...), a separate
@@ -141,7 +144,7 @@ class Guard:
         self.agent = event.get("agent_id") or None
         self.cwd = Path(event.get("cwd") or repo.main)
         self.is_ignored = is_ignored
-        self.refusals: list[str] = []  # denied in any mode but off (df-h5wja)
+        self.refusals: list[str] = []  # denied in any mode but off (df-h5wja, df-iow7x)
         self.entries = state.load_entries(repo)
         self.entry = self.entries.get(self.session)
         self.dirty = False
@@ -265,6 +268,14 @@ class Guard:
             f"df-h5wja). Start it from the main checkout: `cd {self.repo.main} && claude ...`. For it "
             f"to work in {self._rel(wt)}, say in the prompt that this worktree's owner asked for it.")
 
+    def check_enter_worktree(self) -> None:
+        """EnterWorktree makes the worktree the project folder and drops the project's hooks (df-iow7x)."""
+        self.refusals.append(
+            "EnterWorktree would leave this session with none of the project's hooks (.claude/ lives only "
+            "in the main checkout; df-iow7x). Work in the worktree without it: `cd` into it with Bash and "
+            "edit by its absolute paths; this works in a background session too. No worktree yet: "
+            "`scripts/dev/new-worktree.sh <issue> <branch>` creates one.")
+
     def evaluate(self, event: dict) -> list[str]:
         tool = event.get("tool_name")
         args = event.get("tool_input") or {}
@@ -275,6 +286,8 @@ class Guard:
             found = self.check_bash(str(args.get("command") or ""))
         else:
             found = []
+            if tool == "EnterWorktree":
+                self.check_enter_worktree()
         return [f for f in found if f]
 
 

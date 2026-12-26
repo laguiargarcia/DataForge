@@ -87,7 +87,7 @@ Work knowledge and handoffs go on the **issue** bead.
 
 Query the history: `bd list -t session --all`, `bd show <prefix>-sess-<8> --json`.
 
-## Guard (PreToolUse on Edit|Write|MultiEdit|NotebookEdit|Bash)
+## Guard (PreToolUse on Edit|Write|MultiEdit|NotebookEdit|Bash|EnterWorktree)
 
 Reports:
 - Edit/Write of a main-checkout file git does not ignore (tracked, or new and unignored);
@@ -108,6 +108,12 @@ nor in a quoted `"$(claude -p ...)"`); a one-word prompt passes; a heredoc line 
 `claude` is read as a command and refused (write that file with the Write tool); `DF_GUARD_ALLOW=1`
 passes it like any finding.
 
+Refuses, in the same modes (df-iow7x): the EnterWorktree tool, with any input. It makes the worktree the
+session's project folder, and from then on no project hook runs, for the reason above. Claude Code tells
+a `claude --bg` session to call it before editing; measured on 2026-12-25 in a real one, with the call
+refused: after `cd` into the worktree, Edit and Write there worked with no permission prompt, and the
+bead check still refused a `bd create` without `c4:`.
+
 Not reported (exceptions, and why):
 
 | Exception | Why |
@@ -121,7 +127,7 @@ Not reported (exceptions, and why):
 | `git pull --ff-only` in the main checkout | the checkout follows origin/main; the post-merge hook deploys (`scripts/sessions/guard.py::Guard.follows_origin`; df-n8ac.15) |
 | A command with `DF_GUARD_ALLOW=1` | the owner asked for it explicitly |
 
-Modes (for the reports; the refusal above denies in both `warn` and `block`): `DF_GUARD_MODE=warn` (default: the call goes ahead; Claude gets the reason as
+Modes (for the reports; the refusals above deny in both `warn` and `block`): `DF_GUARD_MODE=warn` (default: the call goes ahead; Claude gets the reason as
 `additionalContext`, the user a `systemMessage`), `block` (deny), `off`. Set it in the shell before
 `claude`, or under `env` in `.claude/settings.json`. Fails open: any error, timeout or odd input
 allows silently (exit 0). Never calls bd; calls git once (`check-ignore`) only for a main-checkout path.
@@ -152,7 +158,7 @@ Not covered: Bash commands that write files by redirection or `cp`/`sed -i` in t
   `types.custom` holds other types, keep them, comma-separated). Without them the hooks do no harm:
   creating a session bead fails and nothing is written.
 - `.claude/settings.json` calls `scripts/sessions/hook.sh` with `start` (SessionStart), `end`
-  (SessionEnd), `guard` (PreToolUse on `Edit|Write|MultiEdit|NotebookEdit|Bash`), `agent-start` and
+  (SessionEnd), `guard` (PreToolUse on `Edit|Write|MultiEdit|NotebookEdit|Bash|EnterWorktree`), `agent-start` and
   `agent-stop` (SubagentStart/Stop), `cwd` (CwdChanged).
 
 Sessions must start in the main checkout: `.claude/` is gitignored, so a session started inside a
