@@ -2,8 +2,8 @@
 login, for people who have the module ``lista``; here the calls of ``itens`` are only translated to HTTP.
 
 A phone without a network sends its changes later (docs/architecture-v2/mobile-client.md, "The queue"): a
-creation takes the ``id`` the phone made, and every other write an ``op_id``, in the body or, in a DELETE, in the
-query. Sent again, a change is applied once and answers 2xx: with nothing to show (204) when what it changed is
+creation takes the ``id`` the phone made (and the same value as ``op_id``, which the queue sends with every
+change), and every other write an ``op_id``, in the body or, in a DELETE, in the query. Sent again, a change is applied once and answers 2xx: with nothing to show (204) when what it changed is
 gone since."""
 import sqlite3
 from collections.abc import Iterator
@@ -26,6 +26,7 @@ class NovoItem(BaseModel, extra="forbid"):   # a misspelt field is 422, not sile
     texto: str
     lista_id: str | None = None   # without it: the first open list, for the screen from before the lists
     id: str | None = None         # made on the phone
+    op_id: str | None = None      # the phone's queue sends it with every change: of a creation, the id again
 
 
 class Marca(BaseModel, extra="forbid"):
@@ -51,6 +52,7 @@ class NovaLista(BaseModel, extra="forbid"):
     fixada: StrictBool = False
     arquivada: StrictBool = False
     id: str | None = None         # made on the phone
+    op_id: str | None = None      # of a creation, the id again
 
 
 class EdicaoLista(BaseModel, extra="forbid"):
@@ -84,6 +86,14 @@ def _envio(quem: dict, valor: str | None, campo: str = "op_id") -> itens.Envio |
     return None if valor is None else itens.Envio(quem["id"], id_valido(valor, campo))
 
 
+def _criacao(quem: dict, corpo: NovoItem | NovaLista) -> itens.Envio | None:
+    """A creation as the phone may send it again: its ``id`` is its op_id, so an ``op_id`` that is not the id
+    (or comes without one) is Invalido."""
+    if corpo.op_id is not None and corpo.op_id != corpo.id:
+        raise itens.Invalido("numa criação o op_id é o id")
+    return _envio(quem, corpo.id, "id")
+
+
 def _ou_nada(coisa: dict | None) -> dict | Response:
     """What a change answers; sent again with what it changed gone since, nothing (204)."""
     return Response(status_code=status.HTTP_204_NO_CONTENT) if coisa is None else coisa
@@ -99,7 +109,7 @@ def listar_listas(conn: Conexao) -> dict:
 def criar_lista(corpo: NovaLista, conn: Conexao, quem: Pessoa) -> dict | Response:
     """The new list; with an ``id`` made on the phone and sent again, the one already saved."""
     with _recusas():
-        return _ou_nada(itens.criar_lista(conn, corpo.model_dump(exclude={"id"}), _envio(quem, corpo.id, "id")))
+        return _ou_nada(itens.criar_lista(conn, corpo.model_dump(exclude={"id", "op_id"}), _criacao(quem, corpo)))
 
 
 @rotas.patch("/listas/{lista_id}", response_model=None)
@@ -129,7 +139,7 @@ def adicionar(corpo: NovoItem, conn: Conexao, quem: Pessoa) -> dict | Response:
     """The new item on its list, with the name of the person logged in as who added it; with an ``id`` made on
     the phone and sent again, the one already saved."""
     with _recusas(_LISTA_AUSENTE):
-        return _ou_nada(itens.adicionar(conn, corpo.texto, quem["nome"], corpo.lista_id, _envio(quem, corpo.id, "id")))
+        return _ou_nada(itens.adicionar(conn, corpo.texto, quem["nome"], corpo.lista_id, _criacao(quem, corpo)))
 
 
 @rotas.patch("/itens/{id_}", response_model=None)

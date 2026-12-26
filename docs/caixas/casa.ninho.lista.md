@@ -42,12 +42,13 @@ and any the house makes. It follows the module contract (`docs/architecture-v2/s
   bought items go to the history (`limpo_em` set), nothing is deleted, and it answers their ids
   (`ninho/lista/itens.py::limpar_comprados`, df-ah1t0). With `ids` it clears only those among the bought
   ones: the phone sends the items the person saw, so one bought since on another phone stays on the list.
-  Those ids come back, bought, with `::desfazer_limpeza`.
+  The ids a clearing answered come back, bought, with `::desfazer_limpeza`.
 - **What a phone without a network sends later** ([mobile-client](../architecture-v2/mobile-client.md), "The
   queue"; df-4x4ht.9):
   - `POST /itens` and `POST /listas` take an `id` made on the phone (a UUID in 32 hex digits,
     `ninho/servidor/operacoes.py::id_valido`): it is the id of what is created and the `op_id` of the creation.
-    An id another item or list already has is 409. Every other write takes an `op_id`, in the body or, in a
+    The queue sends an `op_id` with every change: in a creation it has to be the `id`, else 422
+    (`ninho/lista/rotas.py::_criacao`). An id another item or list already has is 409. Every other write takes an `op_id`, in the body or, in a
     `DELETE`, in the query (`ninho/lista/rotas.py::_envio`); a bad one is 422. Without either, each route does
     what it did before.
   - A change with an `op_id` is applied once (`ninho/lista/itens.py::_aplicar`, over
@@ -70,7 +71,7 @@ and any the house makes. It follows the module contract (`docs/architecture-v2/s
   df-w96xp). "Comprar de novo" and a tap on a frequent item are a plain new item.
 - A database from before the history gets the column `limpo_em` on first use, once; one with the aisle column
   `categoria` of df-mjn1g, taken out by df-chygb, loses it the same way (`ninho/lista/itens.py::_alteracoes`).
-- Its tables, `lista_operacoes` among them: [ninho.db](casa.bancoNinho.md); an unknown id is 404: `docs/commands.md`, "The shopping lists".
+- Its tables: [ninho.db](casa.bancoNinho.md); an unknown id is 404: `docs/commands.md`, "The shopping lists".
 
 ## How to run and test
 

@@ -763,7 +763,8 @@ items moves them to the history (column `limpo_em`, df-ah1t0): they leave `/iten
 `/historico` and come back with `/desfazer-limpeza`. `/carimbo` changes with any change to the lists
 or their items (df-7xeyb). Every route needs a person with the module
 `lista`; 503 without `NINHO_BANCO`. For the phone that sends a change later, or again (df-4x4ht.9): the two
-creations take an `id` made on the phone (a UUID in 32 hex digits; taken: 409) and every other write an
+creations take an `id` made on the phone (a UUID in 32 hex digits; taken: 409; an `op_id` beside it has to
+be the same value) and every other write an
 `op_id`, in the body or, in a `DELETE`, as `?op_id=`; sent again, a change is applied once and answers 2xx
 (204 with nothing when what it changed was deleted since); the same `op_id` with another request is 409, a bad
 one 422. The applied ones stay 30 days in the table `lista_operacoes`.

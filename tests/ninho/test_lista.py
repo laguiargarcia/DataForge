@@ -659,9 +659,24 @@ def test_um_id_ou_op_id_fora_da_forma_e_422_e_nada_muda(lista, banco, ruim):
     assert _salvo(banco) == antes
 
 
+@pytest.mark.parametrize(("caminho", "corpo"), [("/api/lista/itens", {"texto": "pão"}), ("/api/lista/listas", FARMACIA)],
+                         ids=["item", "lista"])
+def test_a_criacao_que_a_fila_do_celular_manda_traz_o_id_tambem_como_op_id(lista, banco, caminho, corpo):
+    """The queue sends the op_id with every change (ninho/telas/src/guarda/fila.ts): in a creation it is the id."""
+    r = lista.post(caminho, json=corpo | {"id": ID, "op_id": ID}, auth=AUTH)
+    assert (r.status_code, r.json()["id"]) == (201, ID)
+    de_novo = lista.post(caminho, json=corpo | {"id": ID, "op_id": ID}, auth=AUTH)
+    assert (de_novo.status_code, de_novo.json()) == (201, r.json())
+    antes = _salvo(banco)
+    # An op_id that is not the id, or comes without one, would be saved under an id the phone does not know.
+    for fora in ({"id": OP, "op_id": OUTRO_OP}, {"op_id": OP}):
+        recusa = lista.post(caminho, json=corpo | fora, auth=AUTH)
+        assert (recusa.status_code, recusa.json()["detail"]) == (422, "numa criação o op_id é o id")
+    assert _salvo(banco) == antes
+
+
 def test_o_item_nao_aceita_campo_que_nao_conhece(lista):
-    """The phone that sends op_id where the creation takes id hears it, and is not answered with another id."""
-    assert lista.post("/api/lista/itens", json={"texto": "pão", "op_id": OP}, auth=AUTH).status_code == 422
+    assert lista.post("/api/lista/itens", json={"texto": "pão", "categoria": "Padaria"}, auth=AUTH).status_code == 422
     assert _textos(lista) == []
 
 
@@ -768,26 +783,25 @@ def test_o_mesmo_op_id_noutro_alvo_e_409_e_nada_muda(lista, banco, qual):
 
 def test_limpar_com_ids_leva_so_os_comprados_entre_eles(lista):
     """The phone sends what the person saw bought: what was bought since, on another phone, stays on the list."""
-    visto, depois = _comprar(lista, "maçã"), _comprar(lista, "pera")
+    visto = _comprar(lista, "maçã")
+    _comprar(lista, "pera")
     falta = _adicionar(lista, "uva")
     r = lista.post("/api/lista/limpar-comprados", json={"ids": [visto["id"], falta["id"], "nao-existe", visto["id"]]}, auth=AUTH)
     assert (r.status_code, r.json()) == (200, {"limpos": [visto["id"]]})
     assert _textos(lista) == [("uva", False), ("pera", True)]
     assert _historico(lista) == ["maçã"]
-    assert depois["id"] not in r.json()["limpos"]
     assert lista.post("/api/lista/limpar-comprados", json={"ids": []}, auth=AUTH).json() == {"limpos": []}
     assert _textos(lista) == [("uva", False), ("pera", True)]
 
 
 def test_limpar_com_ids_e_lista_so_leva_os_que_sao_dela(lista):
-    mercado, diversos = _listas(lista)
+    _mercado, diversos = _listas(lista)
     do_mercado = _comprar(lista, "leite")
     pilha = lista.post("/api/lista/itens", json={"texto": "pilha", "lista_id": diversos["id"]}, auth=AUTH).json()
     _marcar(lista, pilha["id"])
     r = lista.post("/api/lista/limpar-comprados", json={"lista_id": diversos["id"], "ids": [do_mercado["id"], pilha["id"]]}, auth=AUTH)
     assert r.json() == {"limpos": [pilha["id"]]}
     assert _textos(lista) == [("leite", True)]
-    assert mercado["id"] == do_mercado["lista_id"]
 
 
 @pytest.mark.parametrize("ids", ["x", [1], {"a": 1}])
