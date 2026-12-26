@@ -362,23 +362,16 @@ async function atrasar(page: Page, nome: string) {
   await expect(naLista(page, 'Atrasados', nome)).toContainText('era para ontem')
 }
 
-test('um atrasado se marca, o aviso fica acima do "+" e Desfazer o devolve; marcado de novo, fica nos Feitos', async ({ page }) => {
+test('um atrasado se marca, o aviso fica acima do "+", sem Desfazer, e ele fica nos Feitos', async ({ page }) => {
   await entrar(page)
   await atrasar(page, so('Regar'))
   const circulo = page.getByRole('checkbox', { name: so('Regar') })
   await circulo.click()
   await expect(circulo).toBeChecked()
-  const desfazer = page.getByRole('button', { name: 'Desfazer' })
-  await expect(page.getByRole('status')).toContainText('Feito')
+  await expect(page.getByRole('status')).toHaveText('Feito')   // só o texto, sem o botão
   await expect(naLista(page, 'Atrasados', so('Regar'))).toHaveCount(0)
-  const [aviso, mais] = await Promise.all([desfazer.boundingBox(), page.getByRole('button', { name: 'Criar', exact: true }).boundingBox()])
+  const [aviso, mais] = await Promise.all([page.getByRole('status').boundingBox(), page.getByRole('button', { name: 'Criar', exact: true }).boundingBox()])
   expect(aviso!.y + aviso!.height).toBeLessThanOrEqual(mais!.y)
-  await desfazer.click()
-  await expect(naLista(page, 'Atrasados', so('Regar'))).toContainText('era para ontem')
-  await expect(circulo).not.toBeChecked()
-
-  await circulo.click()
-  await expect(page.getByRole('status')).toContainText('Feito')
   await page.reload()
   await expect(circulo).toBeHidden()   // recolhido
   await page.getByText(/^Feitos \(/).click()
@@ -386,19 +379,13 @@ test('um atrasado se marca, o aviso fica acima do "+" e Desfazer o devolve; marc
   await expect(circulo).toBeChecked()
 })
 
-test('um atrasado se remarca para amanhã, e Desfazer o devolve com a data que tinha', async ({ page }) => {
+test('um atrasado se remarca para amanhã', async ({ page }) => {
   await entrar(page)
   await atrasar(page, so('Pintar'))
-  const remarcar = async () => {
-    await page.getByRole('button', { name: `Remarcar ${so('Pintar')}` }).click()
-    await page.getByRole('dialog', { name: 'Remarcar' }).getByRole('button', { name: 'Amanhã' }).click()
-    await expect(page.getByRole('status')).toContainText('Foi para amanhã')
-    await expect(naLista(page, 'Atrasados', so('Pintar'))).toHaveCount(0)
-  }
-  await remarcar()
-  await page.getByRole('button', { name: 'Desfazer' }).click()
-  await expect(naLista(page, 'Atrasados', so('Pintar'))).toContainText('era para ontem')
-  await remarcar()
+  await page.getByRole('button', { name: `Remarcar ${so('Pintar')}` }).click()
+  await page.getByRole('dialog', { name: 'Remarcar' }).getByRole('button', { name: 'Amanhã' }).click()
+  await expect(page.getByRole('status')).toHaveText('Foi para amanhã')
+  await expect(naLista(page, 'Atrasados', so('Pintar'))).toHaveCount(0)
   await andar(page, 'seguinte')
   await expect(naLista(page, 'A fazer', so('Pintar'))).toBeVisible()
 })
@@ -648,17 +635,12 @@ async function arrastar(page: Page, nome: string, n: number) {
   await dedo(page, [de.x + de.width / 2, de.y + de.height / 2], [ate.x + ate.width / 2, ate.y + ate.height / 2])
 }
 
-test('um afazer sem data se arrasta até um dia: sai daqui e fica nele, e Desfazer o traz de volta', async ({ page }) => {
+test('um afazer sem data se arrasta até um dia: sai daqui e fica nele', async ({ page }) => {
   await entrar(page)
   await criarSemData(page, so('Emoldurar'))
   const aqui = naLista(page, 'A fazer', so('Emoldurar'))
   await arrastar(page, so('Emoldurar'), 1)
-  await expect(page.getByRole('status')).toContainText('Foi para amanhã')
-  await expect(aqui).toHaveCount(0)
-  await page.getByRole('button', { name: 'Desfazer' }).click()
-  await expect(aqui).toBeVisible()
-
-  await arrastar(page, so('Emoldurar'), 1)
+  await expect(page.getByRole('status')).toHaveText('Foi para amanhã')
   await expect(aqui).toHaveCount(0)
   await irPara(page, 'Hoje')
   await expect(page.getByText(so('Emoldurar'))).toHaveCount(0)

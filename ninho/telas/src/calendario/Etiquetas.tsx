@@ -4,13 +4,13 @@ import { apagarEtiqueta, criarEtiqueta, desfazer, LIMITE_DA_ETIQUETA, mudarEtiqu
 import { useMandados } from './mandados'
 
 // As etiquetas da casa nas folhas Criar e Editar (df-8j22x.24): escolher uma, e ali mesmo criar, mudar ou apagar. O que se faz
-// com uma etiqueta vale na hora, sem esperar o item, e tem o seu Desfazer aqui: o aviso da tela fica atrás da folha.
+// com uma etiqueta vale na hora, sem esperar o item, e se diz aqui, com Desfazer na apagada: o aviso da tela fica atrás da folha.
 
 /** O tom fino da cor de uma etiqueta; sem etiqueta, undefined. */
 export const escura = (cor?: string) => CORES.find(c => c.cor === cor)?.escura
 
-/** O que uma mudança de etiqueta fez, os ids com que se desfaz e, numa criada, a escolhida de antes, que volta com ela desfeita. */
-type Feito = Readonly<{ texto: string; ops: readonly string[]; criada?: Readonly<{ id: string; antes: string | null }> }>
+/** O que uma mudança de etiqueta fez e, quando a apagou, o id com que ela volta. */
+type Feito = Readonly<{ texto: string; apagou?: string }>
 
 /** Manda uma mudança e prende a folha até a resposta; se falhar, a folha diz "Não foi possível <oQue>". */
 type Mandar = (oQue: string, pedido: () => Promise<void>) => void
@@ -21,7 +21,7 @@ type PainelProps = Readonly<{
   ocupada: boolean
   mandar: Mandar
   /** A mudança valeu; com o id, a etiqueta se criou agora. */
-  pronto: (texto: string, ops: readonly string[], criada?: string) => Promise<void>
+  pronto: (feito: Feito, criada?: string) => Promise<void>
   fechar: () => void
 }>
 
@@ -34,10 +34,10 @@ function Painel({ etiqueta, ocupada, mandar, pronto, fechar }: PainelProps) {
   const idos = useRef(new Set<'nome' | 'cor'>())
   const limpo = nome.trim()
   const criar = () => {
-    const { op, ops } = mandados(JSON.stringify([limpo, cor]))
+    const op = mandados(JSON.stringify([limpo, cor]))
     mandar('criar a etiqueta', async () => {
       await criarEtiqueta({ id: op, nome: limpo, cor })
-      await pronto('Etiqueta criada', ops, op)
+      await pronto({ texto: 'Etiqueta criada' }, op)
     })
   }
   const mudar = (antes: Etiqueta) => {
@@ -45,10 +45,10 @@ function Painel({ etiqueta, ocupada, mandar, pronto, fechar }: PainelProps) {
     if (cor !== antes.cor) idos.current.add('cor')
     if (idos.current.size === 0) return fechar()
     const parte = { ...(idos.current.has('nome') && { nome: limpo }), ...(idos.current.has('cor') && { cor }) }
-    const { op, ops } = mandados(JSON.stringify(parte))
+    const op = mandados(JSON.stringify(parte))
     mandar('salvar a etiqueta', async () => {
       await mudarEtiqueta(antes.id, parte, op)
-      await pronto('Etiqueta salva', ops)
+      await pronto({ texto: 'Etiqueta salva' })
     })
   }
   const salvar = () => {
@@ -57,10 +57,10 @@ function Painel({ etiqueta, ocupada, mandar, pronto, fechar }: PainelProps) {
     else criar()
   }
   const apagar = ({ id }: Etiqueta) => {
-    const { op, ops } = mandados('apagar')
+    const op = mandados('apagar')
     mandar('apagar a etiqueta', async () => {
       await apagarEtiqueta(id, op)
-      await pronto('Etiqueta apagada', ops)
+      await pronto({ texto: 'Etiqueta apagada', apagou: op })
     })
   }
   // O Enter do campo é o do painel, não o da folha, que enviaria o item.
@@ -103,6 +103,7 @@ export function Etiquetas({ etiquetas, atual, escolher, ocupada, mandar, reler }
   // A que se edita fica guardada: apagada sem que a resposta chegue, ela some da lista, e o painel ainda tem de tentar de novo.
   const [painel, setPainel] = useState<'nova' | Etiqueta | null>(null)
   const [feito, setFeito] = useState<Feito | null>(null)
+  const apagou = feito?.apagou
   const escolhida = etiquetas.find(e => e.id === atual)
   const editando = painel === 'nova' ? null : painel
   const fechar = () => setPainel(null)
@@ -121,16 +122,15 @@ export function Etiquetas({ etiquetas, atual, escolher, ocupada, mandar, reler }
     escolher(id === atual ? null : id)
     fechar()
   }
-  const pronto = async (texto: string, ops: readonly string[], criada?: string) => {
+  const pronto = async (oFeito: Feito, criada?: string) => {
     await reler()
     if (criada) escolher(criada)
     fechar()
-    setFeito({ texto, ops, criada: criada ? { id: criada, antes: atual } : undefined })
+    setFeito(oFeito)
   }
-  const voltar = ({ ops, criada }: Feito) => mandarDaqui('desfazer', async () => {
-    await desfazer(ops)
+  const voltar = (op: string) => mandarDaqui('desfazer', async () => {
+    await desfazer(op)
     await reler()
-    if (criada?.id === atual) escolher(criada.antes)
     setFeito(null)
   })
   return (
@@ -152,7 +152,7 @@ export function Etiquetas({ etiquetas, atual, escolher, ocupada, mandar, reler }
         {feito && (
           <span className="flex items-center gap-2 px-1 text-secundario">
             <span className="flex-1">{feito.texto}</span>
-            <button type="button" disabled={ocupada} onClick={() => voltar(feito)} className="h-11 px-3 font-bold text-acento">Desfazer</button>
+            {apagou && <button type="button" disabled={ocupada} onClick={() => voltar(apagou)} className="h-11 px-3 font-bold text-acento">Desfazer</button>}
           </span>
         )}
       </output>

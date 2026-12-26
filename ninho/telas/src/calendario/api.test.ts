@@ -41,7 +41,7 @@ describe('api do calendário', () => {
     await marcar(afazer, false, 'o2')
     await mudar('i1', { de: '2026-03-12' }, 'o3')
     await apagar('i1', 'o4')
-    await desfazer(['o3'])
+    await desfazer('o3')
     await marcar({ ...afazer, ocorrencia: null }, true, 'o5')
     await marcar({ ...afazer, ocorrencia: null }, false, 'o6')
     expect(f.mock.calls.map(([url, opcoes]) => [opcoes?.method, url, opcoes?.body])).toEqual([
@@ -53,27 +53,6 @@ describe('api do calendário', () => {
       ['PUT', '/api/calendario/itens/i1/feito', '{"ocorrencia":null,"op_id":"o5"}'],
       ['DELETE', '/api/calendario/itens/i1/feito?op_id=o6', undefined],
     ])
-  })
-
-  it('desfaz da última à primeira: pula a que não chegou, e para na recusada ou na que ficou sem resposta', async () => {
-    const respostas: Record<string, number> = {}
-    const pedidas: string[] = []
-    vi.stubGlobal('fetch', async (_url: string, opcoes: RequestInit) => {
-      const { op_id } = JSON.parse(opcoes.body as string) as { op_id: string }
-      pedidas.push(op_id)
-      return resposta(respostas[op_id] ?? 200, { op_id, detail: `não deu: ${op_id}` })
-    })
-    const tentar = async (status: Record<string, number>) => {
-      Object.assign(respostas, { o1: 200, o2: 200, o3: 200 }, status)
-      pedidas.length = 0
-      const falha = await desfazer(['o1', 'o2', 'o3']).then(() => null, (e: Error) => e.message)
-      return [pedidas.join(' '), falha]
-    }
-    expect(await tentar({})).toEqual(['o3 o2 o1', null])
-    expect(await tentar({ o2: 404 })).toEqual(['o3 o2 o1', null])
-    expect(await tentar({ o2: 409 })).toEqual(['o3 o2', 'não deu: o2'])
-    expect(await tentar({ o2: 500 })).toEqual(['o3 o2', 'não deu: o2'])
-    expect(await tentar({ o3: 404 })).toEqual(['o3', 'não deu: o3'])   // esta foi respondida: já não há o que desfazer
   })
 
   it('lê o carimbo', async () => {

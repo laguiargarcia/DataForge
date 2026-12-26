@@ -124,7 +124,7 @@ Under `/api/calendario/`, behind the session and the module `calendario`:
 
 ### Undo
 
-How a change is kept and undone (`ninho/calendario/operacoes.py`):
+How a change is kept and undone (`ninho/calendario/operacoes.py`). The server can undo any change; the screens offer it only for a deletion (df-8j22x.52):
 
 - Two changes to the same item: the last to reach the server wins. Undoing is the exception, because it brings back an older state:
   it never goes over a newer change, of either person. It answers 409, touches nothing, and the screen says so.
@@ -136,7 +136,7 @@ How a change is kept and undone (`ninho/calendario/operacoes.py`):
   refused because of it and nothing is written in an item hidden from who deletes; the id stays there and reads as none, also through an
   edit of the item that does not touch the tag, so the tag is back in it when the deletion is undone.
 - Marking one already done keeps who marked it first and when. The answer says it changed nothing (`mudou` false), the same each time
-  that `op_id` is sent, and the screen offers no undo for it.
+  that `op_id` is sent, and the screen says it was already so.
 - An `op_id` belongs to who made the change: the other person gets 404 for it. With another change it is 409. The `op_id` of a
   creation is the item's id, and so is that of a change to "só este" or "este e os próximos", which makes a new item.
 - Sent again after it was undone, a change is not applied again; undoing twice undoes once.
@@ -205,9 +205,9 @@ Hoje as built:
 - Remarcar opens a sheet (`Remarcar.tsx::Remarcar`): Hoje, Amanhã, the next Monday (not on a Sunday, when it is Amanhã) and another
   day, never one that passed; or Sem data, which takes the date out. It takes the item to that one day, also when it was of a period.
   The same day tapped again after no answer is the same change; after another day it is a new one. The notice says the day the server
-  answered, and its Desfazer undoes every change that sheet sent, last to first, skipping one that never arrived (404): a
-  change whose answer was lost does not hide the date the item had. If one is refused, it stops there and says why (`api.ts::desfazer`).
-- Every change that got its answer ends in the notice with Desfazer (`ninho/telas/src/desfazer.tsx::useDesfazer`; one whose answer was lost has none once the sheet is closed, accepted by Lucas, df-8j22x.39), above the "+". An undo that got no
+  answered.
+- Every change that got its answer ends in a notice above the "+" (`ninho/telas/src/desfazer.tsx::useDesfazer`). Only the one of a deletion has Desfazer (decided by Lucas, df-8j22x.52): creating, marking,
+  Remarcar, dragging and editing just say what changed, and the person changes it back the same way. A deletion whose answer was lost has no Desfazer once the sheet is closed (accepted by Lucas, df-8j22x.39). An undo that got no
   answer is offered again; one the server refused is not.
 - "+" opens the sheet (`Criar.tsx::Criar`, the form `Formulario.tsx::Formulario` in `Folha.tsx::Folha`): title, type and when, with no shortcut to a day (Lucas took them out in use, df-8j22x.36). The keyboard comes up with
   it, so the sheet starts in its place instead of sliding up: with the field still off the screen, the iPhone pushes everything up (df-8j22x.35). "Dia inteiro" swaps the hours of a
@@ -220,11 +220,11 @@ Hoje as built:
 - A tap on an item opens its sheet to read only (`Ver.tsx::Ver`): title, type, when, whose, hidden, tag, done, and the button Editar (Lucas asked
   for it in use, df-8j22x.46). Editar turns the same sheet into the form filled in, with "Mais opções" open, Salvar and Apagar (`Editar.tsx::Editar`). Salvar sends only the group
   the person touched (the title; type and when; whose and hidden; the tag), so what the other changed meanwhile in the rest stays; with nothing touched
-  it only closes. Desfazer undoes every change the sheet sent, as in Remarcar (`mandados.ts::useMandados`). A compromisso with hours of
+  it only closes. After Apagar, Desfazer brings the item back as it was when deleted. The same content sent again after no answer is the same change (`mandados.ts::useMandados`). A compromisso with hours of
   several days, which the sheet cannot make, keeps its length when moved. A hidden item has a crossed-out eye in its row.
 - The tags are chosen, created, changed and deleted in the same form (`Etiquetas.tsx::Etiquetas`): a tap chooses one, another takes it off, and
-  "Editar etiqueta" is for the chosen one. What is done to a tag counts at once, without waiting for the item, and has its own Desfazer in
-  the sheet, because the notice of the screen is behind it; it goes when the sheet closes. Only what changed in the tag is sent, as in the item. An item whose tag
+  "Editar etiqueta" is for the chosen one. What is done to a tag counts at once, without waiting for the item, and is said in
+  the sheet, with Desfazer only for a deleted tag, because the notice of the screen is behind it; it goes when the sheet closes. Only what changed in the tag is sent, as in the item. An item whose tag
   the other person deleted meanwhile is saved without one.
 - With the other person in the filter: Horários de <name> first, then Atrasados, A fazer, the reminders in one collapsed line, and Feitos.
 - While the item is being sent nothing closes the sheet or changes it, the phone's back included, so what was typed is not lost and a
@@ -236,7 +236,7 @@ Sem data as built (`ninho/telas/src/calendario/SemData.tsx::SemData`):
 - Each one to do has two short lines at the end of its row. The finger takes it by them to one of the seven days
   (`ninho/telas/src/calendario/puxar.tsx::usePuxar`): the day under the finger is filled, and letting go moves the item there; let go elsewhere, nothing changes. It leaves
   the list before the answer and stays out until a reading that has it on the day (`ninho/telas/src/calendario/levar.ts::useLevar`);
-  when the change fails it comes back, with a message under the title. Taken again after an answer was lost, Desfazer still leaves it with no date.
+  when the change fails it comes back, with a message under the title. Taken to the same day again after an answer was lost, it is the same change.
 - Who does not drag taps the item, then Editar: "Sem data" off asks for the day.
 - A tap on one of the seven days opens Hoje on it (the chosen day is the shell's, `ninho/telas/src/calendario/Casca.tsx::Casca`).
 - "+" here starts as an afazer with no date.

@@ -76,9 +76,9 @@ status: pronto
   screen reader what the second does; with no second tap within `::PRAZO_DO_SEGUNDO_TOQUE` (4 s) it goes back.
 - **Desfazer instead of confirming** (`src/desfazer.tsx::useDesfazer`, df-ah1t0): `oferecer(mensagem,
   desfazer, fazer?)` shows a notice above the bottom bar and what is near the thumb with "Desfazer" for `::DURACAO` (8 s); a new one
-  replaces it. Without `desfazer` the notice only says what happened, with no button (a mark of the calendar that failed). The time stops while the pointer or the focus is on the notice, and a notice that appears from nothing
+  replaces it. Without `desfazer` the notice only says what happened, with no button (every change of the calendar but a deletion). The time stops while the pointer or the focus is on the notice, and a notice that appears from nothing
   never starts stopped (df-haihx). Without `fazer` the action is already done and undoing is the caller's: [Compras](casa.telasNinho.listaTelas.md)
-  (clearing the bought items) and the [calendar](../architecture-v2/calendar.md) (every change). With `fazer` the action waits (df-d0b9v): the screen only hides what it removes, and
+  (clearing the bought items) and the [calendar](../architecture-v2/calendar.md) (deleting an item). With `fazer` the action waits (df-d0b9v): the screen only hides what it removes, and
   `fazer` runs once when the notice ends without Desfazer (time out, replaced, or the screen leaves), so Desfazer
   loses nothing, not even what another person wrote on the item; a page killed inside the 8 s keeps the item, and a
   refusal that comes after the screen left is not shown (the item is back the next time it opens). Used by

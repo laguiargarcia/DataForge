@@ -18,12 +18,14 @@ type Props = Readonly<{
   eu: string
   pessoas: readonly Pessoa[]
   etiquetas: readonly Etiqueta[]; relerEtiquetas: () => Promise<void>
-  /** O item como ficou, ou null quando se apagou, e todas as mudanças que esta folha mandou, também as que ficaram sem resposta. */
-  aoMudar: (novo: Item | null, ops: readonly string[]) => void
+  /** O item como ficou. */
+  aoMudar: (novo: Item) => void
+  /** O item se apagou; com o id da mudança, ele volta. */
+  aoApagar: (op: string) => void
   aoFechar: () => void
 }>
 
-export function Editar({ item, hoje, eu, pessoas, etiquetas, relerEtiquetas, aoMudar, aoFechar }: Props) {
+export function Editar({ item, hoje, eu, pessoas, etiquetas, relerEtiquetas, aoMudar, aoApagar, aoFechar }: Props) {
   const [vendo, setVendo] = useState(true)
   const inicial = rascunhoDe(item, item.ocorrencia ?? hoje)
   const mandados = useMandados()
@@ -33,13 +35,12 @@ export function Editar({ item, hoje, eu, pessoas, etiquetas, relerEtiquetas, aoM
     GRUPOS.forEach((campos, k) => { if (campos.some(c => novo[c] !== item[c])) idos.current.add(k) })
     if (idos.current.size === 0) return aoFechar()
     const parte: Partial<Campos> = Object.fromEntries(GRUPOS.flatMap((campos, k) => (idos.current.has(k) ? campos.map(c => [c, novo[c]]) : [])))
-    const { op, ops } = mandados(JSON.stringify(parte))
-    aoMudar(await mudar(item.id, parte, op), ops)
+    aoMudar(await mudar(item.id, parte, mandados(JSON.stringify(parte))))
   }
   const tirar = async () => {
-    const { op, ops } = mandados('apagar')
+    const op = mandados('apagar')
     await apagar(item.id, op)
-    aoMudar(null, ops)
+    aoApagar(op)
   }
   return (
     <Formulario rotulo={vendo ? 'Ver' : 'Editar'} botao="Salvar" enviando="Salvando…" inicial={inicial} eu={eu} pessoas={pessoas}

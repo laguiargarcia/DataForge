@@ -74,7 +74,7 @@ it('o filtro vale para a lista e para as marcas dos dias', async () => {
   expect(ditos()[0]).toBe('seg, 21 de dezembro')
 })
 
-it('arrastado até um dia, sai daqui e fica nele, e Desfazer o devolve', async () => {
+it('arrastado até um dia, sai daqui e fica nele, sem Desfazer', async () => {
   semData('Pintar')
   await abrir()
   puxar('Pintar', dias()[2].lastElementChild!)
@@ -83,12 +83,9 @@ it('arrastado até um dia, sai daqui e fica nele, e Desfazer o devolve', async (
   soltar()
   expect(screen.queryByTestId('fantasma')).toBeNull()
   expect(screen.getByText('Nada sem data')).toBeTruthy()   // antes da resposta
-  await waitFor(() => expect(aviso()).toBe('Foi para qua 23Desfazer'))
+  await waitFor(() => expect(aviso()).toBe('Foi para qua 23'))
   expect(servidor.itens[0]).toMatchObject({ de: '2026-12-23', ate: '2026-12-23' })
   await waitFor(() => expect(ditos()[2]).toBe('qua, 23 de dezembro, 1 item'))
-  tocar('Desfazer')
-  await waitFor(() => expect(aFazer()).toEqual(['PintarR']))
-  expect(servidor.itens[0].de).toBeNull()
 })
 
 it('solto fora dos dias, cancelado ou com outro dedo, não muda nada', async () => {
@@ -126,16 +123,13 @@ const SEM_DATA = 'GET /api/calendario/sem-data'
 const foraDaRede = () => Promise.reject(new TypeError('sem rede'))
 const levarA = (titulo: string, n: number) => { puxar(titulo, dias()[n]); soltar() }
 
-it('foi, e a leitura seguinte falhou: não volta à lista, e Desfazer o devolve', async () => {
+it('foi, e a leitura seguinte falhou: não volta à lista', async () => {
   semData('Pintar')
   await abrir()
   servidor.trocas.set(SEM_DATA, foraDaRede)
   levarA('Pintar', 2)
   await screen.findByText(/^Não foi possível reler o calendário/)
   expect(screen.queryByRole('button', { name: 'Pintar' })).toBeNull()
-  servidor.trocas.clear()
-  tocar('Desfazer')
-  await waitFor(() => expect(aFazer()).toEqual(['PintarR']))
 })
 
 it('dois levados em seguida: o primeiro não volta à lista enquanto a leitura do segundo não chega', async () => {
@@ -156,7 +150,7 @@ it('dois levados em seguida: o primeiro não volta à lista enquanto a leitura d
   expect(screen.getByText('Nada sem data')).toBeTruthy()
 })
 
-it.each([['o mesmo dia', 2, 1], ['outro dia', 3, 2]])('valeu sem resposta nem leitura; levado de novo, a %s, Desfazer o deixa sem data', async (_, n, mudancas) => {
+it.each([['o mesmo dia', 2, 1], ['outro dia', 3, 2]])('valeu sem resposta nem leitura; levado de novo, a %s, fica nele', async (_, n, mudancas) => {
   semData('Pintar')
   await abrir()
   servidor.trocas.set(SEM_DATA, foraDaRede)
@@ -169,9 +163,7 @@ it.each([['o mesmo dia', 2, 1], ['outro dia', 3, 2]])('valeu sem resposta nem le
   levarA('Pintar', n)
   await waitFor(() => expect(aviso()).toMatch(/^Foi para/))
   expect(new Set(servidor.ops).size).toBe(mudancas)
-  tocar('Desfazer')
-  await waitFor(() => expect(servidor.itens[0].de).toBeNull())
-  await waitFor(() => expect(aFazer()).toEqual(['PintarR']))
+  expect(servidor.itens[0].de).toBe(`2026-12-2${n + 1}`)
 })
 
 it('depois de uma leitura que o mostra sem data, o mesmo dia é outra mudança', async () => {
@@ -206,20 +198,18 @@ it('quem não arrasta escolhe o dia na folha do item', async () => {
   expect(folha.getByLabelText<HTMLInputElement>('De').value).toBe(HOJE)
   fireEvent.change(folha.getByLabelText('De'), { target: { value: '2026-12-24' } })
   fireEvent.click(folha.getByRole('button', { name: 'Salvar' }))
-  await waitFor(() => expect(aviso()).toBe('Foi para qui 24Desfazer'))
+  await waitFor(() => expect(aviso()).toBe('Foi para qui 24'))
   expect(servidor.itens[0]).toMatchObject({ de: '2026-12-24', ate: '2026-12-24' })
   expect(await screen.findByText('Nada sem data')).toBeTruthy()
 })
 
-it('marcado, vai para os Feitos, sem os tracinhos, e Desfazer o devolve', async () => {
+it('marcado, vai para os Feitos, sem os tracinhos', async () => {
   semData('Pintar')
   await abrir()
   fireEvent.click(screen.getByRole('checkbox', { name: 'Pintar' }))
   expect(await screen.findByText('Feitos (1)')).toBeTruthy()
   expect(screen.queryByTestId('tracinhos')).toBeNull()
   expect(sub()).toBe('0 afazeres')
-  tocar('Desfazer')
-  await waitFor(() => expect(aFazer()).toEqual(['PintarR']))
 })
 
 it('o "+" cria aqui um afazer sem data; com data, ele vai para o dia', async () => {
@@ -232,10 +222,10 @@ it('o "+" cria aqui um afazer sem data; com data, ele vai para o dia', async () 
     fireEvent.click(folha.getByRole('button', { name: 'Criar' }))
   }
   criar('Pintar')
-  await waitFor(() => expect(aviso()).toBe('Criado sem dataDesfazer'))
+  await waitFor(() => expect(aviso()).toBe('Criado sem data'))
   await waitFor(() => expect(aFazer()).toEqual(['PintarR']))
   criar('Dentista', folha => fireEvent.click(folha.getByRole('button', { name: 'Compromisso' })))
-  await waitFor(() => expect(aviso()).toBe('Criado para hojeDesfazer'))
+  await waitFor(() => expect(aviso()).toBe('Criado para hoje'))
   await waitFor(() => expect(ditos()[0]).toBe('seg, 21 de dezembro, 1 item'))
   expect(aFazer()).toEqual(['PintarR'])
 })

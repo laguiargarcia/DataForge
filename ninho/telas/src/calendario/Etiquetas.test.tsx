@@ -74,7 +74,7 @@ it('um toque na escolhida a tira, e só a etiqueta vai no pedido', async () => {
   expect(JSON.parse(String(mandado?.[1]?.body))).toEqual({ etiqueta_id: null, op_id: expect.any(String) })
 })
 
-it('muda a cor e o nome da escolhida, com a folha aberta, e Desfazer os devolve', async () => {
+it('muda a cor e o nome da escolhida, com a folha aberta, sem Desfazer', async () => {
   servidor.etiquetas = [CASA]
   servidor.novo({ tipo: 'compromisso', titulo: 'Viagem', etiqueta_id: CASA.id })
   await abrirItem('Viagem')
@@ -86,9 +86,7 @@ it('muda a cor e o nome da escolhida, com a folha aberta, e Desfazer os devolve'
   tocar('Salvar etiqueta')
   await waitFor(() => expect(escolhida('lar')).toBe('true'))
   expect(barra()).toBe(rgb(AZUL.escura))
-  tocar('Desfazer')
-  await waitFor(() => expect(escolhida('casa')).toBe('true'))
-  expect(barra()).toBe(rgb(VERDE.escura))
+  expect(folha().getByText('Etiqueta salva')).toBeTruthy()
   expect(folha().queryByRole('button', { name: 'Desfazer' })).toBeNull()
 })
 
@@ -177,7 +175,7 @@ it('mudar só a cor não desfaz o nome que o outro mudou com o painel aberto', a
   expect(servidor.etiquetas).toEqual([{ ...CASA, nome: 'lar', cor: AZUL.cor }])
 })
 
-it('desfeita a criada, volta a escolhida de antes, e o foco fica nas etiquetas', async () => {
+it('a criada fica escolhida, sem Desfazer, e o foco fica nela', async () => {
   servidor.etiquetas = [CASA]
   servidor.novo({ tipo: 'lembrete', titulo: 'Feira', etiqueta_id: CASA.id })
   await abrirItem('Feira')
@@ -186,9 +184,8 @@ it('desfeita a criada, volta a escolhida de antes, e o foco fica nas etiquetas',
   tocar('Criar etiqueta')
   await waitFor(() => expect(escolhida('lar')).toBe('true'))
   await waitFor(() => expect(document.activeElement).toBe(chip('lar')))
-  tocar('Desfazer')
-  await waitFor(() => expect(escolhida('casa')).toBe('true'))
-  await waitFor(() => expect(document.activeElement).toBe(chip('casa')))
+  expect(folha().getByText('Etiqueta criada')).toBeTruthy()
+  expect(folha().queryByRole('button', { name: 'Desfazer' })).toBeNull()
 })
 
 it('no Mês, a marca tem o tom escuro da etiqueta, e a de um item sem etiqueta é neutra', async () => {
