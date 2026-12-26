@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   adicionar, anotar, apagar, apagarLista, comAnotacao, comDesejo, comoLink, contagem, criarLista, darPresente, desanotar, desfazerDado,
-  desmarcarPresente, destinos, donoDaLista, editar, editarLista, eLink, escondivelDe, indice, lerDesejos, lerListas, lerTudo, mandar,
+  desmarcarPresente, destinos, donoDaLista, editar, editarLista, eLink, escondivelDe, indice, lerDesejos, lerListas, lerTudo,
   marcarPresente, meusPresentes, LIMITE_ANOTACAO_NA_FRASE, LIMITE_LINK_VISTO, linkCurto, movido, mudado, ordenar, PARTES, passoDoPresente, resumoDosPresentes, semAnotacao,
   semDesejo, type Desejo, type Lista,
 } from './api'
+import { mandar } from '../dados'
 
 const resposta = (status: number, corpo?: unknown) =>
   new Response(corpo === undefined ? null : JSON.stringify(corpo), { status })
@@ -50,15 +51,6 @@ describe('api dos desejos', () => {
     expect(adicionar(desejo('livro'))).toEqual({
       metodo: 'POST', rota: 'api/desejos', corpo: { id: 'livro', titulo: 'livro', lista_id: 'l1' }, descricao: 'Acrescentar livro',
     })
-  })
-
-  it('mandar leva a mudança já ao servidor, em JSON, e devolve o que ele respondeu', async () => {
-    const f = falso(resposta(201, desejo('livro')))
-    expect(await mandar(adicionar(desejo('livro')))).toEqual(desejo('livro'))
-    const [url, opcoes] = f.mock.calls[0]
-    expect(url).toBe('/api/desejos')
-    expect(opcoes).toMatchObject({ method: 'POST', body: JSON.stringify({ id: 'livro', titulo: 'livro', lista_id: 'l1' }) })
-    expect(new Headers(opcoes!.headers).get('content-type')).toBe('application/json')
   })
 
   it('cada edição leva só o campo mudado, com o id num segmento só, e diz à pessoa o que era', () => {
@@ -227,28 +219,35 @@ describe('api das listas', () => {
     expect(f.mock.calls[0]).toEqual(['/api/desejos/listas', { method: 'GET' }])
   })
 
-  it('cria com os campos dados em JSON', async () => {
-    const nova = { nome: 'Filmes', icone: '🎬', cor: '#addcaa', dono: null } as const
-    const f = falso(resposta(201, lista('l9', nova)))
-    expect(await criarLista(nova)).toEqual(lista('l9', nova))
-    const [url, opcoes] = f.mock.calls[0]
-    expect(url).toBe('/api/desejos/listas')
-    expect(opcoes).toMatchObject({ method: 'POST', body: JSON.stringify(nova) })
+  it('a lista nova é a mudança que a fila guarda: o id feito no aparelho, a aparência, o dono e de quem fica escondida, sem as marcas', () => {
+    const filmes = lista('l9', { nome: 'Filmes', icone: '🎬', cor: '#addcaa', dono: 'id-ana', escondida_de: 'id-beto', fixada: true })
+    expect(criarLista(filmes)).toEqual({
+      metodo: 'POST', rota: 'api/desejos/listas', descricao: 'Criar a lista Filmes',
+      corpo: { id: 'l9', nome: 'Filmes', icone: '🎬', cor: '#addcaa', dono: 'id-ana', escondida_de: 'id-beto' },
+    })
+    expect(criarLista(lista('l8', { dono: null })).corpo).toMatchObject({ dono: null, escondida_de: null })
   })
 
-  it('edita só os campos dados, com o id num segmento só', async () => {
-    const f = falso(resposta(200, lista('l1', { fixada: true })))
-    expect((await editarLista('l/..', { fixada: true })).fixada).toBe(true)
-    const [url, opcoes] = f.mock.calls[0]
-    expect(url).toBe('/api/desejos/listas/l%2F%2E%2E')
-    expect(opcoes).toMatchObject({ method: 'PATCH', body: JSON.stringify({ fixada: true }) })
+  it('editar leva só os campos mudados, com o id num segmento só, e a frase diz o que a pessoa fez', () => {
+    const filmes = lista('l/..', { nome: 'Filmes' })
+    expect(editarLista(filmes, { cor: '#addcaa' })).toEqual({
+      metodo: 'PATCH', rota: 'api/desejos/listas/l%2F%2E%2E', corpo: { cor: '#addcaa' }, descricao: 'Editar a lista Filmes',
+    })
+    expect([{ nome: 'Cinema', icone: '🎬' }, { fixada: true }, { arquivada: true }].map(mudancas => editarLista(filmes, mudancas)))
+      .toMatchObject([
+        { corpo: { nome: 'Cinema', icone: '🎬' }, descricao: 'Chamar de Cinema a lista Filmes' },
+        { corpo: { fixada: true }, descricao: 'Fixar a lista Filmes' },
+        { corpo: { arquivada: true }, descricao: 'Arquivar a lista Filmes' },
+      ])
   })
 
-  it('apaga com DELETE, 204 sem corpo; com itens, a recusa traz a mensagem do servidor', async () => {
+  it('apagar não leva corpo; mandada direto a uma lista com itens, a recusa traz a mensagem do servidor', async () => {
+    const filmes = lista('l1', { nome: 'Filmes' })
+    expect(apagarLista(filmes)).toEqual({ metodo: 'DELETE', rota: 'api/desejos/listas/l1', corpo: undefined, descricao: 'Apagar a lista Filmes' })
     const f = falso(resposta(204), resposta(422, { detail: 'a lista tem itens' }))
-    await expect(apagarLista('l1')).resolves.toBeUndefined()
+    await expect(mandar(apagarLista(filmes))).resolves.toBeUndefined()
     expect(f.mock.calls[0]).toEqual(['/api/desejos/listas/l1', { method: 'DELETE' }])
-    await expect(apagarLista('l1')).rejects.toThrow('a lista tem itens')
+    await expect(mandar(apagarLista(filmes))).rejects.toThrow('a lista tem itens')
   })
 })
 

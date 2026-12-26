@@ -914,6 +914,10 @@ test('nas Listas, cria uma lista dos dois, fixa, abre, adiciona um item, volta, 
   await expect(fixada).toHaveCount(0)
   const arquivadas = page.getByRole('list', { name: 'Arquivadas' })
   await expect(arquivadas).toBeHidden()
+  // A mudança numa lista espera na fila (df-4x4ht.14): a página só recarrega com ela já no servidor.
+  const noServidor = async () =>
+    ((await (await page.request.get('api/desejos/listas')).json()) as { listas: { nome: string; arquivada: boolean }[] }).listas
+  await expect.poll(async () => (await noServidor()).find(l => l.nome === nome)?.arquivada).toBe(true)
   await page.reload()
   await page.getByText(/^Arquivadas \(\d+\)$/).click()
   await expect(arquivadas.getByRole('button', { name: `${nome} · Nós dois`, exact: true })).toBeVisible()
@@ -925,6 +929,7 @@ test('nas Listas, cria uma lista dos dois, fixa, abre, adiciona um item, volta, 
   await criar.click()
   const surpresa = linhaDaLista(page, 'De ana', 'Surpresa')
   await expect(surpresa).toHaveAccessibleDescription(/sem caio/)
+  await expect.poll(async () => (await noServidor()).map(l => l.nome)).toContain('Surpresa')
   const doCaio = await browser.newContext({ baseURL })
   await entrar(doCaio, soDesejos)
   const vistasPeloCaio = (await (await doCaio.request.get('api/desejos/listas')).json()).listas as { nome: string }[]
@@ -932,6 +937,7 @@ test('nas Listas, cria uma lista dos dois, fixa, abre, adiciona um item, volta, 
   await doCaio.close()
   await (await segurarParaEditar(page, surpresa, 'Surpresa')).getByRole('button', { name: 'Apagar lista' }).click()
   await expect(surpresa).toHaveCount(0)
+  await expect.poll(async () => (await noServidor()).map(l => l.nome)).not.toContain('Surpresa')
   await page.reload()
   await expect(linhaDaLista(page, 'De ana')).toBeVisible()
   await expect(surpresa).toHaveCount(0)

@@ -1,16 +1,16 @@
 import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
-  adicionar, apagar, apagarLista, comLista, editarLista, ICONES, desfazerLimpeza, foraDaLista, lerCarimbo, lerCompras, LIMITE, limparComprados, mandar, marcar,
-  mudarListas, ordenar, PARTES, semLista, separar, sugerir, type Item, type Lista as ListaDeCompras,
+  adicionar, apagar, apagarLista, editarLista, ICONES, desfazerLimpeza, foraDaLista, lerCarimbo, lerCompras, LIMITE, limparComprados, marcar,
+  ordenar, PARTES, separar, sugerir, type Item, type Lista as ListaDeCompras,
 } from './api'
-import { useDados } from '../dados'
+import { mandar, useDados } from '../dados'
 import { novoId, type Mudanca } from '../guarda/fila'
 import { podeGuardar } from '../guarda/leitura'
 import { useDesfazer } from '../desfazer'
 import { Esqueleto } from '../Esqueleto'
 import { Canto } from '../Canto'
 import {
-  classeBotao, classeDiscreto, classeFolgaDoPolegar, EdicaoNaTela, IconeQueEdita, PertoDoPolegar, Voltar, type AcoesDaLista, type Aparencia, type Marcas,
+  classeBotao, classeDiscreto, classeFolgaDoPolegar, comLista, EdicaoNaTela, IconeQueEdita, mudarListas, PertoDoPolegar, semLista, Voltar, type AcoesDaLista, type Aparencia, type Marcas,
 } from '../listas'
 import { useVoltar } from '../voltar'
 
@@ -126,7 +126,7 @@ export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
   const recentes = historico.slice(0, LIMITE_HISTORICO)
 
   // A edição no alto mexe só nas listas. Salva, ela fecha; apagada a lista, a tela volta ao índice, que lê da cópia
-  // já sem ela (src/lista/api.ts::mudarListas). Como o campo, o lápis espera a lista chegar: sem ela na tela a
+  // já sem ela (src/listas.tsx::mudarListas). Como o campo, o lápis espera a lista chegar: sem ela na tela a
   // mudança iria direto ao servidor, sem fila nem prazo.
   const fecharEdicao = () => setEditando(false)
   const editar = (l: ListaDeCompras, mudancas: Partial<Aparencia> & Marcas, depois?: () => void) =>

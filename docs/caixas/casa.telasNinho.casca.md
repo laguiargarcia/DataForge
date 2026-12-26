@@ -31,7 +31,10 @@ status: pronto
   "Quem é você?" shows (`src/eu.ts::lerEuOuNinguem`, `src/sessao.tsx::useSessao`, `::SemNinguem`). The calendar's shell, another
   page of the same build ([calendar.md](../architecture-v2/calendar.md), "The shell"), uses the same two.
 - **Who is in, without a network** (df-4x4ht.6). Every answer of `/api/eu` is kept on the device (the record of the
-  [local copy](casa.appCelular.copiaLocal.md), `src/guarda/copia.ts::lembrarQuemEntrou`), a new name included. The question goes out
+  [local copy](casa.appCelular.copiaLocal.md), `src/guarda/copia.ts::lembrarQuemEntrou`), a new name included, and the shell shows that person's screens only after
+  it is kept: a page closed right after and opened without a network would come in as whoever the device remembered
+  before, with that person's copies. The wait has its own deadline (`src/sessao.tsx`, `PRAZO_DE_LEMBRAR`): a device whose
+  storage never answers still opens with a network. The question goes out
   with a deadline of 4 s (`src/eu.ts`, `PRAZO`, the same the Android shell waits). When the server does not answer
   (no network, the deadline, a 5xx), who logged in last on this device stays in, with their modules; with nobody
   remembered the shell says "Entrar no ninho pede rede" with "Tentar de novo" (after a 5xx, that the ninho answered
@@ -96,7 +99,9 @@ status: pronto
   the open Ajustes of who left (`src/App.tsx::App`, `encerrar`). Without an answer the session is still alive on the
   server and the cookie still holds, so the leave stays pending on the device (`localStorage`, `ninho.saida-pendente`)
   and is sent before the next question of who is in (`src/eu.ts::sair`, `::lerEuOuNinguem`): who left without a
-  network does not come back in when it returns. Entering as someone clears it (`::entrar`).
+  network does not come back in when it returns. While it is pending nobody is in on this device, whatever the device
+  still remembers (`src/sessao.tsx`, `lembrado`): the page closed right after leaving may not have dropped the
+  remembered person. Entering as someone clears it (`src/eu.ts::entrar`).
 - It does not read any module's data; each screen does.
 
 ## Rules and invariants

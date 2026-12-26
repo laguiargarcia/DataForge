@@ -16,7 +16,8 @@ const PRAZO = 4000
 // calendário) e sobrevive a fechar o app. Num navegador que recusa o localStorage, a saída só vale se chegar na hora.
 const SAIDA_PENDENTE = 'ninho.saida-pendente'
 
-function haSaidaPendente(): boolean {
+/** A pessoa saiu e o servidor ainda não sabe: ninguém está dentro neste aparelho. */
+export function haSaidaPendente(): boolean {
   try {
     return localStorage.getItem(SAIDA_PENDENTE) !== null
   } catch {

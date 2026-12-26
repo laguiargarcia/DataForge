@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import type { Carga } from './dados'
+import { mandar, type Carga } from './dados'
+import type { Mudanca } from './guarda/fila'
 import { Esqueleto } from './Esqueleto'
 import { BotaoVoltar, Canto, CLASSE_TITULO } from './Canto'
 import { useVoltar } from './voltar'
@@ -157,9 +158,16 @@ type NovaProps = Readonly<{
 export function FormularioNovaLista({ icones, ocupado, criar, fechar, children }: NovaProps) {
   const [aparencia, setAparencia] = useState<Aparencia>({ nome: '', icone: icones[0], cor: CORES[0].cor })
   const nome = aparencia.nome.trim()
+  // Um toque cria uma lista só. Com a fila o formulário fecha uns milissegundos depois do toque, sem passar por
+  // `ocupado`: um segundo toque nesse meio criaria outra, com outro id. Volta a aceitar quando a mudança que foi
+  // direto ao servidor termina: recusada, a lista fica no formulário para a pessoa mandar de novo.
+  const mandada = useRef(false)
+  useEffect(() => { if (!ocupado) mandada.current = false }, [ocupado])
   const enviar = (evento: FormEvent) => {
     evento.preventDefault()
-    if (nome) criar({ ...aparencia, nome })
+    if (!nome || mandada.current) return
+    mandada.current = true
+    criar({ ...aparencia, nome })
   }
   return (
     <form aria-label="Nova lista" onSubmit={enviar} className="rounded-[20px] bg-cartao px-4 py-4 flex flex-col gap-3">
@@ -253,9 +261,28 @@ export function EdicaoNaTela<L extends ListaBase>({ lista, vazia, ocupado, icone
   )
 }
 
-/** A mudança otimista de fixar ou arquivar: a lista <id> já com as marcas novas. */
-export const comMarcas = <L extends ListaBase, D extends { listas: L[] }>(id: string, marcas: Marcas) =>
-  (v: D): D => ({ ...v, listas: v.listas.map(l => (l.id === id ? { ...l, ...marcas } : l)) })
+/** O que uma edição faz a uma lista, para a frase que a pessoa lê se o servidor a recusar ("Fixar a lista Mercado").
+ * Fixar e arquivar vão sozinhos, cada um no seu toque; o resto é a edição do nome, do ícone e da cor. */
+export function oQueMudaNaLista(mudancas: Partial<Aparencia> & Marcas): string {
+  if (mudancas.fixada !== undefined) return mudancas.fixada ? 'Fixar' : 'Desafixar'
+  if (mudancas.arquivada !== undefined) return mudancas.arquivada ? 'Arquivar' : 'Desarquivar'
+  return mudancas.nome === undefined ? 'Editar' : `Chamar de ${mudancas.nome}`
+}
+
+/** As listas com a <id> já mudada, e sem ela: o que a tela mostra no toque e a cópia guarda. */
+export const comLista = <L extends ListaBase>(id: string, mudancas: Partial<Aparencia> & Marcas) => (listas: readonly L[]): L[] =>
+  listas.map(l => (l.id === id ? { ...l, ...mudancas } : l))
+export const semLista = <L extends ListaBase>(id: string) => (listas: readonly L[]): L[] => listas.filter(l => l.id !== id)
+
+// O `alterar` de `useDados` (src/dados.ts) de uma tela que tem as listas no que lê: o índice e a tela de uma lista.
+type Alterar<D> = (acao: () => Promise<unknown>, antes?: (valor: D) => D, naFila?: Mudanca, depois?: () => void) => void
+
+/** Faz uma mudança nas listas pelo `alterar` da tela: <antes> a mostra no toque e a refaz na cópia, e ela vai para
+ * a fila, ou direto ao servidor onde nada é guardado. <depois> é o que a tela faz quando ela está feita (fechar o
+ * formulário, voltar ao índice). */
+export function mudarListas<L extends ListaBase, D extends { listas: L[] }>(alterar: Alterar<D>, feita: Mudanca, antes: (listas: L[]) => L[], depois?: () => void) {
+  alterar(() => mandar(feita), v => ({ ...v, listas: antes(v.listas) }), feita, depois)
+}
 
 /** Uma lista no índice: o que o módulo mostra dela (a contagem em aberto e o que mais quiser). */
 type Linha = { abertos: number; todos: number; rotulo?: string; sub?: string; selo?: string }

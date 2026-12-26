@@ -1,12 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import {
-  apagarLista, comLista, criarLista, editarLista, ICONES, indice, lerCompras, mudarListas, PARTES, semLista, separar, type Lista as ListaDeCompras,
+  apagarLista, criarLista, editarLista, ICONES, indice, lerCompras, PARTES, separar, type Lista as ListaDeCompras,
 } from './api'
 import { Lista } from './Lista'
 import { useDados } from '../dados'
 import { novoId, type Mudanca } from '../guarda/fila'
 import { useVoltar } from '../voltar'
-import { FormularioNovaLista, IndiceDeListas, type AcoesDaLista, type Aparencia, type Marcas } from '../listas'
+import { comLista, FormularioNovaLista, IndiceDeListas, mudarListas, semLista, type AcoesDaLista, type Aparencia, type Marcas } from '../listas'
 
 // A tela inicial do módulo lista, a parte "Compras" das Listas (src/TelaDeListas.tsx; df-jck71.2, desenho aprovado: o índice
 // como o de Desejos, sem grupos por dono, porque as listas de compras são de todos): as fixadas no
@@ -20,7 +20,7 @@ import { FormularioNovaLista, IndiceDeListas, type AcoesDaLista, type Aparencia,
 
 type Props = Readonly<{ aberta: boolean; eu: Readonly<{ id: string; nome: string }>; partes?: ReactNode }>
 // Uma mudança nas listas: `antes` a mostra no toque e a refaz na cópia, e ela vai para a fila. `depois` é o que a
-// tela faz quando a mudança está feita (src/lista/api.ts::mudarListas).
+// tela faz quando a mudança está feita (src/listas.tsx::mudarListas).
 type Mudar = (mudanca: Mudanca, antes: (listas: ListaDeCompras[]) => ListaDeCompras[], depois?: () => void) => void
 
 /** A lista nova de Compras: nome, ícone e cor, com o id feito aqui. Entra no fim das listas no toque, e o formulário

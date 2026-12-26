@@ -5,7 +5,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Eu } from './eu'
 import { lembrarQuemEntrou, quemEntrouPorUltimo } from './guarda/copia'
 import { pedir } from './pedido'
-import { SemNinguem, useSessao } from './sessao'
+import { PRAZO_DE_LEMBRAR, SemNinguem, useSessao } from './sessao'
+
+// O guardar de quem entrou é o de verdade, e um teste pode segurá-lo.
+vi.mock('./guarda/copia', async original => {
+  const copia = await original<typeof import('./guarda/copia')>()
+  return { ...copia, lembrarQuemEntrou: vi.fn(copia.lembrarQuemEntrou) }
+})
 
 // A sessão de uma casca com e sem rede (df-4x4ht.6), sobre um servidor de mentira e o IndexedDB de mentira.
 const ANA: Eu = { id: 'p1', nome: 'ana', modulos: ['lista', 'desejos'], admin: false }
@@ -72,6 +78,57 @@ it('com rede, quem o servidor diz que entrou fica dentro, e o aparelho guarda qu
   render(<Casca />)
   await dentro()
   await waitFor(async () => expect(await quemEntrouPorUltimo()).toEqual(ANA))
+})
+
+it('a casca só mostra quem entrou depois de o aparelho guardar quem foi: a página fechada logo depois e aberta sem rede não entra como quem o aparelho lembrava antes', async () => {
+  servidor.sessao = ANA
+  let guardou = () => {}
+  vi.mocked(lembrarQuemEntrou).mockImplementationOnce(() => new Promise<void>(pronto => { guardou = pronto }))
+  render(<Casca />)
+  await waitFor(() => expect(lembrarQuemEntrou).toHaveBeenCalledWith(ANA))
+  await act(() => new Promise(pronto => setTimeout(pronto, 20)))
+  expect(mostrou).toEqual(['carregando'])
+  await act(async () => { guardou() })
+  await dentro()
+})
+
+it('o guardar que nunca responde não segura a casca: passado o prazo dele, quem entrou fica dentro', async () => {
+  servidor.sessao = ANA
+  vi.mocked(lembrarQuemEntrou).mockImplementationOnce(() => new Promise<void>(() => undefined))
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    render(<Casca />)
+    await act(() => vi.advanceTimersByTimeAsync(PRAZO_DE_LEMBRAR - 1))
+    expect(mostrou).toEqual(['carregando'])
+    await act(() => vi.advanceTimersByTimeAsync(1))
+  } finally {
+    vi.useRealTimers()
+  }
+  await dentro()
+})
+
+it('quem saiu sem rede não volta a entrar na página reaberta sem rede, mesmo que o aparelho não tenha chegado a apagar quem era', async () => {
+  await lembrarQuemEntrou(ANA)
+  servidor.rede = false
+  render(<Casca />)
+  await dentro()
+  vi.mocked(lembrarQuemEntrou).mockImplementationOnce(() => new Promise<void>(() => undefined))
+  fireEvent.click(screen.getByRole('button', { name: 'Trocar de pessoa' }))
+  await quemEVoce()
+  expect(await quemEntrouPorUltimo()).toEqual(ANA)   // a página fechou antes de o aparelho apagar
+  cleanup()
+  render(<Casca />)
+  await pedeRede()
+  expect(mostrou).toEqual(['carregando', 'ana', 'fora', 'carregando', 'semRede'])
+  // O apagar que não deu tempo é refeito: a saída que chegar ao servidor não deixa a ana lembrada.
+  await waitFor(async () => expect(await quemEntrouPorUltimo()).toBeNull())
+})
+
+it('onde o navegador recusa guardar, quem o servidor diz que entrou fica dentro do mesmo jeito', async () => {
+  servidor.sessao = ANA
+  vi.mocked(lembrarQuemEntrou).mockRejectedValueOnce(new Error('o IndexedDB não abre'))
+  render(<Casca />)
+  await dentro()
 })
 
 it('sem resposta do servidor e com alguém lembrado, a casca monta as telas dos módulos dele', async () => {

@@ -4,6 +4,7 @@
 import type { Mudanca } from '../guarda/fila'
 import { pedir as pedirAoServidor, segmento } from '../pedido'
 import { lerPessoas, type Pessoa } from '../pessoas'
+import { oQueMudaNaLista, type Aparencia, type Marcas } from '../listas'
 
 /** Uma anotação: `link` diz se o texto inteiro é um endereço http ou https (o servidor decide). */
 export type Anotacao = { id: string; texto: string; link: boolean }
@@ -54,11 +55,6 @@ export type Lista = {
   arquivada: boolean
 }
 
-/** Uma lista nova: o dono não muda depois. */
-export type NovaLista = Pick<Lista, 'nome' | 'icone' | 'cor' | 'dono'> &
-  Partial<Pick<Lista, 'escondida_de' | 'fixada' | 'arquivada'>>
-export type EdicaoLista = Partial<Pick<Lista, 'nome' | 'icone' | 'cor' | 'escondida_de' | 'fixada' | 'arquivada'>>
-
 /** Os limites de ninho/desejos/desejos.py: título, anotação e anotações por desejo (o do nome de
  * lista é LIMITE_NOME de src/listas.tsx). */
 export const LIMITE_TITULO = 200
@@ -70,10 +66,6 @@ const pedir = <T>(metodo: string, caminho: string, corpo?: unknown) =>
 
 /** As listas que quem entrou vê, na ordem do servidor. */
 export const lerListas = () => pedir<{ listas: Lista[] }>('GET', '/listas').then(c => c.listas)
-export const criarLista = (lista: NovaLista) => pedir<Lista>('POST', '/listas', lista)
-export const editarLista = (id: string, mudancas: EdicaoLista) => pedir<Lista>('PATCH', `/listas/${segmento(id)}`, mudancas)
-/** Só uma lista vazia se apaga: com itens, o servidor recusa. */
-export const apagarLista = (id: string) => pedir<void>('DELETE', `/listas/${segmento(id)}`)
 
 /** Os desejos de todas as listas que quem entrou vê, na ordem de `ordenar`. */
 export const lerDesejos = () => pedir<{ desejos: Desejo[] }>('GET', '').then(c => c.desejos)
@@ -93,13 +85,21 @@ export type Dados = { desejos: Desejo[]; listas: Lista[]; pessoas: Pessoa[] }
 export const lerTudo = (): Promise<Dados> =>
   Promise.all([lerDesejos(), lerListas(), lerPessoas()]).then(([desejos, listas, pessoas]) => ({ desejos, listas, pessoas }))
 
-// As mudanças nos desejos, como a fila as guarda (src/guarda/fila.ts): a tela de uma lista põe cada uma na fila, que
-// a manda quando há rede. A `descricao` é o que a pessoa lê se o servidor recusar a mudança.
+// As mudanças nas listas e nos desejos, como a fila as guarda (src/guarda/fila.ts): o índice e a tela de uma lista
+// põem cada uma na fila, que a manda quando há rede. A `descricao` é o que a pessoa lê se o servidor recusar a mudança.
 const mudanca = (metodo: string, caminho: string, descricao: string, corpo?: object): Mudanca =>
   ({ metodo, rota: `api/desejos${caminho}`, corpo, descricao })
 
-/** Leva já ao servidor uma mudança, sem a fila: é o que faz o navegador que não guarda (src/guarda/leitura.ts). */
-export const mandar = <T = unknown>(feita: Mudanca) => pedirAoServidor<T>(feita.metodo, feita.rota, feita.corpo)
+/** A lista nova, com o id feito no aparelho (mandada de novo, o servidor não a cria duas vezes), o dono, que não
+ * muda depois, e de quem ela fica escondida. */
+export const criarLista = (lista: Lista) => mudanca('POST', '/listas', `Criar a lista ${lista.nome}`, {
+  id: lista.id, nome: lista.nome, icone: lista.icone, cor: lista.cor, dono: lista.dono, escondida_de: lista.escondida_de,
+})
+/** Muda da lista só o que <mudancas> traz: o que a outra pessoa mudou dela fica. */
+export const editarLista = (lista: Lista, mudancas: Partial<Aparencia> & Marcas) =>
+  mudanca('PATCH', `/listas/${segmento(lista.id)}`, `${oQueMudaNaLista(mudancas)} a lista ${lista.nome}`, mudancas)
+/** Só uma lista vazia se apaga: com itens, o servidor recusa. */
+export const apagarLista = (lista: Lista) => mudanca('DELETE', `/listas/${segmento(lista.id)}`, `Apagar a lista ${lista.nome}`)
 
 /** O desejo novo na lista dele, com o id feito no aparelho: mandado de novo, o servidor não o põe duas vezes. */
 export const adicionar = (desejo: Desejo) =>

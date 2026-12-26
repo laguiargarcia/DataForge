@@ -35,9 +35,9 @@ status: pronto
   with its owner (`::donoDaLista`); a moved wish leaves the screen on the tap.
 - Create, edit title, move to another list, mark fulfilled, delete, add and delete notes, mark, give and unmark the
   gift: the client is `src/desejos/api.ts`, `::lerDesejos` to `::desfazerDado`; the screen's description is
-  `src/desejos/Desejos.tsx:18-31`. The behaviour in full: [commands.md, "The ninho screen"](../commands.md).
+  `src/desejos/Desejos.tsx:19-33`. The behaviour in full: [commands.md, "The ninho screen"](../commands.md).
 - Loading and re-reading come from `useDados` ([Comum às telas](casa.telasNinho.comumTelas.md)).
-- **Without a network** (df-4x4ht.13, [Cópia local e fila](casa.appCelular.copiaLocal.md)): the index and the
+- **Without a network** (df-4x4ht.13, df-4x4ht.14, [Cópia local e fila](casa.appCelular.copiaLocal.md)): the index and the
   screen of one list pass the same `copia` (`src/desejos/api.ts::PARTES`: the wishes, the lists and the people,
   each a whole resource) and show it when the server does not answer; a page reopened without a network reaches a
   list through the index. On the screen of one list every change to a wish shows at the touch and waits in the
@@ -46,8 +46,17 @@ status: pronto
   ends). Each is one `Mudanca` written in `src/desejos/api.ts` (`::adicionar` to `::desanotar`; a `PATCH`
   carries the one field changed), with the function that does it over the value the screen shows and over the copy
   (`::comDesejo`, `::mudado`, `::semDesejo`, `::comAnotacao`, `::semAnotacao`). A change the server refuses
-  shows in the shell's refused list. Still asking for the network: the gift and "Meus presentes" (df-4x4ht.18),
-  and the changes to a list, on the index and in the edit on top of a list's screen (df-4x4ht.14).
+  shows in the shell's refused list. The lists themselves go the same way, from the index and from the edit on top
+  of a list's screen, as in [Compras](casa.telasNinho.listaTelas.md): creating (the list gets an id made on the
+  phone, its owner and whom it is hidden from, and goes to the end of its owner's group), changing name, icon and
+  colour, pinning, archiving and deleting the empty one show at the tap and wait in the queue
+  (`src/desejos/api.ts::criarLista`, `::editarLista`, `::apagarLista`; what the screen and the copy show and
+  the one way both screens change a list are the shared `src/listas.tsx::comLista`, `::semLista` and
+  `::mudarListas`). Each edit carries only the fields the person changed. A list created without a network opens
+  and takes wishes before the network is back: the queue sends the list first, then its wishes. The new-list form
+  closes and the edit on a list's screen closes or goes back to the index with the change kept in the queue and in
+  the copy; in a browser that keeps nothing, only when the server did it, so a refusal there leaves the form open
+  with the notice. Still asking for the network: the gift and "Meus presentes" (df-4x4ht.18).
 
 ## Rules and invariants
 
@@ -63,8 +72,8 @@ status: pronto
   wish moved to a list hidden from who marked it; the screen learns that at the next read.
 - The gift goes straight to the server, after what waits in the queue (`src/desejos/Desejos.tsx::Desejos`,
   `marcar`): a wish created a moment ago is there when its mark arrives.
-- The new-item field takes no text until the list is on the screen: without it the change could not go into the
-  queue and would go straight to the server, with no deadline (as in Compras).
+- The new-item field takes no text and the pencil opens no edit until the list is on the screen: without it the
+  change could not go into the queue and would go straight to the server, with no deadline (as in Compras).
 - A closed wish shows its title and its marks (priority, gift), never its notes (df-haihx, asked by Lucas on
   2026-12-19: the list was too crowded). Open, it only shows (df-zfrqh, asked by Lucas on 2026-12-19): the notes in
   two parts (`src/desejos/Desejos.tsx::Parte`), "Descrição" (the notes that are not links) and "Link" (the ones the
@@ -85,7 +94,9 @@ status: pronto
 
 ## How to run and test
 
-`npm test` runs `src/desejos/api.test.ts`; browser tests `e2e/tela.spec.ts` "nas Listas, cria um desejo dos dois…"
+`npm test` runs `src/desejos/api.test.ts` and `src/desejos/Listas.test.tsx` (the index and the screen of a
+list over a fake server, the real queue and the copy on a fake IndexedDB: a list created, edited, pinned, archived
+and deleted without a network, and the same in a browser that keeps nothing); browser tests `e2e/tela.spec.ts` "nas Listas, cria um desejo dos dois…"
 (create, link, move to another list, fulfil, delete), "nas Listas, cria uma lista dos dois…" (create,
 pin, open, add, back, archive), "o presente-surpresa…" (the gift in its two steps, seen by two people), "nas Listas, um item de prioridade alta…" (the priority), "nas Listas, o campo
 do item novo espera os desejos da lista chegarem…" (the field before the load), "nas Listas, um título recusado…"
@@ -95,8 +106,10 @@ do item novo espera os desejos da lista chegarem…" (the field before the load)
 
 Without a network, with the service worker on: `npm run build && npx playwright test e2e/semrede-desejos.spec.ts`
 (a wish created, noted, given a priority and another fulfilled with the network cut, the page reloaded, the
-network back and the server holding it all; and a second person on the same phone, who sees nothing of the copy
-of the first, the gift marked for her included).
+network back and the server holding it all; a second person on the same phone, who sees nothing of the copy
+of the first, the gift marked for her included; and the index: a list hidden from a person created with the
+network cut, opened and given a wish, another archived, the page reloaded, the network back, the server holding
+it all and that person not seeing the hidden list).
 
 ## Known traps
 
@@ -113,6 +126,6 @@ of the first, the gift marked for her included).
 | Desejos → [Desejos](casa.ninho.desejos.md) (`/api/desejos`) | [server-modules](../architecture-v2/server-modules.md); the gift: [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 | Desejos → [ninho server](casa.ninho.servidor.md) (`/api/pessoas`) | [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 | Desejos → Comum às telas, Casca (`Eu`) | none; TS import |
-| Desejos → [Cópia local](casa.appCelular.copiaLocal.md) (the `copia` of the index and of one list, the `Mudanca` of each change to a wish, `src/guarda/fila.ts::novoId`) | [mobile-client](../architecture-v2/mobile-client.md) |
+| Desejos → [Cópia local](casa.appCelular.copiaLocal.md) (the `copia` of the index and of one list, the `Mudanca` of each change to a wish and to a list, `src/guarda/fila.ts::novoId`) | [mobile-client](../architecture-v2/mobile-client.md) |
 
-Target (`desejosTelasAlvo`): the changes to a list and the gift wait in the queue too (df-4x4ht).
+Target (`desejosTelasAlvo`): the gift waits in the queue too (df-4x4ht).
