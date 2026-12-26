@@ -98,12 +98,13 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
   const semRedeAgora = useRef(semRede)
   semRedeAgora.current = semRede
   // Trocar de módulo não para a rodada seguida: a tela segue montada, e os dados relidos esperam a volta. Sem rede a
-  // checagem não é pedida: ela não teria como chegar, e é pedida quando a rede volta (`redeVoltou`, que não conta
-  // a volta que a própria releitura provoca: src/financas/leitura.ts::ENTRE_VOLTAS).
+  // checagem não é pedida, nem ao abrir nem quando o app volta à frente: ela não teria como chegar, e o pedido
+  // pendurado seguraria a seguinte. É pedida quando a rede volta (`redeVoltou`, que não conta a volta que a
+  // própria releitura provoca: src/financas/leitura.ts::ENTRE_VOLTAS) e, depois disso, quando o app volta à frente.
   useEffect(() => {
-    if (!escolhida || semRedeAgora.current) return undefined
+    if (!escolhida) return undefined
     const checar = () => {
-      if (document.visibilityState !== 'visible') return
+      if (document.visibilityState !== 'visible' || semRedeAgora.current) return
       void checagem.checar().then(haNovo => {
         if (!haNovo) return
         setColetas(n => n + 1)

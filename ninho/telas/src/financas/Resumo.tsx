@@ -77,7 +77,7 @@ function Detalhe({ categoria: c, voltar, rotuloVoltar }: Readonly<{ categoria: C
 
 export function Resumo({ periodo: { de, ate }, pessoa, aplicados }: Readonly<{ periodo: Periodo; pessoa: DeQuem; aplicados: number }>) {
   const ler = useCallback(() => lerResumo(de, ate, pessoa), [de, ate, pessoa])
-  const { carga, carregar, soCopia, lidaEm } = useLeitura(ler, aplicados, COPIA.resumo(de, ate, pessoa))
+  const { carga, carregar, reler, soCopia, lidaEm } = useLeitura(ler, aplicados, COPIA.resumo(de, ate, pessoa))
   // O detalhe aberto, com a leitura (o período e a pessoa) em que abriu: noutro período ele não está aberto, e o de uma
   // categoria que a releitura não trouxe fecha, em vez de ficar aberto sem nada na tela.
   const [aberta, setAberta] = useState<{ ler: typeof ler; categoria: string } | null>(null)
@@ -106,7 +106,7 @@ export function Resumo({ periodo: { de, ate }, pessoa, aplicados }: Readonly<{ p
 
   return (
     <div className="flex flex-col gap-3">
-      {soCopia && <AvisoDaCopia lidaEm={lidaEm} aoTentar={() => carregar(false)} />}
+      {soCopia && <AvisoDaCopia lidaEm={lidaEm} aoTentar={reler} />}
       <section className="rounded-[20px] bg-cartao px-4 py-5 flex flex-col gap-4" aria-label={`Totais do ${doQue}`}>
         <div className="flex flex-col gap-1">
           <span className="text-secundario">{de === ate ? 'Sobrou este mês' : 'Sobrou no período'}</span>

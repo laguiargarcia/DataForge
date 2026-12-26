@@ -83,7 +83,7 @@ export function Investimentos({ pessoa, aplicados, aoGravar }: Readonly<{
   aoGravar: () => void
 }>) {
   const ler = useCallback(() => lerInvestimentos(pessoa), [pessoa])
-  const { carga, carregar, soCopia, lidaEm } = useLeitura(ler, aplicados, COPIA.investimentos(pessoa))
+  const { carga, carregar, reler, soCopia, lidaEm } = useLeitura(ler, aplicados, COPIA.investimentos(pessoa))
   const soLeitura = pessoa !== null || soCopia
   const [aberto, setAberto] = useState<string | null>(null)   // o holding_uuid da linha aberta
   useVoltar(aberto !== null, () => setAberto(null))
@@ -108,7 +108,7 @@ export function Investimentos({ pessoa, aplicados, aoGravar }: Readonly<{
 
   return (
     <div className="flex flex-col gap-3">
-      {soCopia && <AvisoDaCopia lidaEm={lidaEm} aoTentar={() => carregar(false)} />}
+      {soCopia && <AvisoDaCopia lidaEm={lidaEm} aoTentar={reler} />}
       <section className="rounded-[20px] bg-cartao px-4 py-5 flex flex-col gap-1" aria-label="Total investido">
         <span className="text-secundario">Investido</span>
         <span className="text-[40px] leading-none font-semibold tracking-[-0.03em] text-acento tabular-nums">{brl(investido)}</span>

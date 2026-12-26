@@ -244,6 +244,27 @@ describe('useLeitura com cópia', () => {
     expect((await guardado(dono))?.valor).toBe('mais novo')
   })
 
+  // O "Tentar de novo" do aviso da cópia: a parte fica na tela, com o que a pessoa tem aberto nela.
+  it('reler pede a leitura de novo sem tirar da tela o que está nela, responda o servidor ou não', async () => {
+    let rede = false
+    const dono = outraPessoa()
+    await jaAberta(dono)
+    const { result } = parte(dono, () => (rede ? Promise.resolve('mais novo') : semRede()))
+    await waitFor(() => expect(result.current.daCopia).toBe(true))
+    const fases: string[] = []
+    const olhar = setInterval(() => fases.push(result.current.carga.fase), 1)
+
+    await act(() => result.current.reler())
+    expect(result.current.carga).toEqual({ fase: 'ok', valor: 'do servidor' })
+    expect(result.current.daCopia).toBe(true)
+    rede = true
+    await act(() => result.current.reler())
+    clearInterval(olhar)
+    expect(result.current.carga).toEqual({ fase: 'ok', valor: 'mais novo' })
+    expect(result.current.daCopia).toBe(false)
+    expect(new Set(fases)).toEqual(new Set(['ok']))
+  })
+
   it('a parte aberta que relê sem resposta passa a saber que mostra a cópia, e com a rede de volta, que não', async () => {
     let rede = true
     let resposta = 'do servidor'
@@ -434,6 +455,25 @@ describe('lerGuardando', () => {
     responder('atrasada')
     await waitFor(async () => expect((await guardado(dono, COPIA.avisos))?.valor).toBe('atrasada'))
     expect(await lerGuardando(dono, COPIA.avisos, semRede)).toMatchObject({ valor: 'atrasada', daCopia: true })
+  })
+
+  // O aparelho sem espaço: a cópia fica a de antes, e a parte não fica presa nela.
+  it('a resposta atrasada que a cópia não consegue guardar é entregue à tela mesmo assim', async () => {
+    const dono = outraPessoa()
+    await lerGuardando<unknown>(dono, COPIA.avisos, async () => 'de antes')
+    await pausa(5)
+    soOPrazo()
+    let responder: (valor: unknown) => void = () => undefined
+    const tardia = vi.fn()
+    const lenta = lerGuardando<unknown>(dono, COPIA.avisos, () => new Promise(r => { responder = r }), undefined, tardia)
+    await prazoArmado()
+    await vi.advanceTimersByTimeAsync(PRAZO)
+    await lenta
+    vi.useRealTimers()
+    const semComoGuardar = () => 'o IndexedDB não guarda uma função'
+    responder(semComoGuardar)
+    await waitFor(() => expect(tardia).toHaveBeenCalledWith(expect.objectContaining({ valor: semComoGuardar, daCopia: false })))
+    expect((await guardado(dono, COPIA.avisos))?.valor).toBe('de antes')
   })
 
   it('a resposta atrasada não passa por cima do que um pedido que saiu depois dela deixou na cópia', async () => {

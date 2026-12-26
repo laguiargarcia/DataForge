@@ -71,7 +71,7 @@ function Selo({ b }: Readonly<{ b: Banco }>) {
 }
 
 export function Bancos({ eu, aoLer, aoColetar }: Props) {
-  const { carga, carregar, soCopia, lidaEm } = useLeitura(eu.admin ? lerDoAdmin : lerDeQuemEntrou, 0, COPIA.bancos)
+  const { carga, carregar, reler, soCopia, lidaEm } = useLeitura(eu.admin ? lerDoAdmin : lerDeQuemEntrou, 0, COPIA.bancos)
   const [ocupado, setOcupado] = useState<number | typeof SOLTAS | null>(null)   // o cartão com um pedido no caminho
   const [falha, setFalha] = useState<{ numero: number | typeof SOLTAS; mensagem: string } | null>(null)
   const atencao = carga.fase === 'ok' ? carga.valor.atencao : null
@@ -103,7 +103,7 @@ export function Bancos({ eu, aoLer, aoColetar }: Props) {
   const parado = ocupado !== null || soCopia   // um pedido no caminho, ou nenhum teria como chegar
   return (
     <div className="flex flex-col gap-3">
-    {soCopia && <AvisoDaCopia lidaEm={lidaEm} aoTentar={() => carregar(false)} />}
+    {soCopia && <AvisoDaCopia lidaEm={lidaEm} aoTentar={reler} />}
     {donos?.pendente && (
       <output className="block rounded-[20px] bg-ativa px-4 py-3">Há trocas de dono não aplicadas.</output>
     )}

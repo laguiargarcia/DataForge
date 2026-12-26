@@ -11,6 +11,9 @@ import { mensagem } from './aplicar'
 // a parte só lê (`soCopia`): o que grava, envia ou aplica fica desligado, com o aviso de src/financas/AvisoDaCopia.tsx.
 // Ela sai da cópia quando a rede volta, que a faz reler, e quando chega a resposta que passou do prazo (df-4x4ht.16).
 
+/** O que `lerGuardando` devolve: o valor, se veio da cópia e quando saiu do servidor. */
+export type { Lida }
+
 export type Carga<T> = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; valor: T }
 
 /** Quem entrou: em cujo banco do aparelho as leituras das Finanças guardam a cópia (src/financas/Financas.tsx).
@@ -67,7 +70,8 @@ export async function lerGuardando<T>(
     void doServidor?.then(async valor => {
       const agora = await guarda.ler<T>(copia.chave, copia.versao)
       if (!agora || agora.lidaEm >= saiuEm || mudou()) return
-      await guarda.gravar(copia.chave, copia.versao, valor, saiuEm)
+      // A cópia que não se grava (o aparelho sem espaço) não segura a parte nela: a resposta vai à tela do mesmo jeito.
+      await guarda.gravar(copia.chave, copia.versao, valor, saiuEm).catch(() => undefined)
       tardia?.({ valor, daCopia: false, lidaEm: saiuEm })
     }).catch(() => undefined)
   }
@@ -82,7 +86,9 @@ export async function lerGuardando<T>(
  * Depois de uma gravação, a leitura que cai na cópia é uma releitura que falhou, até o servidor responder uma: a
  * cópia não tem o que foi gravado.
  * A promessa de `carregar` resolve quando a tela já mostra a leitura que vale, mesmo se outra tomou o lugar da pedida.
- * `alterar` muda o valor lido com o que acabou de ser gravado, sem reler.
+ * `alterar` muda o valor lido com o que acabou de ser gravado, sem reler. `reler` pede a leitura outra vez sem
+ * tirar da tela o que está nela, e sem resposta fica o que estava: é o "Tentar de novo" do aviso da cópia, que não
+ * pode levar o que a pessoa tem aberto.
  * Com `copia` (onde a leitura fica no aparelho: src/financas/api.ts::COPIA), a leitura passa por `lerGuardando`: sem
  * resposta do servidor a parte mostra a cópia, e `daCopia` e `lidaEm` dizem, com a carga em 'ok', que o valor na
  * tela é do aparelho e quando saiu do servidor. `alterar` muda a cópia também. A resposta do servidor que chega
@@ -172,5 +178,6 @@ export function useLeitura<T>(ler: () => Promise<T>, aplicados: number, copia?: 
     lidos.current = { ler, deFundo }
     return () => { leitura.current++; valendo.current = null }
   }, [ler, pedir, carregar, deFundo])
-  return { carga, carregar, alterar, daCopia: origem.daCopia, lidaEm: origem.lidaEm, soCopia: semRede || origem.daCopia }
+  const reler = useCallback(() => pedir(true), [pedir])
+  return { carga, carregar, reler, alterar, daCopia: origem.daCopia, lidaEm: origem.lidaEm, soCopia: semRede || origem.daCopia }
 }

@@ -23,7 +23,7 @@ export function Historico({ pessoa }: Props) {
 
 function DaPessoa({ pessoa }: Props) {
   const ler = useCallback(() => lerHistorico(pessoa), [pessoa])
-  const { carga, carregar, soCopia, lidaEm } = useLeitura(ler, 0, COPIA.historico(pessoa))
+  const { carga, carregar, reler, soCopia, lidaEm } = useLeitura(ler, 0, COPIA.historico(pessoa))
 
   if (carga.fase === 'carregando') return <p className="m-0 px-4 py-6 text-secundario">Carregando…</p>
   if (carga.fase === 'erro') {
@@ -39,7 +39,7 @@ function DaPessoa({ pessoa }: Props) {
   const h = carga.valor
   return (
     <>
-    {soCopia && <AvisoDaCopia lidaEm={lidaEm} aoTentar={() => carregar(false)} />}
+    {soCopia && <AvisoDaCopia lidaEm={lidaEm} aoTentar={reler} />}
     <section className="rounded-[20px] bg-cartao py-3 flex flex-col" aria-label="O que mudou">
       {h.historico.length === 0 && <p className="m-0 px-4 py-3 text-secundario">Nenhuma mudança ainda.</p>}
       <ul className="m-0 p-0 list-none">

@@ -770,6 +770,12 @@ describe('Transacoes: sem rede (df-4x4ht.16)', () => {
     expect((linha().getByRole('combobox') as HTMLSelectElement).value).toBe('Saúde')
     expect((linha().getByRole('button', { name: 'Salvar' }) as HTMLButtonElement).disabled).toBe(false)
     expect(linha('Padaria').queryByRole('button')).toBeNull()
+
+    // O "Tentar de novo" do aviso relê sem levar a linha aberta: as leituras respondem, e a escolha segue lá.
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Cópia do aparelho' })).toBeNull())
+    expect((linha().getByRole('combobox') as HTMLSelectElement).value).toBe('Saúde')
+    expect(linha('Padaria').getAllByRole('button')).toHaveLength(1)
   })
 
   it('o "Desfazer" do aviso de um lote fica desligado enquanto a rede não volta', async () => {

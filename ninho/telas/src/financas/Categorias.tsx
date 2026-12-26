@@ -187,7 +187,7 @@ function DaPessoa({ pessoa, aplicados, aoGravar }: Props) {
   const [aba, setAba] = useState<Aba>('categorias')
   const { aviso, oferecer } = useDesfazer()
   const ler = useCallback(() => lerEdicoes(pessoa), [pessoa])
-  const { carga, carregar, soCopia, lidaEm } = useLeitura(ler, aplicados, COPIA.edicoes(pessoa))
+  const { carga, carregar, reler, soCopia, lidaEm } = useLeitura(ler, aplicados, COPIA.edicoes(pessoa))
   const soLeitura = pessoa !== null || soCopia
   // Gravou: a faixa de pendência relê e a lista também, sem voltar ao esqueleto.
   const gravou = async <R,>(pedido: Promise<R>) => {
@@ -218,7 +218,7 @@ function DaPessoa({ pessoa, aplicados, aoGravar }: Props) {
 
   return (
     <div className="flex flex-col gap-3">
-      {soCopia && <AvisoDaCopia lidaEm={lidaEm} aoTentar={() => carregar(false)} />}
+      {soCopia && <AvisoDaCopia lidaEm={lidaEm} aoTentar={reler} />}
       <fieldset aria-label="Listas das categorias" className="m-0 p-0 border-0 min-w-0 flex gap-1">
         {ABAS.map(({ id, rotulo }) => (
           <button key={id} type="button" aria-pressed={id === aba} onClick={() => setAba(id)}

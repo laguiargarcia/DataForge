@@ -16,6 +16,7 @@ describe('Conferencia', () => {
     await act(async () => soltar[0]())
     expect(screen.queryByText('Carregando…')).toBeNull()
     const lida = container.innerHTML
+    const textoLido = container.textContent
 
     rerender(<Conferencia pessoa={null} aplicados={1} aoGravar={vi.fn()} />)
     await waitFor(() => expect(f).toHaveBeenCalledTimes(2))
@@ -29,7 +30,7 @@ describe('Conferencia', () => {
     await waitFor(() => expect(f).toHaveBeenCalledTimes(3))
     const aviso = await screen.findByRole('region', { name: 'Cópia do aparelho' })
     expect(aviso.textContent).toContain('Mudar, enviar e aplicar pedem rede')
-    expect(container.innerHTML.replace(aviso.outerHTML, '')).toBe(lida)
+    expect(container.textContent).toBe(`${aviso.textContent}${textoLido}`)   // o aviso antes de tudo, para quem ouve a página
   })
 
   const intervalo = {

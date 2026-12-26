@@ -3,7 +3,7 @@ import { Esqueleto } from '../Esqueleto'
 import { andamentoExtrato, COPIA, enviarPdf, lerExtratos, pedirJobExtrato, type ExtratoGuardado } from './api'
 import { Aplicador, guardaLocal, mensagem, textoSemContato, type Fim } from './aplicar'
 import { AvisoDaCopia } from './AvisoDaCopia'
-import { DonoDaCopia, lerGuardando, useRede } from './leitura'
+import { DonoDaCopia, lerGuardando, useRede, type Lida } from './leitura'
 import { enviarExtrato, jobDe, rotuloGuardado, textoEnvio, textoJob, type Envio, type Job } from './extratosLogica'
 
 // A parte Extratos do módulo finanças (df-8x0m.23.19.9): a pessoa envia o PDF do extrato da conta
@@ -40,15 +40,19 @@ export function Extratos({ aoTerminar }: Props) {
 
   // Sem resposta do servidor, a lista é a da cópia de quem entrou (src/financas/leitura.ts). `mudou`: a leitura
   // fecha um envio ou um job, que a cópia não tem. Daí em diante, nesta tela aberta, cair na cópia é a releitura que
-  // falhou (no "Tentar de novo" também), até o servidor responder uma: daí a cópia tem o envio, e a releitura que a
-  // rede de volta pede pode mostrá-la. A resposta que chega depois de a cópia ir para a tela toma o lugar dela.
+  // falhou (no "Tentar de novo" também), até o servidor responder uma: daí a cópia tem o envio, e uma releitura
+  // pode mostrá-la. `deFundo`: a releitura que ninguém pediu (a rede voltou) ou a do aviso da cópia, que falha
+  // calada e deixa a lista que estava na tela. A resposta que chega depois de a cópia ir para a tela toma o lugar dela.
   const dono = useContext(DonoDaCopia)
   const aposMudar = useRef(false)
-  const carregar = useCallback((mudou: boolean) => {
+  const carregar = useCallback((mudou: boolean, deFundo = false) => {
     const minha = ++leitura.current
     if (mudou) aposMudar.current = true
-    const falhou = (e: unknown) => { if (minha === leitura.current) setLista({ fase: 'erro', mensagem: mensagem(e) }) }
-    const mostrar = (lida: { valor: ExtratoGuardado[]; daCopia: boolean; lidaEm: string }) => {
+    const falhou = (e: unknown) => {
+      if (minha !== leitura.current) return
+      setLista(atual => (deFundo && atual.fase === 'ok' ? atual : { fase: 'erro', mensagem: mensagem(e) }))
+    }
+    const mostrar = (lida: Lida<ExtratoGuardado[]>) => {
       if (minha !== leitura.current) return
       if (!lida.daCopia) aposMudar.current = false
       setLista({ fase: 'ok', valor: lida.valor, daCopia: lida.daCopia, lidaEm: lida.lidaEm })
@@ -61,9 +65,13 @@ export function Extratos({ aoTerminar }: Props) {
       falhou,
     )
   }, [dono])
-  // Ao abrir, e de novo quando a rede volta.
+  // Ao abrir, e de novo, em segundo plano, quando a rede volta.
   const { semRede, voltas } = useRede()
-  useEffect(() => { void carregar(false) }, [carregar, voltas])
+  const voltasLidas = useRef(voltas)
+  useEffect(() => {
+    void carregar(false, voltasLidas.current !== voltas)
+    voltasLidas.current = voltas
+  }, [carregar, voltas])
   const soCopia = semRede || (lista.fase === 'ok' && lista.daCopia)
   const tentar = () => { setLista({ fase: 'carregando' }); void carregar(false) }
 
@@ -109,7 +117,7 @@ export function Extratos({ aoTerminar }: Props) {
 
   return (
     <div className="contents">
-      {soCopia && lista.fase === 'ok' && <AvisoDaCopia lidaEm={lista.lidaEm} aoTentar={tentar} />}
+      {soCopia && lista.fase === 'ok' && <AvisoDaCopia lidaEm={lista.lidaEm} aoTentar={() => carregar(false, true)} />}
       <section className="rounded-[20px] bg-cartao px-4 py-4 flex flex-col gap-3" aria-label="Enviar extrato">
         <input ref={seletor} type="file" accept="application/pdf" hidden tabIndex={-1} onChange={escolher} aria-label="Arquivo PDF do extrato" />
         <button type="button" className={`${botao} self-start`} disabled={enviando || soCopia} onClick={() => seletor.current?.click()}>

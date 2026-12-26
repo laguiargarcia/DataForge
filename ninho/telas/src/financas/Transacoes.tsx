@@ -96,8 +96,8 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, coletas }: P
   useVoltar(visivel && aberta !== null, () => setAberta(null))
   // A seleção ligada é um passo do voltar, como o "Cancelar" dela.
   useVoltar(visivel && marcadas !== null, () => setMarcadas(null))
-  // Na cópia nenhuma linha abre nem se marca. A que já estava aberta, e a seleção já ligada, ficam: o que a pessoa
-  // escolheu não some, e a gravação que não chega diz ali mesmo por quê.
+  // Na cópia nenhuma linha abre nem se marca. A que já estava aberta, e a seleção já ligada, ficam: a gravação que
+  // não chega diz por quê na linha, com o que a pessoa escolheu, e a do lote no aviso dele, com a seleção desfeita.
   const parada = (id: string) => deOutraPessoa || (soCopia && aberta !== id && marcadas === null)
   // Do toque em "Aplicar" (ou da página aberta com um aplicar em curso) até as leituras voltarem.
   const [aplicando, setAplicando] = useState(false)
@@ -231,7 +231,7 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, coletas }: P
         )}
         <div className={visivel ? 'contents' : 'hidden'}>
         {soCopia && transacoes.fase === 'ok' && (
-          <AvisoDaCopia lidaEm={copiaDe} aoTentar={() => { void carregarTransacoes(false); void carregarEdicoes(false) }} />
+          <AvisoDaCopia lidaEm={copiaDe} aoTentar={() => Promise.all([lidas.reler(), lidasAsEdicoes.reler()])} />
         )}
         {edicoes.fase === 'erro' && (
           <p role="alert" className="m-0 text-[14px] text-alerta">Não foi possível ler as edições: {edicoes.mensagem}</p>

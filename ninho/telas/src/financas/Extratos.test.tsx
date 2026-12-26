@@ -69,6 +69,28 @@ it('sem rede o "Pedir o job" fica desligado, e a releitura da rede que volta, se
   expect(screen.queryByText(/^Não foi possível carregar os extratos/)).toBeNull()
 })
 
+// O Safari fora da tela de início não guarda nada (src/guarda/leitura.ts::podeGuardar): sem cópia para onde cair, a
+// releitura que ninguém pediu não troca a lista boa pelo erro.
+it('sem cópia, a releitura da rede que volta e cai de novo deixa na tela a lista que estava', async () => {
+  await redeDoNinho(true)
+  let rede = true
+  const pedidos = vi.fn(async () => {
+    if (!rede) throw new TypeError('Failed to fetch')
+    return resposta(200, { arquivos: [GUARDADO] })
+  })
+  vi.stubGlobal('fetch', pedidos)
+  render(<Extratos aoTerminar={() => undefined} />)
+  expect(await screen.findAllByRole('listitem')).toHaveLength(1)
+
+  rede = false
+  await act(() => redeDoNinho(false))
+  await act(() => redeDoNinho(true))
+  await waitFor(() => expect(pedidos).toHaveBeenCalledTimes(2))
+  await act(() => redeDoNinho(false))   // o pedido sem resposta acende o aviso de novo
+  expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  expect(screen.queryByText(/^Não foi possível carregar os extratos/)).toBeNull()
+})
+
 it('sem rede o envio fica desligado, com o aviso de quando é a lista; a rede que volta relê e liga o envio (df-4x4ht.16)', async () => {
   await redeDoNinho(true)
   const pedidos = vi.fn(async () => resposta(200, { arquivos: [GUARDADO] }))

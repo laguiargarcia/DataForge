@@ -318,7 +318,9 @@ status: pronto
   statements, which reads by itself, works it out the same way (`src/financas/Extratos.tsx::Extratos`). The part then
   shows, above what it read, `src/financas/AvisoDaCopia.tsx::AvisoDaCopia`: "O ninho não respondeu: você vê o que este
   aparelho leu em DD/MM às HH:MM. Mudar, enviar e aplicar pedem rede." (`src/financas/deQuem.ts::avisoDaCopia`; a
-  part with two reads says the older time), with "Tentar de novo", which asks its reads again. What writes is off
+  part with two reads says the older time), with "Tentar de novo", which asks its reads again and leaves the part on
+  screen with what the person has open (`useLeitura`'s `reler`; the button is off until the answer comes or the
+  4 s pass). What writes is off
   the way the admin's read-only view already had it: the rows of Transações and Investimentos are not buttons, and
   "Aplicar", the retry of a failed apply, the forms of Categorias, the explanations and decisions of the Conferência
   and the nickname of a holding are not offered. The band of pending edits says why it has no button: "Há edições
@@ -329,7 +331,8 @@ status: pronto
   form is disabled: "Desfazer" of a batch, "Escolher PDF" and "Pedir o job" in Extratos, and in Bancos the owner of
   an account, the switch, the removal, "Conectar um banco", "Atualizar agora" (a disabled button in place of the
   link to MeuPluggy) and the form of its link. An apply already running keeps being followed: it only reads. The
-  fetch check of the opening (`POST /coleta`) is not asked while the shell knows there is no network. When the
+  fetch check (`POST /coleta`) is not asked while the shell knows there is no network, at the opening or when the
+  app comes back to the front: the request would hang, and hold back the check of the return. When the
   shell's notice goes off (`src/financas/leitura.ts::useRede`, its `voltas`), the check is asked and every mounted
   part, the months, the dots and the pipeline notices read again in the background: everything turns back on with
   no tap. A return less than 10 s after the last counted one does not count (`src/financas/leitura.ts::ENTRE_VOLTAS`):

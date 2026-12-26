@@ -141,6 +141,9 @@ test('sem rede, o aplicar e as edições ficam desligados, com o aviso, e a cole
   page.on('request', pedido => { if (pedido.url().includes('/api/financas/coleta')) coletas.push(pedido.method()) })
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await context.setOffline(true)
+  // O app que volta à frente sem rede (o celular destravado) não pede a checagem.
+  await expect(semRedeNoCabecalho(page)).toBeVisible()
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await page.reload()
   await expect(semRedeNoCabecalho(page)).toBeVisible()
   await expect(avisoDaCopia(page)).toBeVisible()
