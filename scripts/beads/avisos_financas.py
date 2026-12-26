@@ -37,7 +37,7 @@ Bd = Callable[..., str]
 
 
 def bd(*args: str) -> str:
-    done = subprocess.run(["bd", *args], capture_output=True, text=True, check=True, timeout=20)
+    done = subprocess.run(["bd", *args], capture_output=True, text=True, check=True, timeout=60)
     return done.stdout
 
 
