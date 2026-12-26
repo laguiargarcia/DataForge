@@ -4,14 +4,14 @@
 
 import { SemResposta, semResposta } from '../pedido'
 import { guardaDe, type Guarda } from './copia'
-import { pendentes } from './fila'
+import { aoMudarAFila, pendentes } from './fila'
 
 /** Verdade quando este navegador guarda a cópia e a fila; falso, a tela só funciona com rede, como antes delas. */
 export const podeGuardar = (): boolean => true
 
 /** O que foi lido, de onde (`daCopia`: do aparelho, e não do servidor) e quando saiu do servidor (um instante ISO,
- * pelo relógio do aparelho). */
-export type Lida<T> = { valor: T; daCopia: boolean; lidaEm: string }
+ * pelo relógio do aparelho). `erro`: o da leitura que ficou sem resposta, quando foi por isso que veio a cópia. */
+export type Lida<T> = { valor: T; daCopia: boolean; lidaEm: string; erro?: unknown }
 
 /** Quanto (ms) a leitura que tem cópia espera o servidor: um servidor mudo (a Tailscale desligada) cai na cópia em
  * segundos, e não quando o navegador desistir. */
@@ -38,7 +38,7 @@ export async function lerComCopia<T>(guarda: Guarda, chave: string, versao: numb
     valor = await (guardada ? noPrazo(doServidor) : doServidor)
   } catch (e) {
     if (!guardada || !semResposta(e)) throw e
-    return { valor: guardada.valor, daCopia: true, lidaEm: guardada.lidaEm }
+    return { valor: guardada.valor, daCopia: true, lidaEm: guardada.lidaEm, erro: e }
   }
   const lidaEm = new Date().toISOString()
   await guarda.gravar(chave, versao, valor, lidaEm).catch(() => undefined)
@@ -62,6 +62,7 @@ function juntar<T>(copia: Copia<T>, partes: readonly Lida<unknown>[]): Lida<T> {
     valor: Object.fromEntries(nomes(copia).map((nome, i) => [nome, partes[i].valor])) as T,
     daCopia: partes.some(parte => parte.daCopia),
     lidaEm: partes.reduce((maisVelha, parte) => (parte.lidaEm < maisVelha ? parte.lidaEm : maisVelha), partes[0].lidaEm),
+    erro: partes.find(parte => parte.erro !== undefined)?.erro,
   }
 }
 
@@ -78,20 +79,29 @@ async function soDaCopia<T>(copia: Copia<T>): Promise<Lida<T> | undefined> {
 // Uma fila que não se lê é uma fila vazia: a tela segue com o servidor.
 const temPendente = (pessoa: string) => pendentes(pessoa).then(fila => fila.length > 0, () => false)
 
-// A resposta do servidor chegou com uma mudança da pessoa na fila: ela não tem essa mudança.
-const VELHA = new Error('a leitura chegou com uma mudança na fila')
+// Quantas vezes a fila mudou nesta página: a resposta de um pedido que saiu antes de uma mudança pode não a ter,
+// mesmo com a mudança já enviada e a fila vazia de novo.
+let mexidas = 0
+aoMudarAFila(() => {
+  mexidas += 1
+})
+
+// A resposta do servidor chegou com uma mudança da pessoa na fila, ou depois de a fila mudar: pode não ter a mudança.
+const VELHA = new Error('a fila mudou com a leitura no caminho')
 
 /** Lê o valor de uma tela com cópia: do servidor, com `ler`, gravando cada parte na cópia (lerComCopia). Enquanto
  * a pessoa tem uma mudança na fila, devolve a cópia e não grava nela o que vem do servidor: a cópia tem o resultado
- * da mudança, o servidor ainda não, e depois de a página recarregar não há como refazer a mudança por cima. */
+ * da mudança, o servidor ainda não, e depois de a página recarregar não há como refazer a mudança por cima. Também
+ * não grava a resposta de um pedido que saiu antes de a fila mudar. */
 export async function lerPartes<T>(copia: Copia<T>, ler: () => Promise<T>): Promise<Lida<T>> {
   // Com mudança na fila e sem a cópia inteira para mostrar: o que o servidor tem, sem gravar.
   const semGravar = async (): Promise<Lida<T>> => ({ valor: await ler(), daCopia: false, lidaEm: new Date().toISOString() })
   if (await temPendente(copia.pessoa)) return (await soDaCopia(copia)) ?? semGravar()
   const guarda = guardaDe(copia.pessoa)
-  // Um pedido só para todas as partes. A mudança pode ter entrado na fila com ele no caminho.
+  // Um pedido só para todas as partes. A mudança pode ter entrado na fila, e até saído dela, com ele no caminho.
+  const aoSair = mexidas
   const tudo = ler().then(async valor => {
-    if (await temPendente(copia.pessoa)) throw VELHA
+    if (mexidas !== aoSair || await temPendente(copia.pessoa)) throw VELHA
     return valor
   })
   try {

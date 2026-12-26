@@ -12,6 +12,10 @@ export type Carga<T> = { fase: 'carregando' } | { fase: 'erro'; mensagem: string
 
 export const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
+// Como acabou uma leitura: a tela mostra o que o servidor mandou; veio a cópia; falhou; ou outra leitura, ou uma
+// mudança, passou à frente dela.
+type Fim = 'servidor' | 'copia' | 'falhou' | 'outra'
+
 /** De quanto em quanto tempo uma tela com `carimbo` pergunta se algo mudou (df-7xeyb). */
 export const INTERVALO = 10_000
 
@@ -49,24 +53,37 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
   // Com os dados já na tela, uma releitura que falha (o iPhone desbloqueado com a rede ainda voltando)
   // mantém o que está lá e mostra o aviso; o estado de erro com "Tentar de novo" é só para a primeira
   // carga. Uma releitura boa tira o aviso, salvo quando ela fecha uma mudança que falhou (`manterFalha`).
-  // Responde se a leitura falhou sendo ainda a mais recente (quem pediu pode ter o que desfazer).
-  const reler = useCallback((manterFalha = false): Promise<boolean> => {
+  // `aposMudar`: a leitura que fecha uma mudança que foi direto ao servidor. A cópia não tem essa mudança,
+  // e por isso não vai para a tela: sem resposta do servidor, é a releitura que falhou, como numa tela sem
+  // cópia; com mudança da pessoa na fila, a tela fica como está e relê quando a fila esvaziar.
+  const lerDeNovo = useCallback((manterFalha: boolean, aposMudar: boolean): Promise<Fim> => {
     const esta = ++ultima.current
-    let falhou = false
+    const naoLeu = (e: unknown) => {
+      if (!manterFalha) setFalha(`Não foi possível reler ${oQue}: ${mensagem(e)}`)
+    }
     return lerTudo().then(
-      lida => {
-        if (ultima.current !== esta) return
+      (lida): Fim => {
+        if (ultima.current !== esta) return 'outra'
+        if (lida.daCopia && aposMudar && naTela.current) {
+          if (lida.erro !== undefined) naoLeu(lida.erro)
+          return 'copia'
+        }
         mostrar(lida)
         if (!manterFalha) setFalha(null)
+        return lida.daCopia ? 'copia' : 'servidor'
       },
-      e => {
-        if (ultima.current !== esta) return
-        falhou = true
-        if (!naTela.current) setCarga({ fase: 'erro', mensagem: mensagem(e) })
-        else if (!manterFalha) setFalha(`Não foi possível reler ${oQue}: ${mensagem(e)}`)
+      (e: unknown): Fim => {
+        if (ultima.current !== esta) return 'outra'
+        if (naTela.current) naoLeu(e)
+        else setCarga({ fase: 'erro', mensagem: mensagem(e) })
+        return 'falhou'
       },
-    ).then(() => falhou)
+    )
   }, [lerTudo, mostrar, oQue])
+
+  /** Lê de novo. Responde se a leitura falhou sendo ainda a mais recente. */
+  const reler = useCallback((manterFalha = false): Promise<boolean> =>
+    lerDeNovo(manterFalha, false).then(fim => fim === 'falhou'), [lerDeNovo])
 
   // A casca mantém a tela montada e escondida: ler só quando ela está aberta, e reler quando a
   // página volta a ficar visível (outra aba, o iPhone desbloqueado).
@@ -90,7 +107,9 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
       if (document.visibilityState !== 'visible' || emCurso.current > 0 || !naTela.current) return
       carimbo().then(async atual => {
         if (!vale || atual === visto || emCurso.current > 0) return
-        if (!await reler(true)) visto = atual   // uma leitura que falhou fica para a próxima volta
+        // Uma leitura que falhou, ou que caiu na cópia, fica para a próxima volta: só o servidor tem este carimbo.
+        const fim = await lerDeNovo(true, false)
+        if (fim === 'servidor' || fim === 'outra') visto = atual
       }, () => {})
     }
     const relogio = setInterval(olhar, INTERVALO)
@@ -98,7 +117,7 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
       vale = false
       clearInterval(relogio)
     }
-  }, [aberta, carimbo, reler])
+  }, [aberta, carimbo, lerDeNovo])
 
   // A fila da pessoa esvaziou (a última mudança foi enviada, ou recusada): o servidor tem tudo o que a
   // tela mostrava da cópia, e ela relê dele. Com mudança ainda na fila, a tela fica com a cópia.
@@ -127,9 +146,9 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
       setPendentes(n => n + 1)
       emCurso.current += 1
       acao()
-        .then(() => reler(), async (e: unknown) => {
+        .then(() => lerDeNovo(false, true), async (e: unknown) => {
           setFalha(mensagem(e))
-          if (await reler(true) && anterior) mostrar(anterior)
+          if (await lerDeNovo(true, false) === 'falhou' && anterior) mostrar(anterior)
         })
         .finally(() => {
           emCurso.current -= 1
@@ -147,7 +166,7 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
       () => gravarPartes(guardada, anterior.valor, mudada.valor, anterior.lidaEm).catch(() => undefined),
       pelaRede,
     )
-  }, [reler, mostrar, guardada])
+  }, [lerDeNovo, mostrar, guardada])
 
   /** A primeira carga falhou: volta ao esqueleto e lê de novo. */
   const tentar = useCallback(() => { setCarga({ fase: 'carregando' }); reler() }, [reler])

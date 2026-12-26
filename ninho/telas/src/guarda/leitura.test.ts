@@ -68,8 +68,9 @@ describe('lerComCopia', () => {
     const guarda = copia.guardaDe(ANA)
     await guarda.gravar('lista/itens', 1, ['leite'], '2026-01-02T03:04:05.000Z')
     await abrirPagina()
-    const lida = await ler(copia.guardaDe(ANA), () => Promise.reject(erro()))
-    expect(lida).toEqual({ valor: ['leite'], daCopia: true, lidaEm: '2026-01-02T03:04:05.000Z' })
+    const semResposta = erro()
+    const lida = await ler(copia.guardaDe(ANA), () => Promise.reject(semResposta))
+    expect(lida).toEqual({ valor: ['leite'], daCopia: true, lidaEm: '2026-01-02T03:04:05.000Z', erro: semResposta })
   })
 
   it('sem rede e sem cópia, lança o erro da leitura', async () => {
@@ -108,7 +109,7 @@ describe('lerComCopia', () => {
     await vi.advanceTimersByTimeAsync(leitura.PRAZO - 1)
     expect(lida).toBeNull()
     await vi.advanceTimersByTimeAsync(1)
-    expect(lida).toEqual({ valor: ['leite'], daCopia: true, lidaEm: '2026-01-02T03:04:05.000Z' })
+    expect(lida).toEqual({ valor: ['leite'], daCopia: true, lidaEm: '2026-01-02T03:04:05.000Z', erro: new pedido.SemResposta('o servidor não respondeu a tempo') })
   })
 
   it('o servidor mudo: sem cópia não há prazo, e a leitura espera como antes', async () => {
@@ -169,7 +170,9 @@ describe('lerPartes', () => {
     const guarda = copia.guardaDe(ANA)
     await guarda.gravar('lista/listas', 1, ['mercado'], '2026-01-05T00:00:00.000Z')
     await guarda.gravar('lista/itens', 1, ['leite'], '2026-01-02T00:00:00.000Z')
-    expect(await leitura.lerPartes(doIndice(ANA), semRede)).toEqual({ valor: INDICE, daCopia: true, lidaEm: '2026-01-02T00:00:00.000Z' })
+    expect(await leitura.lerPartes(doIndice(ANA), semRede)).toEqual({
+      valor: INDICE, daCopia: true, lidaEm: '2026-01-02T00:00:00.000Z', erro: new pedido.SemResposta('Failed to fetch'),
+    })
   })
 
   it('sem rede e com uma parte sem cópia, lança o erro da leitura', async () => {
@@ -205,7 +208,9 @@ describe('lerPartes', () => {
     await leitura.lerPartes(doIndice(ANA), async () => INDICE)
     await fila.enfileirar(ANA, MARCAR)
     const ler = vi.fn(async () => ({ listas: ['mercado'], itens: [] }))
-    expect(await leitura.lerPartes(doIndice(ANA), ler)).toMatchObject({ valor: INDICE, daCopia: true })
+    const lida = await leitura.lerPartes(doIndice(ANA), ler)
+    expect(lida).toMatchObject({ valor: INDICE, daCopia: true })
+    expect(lida.erro).toBeUndefined()   // não foi por falta de resposta
     expect(ler).not.toHaveBeenCalled()
   })
 
@@ -231,6 +236,35 @@ describe('lerPartes', () => {
     let responder = (_: Indice) => {}
     const lendo = leitura.lerPartes(doIndice(ANA), () => new Promise<Indice>(r => { responder = r }))
     // Com o pedido no caminho, outra tela põe a mudança na fila e grava o resultado dela na cópia.
+    await fila.enfileirar(ANA, MARCAR)
+    const mudado = { ...INDICE, itens: ['leite ✓'] }
+    await leitura.gravarPartes(doIndice(ANA), INDICE, mudado, '2026-01-02T00:00:00.000Z')
+    responder(INDICE)
+    expect(await lendo).toMatchObject({ valor: mudado, daCopia: true })
+    expect((await copia.guardaDe(ANA).ler('lista/itens', 1))?.valor).toEqual(['leite ✓'])
+  })
+
+  it('a resposta de um pedido que saiu antes de a mudança entrar na fila e ser enviada não vai para a cópia', async () => {
+    await leitura.lerPartes(doIndice(ANA), async () => INDICE)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      (url === '/api/eu' ? new Response(JSON.stringify({ id: ANA, nome: 'Ana', modulos: ['lista'], admin: false })) : new Response(null, { status: 204 }))))
+    let responder = (_: Indice) => {}
+    const lendo = leitura.lerPartes(doIndice(ANA), () => new Promise<Indice>(r => { responder = r }))
+    await fila.enfileirar(ANA, MARCAR)
+    const mudado = { ...INDICE, itens: ['leite ✓'] }
+    await leitura.gravarPartes(doIndice(ANA), INDICE, mudado, '2026-01-02T00:00:00.000Z')
+    await fila.enviar({ id: ANA, nome: 'Ana', modulos: ['lista'], admin: false })
+    expect(await fila.pendentes(ANA)).toEqual([])
+    responder(INDICE)   // o servidor respondeu antes de receber a mudança
+    expect(await lendo).toMatchObject({ valor: mudado, daCopia: true })
+    expect((await copia.guardaDe(ANA).ler('lista/itens', 1))?.valor).toEqual(['leite ✓'])
+  })
+
+  it('a resposta que chega com uma mudança que outra aba pôs na fila não vai para a cópia', async () => {
+    await leitura.lerPartes(doIndice(ANA), async () => INDICE)
+    let responder = (_: Indice) => {}
+    const lendo = leitura.lerPartes(doIndice(ANA), () => new Promise<Indice>(r => { responder = r }))
+    await abrirPagina()   // a outra aba: os módulos dela não avisam os desta
     await fila.enfileirar(ANA, MARCAR)
     const mudado = { ...INDICE, itens: ['leite ✓'] }
     await leitura.gravarPartes(doIndice(ANA), INDICE, mudado, '2026-01-02T00:00:00.000Z')

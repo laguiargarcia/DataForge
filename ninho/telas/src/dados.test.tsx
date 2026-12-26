@@ -355,6 +355,71 @@ describe('useDados com cópia', () => {
     expect(ler).toHaveBeenCalledTimes(2)
   })
 
+  it.each([
+    ['com copia', true],
+    ['sem copia', false],
+  ])('%s, a mudança sem naFila que o servidor aceitou fica na tela quando a releitura fica sem resposta, com o aviso', async (_, comCopia) => {
+    const tela = await pronta(montar(comCopia))
+    const acao = vi.fn(async () => { servidor.rede = false })   // o servidor aceita, e a rede cai antes da releitura
+    act(() => tela.result.current.alterar(acao, comPao))
+    await waitFor(() => expect(tela.result.current.ocupado).toBe(false))
+    expect(naTela(tela)).toEqual({ fase: 'ok', valor: { itens: ['leite', 'pão'], listas: ['mercado'] } })
+    expect(tela.result.current.falha).toBe('Não foi possível reler a lista: Failed to fetch')
+    expect(tela.result.current.daCopia).toBe(false)
+  })
+
+  it('a mudança sem naFila aceita com outra da pessoa na fila: a tela fica com as duas, sem aviso, e relê quando a fila sai', async () => {
+    const tela = await pronta(montar())
+    servidor.rede = false
+    acrescentar(tela)
+    await waitFor(async () => expect(await naFila()).toEqual(['Acrescentar pão']))
+    servidor.rede = true   // a rede voltou, e a fila ainda não saiu
+    act(() => tela.result.current.alterar(() => Promise.resolve(), v => ({ ...v, listas: [...v.listas, 'farmácia'] })))
+    await waitFor(() => expect(tela.result.current.ocupado).toBe(false))
+    expect(naTela(tela)).toEqual({ fase: 'ok', valor: { itens: ['leite', 'pão'], listas: ['mercado', 'farmácia'] } })
+    expect(tela.result.current.falha).toBeNull()
+    expect(ler).toHaveBeenCalledTimes(1)
+    desligar = ligarEnvio(eu)
+    await waitFor(() => expect(naTela(tela)).toEqual({ fase: 'ok', valor: { itens: ['leite', 'Pão'], listas: ['mercado'] } }))
+  })
+
+  it('a mudança sem naFila que falha sem rede volta a tela ao que a cópia tem, com o erro dela', async () => {
+    const tela = await pronta(montar())
+    servidor.rede = false
+    act(() => tela.result.current.alterar(() => Promise.reject(new SemResposta('Failed to fetch')), comPao))
+    await waitFor(() => expect(tela.result.current.ocupado).toBe(false))
+    expect(naTela(tela)).toEqual({ fase: 'ok', valor: { itens: ['leite'], listas: ['mercado'] } })
+    expect(tela.result.current.falha).toBe('Failed to fetch')
+    expect(tela.result.current.daCopia).toBe(true)
+  })
+
+  it('com carimbo, a releitura que caiu na cópia não conta o carimbo como visto: a volta seguinte lê do servidor', async () => {
+    // O relógio do carimbo na mão do teste; os outros setInterval (o do waitFor) seguem de verdade.
+    const voltas: (() => void)[] = []
+    const deVerdade = globalThis.setInterval
+    vi.spyOn(globalThis, 'setInterval').mockImplementation(((feito: () => void, ms?: number) => {
+      if (ms !== INTERVALO) return deVerdade(feito, ms)
+      voltas.push(feito)
+      return 0
+    }) as typeof setInterval)
+    let carimboDoServidor = 'a'
+    const carimbo = vi.fn(async () => carimboDoServidor)
+    const tela = renderHook(() => useDados(true, ler, 'a lista', carimbo, copia))
+    await waitFor(() => expect(tela.result.current.carga.fase).toBe('ok'))
+    act(() => voltas[0]())
+    await waitFor(() => expect(ler).toHaveBeenCalledTimes(2))
+    // A outra pessoa acrescenta: o carimbo responde, e a leitura que ele pede fica sem resposta.
+    Object.assign(servidor, { valor: { itens: ['leite', 'pão'], listas: ['mercado'] } })
+    carimboDoServidor = 'b'
+    ler.mockRejectedValueOnce(new SemResposta('Failed to fetch'))
+    act(() => voltas[0]())
+    await waitFor(() => expect(tela.result.current.daCopia).toBe(true))
+    expect(tela.result.current.carga).toEqual({ fase: 'ok', valor: { itens: ['leite'], listas: ['mercado'] } })
+    act(() => voltas[0]())   // o mesmo carimbo, com a rede de volta
+    await waitFor(() => expect(tela.result.current.carga).toEqual({ fase: 'ok', valor: { itens: ['leite', 'pão'], listas: ['mercado'] } }))
+    expect(tela.result.current.daCopia).toBe(false)
+  })
+
   it('sem naFila, a leitura pedida antes do toque e respondida depois não desfaz a mudança que está no caminho', async () => {
     const tela = await pronta(montar(false))
     let responder = (_: Tela) => {}
