@@ -112,7 +112,7 @@ status: pronto
     came back after the request left), the answer itself comes back, as a screen with no copy would show it: the
     copy may not have that change. With a change in the queue and no whole copy to show, the screen shows what
     the server has and writes nothing.
-  - `alterar(acao, antes?, naFila?)`: with `naFila` (a `src/guarda/fila.ts::Mudanca`) and `antes`, on a screen
+  - `alterar(acao, antes?, naFila?, depois?)`: with `naFila` (a `src/guarda/fila.ts::Mudanca`) and `antes`, on a screen
     with `copia`, the change shows at the touch, goes into the queue and is done again over the copy
     (`src/guarda/leitura.ts::mudarPartes` runs `antes` on what the copy holds and writes each part it changed,
     with the `lidaEm` that part had), without waiting for the server; `acao` is not called, and the screen is not
@@ -174,15 +174,14 @@ status: pronto
   - **The sending** is on while somebody is in: the shell calls `src/guarda/rede.ts::useEnvio` with who is in,
     which turns `src/guarda/fila.ts::ligarEnvio` on for that person and off when they leave or another comes in.
     The calendar's page turns nothing on: it queues nothing (its changes have their own resend).
-- **Built: Compras without a network** (df-4x4ht.11, [Tela da lista de compras](casa.telasNinho.listaTelas.md)):
-  the index and the screen of one list pass their `copia`, and the changes to the items of a list go into the
-  queue. It is the screen to copy from: each change is one `Mudanca` written in the screen's `api.ts`, which the
+- **Built: Compras without a network** (df-4x4ht.11, df-4x4ht.12, [Tela da lista de compras](casa.telasNinho.listaTelas.md)):
+  the index and the screen of one list pass their `copia`, and the changes to the lists and to the items of a
+  list go into the queue. It is the screen to copy from: each change is one `Mudanca` written in the screen's `api.ts`, which the
   queue sends, or the screen itself where nothing is kept.
 - **The other screens still need the network.** Desejos reads through `ninho/telas/src/dados.ts::useDados` with
   no `copia`, Finanças through `ninho/telas/src/financas/api.ts::pedir`, both by `fetch`
   (`ninho/telas/src/pedido.ts::pedir`); offline, a change fails and the screen goes back to what it showed
-  (`ninho/telas/src/dados.ts::useDados`, df-8x0m.23.22.7). So do the changes of the index of Compras and the
-  edit of a list on its screen.
+  (`ninho/telas/src/dados.ts::useDados`, df-8x0m.23.22.7).
 - Still to build (df-4x4ht): those screens passing their `copia` and queuing their changes.
 
 The signatures other code builds on (`src/guarda/copia.ts`, `src/guarda/fila.ts`, `src/guarda/leitura.ts`,
@@ -233,7 +232,9 @@ mudarDireto<T>(copia: Copia<T>, acao: () => Promise<unknown>, mudar?: (valor: T)
 // src/dados.ts
 useDados<T>(aberta, ler, oQue, carimbo?, copia?: Copia<T>)
   // gives, besides what it gave: daCopia: boolean, lidaEm: string | null (null until the first read)
-  // alterar(acao: () => Promise<unknown>, antes?: (valor: T) => T, naFila?: Mudanca): void
+  // alterar(acao: () => Promise<unknown>, antes?: (valor: T) => T, naFila?: Mudanca, depois?: () => void): void
+  // depois: what the screen does once the change is made (close a form, go back): kept in the queue and in the
+  // copy, or accepted by the server when it went straight to it; never after a refusal
 ```
 
 ## Rules and invariants
@@ -326,7 +327,9 @@ from the service worker, and a request to `/api` fails; and a new version: the n
 - A change in the queue is written in two steps, the queue and then the copy. A re-read that lands in the few
   milliseconds between them (the page coming back to the front at the tap) sees a change in the queue and shows
   the copy, which does not have it yet: the item of that tap leaves the screen until the next read. Seen only in a
-  test that fired the re-read by hand.
+  test that fired the re-read by hand. A screen that leaves at the change (the screen of a list, deleted from its
+  own edit, goes back to the index, which reads) must not land there: it leaves in the `depois` of `alterar`,
+  which runs after both steps.
 - The record of the device stores `Eu` as it was read (`VERSAO_DE_EU`); a change to the shape of `Eu` raises it.
 
 ## Who it talks to

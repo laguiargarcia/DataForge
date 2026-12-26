@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
-  adicionar, apagar, apagarLista, editarLista, ICONES, desfazerLimpeza, foraDaLista, lerCarimbo, lerHistorico, lerItens, lerListas, LIMITE, limparComprados, mandar, marcar,
-  ordenar, PARTES, separar, sugerir, type Comprado, type Item, type Lista as ListaDeCompras,
+  adicionar, apagar, apagarLista, comLista, editarLista, ICONES, desfazerLimpeza, foraDaLista, lerCarimbo, lerCompras, LIMITE, limparComprados, mandar, marcar,
+  mudarListas, ordenar, PARTES, semLista, separar, sugerir, type Item, type Lista as ListaDeCompras,
 } from './api'
 import { useDados } from '../dados'
 import { novoId, type Mudanca } from '../guarda/fila'
@@ -9,7 +9,9 @@ import { podeGuardar } from '../guarda/leitura'
 import { useDesfazer } from '../desfazer'
 import { Esqueleto } from '../Esqueleto'
 import { Canto } from '../Canto'
-import { classeBotao, classeDiscreto, classeFolgaDoPolegar, EdicaoNaTela, IconeQueEdita, PertoDoPolegar, Voltar } from '../listas'
+import {
+  classeBotao, classeDiscreto, classeFolgaDoPolegar, EdicaoNaTela, IconeQueEdita, PertoDoPolegar, Voltar, type AcoesDaLista, type Aparencia, type Marcas,
+} from '../listas'
 import { useVoltar } from '../voltar'
 
 // A tela de uma lista de compras (df-8x0m.23.20.3, df-jck71.2), para a tela de um iPhone: o voltar
@@ -21,9 +23,8 @@ import { useVoltar } from '../voltar'
 // da lista: a tela de outra lista começa do zero.
 // Sem rede (df-4x4ht.11) ela mostra a cópia local do que leu (os itens, as listas e o histórico), e cada mudança
 // nos itens aparece no toque e espera na fila, que a manda quando há rede (src/guarda): a que o servidor recusar
-// aparece na lista das recusadas da casca. A edição da lista no alto ainda pede rede (df-4x4ht.12).
-
-type Dados = { itens: Item[]; listas: ListaDeCompras[]; historico: Comprado[] }
+// aparece na lista das recusadas da casca. A edição da lista no alto também (df-4x4ht.12): o nome novo, a marca e o
+// apagar aparecem no toque.
 
 const LIMITE_HISTORICO = 30   // os comprados por último que o histórico mostra
 const LIMITE_SUGESTOES = 8
@@ -39,9 +40,9 @@ const Xis = () => (
 // vai ao servidor no navegador que não guarda (src/guarda/leitura.ts::podeGuardar): se não vier, com `mandar`.
 type Mudar = (mudanca: Mudanca, antes: (itens: Item[]) => Item[], direto?: () => Promise<unknown>) => void
 
-// Uma função do módulo, estável: a releitura da tela depende dela.
-const lerDados = (): Promise<Dados> =>
-  Promise.all([lerItens(), lerListas(), lerHistorico()]).then(([itens, listas, historico]) => ({ itens, listas, historico }))
+/** Os itens com os <limpos> de volta, salvo os que já estiverem lá, na ordem do servidor. */
+const comOsLimpos = (itens: readonly Item[], limpos: readonly Item[]) =>
+  ordenar([...itens, ...limpos.filter(limpo => !itens.some(i => i.id === limpo.id))])
 
 type LinhaProps = Readonly<{ item: Item; eu: Quem; ocupado: boolean; mudar: Mudar }>
 
@@ -76,7 +77,7 @@ function Linha({ item, eu, ocupado, mudar }: LinhaProps) {
 
 export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
   const copia = useMemo(() => ({ pessoa: eu.id, partes: PARTES }), [eu.id])
-  const { carga, ocupado, falha, alterar, tentar } = useDados(aberta, lerDados, 'a lista', lerCarimbo, copia)
+  const { carga, ocupado, falha, alterar, tentar } = useDados(aberta, lerCompras, 'a lista', lerCarimbo, copia)
   // As mudanças das linhas mexem só nos itens.
   const mudar = useCallback<Mudar>((mudanca, antes, direto = () => mandar(mudanca)) =>
     alterar(direto, v => ({ ...v, itens: antes(v.itens) }), mudanca), [alterar])
@@ -124,12 +125,24 @@ export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
   const sugeridos = sugerir(historico, texto, LIMITE_SUGESTOES)
   const recentes = historico.slice(0, LIMITE_HISTORICO)
 
+  // A edição no alto mexe só nas listas. Salva, ela fecha; apagada a lista, a tela volta ao índice, que lê da cópia
+  // já sem ela (src/lista/api.ts::mudarListas). Como o campo, o lápis espera a lista chegar: sem ela na tela a
+  // mudança iria direto ao servidor, sem fila nem prazo.
+  const fecharEdicao = () => setEditando(false)
+  const editar = (l: ListaDeCompras, mudancas: Partial<Aparencia> & Marcas, depois?: () => void) =>
+    mudarListas(alterar, editarLista(l, mudancas), comLista(l.id, mudancas), depois)
+  const acoesDaLista: AcoesDaLista<ListaDeCompras> = {
+    salvar: (l, mudancas) => editar(l, mudancas, fecharEdicao),
+    marcar: (l, marcas) => editar(l, marcas),
+    apagar: l => mudarListas(alterar, apagarLista(l), semLista(l.id), aoVoltar),
+  }
+
   // Limpar não pergunta: os comprados vão ao histórico e o aviso oferece desfazer. Desfeita, os <limpos> voltam à
   // lista, salvo os que já estiverem nela (a limpeza que o servidor recusou).
   const oferecerDevolver = (limpos: Item[]) => {
     if (limpos.length === 0) return
     oferecer(limpos.length === 1 ? '1 item foi para o histórico' : `${limpos.length} itens foram para o histórico`,
-      () => mudar(desfazerLimpeza(lista, limpos.map(i => i.id)), itens => ordenar([...itens, ...limpos.filter(l => !itens.some(i => i.id === l.id))])))
+      () => mudar(desfazerLimpeza(lista, limpos.map(i => i.id)), itens => comOsLimpos(itens, limpos)))
   }
   // Vão os comprados que a pessoa via, e não os que estiverem comprados quando a mudança chegar ao servidor. No
   // navegador que guarda a limpeza não espera o servidor, e o Desfazer é oferecido já, com esses; no que não
@@ -152,7 +165,7 @@ export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
         <div className="max-w-[480px] mx-auto flex flex-col gap-2">
           <div className="flex items-center gap-2">
             <Voltar aoVoltar={aoVoltar} />
-            <IconeQueEdita lista={lista} editando={editando} alternar={() => setEditando(e => !e)} />
+            <IconeQueEdita lista={lista} editando={editando} alternar={() => setEditando(e => !e)} desligado={!dados} />
             <h1 className="m-0 flex-1 min-w-0 font-titulo text-[26px] leading-tight font-bold text-acento break-words">{lista.nome}</h1>
             <Canto />
           </div>
@@ -185,7 +198,7 @@ export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
         {editando && (
           <EdicaoNaTela lista={lista} vazia={dados !== null && faltam.length + comprados.length === 0} ocupado={ocupado} icones={ICONES}
-            alterar={alterar} editar={editarLista} apagar={apagarLista} fechar={() => setEditando(false)} aoApagar={aoVoltar} />
+            acoes={acoesDaLista} fechar={fecharEdicao} />
         )}
 
         <section className="flex flex-col gap-3" aria-label="Itens da lista">

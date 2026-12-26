@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  adicionar, apagar, apagarLista, chave, criarLista, desfazerLimpeza, editarLista, foraDaLista, indice, lerHistorico, lerItens, lerListas,
-  limparComprados, mandar, marcar, separar, sugerir, type Comprado, type Item, type Lista,
+  adicionar, apagar, apagarLista, chave, comLista, criarLista, desfazerLimpeza, editarLista, foraDaLista, indice, lerHistorico, lerItens, lerListas,
+  lerCompras, limparComprados, mandar, marcar, mudarListas, semLista, separar, sugerir, type Comprado, type Item, type Lista,
 } from './api'
 
 const resposta = (status: number, corpo?: unknown) =>
@@ -105,19 +105,60 @@ describe('api da lista', () => {
     expect(f.mock.calls[0][0]).toBe('/api/lista/historico')
   })
 
-  it('lê, cria, edita e apaga as listas, com o id num segmento só', async () => {
-    const f = falso(resposta(200, { listas: [lista('m')] }), resposta(201, lista('n')), resposta(200, lista('n', { fixada: true })),
-      resposta(204))
+  it('lê as listas', async () => {
+    const f = falso(resposta(200, { listas: [lista('m')] }))
     expect(await lerListas()).toEqual([lista('m')])
-    expect(await criarLista({ nome: 'n', icone: '🛒', cor: '#addcaa' })).toEqual(lista('n'))
-    expect(await editarLista('a/..', { fixada: true })).toEqual(lista('n', { fixada: true }))
-    await expect(apagarLista('a/..')).resolves.toBeUndefined()
-    expect(f.mock.calls.map(([url, opcoes]) => [url, opcoes?.method, opcoes?.body])).toEqual([
-      ['/api/lista/listas', 'GET', undefined],
-      ['/api/lista/listas', 'POST', JSON.stringify({ nome: 'n', icone: '🛒', cor: '#addcaa' })],
-      ['/api/lista/listas/a%2F%2E%2E', 'PATCH', JSON.stringify({ fixada: true })],
-      ['/api/lista/listas/a%2F%2E%2E', 'DELETE', undefined],
+    expect(f.mock.calls[0][0]).toBe('/api/lista/listas')
+  })
+
+  it('criar, editar e apagar uma lista são mudanças para a fila: o id feito no aparelho, só os campos mudados, o id num segmento só', () => {
+    const farmacia = lista('a/..', { nome: 'Farmácia', fixada: true })
+    expect(criarLista(farmacia)).toEqual({
+      metodo: 'POST', rota: 'api/lista/listas', corpo: { id: 'a/..', nome: 'Farmácia', icone: '🛒', cor: '#addcaa' }, descricao: 'Criar a lista Farmácia',
+    })
+    expect(editarLista(farmacia, { cor: '#99b2d9' })).toEqual({
+      metodo: 'PATCH', rota: 'api/lista/listas/a%2F%2E%2E', corpo: { cor: '#99b2d9' }, descricao: 'Editar a lista Farmácia',
+    })
+    expect(apagarLista(farmacia)).toEqual({ metodo: 'DELETE', rota: 'api/lista/listas/a%2F%2E%2E', corpo: undefined, descricao: 'Apagar a lista Farmácia' })
+  })
+
+  it('a edição de uma lista diz o que a pessoa fez: o nome novo, fixar, desafixar, arquivar e desarquivar', () => {
+    const farmacia = lista('f', { nome: 'Farmácia' })
+    expect([{ nome: 'Remédios', cor: '#99b2d9' }, { fixada: true }, { fixada: false }, { arquivada: true }, { arquivada: false }]
+      .map(mudancas => editarLista(farmacia, mudancas).descricao)).toEqual([
+      'Chamar de Remédios a lista Farmácia', 'Fixar a lista Farmácia', 'Desafixar a lista Farmácia', 'Arquivar a lista Farmácia',
+      'Desarquivar a lista Farmácia',
     ])
+  })
+
+  it('as listas com uma mudada, e sem uma: as outras ficam como estavam, na mesma ordem', () => {
+    const listas = [lista('m'), lista('d')]
+    expect(comLista('d', { fixada: true, nome: 'Diversos' })(listas)).toEqual([lista('m'), lista('d', { fixada: true, nome: 'Diversos' })])
+    expect(semLista('m')(listas)).toEqual([lista('d')])
+  })
+
+  it('uma mudança nas listas vai ao alterar da tela: mandada direto, mostrada nas listas do que a tela lê, para a fila, e com o depois', async () => {
+    const f = falso(resposta(204))
+    const alterar = vi.fn()
+    const depois = vi.fn()
+    const feita = apagarLista(lista('m'))
+    mudarListas(alterar, feita, semLista('m'), depois)
+    const [direto, antes, naFila, aoFim] = alterar.mock.calls[0] as [() => Promise<unknown>, (v: object) => object, unknown, unknown]
+    expect(antes({ listas: [lista('m'), lista('d')], itens: [item('a')] })).toEqual({ listas: [lista('d')], itens: [item('a')] })
+    expect(naFila).toBe(feita)
+    expect(aoFim).toBe(depois)
+    await direto()
+    expect(f.mock.calls.map(([url, opcoes]) => [url, opcoes?.method])).toEqual([['/api/lista/listas/m', 'DELETE']])
+    expect(depois).not.toHaveBeenCalled()   // quem o chama é o alterar, quando a mudança está feita
+  })
+
+  it('lê as três partes de Compras juntas', async () => {
+    const comprado = { lista_id: 'm', texto: 'pão', comprado_em: '2026-01-01T00:00:00+00:00', vezes: 1 }
+    const f = vi.fn(async (url: string) => resposta(200, {
+      '/api/lista/listas': { listas: [lista('m')] }, '/api/lista/itens': { itens: [item('a')] }, '/api/lista/historico': { itens: [comprado] },
+    }[url]))
+    vi.stubGlobal('fetch', f)
+    expect(await lerCompras()).toEqual({ listas: [lista('m')], itens: [item('a')], historico: [comprado] })
   })
 
   it('a recusa traz a mensagem do servidor', async () => {

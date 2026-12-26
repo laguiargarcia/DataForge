@@ -154,11 +154,15 @@ describe('a tela de uma lista sem rede', () => {
     await waitFor(async () => expect(await itensDaCopia()).toEqual(['ovo', 'leite', 'arroz']))
   })
 
-  it('antes de a lista chegar, o campo não aceita texto e nada é mandado nem enfileirado', async () => {
+  it('antes de a lista chegar, o campo não aceita texto, o lápis não abre a edição e nada é mandado nem enfileirado', async () => {
     servidor.mudo = true
     abrir()
     const campo = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Novo item' })
     expect(campo.disabled).toBe(true)
+    const lapis = screen.getByRole<HTMLButtonElement>('button', { name: 'Editar Mercado' })
+    expect(lapis.disabled).toBe(true)
+    fireEvent.click(lapis)
+    expect(screen.queryByRole('form', { name: 'Editar Mercado' })).toBeNull()
     // Nem um envio que o navegador não deixaria fazer põe o item.
     fireEvent.change(campo, { target: { value: 'pão' } })
     fireEvent.submit(campo.closest('form') as HTMLFormElement)
@@ -219,6 +223,37 @@ describe('a tela de uma lista sem rede', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
     expect(screen.getAllByRole('checkbox', { name: 'leite' })).toHaveLength(1)
   })
+
+  it('a edição no alto: o nome novo aparece no toque e a edição fecha, a lista vazia apagada volta ao índice, e as duas mudanças ficam na fila', async () => {
+    const aoVoltar = vi.fn()
+    render(<Lista aberta eu={eu} lista={MERCADO} aoVoltar={aoVoltar} />)
+    await screen.findByText('A lista está vazia.')
+    await waitFor(async () => expect(await itensDaCopia()).toEqual([]))
+    servidor.rede = false
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Mercado' }))
+    const edicao = screen.getByRole('form', { name: 'Editar Mercado' })
+    fireEvent.change(within(edicao).getByRole('textbox', { name: 'Nome da lista' }), { target: { value: 'Feira' } })
+    fireEvent.click(within(edicao).getByRole('button', { name: 'Salvar' }))
+    expect(screen.getByRole('heading', { name: 'Feira' })).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('form')).toBeNull())   // fecha com a mudança na fila
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Feira' }))
+    expect(aoVoltar).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Apagar lista' }))
+    // Volta ao índice com a mudança já na fila e na cópia: é de lá que o índice lê.
+    await waitFor(() => expect(aoVoltar).toHaveBeenCalledTimes(1))
+    expect((await naFila()).map(m => m.descricao)).toEqual(['Chamar de Feira a lista Mercado', 'Apagar a lista Feira'])
+    expect((await guardaDe(eu.id).ler(PARTES.listas.chave, PARTES.listas.versao))?.valor).toEqual([])
+
+    await waitFor(async () => expect(await naFila()).toEqual([
+      { metodo: 'PATCH', rota: 'api/lista/listas/m', corpo: { nome: 'Feira' }, descricao: 'Chamar de Feira a lista Mercado' },
+      { metodo: 'DELETE', rota: 'api/lista/listas/m', corpo: undefined, descricao: 'Apagar a lista Feira' },
+    ]))
+    // A cópia das listas, a mesma do índice, fica sem ela.
+    await waitFor(async () => expect((await guardaDe(eu.id).ler(PARTES.listas.chave, PARTES.listas.versao))?.valor).toEqual([]))
+    expect(servidor.mudancas).toEqual([])
+  })
 })
 
 describe('a tela de uma lista no Safari do iPhone sem o ninho instalado', () => {
@@ -257,5 +292,28 @@ describe('a tela de uma lista no Safari do iPhone sem o ninho instalado', () => 
     servidor.resposta = () => new Response(JSON.stringify({ devolvidos: 1 }))
     fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
     await waitFor(() => expect(servidor.mudancas[1]).toEqual({ metodo: 'POST', caminho: '/api/lista/desfazer-limpeza', corpo: { ids: ['id-leite'] } }))
+  })
+
+  it('a edição no alto vai direto ao servidor: recusado o apagar, a tela fica na lista com o aviso; salvo o nome, só então a edição fecha', async () => {
+    const aoVoltar = vi.fn()
+    render(<Lista aberta eu={eu} lista={MERCADO} aoVoltar={aoVoltar} />)
+    await screen.findByText('A lista está vazia.')
+    servidor.resposta = () => new Response(JSON.stringify({ detail: 'a lista tem itens: só uma lista vazia se apaga' }), { status: 422 })
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Mercado' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Apagar lista' }))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('a lista tem itens: só uma lista vazia se apaga'))
+    expect(aoVoltar).not.toHaveBeenCalled()
+
+    let responder = (_resposta: Response) => {}
+    servidor.resposta = () => new Promise<Response>(feito => { responder = feito })
+    const edicao = screen.getByRole('form', { name: 'Editar Mercado' })
+    fireEvent.change(within(edicao).getByRole('textbox', { name: 'Nome da lista' }), { target: { value: 'Feira' } })
+    await waitFor(() => expect(within(edicao).getByRole('button', { name: 'Salvar' }).hasAttribute('disabled')).toBe(false))
+    fireEvent.click(within(edicao).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(servidor.mudancas[1]).toEqual({ metodo: 'PATCH', caminho: '/api/lista/listas/m', corpo: { nome: 'Feira' } }))
+    expect(screen.getByRole('form', { name: 'Editar Feira' })).toBeTruthy()   // o nome novo já aparece; a edição espera o servidor
+    responder(new Response(null, { status: 204 }))
+    await waitFor(() => expect(screen.queryByRole('form')).toBeNull())
+    expect(await pendentes(eu.id)).toEqual([])
   })
 })

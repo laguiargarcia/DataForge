@@ -100,5 +100,5 @@ pytest tests/ninho/test_lista.py   # fake people from tests/ninho/conftest.py
 
 Same box as `casaAlvo.servidorAlvo.listaAlvo`: nothing of it is left to build. The ids and `op_id`s come from
 the phone-side queue ([Cópia local](casa.appCelular.copiaLocal.md)), which sends the changes to the items made on
-the screen of a list (df-4x4ht.11); the changes to the lists themselves still come with no `op_id`, until the
-index queues them (df-4x4ht.12).
+the screen of a list (df-4x4ht.11) and the changes to the lists themselves, made on the index or on top of a
+list's screen (df-4x4ht.12). Only the plain Safari of an iPhone, which keeps no queue, sends them with no `op_id`.

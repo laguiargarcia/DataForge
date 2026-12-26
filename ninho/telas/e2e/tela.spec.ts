@@ -1411,10 +1411,9 @@ test('na Lista, uma releitura sem resposta mantém os itens, da cópia, com o av
 })
 
 test('na Lista, a primeira leitura que falha oferece Tentar de novo, o item que o servidor recusa aparece nas recusadas, desmarcar volta o item e duas adições não esperam o servidor', async ({ page }) => {
-  // A primeira leitura da lista aberta demora ("Carregando…", anunciado) e falha: o estado de erro com
-  // "Tentar de novo".
-  await page.goto('?tela=listas')
-  await expect(page.getByRole('button', { name: 'Mercado', exact: true })).toBeVisible()
+  // A primeira leitura do aparelho, a do índice, demora ("Carregando…", anunciado) e falha: o estado de erro com
+  // "Tentar de novo". A tela de uma lista lê as mesmas partes: aberta depois, tem a cópia do que o índice leu
+  // (df-4x4ht.12).
   let soltarLeitura!: () => void
   const leituraSolta = new Promise<void>(ok => { soltarLeitura = ok })
   await page.route('**/api/lista/itens', async r => {
@@ -1422,13 +1421,14 @@ test('na Lista, a primeira leitura que falha oferece Tentar de novo, o item que 
     await leituraSolta
     await r.fulfill(recusa(503, 'sem rede'))
   })
-  await abrirCompras(page)
-  const itens = page.getByRole('region', { name: 'Itens da lista' })
-  await expect(itens.getByRole('status')).toHaveText('Carregando…')
+  await page.goto('?tela=listas')
+  await expect(page.getByRole('status').filter({ hasText: 'Carregando…' })).toBeVisible()
   soltarLeitura()
-  await expect(itens).toContainText('Não foi possível carregar a lista: sem rede')
+  await expect(page.getByText('Não foi possível carregar as listas: sem rede')).toBeVisible()
   await page.unrouteAll()
   await page.getByRole('button', { name: 'Tentar de novo' }).click()
+  await abrirCompras(page)
+  const itens = page.getByRole('region', { name: 'Itens da lista' })
   await expect(itens).toContainText('A lista está vazia.')
 
   // O servidor recusa o item que a fila manda (df-4x4ht.11): ele sai da lista, e a recusa aparece no alto, com o

@@ -112,13 +112,13 @@ export const IconeDaLista = ({ lista }: Readonly<{ lista: Pick<ListaBase, 'icone
 const CAMPOS = ['nome', 'icone', 'cor'] as const
 const aparenciaDe = (lista: Aparencia): Aparencia => ({ nome: lista.nome, icone: lista.icone, cor: lista.cor })
 
-type IconeQueEditaProps = Readonly<{ lista: ListaBase; editando: boolean; alternar: () => void }>
+type IconeQueEditaProps = Readonly<{ lista: ListaBase; editando: boolean; alternar: () => void; desligado?: boolean }>
 
 /** No alto da tela de uma lista, o ícone dela é o botão que abre a edição, com um lápis pequeno no
- * canto: um botão a mais ao lado tiraria largura do título (df-2cxyr). */
-export const IconeQueEdita = ({ lista, editando, alternar }: IconeQueEditaProps) => (
-  <button type="button" aria-label={`Editar ${lista.nome}`} aria-expanded={editando} onClick={alternar}
-    className="relative w-11 h-11 shrink-0 flex items-center justify-center">
+ * canto: um botão a mais ao lado tiraria largura do título (df-2cxyr). `desligado` enquanto a tela não tem o que editar. */
+export const IconeQueEdita = ({ lista, editando, alternar, desligado }: IconeQueEditaProps) => (
+  <button type="button" aria-label={`Editar ${lista.nome}`} aria-expanded={editando} onClick={alternar} disabled={desligado}
+    className="relative w-11 h-11 shrink-0 flex items-center justify-center disabled:opacity-40">
     <IconeDaLista lista={lista} />
     <span aria-hidden="true" className="absolute right-0 bottom-0 w-5 h-5 rounded-[999px] bg-cartao border border-linha flex items-center justify-center text-texto">
       <Lapis />
@@ -153,7 +153,7 @@ type NovaProps = Readonly<{
 }>
 
 /** A lista nova: nome, ícone e cor, e o que o módulo pede a mais (children). `criar` recebe o nome sem
- * os espaços das pontas e fecha o formulário só quando o servidor criou. */
+ * os espaços das pontas; fechar o formulário, criada a lista, é com quem o monta. */
 export function FormularioNovaLista({ icones, ocupado, criar, fechar, children }: NovaProps) {
   const [aparencia, setAparencia] = useState<Aparencia>({ nome: '', icone: icones[0], cor: CORES[0].cor })
   const nome = aparencia.nome.trim()
@@ -224,37 +224,33 @@ function EdicaoDaLista({ lista, vazia, ocupado, icones, salvar, marcar, apagar, 
   )
 }
 
-type EdicaoNaTelaProps<L extends ListaBase, D extends { listas: L[] }> = Readonly<{
-  lista: L; vazia: boolean; ocupado: boolean; icones: readonly string[]
-  /** O `alterar` de `useDados` da tela: a mudança vai ao servidor e a tela relê. */
-  alterar: (acao: () => Promise<unknown>, antes?: (valor: D) => D) => void
-  editar: (id: string, mudancas: Partial<Aparencia> & Marcas) => Promise<unknown>
-  apagar: (id: string) => Promise<unknown>
-  fechar: () => void
-  /** A lista foi apagada: a tela volta ao índice. */
-  aoApagar: () => void
-}>
-
-/** A edição no alto da tela de uma lista, aberta pelo `IconeQueEdita` (df-2cxyr, df-shar0): salvar,
- * fixar ou arquivar fecham a edição; apagar a lista vazia volta ao índice. */
-export function EdicaoNaTela<L extends ListaBase, D extends { listas: L[] }>(props: EdicaoNaTelaProps<L, D>) {
-  const { lista, vazia, ocupado, icones, alterar, editar, apagar, fechar, aoApagar } = props
-  return (
-    <div className="rounded-[20px] bg-cartao pt-3">
-      <EdicaoDaLista lista={lista} vazia={vazia} ocupado={ocupado} icones={icones}
-        salvar={mudancas => alterar(() => editar(lista.id, mudancas).then(fechar))}
-        marcar={marcas => { fechar(); alterar(() => editar(lista.id, marcas), comMarcas<L, D>(lista.id, marcas)) }}
-        apagar={() => alterar(() => apagar(lista.id).then(aoApagar))} fechar={fechar} />
-    </div>
-  )
-}
-
-/** O que o índice faz com uma lista: as chamadas ao servidor do módulo, cada uma com a mudança
- * otimista que o índice já mostra. */
+/** O que o índice e a edição no alto da tela de uma lista fazem com ela: as mudanças do módulo, cada uma com o que
+ * a tela já mostra no toque. */
 export type AcoesDaLista<L extends ListaBase> = {
   salvar: (lista: L, mudancas: Partial<Aparencia>) => void
   marcar: (lista: L, marcas: Marcas) => void
   apagar: (lista: L) => void
+}
+
+type EdicaoNaTelaProps<L extends ListaBase> = Readonly<{
+  lista: L; vazia: boolean; ocupado: boolean; icones: readonly string[]
+  /** Da tela: o salvar dela fecha a edição e o apagar volta ao índice, na hora em que a mudança está feita (quem
+   * sabe se ela espera o servidor é o módulo). */
+  acoes: AcoesDaLista<L>
+  fechar: () => void
+}>
+
+/** A edição no alto da tela de uma lista, aberta pelo `IconeQueEdita` (df-2cxyr, df-shar0): salvar,
+ * fixar ou arquivar fecham a edição; apagar a lista vazia volta ao índice. */
+export function EdicaoNaTela<L extends ListaBase>({ lista, vazia, ocupado, icones, acoes, fechar }: EdicaoNaTelaProps<L>) {
+  return (
+    <div className="rounded-[20px] bg-cartao pt-3">
+      <EdicaoDaLista lista={lista} vazia={vazia} ocupado={ocupado} icones={icones}
+        salvar={mudancas => acoes.salvar(lista, mudancas)}
+        marcar={marcas => { fechar(); acoes.marcar(lista, marcas) }}
+        apagar={() => acoes.apagar(lista)} fechar={fechar} />
+    </div>
+  )
 }
 
 /** A mudança otimista de fixar ou arquivar: a lista <id> já com as marcas novas. */

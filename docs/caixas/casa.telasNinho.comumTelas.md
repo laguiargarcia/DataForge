@@ -39,7 +39,9 @@ status: pronto
   goes on without a network: what it reads stays in the [local copy](casa.appCelular.copiaLocal.md), which it shows
   (`daCopia`, `lidaEm`) when the server gives no answer and while a change of the person waits in the queue; and
   `alterar` with `antes` and `naFila` shows the change, queues it and does not wait for the server (df-4x4ht.3;
-  the shape of `copia` and the rules are in that doc). Compras passes them (df-4x4ht.11); the other screens not yet. Used by
+  the shape of `copia` and the rules are in that doc); its `depois` runs once the change is kept in the queue and
+  in the copy, or accepted by the server when it went straight to it, which is when a screen closes a form or
+  goes back. Compras passes them (df-4x4ht.11); the other screens not yet. Used by
   [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md), the
   [calendar](../architecture-v2/calendar.md) and the admin's panel of the [shell](casa.telasNinho.casca.md);
   [Finanças](casa.telasNinho.financasTelas.md) has its own loading.
@@ -68,10 +70,10 @@ status: pronto
   archived ones collapsed, one list edited at a time), the row with its open count and no pencil: the held finger
   opens its edit ("Holding the finger", below; df-2cxyr, df-shar0), the new-list form (`::FormularioNovaLista`, which takes
   the module's extra fields as children), the edit (name, icon and colour; pin, archive, delete an empty list,
-  "Fechar"), on a list's screen the icon with a small pencil that opens it (`::IconeQueEdita`) and the edit there
-  (`::EdicaoNaTela`: saving, pinning or archiving closes it, deleting goes back to the index), `::IconeDaLista`,
+  "Fechar"), on a list's screen the icon with a small pencil that opens it (`::IconeQueEdita`, which a screen may turn off while it has nothing to edit) and the edit there
+  (`::EdicaoNaTela`: pinning or archiving closes it; closing after a save and going back to the index after a delete are the module's), `::IconeDaLista`,
   `::Voltar`, `::LIMITE_NOME`, and `::CORES`, each with its dark tone, and `::EscolhaDeCor`, which the calendar's tags use too.
-  Each module gives its sections, its icons and its server calls (`::AcoesDaLista`), and may put an entry on top
+  Each module gives its sections, its icons and what saving, marking and deleting a list do (`::AcoesDaLista`, the same for the index and for the edit on a list's screen), and may put an entry on top
   (`topo`: Desejos' "Meus presentes"); under the title goes the row of the types of list (`partes`).
 - **Near the thumb** (`src/listas.tsx::PertoDoPolegar`, df-8p78f): what a list screen adds with ("+ Nova lista"
   of both indexes, the new-item field of Compras and of a Desejos list) is fixed just above the bottom bar
