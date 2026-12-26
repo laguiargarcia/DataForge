@@ -143,6 +143,15 @@ def feature_branch() -> str:
     return branch
 
 
+def refuse(title: str, text: str, routes: list[str]) -> None:
+    """Stops before the push on a route the watcher could not ask prod for, or a line CLAUDE.md forbids."""
+    if refused := prod_routes.refusal(routes):
+        sys.exit(f"Refused before the push: the watcher could not ask prod for it after the deploy. {refused}")
+    if FORBIDDEN.search(f"{title}\n{text}\n{run('git', 'log', f'origin/{BASE}..HEAD', '--format=%B')}"):
+        sys.exit("Refused: the title, body or a commit carries a Co-Authored-By or 'Generated with Claude Code' line "
+                 "(CLAUDE.md forbids them).")
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--title")
@@ -157,12 +166,8 @@ def main(argv: list[str]) -> int:
     if not url and not (args.title and given):
         sys.exit("A new PR needs --title and --body (or --body-file).")
     text = body_of(args)
-    if refused := prod_routes.refusal(args.routes + ([] if url else prod_routes.in_body(text))):
-        sys.exit(f"Refused before the push: the watcher could not ask prod for it after the deploy. {refused}")
+    refuse(args.title or "", text, args.routes + ([] if url else prod_routes.in_body(text)))
     routes = routes_line(args.routes)
-    if FORBIDDEN.search(f"{args.title or ''}\n{text}\n{run('git', 'log', f'origin/{BASE}..HEAD', '--format=%B')}"):
-        sys.exit("Refused: the title, body or a commit carries a Co-Authored-By or 'Generated with Claude Code' line "
-                 "(CLAUDE.md forbids them).")
     top = Path(run("git", "rev-parse", "--show-toplevel"))
     for line in [*mutation_targets(top), *uncovered_lines(top), review_trigger.notice(top)]:
         if line:
