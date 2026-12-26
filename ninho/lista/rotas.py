@@ -3,8 +3,8 @@ login, for people who have the module ``lista``; here the calls of ``itens`` are
 
 A phone without a network sends its changes later (docs/architecture-v2/mobile-client.md, "The queue"): a
 creation takes the ``id`` the phone made (and the same value as ``op_id``, which the queue sends with every
-change), and every other write an ``op_id``, in the body or, in a DELETE, in the query. Sent again, a change is applied once and answers 2xx: with nothing to show (204) when what it changed is
-gone since."""
+change), and every other write an ``op_id``, in the body or, in a DELETE, in the query. Sent again, a change is
+applied once and answers 2xx: with nothing to show (204) when what it changed is gone since."""
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager

@@ -48,9 +48,9 @@ and any the house makes. It follows the module contract (`docs/architecture-v2/s
   - `POST /itens` and `POST /listas` take an `id` made on the phone (a UUID in 32 hex digits,
     `ninho/servidor/operacoes.py::id_valido`): it is the id of what is created and the `op_id` of the creation.
     The queue sends an `op_id` with every change: in a creation it has to be the `id`, else 422
-    (`ninho/lista/rotas.py::_criacao`). An id another item or list already has is 409. Every other write takes an `op_id`, in the body or, in a
-    `DELETE`, in the query (`ninho/lista/rotas.py::_envio`); a bad one is 422. Without either, each route does
-    what it did before.
+    (`ninho/lista/rotas.py::_criacao`). An id another item or list already has is 409. Every other write
+    takes an `op_id`, in the body or, in a `DELETE`, in the query (`ninho/lista/rotas.py::_envio`); a bad one
+    is 422. Without either, each route does what it did before.
   - A change with an `op_id` is applied once (`ninho/lista/itens.py::_aplicar`, over
     `ninho/servidor/operacoes.py::uma_vez`): the module keeps it in `lista_operacoes`, with the person who sent
     it, for 30 days, in the same write transaction as the change (`ninho/lista/itens.py::_escrita`), so two at
