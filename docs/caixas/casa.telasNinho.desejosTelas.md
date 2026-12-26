@@ -72,9 +72,7 @@ status: pronto
   vou dar <title>") and the server's reason. Why not at the touch: the answer depends on what the other person did
   meanwhile, and a guessed mark could show the wrong person giving. In a browser that keeps nothing the request
   goes straight to the server, and a refusal shows as the notice of the screen, "Meus presentes" included (the
-  index's notice is hidden under it). Known trap: when the read that follows the last change of the queue gets no
-  answer, the line keeps saying "a enviar" with nothing left in the queue, until the next read (the screen coming
-  back to the front, or reopened).
+  index's notice is hidden under it).
 
 ## Rules and invariants
 
@@ -143,6 +141,13 @@ server holding two and the one another person marked first in the refused list).
   its screenshots, while the phone draws them.
 - An open card is keyed by id and fulfilled state, so a wish fulfilled by the other person closes
   instead of opening inside the collapsed archive (`src/desejos/Desejos.tsx::Desejos`).
+- A gift request can go on saying "a enviar" when it is no longer waiting to be sent (df-4x4ht.18): the line leaves
+  only with a read the server answered. When the read that follows the last change of the queue gets no answer,
+  it stays with nothing left in the queue until the next read (the screen coming back to the front, or reopened);
+  nothing re-reads when the network returns with the screen open and the queue empty. And when the server refused
+  the request (409) and the network dropped before the rest of the queue went, the refused list already says "Não
+  foi feito" while the card still says "a enviar", until the queue empties. No request is lost and no wrong mark
+  shows in either case.
 
 ## Who it talks to
 
