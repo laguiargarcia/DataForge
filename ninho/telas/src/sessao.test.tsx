@@ -78,14 +78,14 @@ it('sem resposta do servidor e com alguém lembrado, a casca monta as telas dos 
   await lembrarQuemEntrou(ANA)
   servidor.rede = false
   render(<Casca />)
-  await dentro()
+  expect(await dentro()).toBeTruthy()
 })
 
 it('um 5xx (o servidor parado num deploy) também é sem resposta', async () => {
   await lembrarQuemEntrou(ANA)
   vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>', { status: 502 })))
   render(<Casca />)
-  await dentro()
+  expect(await dentro()).toBeTruthy()
 })
 
 it('um /api/eu que não responde no prazo conta como sem rede', async () => {
@@ -109,7 +109,7 @@ it('sem rede e sem ninguém lembrado, avisa que entrar pede rede, e Tentar de no
   servidor.rede = true
   servidor.sessao = ANA
   fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
-  await dentro()
+  expect(await dentro()).toBeTruthy()
 })
 
 it('sem ninguém lembrado, um erro do servidor (5xx) não manda conferir a rede', async () => {
@@ -257,7 +257,7 @@ it('o app que volta à frente também pergunta de novo, se a última pergunta fi
   servidor.rede = true
   servidor.sessao = { ...ANA, nome: 'Ana Clara' }
   act(() => { document.dispatchEvent(new Event('visibilitychange')) })
-  await dentro('Ana Clara')
+  expect(await dentro('Ana Clara')).toBeTruthy()
 })
 
 it('com a rede boa desde o começo, o online não pergunta de novo', async () => {

@@ -69,7 +69,7 @@ export function useSessao() {
         setCarga({ fase: 'erro', mensagem: e instanceof Error ? e.message : String(e) })
         return
       }
-      quemEntrouPorUltimo().catch(() => null).then(seAindaVale(lembrado => {
+      void quemEntrouPorUltimo().catch(() => null).then(seAindaVale(lembrado => {
         semRede.current = true
         setCarga(lembrado ? { fase: 'ok', eu: lembrado } : { fase: 'semRede', defeito: e instanceof ErroPedido })
         if (voltouNaEspera.current) perguntar(true)
