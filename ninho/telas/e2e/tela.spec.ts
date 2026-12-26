@@ -2045,9 +2045,10 @@ test('a Conferência que falha oferece Tentar de novo, e uma resposta velha não
   const velha: { soltar: () => void } = { soltar: () => {} }
   const corpo = (conta: string) => ({ intervalos: [intervaloE2e({ account_uuid: conta })], suspeitos: [], explicacoes: [] })
   // A leitura da bolinha dos Ajustes (df-fjyxz), que Finanças faz ao abrir no Resumo, não conta: só as da Conferência.
+  // Ela falha também: com uma resposta dela guardada no aparelho, a Conferência mostraria a cópia no lugar do erro.
   let contando = false
   await page.route('**/api/financas/conferencia', async r => {
-    if (!contando) return r.fulfill({ json: { intervalos: [], suspeitos: [], explicacoes: [] } })
+    if (!contando) return r.fulfill({ status: 500, json: { detail: 'quebrou' } })
     leituras += 1
     if (leituras === 1) return r.fulfill({ status: 500, json: { detail: 'quebrou' } })
     if (leituras === 2) {
