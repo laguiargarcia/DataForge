@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { apagarLista, criarLista, editarLista, ICONES, indice, lerItens, lerListas, separar, type Item, type Lista as ListaDeCompras } from './api'
+import { useMemo, useState, type ReactNode } from 'react'
+import { apagarLista, criarLista, editarLista, ICONES, indice, lerItens, lerListas, PARTES, separar, type Item, type Lista as ListaDeCompras } from './api'
 import { Lista } from './Lista'
 import { useDados } from '../dados'
 import { useVoltar } from '../voltar'
@@ -16,7 +16,7 @@ import { comMarcas, FormularioNovaLista, IndiceDeListas, type AcoesDaLista } fro
 type Dados = { listas: ListaDeCompras[]; itens: Item[] }
 // Uma função do módulo, estável: a releitura da tela depende dela.
 const lerDados = (): Promise<Dados> => Promise.all([lerListas(), lerItens()]).then(([listas, itens]) => ({ listas, itens }))
-type Props = Readonly<{ aberta: boolean; eu: Readonly<{ nome: string }>; partes?: ReactNode }>
+type Props = Readonly<{ aberta: boolean; eu: Readonly<{ id: string; nome: string }>; partes?: ReactNode }>
 type Alterar = (acao: () => Promise<unknown>) => void
 
 /** A lista nova de Compras: nome, ícone e cor. Fecha só quando o servidor criou: recusada, a lista
@@ -31,7 +31,10 @@ function NovaListaDeCompras({ ocupado, alterar, fechar }: Readonly<{ ocupado: bo
 export function Indice({ aberta, eu, partes }: Props) {
   const [listaAberta, setListaAberta] = useState<ListaDeCompras | null>(null)
   const [criando, setCriando] = useState(false)
-  const { carga, ocupado, falha, alterar, tentar } = useDados(aberta && listaAberta === null, lerDados, 'as listas')
+  // Sem rede o índice mostra a cópia local do que leu, para a pessoa chegar à lista (df-4x4ht.11); as mudanças
+  // dele ainda pedem rede (df-4x4ht.12).
+  const copia = useMemo(() => ({ pessoa: eu.id, partes: { listas: PARTES.listas, itens: PARTES.itens } }), [eu.id])
+  const { carga, ocupado, falha, alterar, tentar } = useDados(aberta && listaAberta === null, lerDados, 'as listas', undefined, copia)
 
   const dados = carga.fase === 'ok' ? carga.valor : null
   const { fixadas, outras, arquivadas } = indice(dados?.listas ?? [])

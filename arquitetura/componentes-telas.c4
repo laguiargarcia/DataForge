@@ -38,7 +38,7 @@ model {
     copiaLocalHoje = componente 'Cópia local' {
       #servidoPelaProd
       link ../docs/caixas/casa.appCelular.copiaLocal.md 'doc'
-      description 'A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). E a fila: cada mudança feita sem rede fica no banco da pessoa, com um op_id, e vai ao servidor em ordem, uma de cada vez, só na sessão de quem a fez; a que o servidor recusa vai para a lista das recusadas. E a leitura com cópia, que a leitura dos dados de uma tela usa quando a tela dá a sua cópia: lê do servidor e guarda, e sem resposta, ou com mudança da pessoa na fila, devolve a cópia. Nenhuma tela dá a sua cópia nem enfileira ainda. E o que a pessoa vê: o aviso de sem rede, no canto do cabeçalho de cada tela, com quantas mudanças esperam o envio, e as mudanças que o servidor recusou, uma de cada vez, até ela dispensar; sabe que não há rede pelos pedidos sem resposta, nunca só pelo navegador. E registra o service worker, que guarda os arquivos do build das duas páginas, nunca uma resposta de /api, para o ninho e o calendário abrirem sem rede; avisa quando há uma versão nova, que só entra no toque da pessoa'
+      description 'A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). E a fila: cada mudança feita sem rede fica no banco da pessoa, com um op_id, e vai ao servidor em ordem, uma de cada vez, só na sessão de quem a fez; a que o servidor recusa vai para a lista das recusadas. E a leitura com cópia, que a leitura dos dados de uma tela usa quando a tela dá a sua cópia: lê do servidor e guarda, e sem resposta, ou com mudança da pessoa na fila, devolve a cópia. Compras dá a sua cópia e enfileira as mudanças nos itens de uma lista; as outras telas ainda não. E o que a pessoa vê: o aviso de sem rede, no canto do cabeçalho de cada tela, com quantas mudanças esperam o envio, e as mudanças que o servidor recusou, uma de cada vez, até ela dispensar; sabe que não há rede pelos pedidos sem resposta, nunca só pelo navegador. E registra o service worker, que guarda os arquivos do build das duas páginas, nunca uma resposta de /api, para o ninho e o calendário abrirem sem rede; avisa quando há uma versão nova, que só entra no toque da pessoa'
       technology 'TypeScript, IndexedDB (idb), service worker (Workbox, pelo vite-plugin-pwa)'
       metadata {
         codigo ['ninho/telas/src/guarda']
@@ -56,7 +56,7 @@ model {
     listaTelasHoje = componente 'Tela da lista de compras' {
       #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.listaTelas.md 'doc'
-      description 'O índice das listas de compras (criar, editar, fixar, arquivar e apagar a vazia) e a tela de uma lista: acrescentar um item nela (o campo limpa e fica pronto para o próximo), marcar comprado, apagar e limpar os comprados; relê ao abrir e quando a página volta a aparecer'
+      description 'O índice das listas de compras (criar, editar, fixar, arquivar e apagar a vazia) e a tela de uma lista: acrescentar um item nela (o campo limpa e fica pronto para o próximo), marcar comprado, apagar e limpar os comprados; relê ao abrir e quando a página volta a aparecer. Sem rede, o índice e a lista aberta mostram a cópia local do que leram, e acrescentar, marcar, apagar, limpar os comprados e desfazer a limpeza aparecem no toque e esperam na fila'
       technology 'React, TypeScript'
       metadata {
         codigo ['ninho/telas/src/lista']
@@ -164,6 +164,17 @@ model {
   casaHoje.telasNinhoHoje.comumTelasHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje 'A leitura dos dados de uma tela lê pela cópia local e põe na fila a mudança que a tela marca; o canto do cabeçalho mostra o aviso de sem rede' {
     metadata {
       codigo ['ninho/telas/src/dados.ts', 'ninho/telas/src/Canto.tsx']
+    }
+  }
+  casaHoje.telasNinhoHoje.listaTelasHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje 'O índice e a tela de uma lista dão a sua cópia à leitura dos dados; a tela de uma lista descreve cada mudança nos itens para a fila, faz o id do item novo com o da fila e pergunta se o navegador guarda' {
+    metadata {
+      codigo ['ninho/telas/src/lista/api.ts', 'ninho/telas/src/lista/Lista.tsx', 'ninho/telas/src/lista/Indice.tsx']
+    }
+  }
+  casaHoje.telasNinhoHoje.copiaLocalHoje -> casaHoje.ninhoHoje.listaHoje 'Envia a fila quando a rede volta (/api/lista)' {
+    metadata {
+      chamada 'http'
+      codigo ['ninho/telas/src/guarda/fila.ts', 'ninho/telas/src/pedido.ts']
     }
   }
   casaHoje.telasNinhoHoje.financasTelasHoje -> pluggyHoje 'Abre o Pluggy Connect no navegador da pessoa, só com o MeuPluggy, com o token que o servidor deu (df-qrc49.10)' {
