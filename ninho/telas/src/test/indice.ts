@@ -155,7 +155,8 @@ export function criaEMudaDireto(indice: Indice, nova: Nova) {
     nova.criar(nova.nome)
     expect((await screen.findByRole('alert')).textContent).toContain('o nome é obrigatório')
     expect(screen.getByRole('form', { name: 'Nova lista' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: nova.nome })).toBeNull()
+    // A lista aparece no toque e sai quando a tela relê, depois do aviso.
+    await waitFor(() => expect(screen.queryByRole('button', { name: nova.nome })).toBeNull())
 
     servidor.resposta = ({ corpo }) => new Response(JSON.stringify(nova.guardar(corpo as object)), { status: 201 })
     fireEvent.click(screen.getByRole('button', { name: 'Criar lista' }))
