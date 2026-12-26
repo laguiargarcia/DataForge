@@ -108,7 +108,8 @@ nor in a quoted `"$(claude -p ...)"`); a one-word prompt passes; a heredoc line 
 `claude` is read as a command and refused (write that file with the Write tool); `DF_GUARD_ALLOW=1`
 passes it like any finding.
 
-Refuses, in the same modes (df-iow7x): the EnterWorktree tool, with any input. It makes the worktree the
+Refuses, in the same modes (df-iow7x): the EnterWorktree tool, with any input
+(`DF_GUARD_ALLOW=1` does not apply: it has no command line). It makes the worktree the
 session's project folder, and from then on no project hook runs, for the reason above. Claude Code tells
 a `claude --bg` session to call it before editing; measured on 2026-12-25 in a real one, with the call
 refused: after `cd` into the worktree, Edit and Write there worked with no permission prompt, and the

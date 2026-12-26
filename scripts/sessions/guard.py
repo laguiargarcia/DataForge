@@ -21,8 +21,9 @@ program word (after `cd`, `env`, `nohup` and the like): not behind `timeout`, `s
 with `claude` is read as a command (write such a file with the Write tool); and, like every
 finding, `DF_GUARD_ALLOW=1` on the line passes it.
 
-Refused the same way (df-iow7x): the EnterWorktree tool, which moves the session's project folder to the
-worktree, so the project's hooks stop running from then on. `cd` into the worktree keeps them.
+Refused in any mode but `off` too (df-iow7x): the EnterWorktree tool, which moves the session's project
+folder to the worktree, so the project's hooks stop running from then on. `cd` into the worktree keeps
+them. It has no command line, so `DF_GUARD_ALLOW=1` does not apply.
 
 Not reported: `git pull --ff-only` in the main checkout, which keeps it equal to origin/main and
 fires the post-merge hook that deploys to prod (df-n8ac.15); anything outside the repository (scratchpad, temp dirs, the memory directory, other
@@ -284,10 +285,11 @@ class Guard:
             found = [self.check_path(raw)] if raw else []
         elif tool == "Bash":
             found = self.check_bash(str(args.get("command") or ""))
+        elif tool == "EnterWorktree":
+            self.check_enter_worktree()
+            found = []
         else:
             found = []
-            if tool == "EnterWorktree":
-                self.check_enter_worktree()
         return [f for f in found if f]
 
 
