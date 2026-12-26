@@ -112,13 +112,13 @@ export const IconeDaLista = ({ lista }: Readonly<{ lista: Pick<ListaBase, 'icone
 const CAMPOS = ['nome', 'icone', 'cor'] as const
 const aparenciaDe = (lista: Aparencia): Aparencia => ({ nome: lista.nome, icone: lista.icone, cor: lista.cor })
 
-type IconeQueEditaProps = Readonly<{ lista: ListaBase; editando: boolean; alternar: () => void }>
+type IconeQueEditaProps = Readonly<{ lista: ListaBase; editando: boolean; alternar: () => void; desligado?: boolean }>
 
 /** No alto da tela de uma lista, o ícone dela é o botão que abre a edição, com um lápis pequeno no
- * canto: um botão a mais ao lado tiraria largura do título (df-2cxyr). */
-export const IconeQueEdita = ({ lista, editando, alternar }: IconeQueEditaProps) => (
-  <button type="button" aria-label={`Editar ${lista.nome}`} aria-expanded={editando} onClick={alternar}
-    className="relative w-11 h-11 shrink-0 flex items-center justify-center">
+ * canto: um botão a mais ao lado tiraria largura do título (df-2cxyr). `desligado` enquanto a tela não tem o que editar. */
+export const IconeQueEdita = ({ lista, editando, alternar, desligado }: IconeQueEditaProps) => (
+  <button type="button" aria-label={`Editar ${lista.nome}`} aria-expanded={editando} onClick={alternar} disabled={desligado}
+    className="relative w-11 h-11 shrink-0 flex items-center justify-center disabled:opacity-40">
     <IconeDaLista lista={lista} />
     <span aria-hidden="true" className="absolute right-0 bottom-0 w-5 h-5 rounded-[999px] bg-cartao border border-linha flex items-center justify-center text-texto">
       <Lapis />

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  adicionar, apagar, apagarLista, chave, comDepois, comLista, criarLista, desfazerLimpeza, editarLista, foraDaLista, indice, lerHistorico, lerItens, lerListas,
-  limparComprados, mandar, marcar, semLista, separar, sugerir, type Comprado, type Item, type Lista,
+  adicionar, apagar, apagarLista, chave, comLista, criarLista, desfazerLimpeza, editarLista, foraDaLista, indice, lerHistorico, lerItens, lerListas,
+  lerCompras, limparComprados, mandar, marcar, mudarListas, semLista, separar, sugerir, type Comprado, type Item, type Lista,
 } from './api'
 
 const resposta = (status: number, corpo?: unknown) =>
@@ -137,32 +137,28 @@ describe('api da lista', () => {
     expect(semLista('m')(listas)).toEqual([lista('d')])
   })
 
-  describe('o que a tela faz depois da mudança', () => {
-    afterEach(() => {
-      Reflect.deleteProperty(navigator, 'standalone')
-    })
+  it('uma mudança nas listas vai ao alterar da tela: mandada direto, mostrada nas listas do que a tela lê, para a fila, e com o depois', async () => {
+    const f = falso(resposta(204))
+    const alterar = vi.fn()
+    const depois = vi.fn()
+    const feita = apagarLista(lista('m'))
+    mudarListas(alterar, feita, semLista('m'), depois)
+    const [direto, antes, naFila, aoFim] = alterar.mock.calls[0] as [() => Promise<unknown>, (v: object) => object, unknown, unknown]
+    expect(antes({ listas: [lista('m'), lista('d')], itens: [item('a')] })).toEqual({ listas: [lista('d')], itens: [item('a')] })
+    expect(naFila).toBe(feita)
+    expect(aoFim).toBe(depois)
+    await direto()
+    expect(f.mock.calls.map(([url, opcoes]) => [url, opcoes?.method])).toEqual([['/api/lista/listas/m', 'DELETE']])
+    expect(depois).not.toHaveBeenCalled()   // quem o chama é o alterar, quando a mudança está feita
+  })
 
-    it('onde a mudança vai para a fila, roda já e uma vez só, mesmo que a fila não a guarde e ela vá direto', async () => {
-      const f = falso(resposta(204))
-      const depois = vi.fn()
-      const direto = comDepois(apagarLista(lista('m')), depois)
-      expect(depois).toHaveBeenCalledTimes(1)
-      await direto()
-      expect(depois).toHaveBeenCalledTimes(1)
-      expect(f.mock.calls.map(([url, opcoes]) => [url, opcoes?.method])).toEqual([['/api/lista/listas/m', 'DELETE']])
-    })
-
-    it('onde nada é guardado, só quando o servidor fez a mudança; recusada, não roda', async () => {
-      Object.defineProperty(navigator, 'standalone', { value: false, configurable: true })
-      falso(resposta(204), resposta(422, { detail: 'a lista tem itens: só uma lista vazia se apaga' }))
-      const depois = vi.fn()
-      const direto = comDepois(apagarLista(lista('m')), depois)
-      expect(depois).not.toHaveBeenCalled()
-      await direto()
-      expect(depois).toHaveBeenCalledTimes(1)
-      await expect(comDepois(apagarLista(lista('d')), depois)()).rejects.toThrow('a lista tem itens')
-      expect(depois).toHaveBeenCalledTimes(1)
-    })
+  it('lê as três partes de Compras juntas', async () => {
+    const comprado = { lista_id: 'm', texto: 'pão', comprado_em: '2026-01-01T00:00:00+00:00', vezes: 1 }
+    const f = vi.fn(async (url: string) => resposta(200, {
+      '/api/lista/listas': { listas: [lista('m')] }, '/api/lista/itens': { itens: [item('a')] }, '/api/lista/historico': { itens: [comprado] },
+    }[url]))
+    vi.stubGlobal('fetch', f)
+    expect(await lerCompras()).toEqual({ listas: [lista('m')], itens: [item('a')], historico: [comprado] })
   })
 
   it('a recusa traz a mensagem do servidor', async () => {

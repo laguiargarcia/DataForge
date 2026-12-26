@@ -231,6 +231,15 @@ describe('useDados com cópia', () => {
     expect(deNovo.result.current.daCopia).toBe(true)
   })
 
+  it('o depois de uma mudança com naFila roda com ela já na fila e na cópia: a tela que abre a seguir lê de lá', async () => {
+    const tela = await pronta(montar())
+    servidor.rede = false
+    const visto = new Promise(feito => {
+      act(() => tela.result.current.alterar(() => Promise.resolve(), comPao, PAO, () => feito(Promise.all([naFila(), guardado('lista/itens')]))))
+    })
+    expect(await visto).toEqual([['Acrescentar pão'], ['leite', 'pão']])
+  })
+
   it('a parte que a mudança não trocou fica na cópia como foi lida, e a trocada guarda a hora daquela leitura', async () => {
     const tela = await pronta(montar())
     const lidaEm = tela.result.current.lidaEm
@@ -382,6 +391,23 @@ describe('useDados com cópia', () => {
       expect(await guardado('lista/itens')).toBeUndefined()
     })
 
+    it('o depois roda quando o servidor aceitou a mudança, antes de a tela reler; recusada, não roda', async () => {
+      const tela = await pronta(montar())
+      let aceitar = () => {}
+      const depois = vi.fn(() => expect(ler).toHaveBeenCalledTimes(1))
+      act(() => tela.result.current.alterar(() => new Promise<void>(feito => { aceitar = feito }), comPao, PAO, depois))
+      expect(depois).not.toHaveBeenCalled()
+      aceitar()
+      await waitFor(() => expect(tela.result.current.ocupado).toBe(false))
+      expect(depois).toHaveBeenCalledTimes(1)
+      expect(ler).toHaveBeenCalledTimes(2)
+
+      act(() => tela.result.current.alterar(() => Promise.reject(new Error('recusado')), comPao, PAO, depois))
+      await waitFor(() => expect(tela.result.current.falha).toBe('recusado'))
+      await waitFor(() => expect(tela.result.current.ocupado).toBe(false))
+      expect(depois).toHaveBeenCalledTimes(1)
+    })
+
     it('sem rede a mudança com naFila falha e a tela volta ao que era, como hoje', async () => {
       const tela = await pronta(montar())
       servidor.rede = false
@@ -400,6 +426,13 @@ describe('useDados com cópia', () => {
     await waitFor(() => expect(acao).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(tela.result.current.ocupado).toBe(false))
     expect(ler).toHaveBeenCalledTimes(2)
+    // O depois dela roda uma vez, quando o servidor a aceitou.
+    const depois = vi.fn()
+    const outra = vi.fn(() => Promise.resolve())
+    act(() => tela.result.current.alterar(outra, comPao, PAO, depois))
+    await waitFor(() => expect(tela.result.current.ocupado).toBe(false))
+    expect(outra).toHaveBeenCalledTimes(1)
+    expect(depois).toHaveBeenCalledTimes(1)
   })
 
   it.each([

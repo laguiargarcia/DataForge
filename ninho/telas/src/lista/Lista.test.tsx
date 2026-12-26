@@ -154,11 +154,15 @@ describe('a tela de uma lista sem rede', () => {
     await waitFor(async () => expect(await itensDaCopia()).toEqual(['ovo', 'leite', 'arroz']))
   })
 
-  it('antes de a lista chegar, o campo não aceita texto e nada é mandado nem enfileirado', async () => {
+  it('antes de a lista chegar, o campo não aceita texto, o lápis não abre a edição e nada é mandado nem enfileirado', async () => {
     servidor.mudo = true
     abrir()
     const campo = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Novo item' })
     expect(campo.disabled).toBe(true)
+    const lapis = screen.getByRole<HTMLButtonElement>('button', { name: 'Editar Mercado' })
+    expect(lapis.disabled).toBe(true)
+    fireEvent.click(lapis)
+    expect(screen.queryByRole('form', { name: 'Editar Mercado' })).toBeNull()
     // Nem um envio que o navegador não deixaria fazer põe o item.
     fireEvent.change(campo, { target: { value: 'pão' } })
     fireEvent.submit(campo.closest('form') as HTMLFormElement)
@@ -232,12 +236,15 @@ describe('a tela de uma lista sem rede', () => {
     fireEvent.change(within(edicao).getByRole('textbox', { name: 'Nome da lista' }), { target: { value: 'Feira' } })
     fireEvent.click(within(edicao).getByRole('button', { name: 'Salvar' }))
     expect(screen.getByRole('heading', { name: 'Feira' })).toBeTruthy()
-    expect(screen.queryByRole('form')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('form')).toBeNull())   // fecha com a mudança na fila
 
     fireEvent.click(screen.getByRole('button', { name: 'Editar Feira' }))
     expect(aoVoltar).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Apagar lista' }))
-    expect(aoVoltar).toHaveBeenCalledTimes(1)
+    // Volta ao índice com a mudança já na fila e na cópia: é de lá que o índice lê.
+    await waitFor(() => expect(aoVoltar).toHaveBeenCalledTimes(1))
+    expect((await naFila()).map(m => m.descricao)).toEqual(['Chamar de Feira a lista Mercado', 'Apagar a lista Feira'])
+    expect((await guardaDe(eu.id).ler(PARTES.listas.chave, PARTES.listas.versao))?.valor).toEqual([])
 
     await waitFor(async () => expect(await naFila()).toEqual([
       { metodo: 'PATCH', rota: 'api/lista/listas/m', corpo: { nome: 'Feira' }, descricao: 'Chamar de Feira a lista Mercado' },

@@ -137,7 +137,10 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
   // na tela, vai para a fila (que a envia quando há rede; a tela relê quando a fila esvazia) e é refeita
   // na cópia, com `antes`, para a página recarregada e a outra tela do recurso a verem. A que vai direto
   // ao servidor é refeita na cópia quando ele a aceita: a leitura seguinte pode cair na cópia.
-  const alterar = useCallback((acao: () => Promise<unknown>, antes?: (valor: T) => T, naFila?: Mudanca) => {
+  // `depois` é o que a tela faz quando a mudança está feita (fechar o formulário, voltar ao índice): guardada na
+  // fila e na cópia, que é de onde a tela que aparece a seguir vai ler; ou aceita pelo servidor, quando foi direto
+  // a ele. Recusada, `depois` não roda.
+  const alterar = useCallback((acao: () => Promise<unknown>, antes?: (valor: T) => T, naFila?: Mudanca, depois?: () => void) => {
     setFalha(null)
     ++ultima.current   // uma leitura pedida antes do toque e respondida depois não desfaz a mudança
     const anterior = antes ? naTela.current : null
@@ -148,7 +151,10 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
       emCurso.current += 1
       const feita = guardada ? mudarDireto(guardada, acao, antes) : acao()
       feita
-        .then(() => lerDeNovo(false, true), async (e: unknown) => {
+        .then(() => {
+          depois?.()
+          return lerDeNovo(false, true)
+        }, async (e: unknown) => {
           setFalha(mensagem(e))
           if (await lerDeNovo(true, false) === 'falhou' && anterior) mostrar(anterior)
         })
@@ -165,7 +171,7 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
     // enviada; ao contrário, a cópia mostraria uma mudança que nunca sairia. A cópia que não grava não
     // segura a mudança, que já está na fila; a fila que não guarda manda a mudança como numa tela sem cópia.
     enfileirar(guardada.pessoa, naFila).then(
-      () => mudarPartes(guardada, antes).catch(() => undefined),
+      () => mudarPartes(guardada, antes).catch(() => undefined).then(depois),
       pelaRede,
     )
   }, [lerDeNovo, mostrar, guardada])

@@ -55,16 +55,20 @@ status: pronto
     changes go straight to the server (`src/lista/api.ts::mandar`): a refused item puts its text back in the
     field, and "Desfazer" of a clearing is offered when the server answers, with the items it cleared.
   - The lists themselves go the same way (df-4x4ht.12), from the index and from the edit on top of a list's
-    screen: creating (the list gets an id made on the phone and goes to the end of the lists; the form closes at
-    the tap), changing name, icon and colour, pinning, archiving and deleting show at the tap and wait in the
+    screen: creating (the list gets an id made on the phone and goes to the end of the lists), changing name, icon and colour, pinning, archiving and deleting show at the tap and wait in the
     queue (`src/lista/api.ts::criarLista`, `::editarLista`, `::apagarLista`; what the screen and the copy show
     is `::comLista` and `::semLista`). Each edit carries only the fields the person changed, so the other
     person's change to the same list stays. A list created without a network opens and takes items before the
     network is back: the queue sends the list first, then its items. Deleting a list the other person put an
     item in is refused by the server: it shows in the refused changes and the list comes back at the next read.
   - What the screen does once a change of a list is made (close the form, close the edit, go back to the index)
-    runs at the tap where the change is queued, and only when the server did it where nothing is kept, so a
-    refusal there leaves the form open with the notice (`src/lista/api.ts::comDepois`).
+    is the `depois` of `useDados`'s `alterar` (`src/lista/api.ts::mudarListas`, the one way both screens change
+    a list): it runs with the change kept in the queue and in the copy, a few milliseconds after the tap, so the
+    index a deleted list's screen goes back to reads the copy already without it; where nothing is kept, only
+    when the server did it, so a refusal there leaves the form open with the notice.
+  - The index reads the history too, which it does not show (`src/lista/api.ts::lerCompras`, the one read of
+    both screens): the screen of a list shows its copy whole, so a list opens without a network on a phone that
+    only ever opened the index.
 
 ## Rules and invariants
 
@@ -113,13 +117,13 @@ changes; two adds do not wait for the server). Commands:
   `useDados` would send the item straight to the server, with no queue and no deadline.
 - A refused add does not put the text back in the field when it went through the queue: the answer comes later,
   maybe on another screen, and the refused changes of the shell say it.
-- A list created without a network opens only on a phone that opened some list with the network before: the
-  screen of a list shows its copy whole (the lists, the items and the history), and only that screen reads the
-  history. Without it the new list shows "Tentar de novo" until the network is back.
+- The pencil of a list's screen, like its field, is off until the list is on screen
+  (`src/listas.tsx::IconeQueEdita`): with nothing to change, `useDados` would send the edit straight to the
+  server, with no queue and no deadline.
 - When the server refuses a list created without a network, every item put in it is refused after it (the list
   does not exist there): one refused change for each.
 - `src/listas.tsx::EdicaoNaTela` closes itself only for pinning and archiving. Closing after a save and going
-  back after a delete are the module's (`::AcoesDaLista`): Compras does them at the tap, Desejos when the server
+  back after a delete are the module's (`::AcoesDaLista`): Compras does them when the change is kept in the queue, Desejos when the server
   answers.
 
 ## Who it talks to

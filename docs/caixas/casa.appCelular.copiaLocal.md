@@ -112,7 +112,7 @@ status: pronto
     came back after the request left), the answer itself comes back, as a screen with no copy would show it: the
     copy may not have that change. With a change in the queue and no whole copy to show, the screen shows what
     the server has and writes nothing.
-  - `alterar(acao, antes?, naFila?)`: with `naFila` (a `src/guarda/fila.ts::Mudanca`) and `antes`, on a screen
+  - `alterar(acao, antes?, naFila?, depois?)`: with `naFila` (a `src/guarda/fila.ts::Mudanca`) and `antes`, on a screen
     with `copia`, the change shows at the touch, goes into the queue and is done again over the copy
     (`src/guarda/leitura.ts::mudarPartes` runs `antes` on what the copy holds and writes each part it changed,
     with the `lidaEm` that part had), without waiting for the server; `acao` is not called, and the screen is not
@@ -232,7 +232,9 @@ mudarDireto<T>(copia: Copia<T>, acao: () => Promise<unknown>, mudar?: (valor: T)
 // src/dados.ts
 useDados<T>(aberta, ler, oQue, carimbo?, copia?: Copia<T>)
   // gives, besides what it gave: daCopia: boolean, lidaEm: string | null (null until the first read)
-  // alterar(acao: () => Promise<unknown>, antes?: (valor: T) => T, naFila?: Mudanca): void
+  // alterar(acao: () => Promise<unknown>, antes?: (valor: T) => T, naFila?: Mudanca, depois?: () => void): void
+  // depois: what the screen does once the change is made (close a form, go back): kept in the queue and in the
+  // copy, or accepted by the server when it went straight to it; never after a refusal
 ```
 
 ## Rules and invariants
@@ -325,7 +327,9 @@ from the service worker, and a request to `/api` fails; and a new version: the n
 - A change in the queue is written in two steps, the queue and then the copy. A re-read that lands in the few
   milliseconds between them (the page coming back to the front at the tap) sees a change in the queue and shows
   the copy, which does not have it yet: the item of that tap leaves the screen until the next read. Seen only in a
-  test that fired the re-read by hand.
+  test that fired the re-read by hand. A screen that leaves at the change (the screen of a list, deleted from its
+  own edit, goes back to the index, which reads) must not land there: it leaves in the `depois` of `alterar`,
+  which runs after both steps.
 - The record of the device stores `Eu` as it was read (`VERSAO_DE_EU`); a change to the shape of `Eu` raises it.
 
 ## Who it talks to

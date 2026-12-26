@@ -101,25 +101,22 @@ test('sem rede, Compras mostra a cópia e guarda o que a pessoa acrescenta e mar
   await esvaziar(ana)   // os outros specs usam o mesmo servidor
 })
 
-test('sem rede, o índice de Compras cria uma lista que abre e recebe um item, fixa outra, renomeia uma do alto da tela dela e apaga uma vazia; com a rede o servidor recebe, e o apagar da lista em que a outra pessoa pôs um item aparece nas recusadas', async ({ page, context, browser, baseURL }) => {
+test('sem rede, o índice de Compras cria uma lista que abre e recebe um item, fixa outra, renomeia uma do alto da tela dela e apaga duas vazias, uma de cada lugar; com a rede o servidor recebe, e o apagar da lista em que a outra pessoa pôs um item aparece nas recusadas', async ({ page, context, browser, baseURL }) => {
   const ana = context.request
   expect((await ana.post('api/entrar', { data: login })).status()).toBe(204)
   await esvaziar(ana)
   const deAntes = (await listasNoServidor(ana)).map(l => l.nome)
-  for (const nome of ['Padaria', 'Feira', 'Horta']) {
+  for (const nome of ['Padaria', 'Feira', 'Horta', 'Sobras']) {
     expect((await ana.post('api/lista/listas', { data: { nome, icone: '🛒', cor: '#addcaa' } })).status()).toBe(201)
   }
   const linha = (nome: string) => page.getByRole('button', { name: nome, exact: true })
   const voltar = page.getByRole('button', { name: 'Voltar para as listas' })
   const aComprar = page.getByRole('list', { name: 'A comprar', exact: true })
 
+  // Com rede o aparelho só abre o índice, nunca uma lista.
   await page.goto('./?tela=listas')
   await page.evaluate(async () => { await navigator.serviceWorker.ready })
-  // Uma lista aberta com rede: a tela de uma lista guarda também o histórico, e sem ele não abre sem rede.
-  await linha('Mercado').click()
-  await expect(page.getByRole('region', { name: 'Itens da lista' })).toContainText('A lista está vazia.')
-  await voltar.click()
-  await expect(linha('Horta')).toBeVisible()
+  await expect(linha('Sobras')).toBeVisible()
 
   await context.setOffline(true)
   // A lista nova abre e recebe um item.
@@ -148,11 +145,17 @@ test('sem rede, o índice de Compras cria uma lista que abre e recebe um item, f
   await expect(page.getByRole('heading', { name: 'Quitanda', exact: true })).toBeVisible()
   await expect(page.getByRole('form', { name: /^Editar / })).toHaveCount(0)
   await voltar.click()
-  // E a vazia é apagada.
+  // E duas vazias são apagadas: uma pelo índice, a outra pelo alto da tela dela, que volta ao índice já sem ela.
   await (await segurarParaEditar(page, 'Horta')).getByRole('button', { name: 'Apagar lista' }).click()
   await expect(linha('Horta')).toHaveCount(0)
+  await linha('Sobras').click()
+  await page.getByRole('button', { name: 'Editar Sobras' }).click()
+  await page.getByRole('button', { name: 'Apagar lista' }).click()
+  await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()
+  await expect(linha('Quitanda')).toBeVisible()
+  await expect(linha('Sobras')).toHaveCount(0)
   const cabecalho = page.locator('header').filter({ visible: true })
-  await expect(cabecalho.getByText('5 a enviar', { exact: true })).toBeVisible()
+  await expect(cabecalho.getByText('6 a enviar', { exact: true })).toBeVisible()
 
   // A página reaberta com a rede ainda cortada mostra tudo, da cópia; o servidor ainda não sabe de nada.
   await page.reload()
@@ -161,11 +164,12 @@ test('sem rede, o índice de Compras cria uma lista que abre e recebe um item, f
   await expect(linha('Quitanda')).toBeVisible()
   await expect(linha('Feira')).toHaveCount(0)
   await expect(linha('Horta')).toHaveCount(0)
-  await expect(cabecalho.getByText('5 a enviar', { exact: true })).toBeVisible()
+  await expect(linha('Sobras')).toHaveCount(0)
+  await expect(cabecalho.getByText('6 a enviar', { exact: true })).toBeVisible()
   await linha('Farmácia').click()
   await expect(aComprar.getByRole('checkbox', { name: 'dipirona' })).toBeVisible()
   expect((await listasNoServidor(ana)).map(l => [l.nome, l.fixada])).toEqual([
-    ...deAntes.map(nome => [nome, false]), ['Padaria', false], ['Feira', false], ['Horta', false],
+    ...deAntes.map(nome => [nome, false]), ['Padaria', false], ['Feira', false], ['Horta', false], ['Sobras', false],
   ])
 
   // Nesse meio tempo a outra pessoa pôs um item na lista que a ana apagou.
@@ -176,8 +180,8 @@ test('sem rede, o índice de Compras cria uma lista que abre e recebe um item, f
   expect((await beto.post('api/lista/itens', { data: { texto: 'adubo', lista_id: horta } })).status()).toBe(201)
   await outra.close()
 
-  // A rede volta: a fila sai em ordem. O servidor fica com a lista nova e o item dela, a fixada e o nome novo, e
-  // recusa apagar a que tem um item.
+  // A rede volta: a fila sai em ordem. O servidor fica com a lista nova e o item dela, a fixada e o nome novo, sem a
+  // vazia que foi apagada, e recusa apagar a que tem um item.
   await context.setOffline(false)
   await expect.poll(async () => (await listasNoServidor(ana)).map(l => [l.nome, l.fixada])).toEqual([
     ...deAntes.map(nome => [nome, false]), ['Padaria', true], ['Quitanda', false], ['Horta', false], ['Farmácia', false],

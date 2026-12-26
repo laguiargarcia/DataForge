@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import {
-  apagarLista, comDepois, comLista, criarLista, editarLista, ICONES, indice, lerItens, lerListas, mandar, PARTES, semLista, separar,
-  type Item, type Lista as ListaDeCompras,
+  apagarLista, comLista, criarLista, editarLista, ICONES, indice, lerCompras, mudarListas, PARTES, semLista, separar, type Lista as ListaDeCompras,
 } from './api'
 import { Lista } from './Lista'
 import { useDados } from '../dados'
@@ -19,16 +18,14 @@ import { FormularioNovaLista, IndiceDeListas, type AcoesDaLista, type Aparencia,
 // Sem rede (df-4x4ht.11, df-4x4ht.12) ele mostra a cópia local do que leu, e criar, editar, fixar, arquivar e apagar
 // uma lista aparecem no toque e esperam na fila (src/guarda): a lista criada sem rede abre e recebe itens.
 
-type Dados = { listas: ListaDeCompras[]; itens: Item[] }
-// Uma função do módulo, estável: a releitura da tela depende dela.
-const lerDados = (): Promise<Dados> => Promise.all([lerListas(), lerItens()]).then(([listas, itens]) => ({ listas, itens }))
 type Props = Readonly<{ aberta: boolean; eu: Readonly<{ id: string; nome: string }>; partes?: ReactNode }>
 // Uma mudança nas listas: `antes` a mostra no toque e a refaz na cópia, e ela vai para a fila. `depois` é o que a
-// tela faz quando a mudança está feita (src/lista/api.ts::comDepois).
+// tela faz quando a mudança está feita (src/lista/api.ts::mudarListas).
 type Mudar = (mudanca: Mudanca, antes: (listas: ListaDeCompras[]) => ListaDeCompras[], depois?: () => void) => void
 
 /** A lista nova de Compras: nome, ícone e cor, com o id feito aqui. Entra no fim das listas no toque, e o formulário
- * fecha; no navegador que não guarda, só quando o servidor criou: recusada, a lista fica no formulário, com o aviso. */
+ * fecha com ela guardada na fila; no navegador que não guarda, só quando o servidor criou: recusada, a lista fica no
+ * formulário, com o aviso. */
 function NovaListaDeCompras({ ocupado, mudar, fechar }: Readonly<{ ocupado: boolean; mudar: Mudar; fechar: () => void }>) {
   const criar = (aparencia: Aparencia) => {
     const lista: ListaDeCompras = { id: novoId(), ...aparencia, fixada: false, arquivada: false }
@@ -40,8 +37,8 @@ function NovaListaDeCompras({ ocupado, mudar, fechar }: Readonly<{ ocupado: bool
 export function Indice({ aberta, eu, partes }: Props) {
   const [listaAberta, setListaAberta] = useState<ListaDeCompras | null>(null)
   const [criando, setCriando] = useState(false)
-  const copia = useMemo(() => ({ pessoa: eu.id, partes: { listas: PARTES.listas, itens: PARTES.itens } }), [eu.id])
-  const { carga, ocupado, falha, alterar, tentar } = useDados(aberta && listaAberta === null, lerDados, 'as listas', undefined, copia)
+  const copia = useMemo(() => ({ pessoa: eu.id, partes: PARTES }), [eu.id])
+  const { carga, ocupado, falha, alterar, tentar } = useDados(aberta && listaAberta === null, lerCompras, 'as listas', undefined, copia)
 
   const dados = carga.fase === 'ok' ? carga.valor : null
   const { fixadas, outras, arquivadas } = indice(dados?.listas ?? [])
@@ -54,8 +51,7 @@ export function Indice({ aberta, eu, partes }: Props) {
   // parte das Listas, a lista nova não é um passo.
   useVoltar(listaAberta !== null, () => trocar(null))
   useVoltar(aberta && criando, () => setCriando(false))
-  const mudar: Mudar = (mudanca, antes, depois) =>
-    alterar(depois ? comDepois(mudanca, depois) : () => mandar(mudanca), v => ({ ...v, listas: antes(v.listas) }), mudanca)
+  const mudar: Mudar = (mudanca, antes, depois) => mudarListas(alterar, mudanca, antes, depois)
   const editar = (lista: ListaDeCompras, mudancas: Partial<Aparencia> & Marcas) => mudar(editarLista(lista, mudancas), comLista(lista.id, mudancas))
   const acoes: AcoesDaLista<ListaDeCompras> = { salvar: editar, marcar: editar, apagar: lista => mudar(apagarLista(lista), semLista(lista.id)) }
   const linha = (lista: ListaDeCompras) => {

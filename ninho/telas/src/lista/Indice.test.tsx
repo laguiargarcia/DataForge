@@ -89,17 +89,14 @@ function criar(nome: string) {
 
 describe('o índice de Compras sem rede', () => {
   it('a lista nova entra no fim no toque, com o id feito no aparelho, o formulário fecha, e ela abre e recebe um item', async () => {
+    // O aparelho só abriu o índice com rede, nunca uma lista: o índice guarda também o histórico, que a tela de uma
+    // lista mostra.
     await abrirIndice()
-    // Aberta uma vez com rede, a tela de uma lista tem a cópia do histórico: sem ela não abre sem rede.
-    fireEvent.click(await linha('Mercado'))
-    await screen.findByRole('checkbox', { name: 'leite' })
-    await waitFor(async () => expect(await guardaDe(eu.id).ler(PARTES.historico.chave, PARTES.historico.versao)).toBeDefined())
-    fireEvent.click(screen.getByRole('button', { name: 'Voltar para as listas' }))
     servidor.rede = false
 
     criar(' Farmácia ')
-    expect(screen.queryByRole('form', { name: 'Nova lista' })).toBeNull()
     expect(nomesDe('Todas')).toEqual(['Mercado', 'Diversos', 'Farmácia'])
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Nova lista' })).toBeNull())   // fecha com ela na fila
     await waitFor(async () => expect(await pendentes(eu.id)).toHaveLength(1))
     const [posta] = await pendentes(eu.id)
     const { id } = posta.corpo as { id: string }
@@ -159,6 +156,23 @@ describe('o índice de Compras sem rede', () => {
       { ...lista('m', 'Feira'), arquivada: true }, { ...lista('d', 'Diversos'), fixada: true },
     ]))
     expect(servidor.mudancas).toEqual([])
+  })
+
+  it('apagada pelo alto da tela dela, a lista vazia não está no índice a que a tela volta, nem depois', async () => {
+    await abrirIndice()
+    servidor.rede = false
+    fireEvent.click(await linha('Diversos'))
+    await screen.findByText('A lista está vazia.')
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Diversos' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Apagar lista' }))
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Voltar para as listas' })).toBeNull())
+    await waitFor(() => expect(nomesDe('Todas')).toEqual(['Mercado']))
+    expect(await naFila()).toEqual([{ metodo: 'DELETE', rota: 'api/lista/listas/d', corpo: undefined, descricao: 'Apagar a lista Diversos' }])
+    // A leitura que o índice faz ao voltar já terminou, da cópia: a lista não reaparece.
+    await new Promise(passou => setTimeout(passou, 200))
+    expect(nomesDe('Todas')).toEqual(['Mercado'])
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('apagar some com a lista no toque e espera na fila; recusada pelo servidor, a lista volta e a recusa fica guardada', async () => {

@@ -2,7 +2,6 @@
 // mesmo servidor, com a sessão de quem entrou num cookie que o navegador manda em cada pedido daqui.
 
 import type { Mudanca } from '../guarda/fila'
-import { podeGuardar } from '../guarda/leitura'
 import { pedir as pedirAoServidor, segmento } from '../pedido'
 import type { Aparencia, ListaBase, Marcas } from '../listas'
 
@@ -54,17 +53,6 @@ const mudanca = (metodo: string, caminho: string, descricao: string, corpo?: obj
 /** Leva já ao servidor uma mudança, sem a fila: é o que faz o navegador que não guarda (src/guarda/leitura.ts). */
 export const mandar = <T = unknown>(feita: Mudanca) => pedirAoServidor<T>(feita.metodo, feita.rota, feita.corpo)
 
-/** Como a tela leva <feita> direto ao servidor, com o que ela faz <depois> (fechar o formulário, voltar ao índice).
- * Onde a mudança vai para a fila o <depois> roda já, no toque: a fila não espera o servidor. Onde nada é guardado,
- * só quando o servidor a fez: recusada, a tela fica como está, com o aviso. */
-export function comDepois(feita: Mudanca, depois: () => void): () => Promise<void> {
-  const noToque = podeGuardar()
-  if (noToque) depois()
-  return () => mandar(feita).then(() => {
-    if (!noToque) depois()
-  })
-}
-
 /** A lista nova, com o id feito no aparelho: mandada de novo, o servidor não a cria duas vezes. */
 export const criarLista = (lista: Lista) =>
   mudanca('POST', 'listas', `Criar a lista ${lista.nome}`, { id: lista.id, nome: lista.nome, icone: lista.icone, cor: lista.cor })
@@ -85,6 +73,16 @@ export const comLista = (id: string, mudancas: Partial<Aparencia> & Marcas) => (
   listas.map(l => (l.id === id ? { ...l, ...mudancas } : l))
 export const semLista = (id: string) => (listas: readonly Lista[]): Lista[] => listas.filter(l => l.id !== id)
 
+// O `alterar` de `useDados` (src/dados.ts) de uma tela que tem as listas no que lê: o índice e a tela de uma lista.
+type Alterar<D> = (acao: () => Promise<unknown>, antes?: (valor: D) => D, naFila?: Mudanca, depois?: () => void) => void
+
+/** Faz uma mudança nas listas pelo `alterar` da tela: <antes> a mostra no toque e a refaz na cópia, e ela vai para
+ * a fila, ou direto ao servidor onde nada é guardado. <depois> é o que a tela faz quando ela está feita (fechar o
+ * formulário, voltar ao índice). */
+export function mudarListas<D extends { listas: Lista[] }>(alterar: Alterar<D>, feita: Mudanca, antes: (listas: Lista[]) => Lista[], depois?: () => void) {
+  alterar(() => mandar(feita), v => ({ ...v, listas: antes(v.listas) }), feita, depois)
+}
+
 /** O item novo na lista dele, com o id feito no aparelho: mandado de novo, o servidor não o põe duas vezes. */
 export const adicionar = (item: Item) =>
   mudanca('POST', 'itens', `Acrescentar ${item.texto}`, { id: item.id, texto: item.texto, lista_id: item.lista_id })
@@ -102,6 +100,13 @@ export const desfazerLimpeza = (lista: Lista, ids: readonly string[]) =>
 export const lerCarimbo = () => pedir<{ carimbo: string }>('GET', 'carimbo').then(c => c.carimbo)
 /** O histórico de todas as listas: cada item uma vez, o comprado por último primeiro. */
 export const lerHistorico = () => pedir<{ itens: Comprado[] }>('GET', 'historico').then(c => c.itens)
+
+/** O que as telas de Compras leem, cada parte um recurso de `PARTES`. */
+export type Compras = { listas: Lista[]; itens: Item[]; historico: Comprado[] }
+/** As três partes juntas, para o índice e para a tela de uma lista. O índice não mostra o histórico, mas o lê: a
+ * tela de uma lista mostra a cópia inteira, e assim uma lista abre sem rede no aparelho que só abriu o índice. */
+export const lerCompras = (): Promise<Compras> =>
+  Promise.all([lerListas(), lerItens(), lerHistorico()]).then(([listas, itens, historico]) => ({ listas, itens, historico }))
 
 /** O texto comparado sem acento nem caixa: "Açúcar" e "acucar" são o mesmo item. É a `chave` de
  * ninho/lista/itens.py, salvo letras fora do português (o casefold de lá faz de "ß" "ss"). */
