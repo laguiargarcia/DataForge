@@ -79,10 +79,6 @@ describe('lerEuOuNinguem', () => {
     await expect(leitura).rejects.toBeInstanceOf(SemResposta)
     expect(limite).toHaveBeenCalledExactlyOnceWith(4000)
   })
-  it('sem rede é SemResposta', async () => {
-    servidor(semRede)
-    await expect(lerEuOuNinguem()).rejects.toBeInstanceOf(SemResposta)
-  })
   it('sem sessão (401) não é erro: é ninguém', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ detail: 'sem sessão' }), { status: 401 })))
     expect(await lerEuOuNinguem()).toBeNull()

@@ -34,10 +34,14 @@ status: pronto
   [local copy](casa.appCelular.copiaLocal.md), `src/guarda/copia.ts::lembrarQuemEntrou`), a new name included. The question goes out
   with a deadline of 4 s (`src/eu.ts`, `PRAZO`, the same the Android shell waits). When the server does not answer
   (no network, the deadline, a 5xx), who logged in last on this device stays in, with their modules; with nobody
-  remembered the shell says "Entrar no ninho pede rede" with "Tentar de novo". When the network returns (`online`) or
+  remembered the shell says "Entrar no ninho pede rede" with "Tentar de novo" (after a 5xx, that the ninho answered
+  with an error: the network is fine). When the network returns (`online`) or
   the app comes back to the front, and the last question had no answer, the shell asks again without showing a wait:
-  an answer replaces who is in, a 401 leads to "Quem é você?", and no answer changes nothing. A 401 of any request and
-  Trocar de pessoa erase who the device remembers.
+  an answer replaces who is in, a 401 leads to "Quem é você?", and no answer changes nothing. When the answer is
+  another person (another page of this browser changed person: the cookie is one for all), the shell asks once more
+  showing the wait, as in any change of person, so the screens of who was in are not left to who arrives. While the
+  shell shows a wait (the first question, "Tentar de novo") no silent question goes out: that one decides. A 401 of
+  any request and Trocar de pessoa erase who the device remembers.
 - **Quem é você?** (df-szrn9: no password, the house's private network is the door). `Entrar` reads
   the people of the house (`GET /api/pessoas`, open without a session) and shows one button per
   person; one touch opens that person's session, which the device keeps in its cookie. Two quick

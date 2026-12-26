@@ -9,10 +9,16 @@ import { SemNinguem, useSessao } from './sessao'
 
 // A sessão de uma casca com e sem rede (df-4x4ht.6), sobre um servidor de mentira e o IndexedDB de mentira.
 const ANA: Eu = { id: 'p1', nome: 'ana', modulos: ['lista', 'desejos'], admin: false }
+const BIA: Eu = { id: 'p2', nome: 'bia', modulos: ['lista', 'desejos'], admin: false }
+
+// O que a casca mostrou, em ordem: o nome de quem está dentro, ou a fase.
+let mostrou: string[] = []
 
 /** Uma casca mínima: mostra quem está dentro e os módulos dele, ou o que o SemNinguem disser. */
 function Casca() {
   const { carga, entrar, encerrar, renomear } = useSessao()
+  const agora = carga.fase === 'ok' ? carga.eu.nome : carga.fase
+  if (mostrou.at(-1) !== agora) mostrou.push(agora)
   if (carga.fase !== 'ok') return <SemNinguem carga={carga} aoEntrar={entrar} />
   return (
     <main>
@@ -38,7 +44,9 @@ function responder(pedido: string): Response {
 
 beforeEach(async () => {
   Object.assign(servidor, { rede: true, sessao: null, pedidos: [] })
+  mostrou = []
   vi.stubGlobal('fetch', vi.fn(async (url: string, opcoes?: RequestInit) => {
+    await new Promise(pronto => setTimeout(pronto))   // como a rede: a resposta nunca vem na mesma volta do navegador
     if (!servidor.rede) throw new TypeError('Failed to fetch')
     const pedido = `${opcoes?.method} ${url}`
     servidor.pedidos.push(pedido)
@@ -102,6 +110,44 @@ it('sem rede e sem ninguém lembrado, avisa que entrar pede rede, e Tentar de no
   servidor.sessao = ANA
   fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
   await dentro()
+})
+
+it('sem ninguém lembrado, um erro do servidor (5xx) não manda conferir a rede', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>', { status: 502 })))
+  render(<Casca />)
+  await screen.findByText('O ninho respondeu com um erro. Tente de novo daqui a pouco.')
+  expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy()
+})
+
+it.each([
+  ['a rede volta', () => globalThis.dispatchEvent(new Event('online'))],
+  ['o app volta à frente', () => document.dispatchEvent(new Event('visibilitychange'))],
+])('se %s durante o Tentar de novo e o servidor segue mudo, o aviso volta com o botão', async (_, acontecer) => {
+  servidor.rede = false
+  render(<Casca />)
+  await pedeRede()
+  // O Tentar de novo fica em voo até o teste recusar o pedido.
+  const recusar: (() => void)[] = []
+  vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((_, falhar) => { recusar.push(() => falhar(new TypeError('Failed to fetch'))) })))
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+  expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull()
+  act(() => { acontecer() })
+  await act(async () => { for (const falhar of recusar) falhar() })
+  await pedeRede()
+  expect(recusar).toHaveLength(1)   // nenhuma pergunta calada passou por cima da que a pessoa pediu
+})
+
+it('quando a rede volta com outra pessoa na sessão, a casca passa pela espera antes de mostrá-la', async () => {
+  await lembrarQuemEntrou(ANA)
+  servidor.rede = false
+  render(<Casca />)
+  await dentro()
+  servidor.rede = true
+  servidor.sessao = BIA   // outra página deste navegador trocou de pessoa
+  aRedeVolta()
+  await dentro('bia')
+  expect(mostrou).toEqual(['carregando', 'ana', 'carregando', 'bia'])
+  expect(await quemEntrouPorUltimo()).toEqual(BIA)
 })
 
 it('mudar o nome guarda no aparelho quem a pessoa passou a ser', async () => {

@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Aviso } from './Aviso'
-import { Entrar } from './Entrar'
+import { COM_DEFEITO, Entrar } from './Entrar'
 import { Esqueleto } from './Esqueleto'
 import { lerEuOuNinguem, sair, type Eu } from './eu'
 import { lembrarQuemEntrou, quemEntrouPorUltimo } from './guarda/copia'
-import { aoFicarSemSessao, semResposta, sessaoMudou } from './pedido'
+import { aoFicarSemSessao, ErroPedido, semResposta, sessaoMudou } from './pedido'
 
 // A sessão de uma casca, a do ninho (src/App.tsx) e a do calendário (src/calendario/Casca.tsx): quem entrou, a
 // pergunta "Quem é você?" quando ninguém entrou, e sair. Sem rede, quem entrou por último neste aparelho segue
 // dentro (docs/architecture-v2/mobile-client.md): o aparelho lembra quem foi (src/guarda/copia.ts).
 
-type Carga = { fase: 'carregando' } | { fase: 'fora' } | { fase: 'semRede' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; eu: Eu }
+// `semRede`: o servidor não respondeu e o aparelho não lembra ninguém; `defeito`: o que veio foi um erro dele (5xx).
+type Carga = { fase: 'carregando' } | { fase: 'fora' } | { fase: 'semRede'; defeito: boolean } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; eu: Eu }
 
 // Onde o navegador recusa o IndexedDB a casca segue igual; só não abre sem rede.
 function lembrar(eu: Eu | null): void {
@@ -24,8 +25,13 @@ export function useSessao() {
   const [carga, setCarga] = useState<Carga>({ fase: 'carregando' })
   // A pergunta em curso: a resposta de uma anterior, ou de antes de a pessoa sair, não vale mais.
   const pergunta = useRef(0)
-  // A última pergunta ficou sem resposta do servidor.
+  // A última pergunta ficou sem resposta do servidor, e a casca já mostra o que tinha para mostrar sem ela.
   const semRede = useRef(false)
+  // Quem a casca mostra dentro.
+  const mostrado = useRef<string | null>(null)
+  useEffect(() => {
+    mostrado.current = carga.fase === 'ok' ? carga.eu.id : null
+  }, [carga])
 
   // `calada`: a casca não mostra a espera, e só uma resposta do servidor a muda.
   const perguntar = useCallback((calada: boolean) => {
@@ -34,20 +40,35 @@ export function useSessao() {
     const seAindaVale = <T,>(fazer: (valor: T) => void) => (valor: T) => {
       if (esta === pergunta.current) fazer(valor)
     }
-    if (!calada) setCarga({ fase: 'carregando' })
+    if (!calada) {
+      // Enquanto a casca mostra a espera, é esta pergunta que decide: uma calada passaria por cima dela, e sem
+      // resposta deixaria a espera na tela.
+      semRede.current = false
+      setCarga({ fase: 'carregando' })
+    }
     lerEuOuNinguem().then(seAindaVale(eu => {
       semRede.current = false
       lembrar(eu)
+      if (calada && eu && mostrado.current !== null && mostrado.current !== eu.id) {
+        // Outra pessoa entrou neste navegador (o cookie é de todas as páginas): a casca passa pela espera, como
+        // em qualquer troca de pessoa, para as telas de quem estava não ficarem para quem chega.
+        perguntar(false)
+        return
+      }
       setCarga(eu ? { fase: 'ok', eu } : { fase: 'fora' })
     }), seAindaVale((e: unknown) => {
-      semRede.current = semResposta(e)
-      if (calada) return
-      if (!semRede.current) {
+      if (calada) {
+        semRede.current = semResposta(e)
+        return
+      }
+      if (!semResposta(e)) {
         setCarga({ fase: 'erro', mensagem: e instanceof Error ? e.message : String(e) })
         return
       }
-      quemEntrouPorUltimo().catch(() => null)
-        .then(seAindaVale(lembrado => setCarga(lembrado ? { fase: 'ok', eu: lembrado } : { fase: 'semRede' })))
+      quemEntrouPorUltimo().catch(() => null).then(seAindaVale(lembrado => {
+        semRede.current = true
+        setCarga(lembrado ? { fase: 'ok', eu: lembrado } : { fase: 'semRede', defeito: e instanceof ErroPedido })
+      }))
     }))
   }, [])
 
@@ -103,7 +124,7 @@ export function SemNinguem({ carga, aoEntrar }: Readonly<{ carga: Exclude<Carga,
   }
   if (carga.fase === 'fora') return <Entrar aoEntrar={aoEntrar} />
   if (carga.fase === 'semRede') {
-    return <Aviso texto="Entrar no ninho pede rede. Confira a rede e tente de novo." botao={{ rotulo: 'Tentar de novo', aoTocar: aoEntrar }} />
+    return <Aviso texto={carga.defeito ? COM_DEFEITO : 'Entrar no ninho pede rede. Confira a rede e tente de novo.'} botao={{ rotulo: 'Tentar de novo', aoTocar: aoEntrar }} />
   }
   return <Aviso texto={`Não foi possível saber quem entrou: ${carga.mensagem}`} botao={{ rotulo: 'Tentar de novo', aoTocar: aoEntrar }} />
 }
