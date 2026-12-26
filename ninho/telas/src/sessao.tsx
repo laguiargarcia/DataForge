@@ -27,11 +27,13 @@ export function useSessao() {
   const pergunta = useRef(0)
   // A última pergunta ficou sem resposta do servidor, e a casca já mostra o que tinha para mostrar sem ela.
   const semRede = useRef(false)
-  // Quem a casca mostra dentro.
-  const mostrado = useRef<string | null>(null)
+  // O que a casca mostra.
+  const mostrada = useRef(carga)
   useEffect(() => {
-    mostrado.current = carga.fase === 'ok' ? carga.eu.id : null
+    mostrada.current = carga
   }, [carga])
+  // A rede voltou, ou o app voltou à frente, com a espera na tela: a pergunta em curso pode ter saído antes disso.
+  const voltouNaEspera = useRef(false)
 
   // `calada`: a casca não mostra a espera, e só uma resposta do servidor a muda.
   const perguntar = useCallback((calada: boolean) => {
@@ -44,12 +46,14 @@ export function useSessao() {
       // Enquanto a casca mostra a espera, é esta pergunta que decide: uma calada passaria por cima dela, e sem
       // resposta deixaria a espera na tela.
       semRede.current = false
+      voltouNaEspera.current = false
       setCarga({ fase: 'carregando' })
     }
     lerEuOuNinguem().then(seAindaVale(eu => {
       semRede.current = false
       lembrar(eu)
-      if (calada && eu && mostrado.current !== null && mostrado.current !== eu.id) {
+      const antes = mostrada.current
+      if (calada && eu && antes.fase === 'ok' && antes.eu.id !== eu.id) {
         // Outra pessoa entrou neste navegador (o cookie é de todas as páginas): a casca passa pela espera, como
         // em qualquer troca de pessoa, para as telas de quem estava não ficarem para quem chega.
         perguntar(false)
@@ -68,6 +72,7 @@ export function useSessao() {
       quemEntrouPorUltimo().catch(() => null).then(seAindaVale(lembrado => {
         semRede.current = true
         setCarga(lembrado ? { fase: 'ok', eu: lembrado } : { fase: 'semRede', defeito: e instanceof ErroPedido })
+        if (voltouNaEspera.current) perguntar(true)
       }))
     }))
   }, [])
@@ -87,7 +92,9 @@ export function useSessao() {
   // última pergunta ficou sem resposta, vai de novo, calada. Um 401 leva ao "Quem é você?".
   useEffect(() => {
     const conferir = () => {
-      if (semRede.current && document.visibilityState === 'visible') perguntar(true)
+      if (document.visibilityState !== 'visible') return
+      if (semRede.current) perguntar(true)
+      else if (mostrada.current.fase === 'carregando') voltouNaEspera.current = true
     }
     globalThis.addEventListener('online', conferir)
     document.addEventListener('visibilitychange', conferir)

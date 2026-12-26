@@ -39,8 +39,10 @@ status: pronto
   the app comes back to the front, and the last question had no answer, the shell asks again without showing a wait:
   an answer replaces who is in, a 401 leads to "Quem é você?", and no answer changes nothing. When the answer is
   another person (another page of this browser changed person: the cookie is one for all), the shell asks once more
-  showing the wait, as in any change of person, so the screens of who was in are not left to who arrives. While the
-  shell shows a wait (the first question, "Tentar de novo") no silent question goes out: that one decides. A 401 of
+  showing the wait, as in any change of person, so the module screens of who was in are unmounted (the chosen
+  module and the open Ajustes stay, as after a 401). While the shell shows a wait (the first question, "Tentar de
+  novo") no silent question goes out: that one decides, and when it ends without an answer after the network
+  returned in the meantime, one silent question follows. A 401 of
   any request and Trocar de pessoa erase who the device remembers.
 - **Quem é você?** (df-szrn9: no password, the house's private network is the door). `Entrar` reads
   the people of the house (`GET /api/pessoas`, open without a session) and shows one button per

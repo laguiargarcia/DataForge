@@ -132,9 +132,30 @@ it.each([
   fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
   expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull()
   act(() => { acontecer() })
-  await act(async () => { for (const falhar of recusar) falhar() })
+  expect(recusar).toHaveLength(1)   // com a espera na tela, nenhuma pergunta calada passa por cima da que a pessoa pediu
+  await act(async () => { recusar[0]() })
   await pedeRede()
-  expect(recusar).toHaveLength(1)   // nenhuma pergunta calada passou por cima da que a pessoa pediu
+  // O que aconteceu durante a espera vale uma pergunta calada depois dela, e sem resposta o aviso fica.
+  expect(recusar).toHaveLength(2)
+  await act(async () => { recusar[1]() })
+  expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy()
+  expect(recusar).toHaveLength(2)
+})
+
+it('a rede que volta com a primeira pergunta ainda em voo não se perde: sem resposta, a casca pergunta mais uma vez', async () => {
+  await lembrarQuemEntrou(ANA)
+  // A primeira pergunta fica em voo até o teste a recusar; a rede volta antes disso.
+  let recusar = () => {}
+  const comRede = vi.mocked(fetch).getMockImplementation()!
+  vi.mocked(fetch).mockImplementationOnce(() => new Promise<Response>((_, falhar) => { recusar = () => falhar(new TypeError('Failed to fetch')) }))
+  servidor.sessao = { ...ANA, nome: 'Ana Clara' }
+  render(<Casca />)
+  aRedeVolta()
+  expect(fetch).toHaveBeenCalledTimes(1)   // com a espera na tela, nenhuma pergunta passa por cima da primeira
+  await act(async () => { recusar() })
+  await dentro('Ana Clara')
+  expect(vi.mocked(fetch).getMockImplementation()).toBe(comRede)
+  expect(mostrou).toEqual(['carregando', 'ana', 'Ana Clara'])
 })
 
 it('quando a rede volta com outra pessoa na sessão, a casca passa pela espera antes de mostrá-la', async () => {
