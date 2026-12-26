@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { mensagem } from '../dados'
-import { mudar, novoId, type ItemDoDia } from './api'
+import { novoId } from '../guarda/fila'
+import { mudar, type ItemDoDia } from './api'
 import { curto } from './dias'
 import { ondeFicou } from './mudancas'
 

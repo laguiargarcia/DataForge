@@ -47,14 +47,43 @@ status: pronto
   another tab), so the swap asked in one reaches all of them: only the page that got the touch reloads, and the
   others keep the notice, where the touch then only reloads. A page the service worker does not control yet (the
   first opening on a device) is not told of the swap: there the touch asks for it and reloads at once.
+- **Built: the queue** (`src/guarda/fila.ts`, df-4x4ht.2), with the signatures below. No screen queues anything
+  yet, and nothing calls `::ligarEnvio` yet (df-4x4ht.3 and df-4x4ht.4).
+  - `::enfileirar` keeps a change in the person's database, beside the copy (the object stores `fila` and
+    `recusadas`, `src/guarda/copia.ts::FILA`), with who made it, when, the sentence the person reads if it is
+    refused (`descricao`) and an `op_id`: the `id` the body of a creation (a `POST`) carries, else a new
+    `src/guarda/fila.ts::novoId`. The key the database gives each entry grows, and that is the order. The two stores came with
+    `src/guarda/copia.ts::VERSAO_DO_BANCO` 2: a database the older screens made keeps its copy. The device's
+    record has no queue and stays at version 1 (`::VERSAO_DO_APARELHO`), so a page with the older screens goes
+    on writing who logged in.
+  - `src/guarda/fila.ts::enviar` sends the entries of who is in, oldest first, one at a time, each with a deadline of 15 s. The
+    `op_id` goes as `/api/calendario` already takes it: in the JSON body of a `POST`, `PATCH` or `PUT`, and in
+    the query (`?op_id=`) of a `DELETE`, which has no body. Sent again with the same `op_id` (the answer was
+    lost), the server applies it once.
+  - Before each change it asks `GET /api/eu`, with its own deadline, and goes on only when the id is the
+    person's: who the server sees is the cookie, which belongs to the whole browser, and another tab may have
+    changed person, in the middle of a sending too. With an empty queue it asks nothing.
+  - No answer (no network, the deadline, a 5xx) or a 401: the entry stays and the sending stops at it. Any other
+    refusal (403, 404, 409, 422) takes the entry out of the queue into the refused ones, with the status and the
+    server's message, in one transaction, and the sending goes on. A `DELETE` answered 404 counts as done.
+  - One sending at a time in a page: a request that arrives while one runs waits for it and makes one more pass.
+    Two tabs may still send the same entry at once: the `op_id` makes the server apply it once, and one
+    refused to both goes to the refused ones once (`::tirar`).
+  - The first `enfileirar` of a page asks the browser to keep the storage, as the first write of the copy does
+    (`src/guarda/copia.ts::pedirParaManter`): the queue is what cannot be read again from the server.
+  - `src/guarda/fila.ts::ligarEnvio` sends when the app opens, when the page comes back to the front (`visibilitychange`), when the
+    network comes back (`online`) and after each `enfileirar`; with the app closed nothing is sent. It returns how
+    to turn it off (the person left).
+  - `::pendentes` and `::recusadas` read the two lists, `::dispensar` takes a refused one out, and
+    `::aoMudarAFila` tells a listener of each change made in this page.
 - **No screen uses the copy yet.** Every screen still needs the network: Lista and Desejos read through
   `ninho/telas/src/dados.ts::useDados`, Finanças through `ninho/telas/src/financas/api.ts::pedir`, all by `fetch`
   (`ninho/telas/src/pedido.ts::pedir`); offline, a change fails and the screen goes back to what it showed
   (`ninho/telas/src/dados.ts::useDados`, df-8x0m.23.22.7).
-- Still to build (df-4x4ht): the queue and its sending, the list of refused changes, the "no network" notice, and
+- Still to build (df-4x4ht): showing the person the list of refused changes, the "no network" notice, and
   each screen reading the copy and queuing its changes.
 
-The signatures other code builds on (`src/guarda/copia.ts`, `src/pedido.ts`):
+The signatures other code builds on (`src/guarda/copia.ts`, `src/guarda/fila.ts`, `src/pedido.ts`):
 
 ```ts
 guardaDe(pessoaId: string): Guarda
@@ -66,6 +95,19 @@ type Lido<T> = { valor: T; lidaEm: string }   // lidaEm: when it was read from t
 quemEntrouPorUltimo(): Promise<Eu | null>
 lembrarQuemEntrou(eu: Eu | null): Promise<void>
 semResposta(e: unknown): boolean              // src/pedido.ts
+
+// src/guarda/fila.ts
+type Mudanca = { metodo: string; rota: string; corpo?: object; descricao: string }   // rota as pedir takes it: "api/lista/itens/abc"
+type Pendente = Mudanca & { op_id: string; pessoa: string; feitaEm: string }
+type Recusada = Pendente & { status: number; mensagem: string }
+novoId(): string                              // a UUID in 32 hex digits
+enfileirar(pessoaId: string, mudanca: Mudanca): Promise<void>
+enviar(eu: Eu): Promise<void>
+ligarEnvio(eu: Eu): () => void
+pendentes(pessoaId: string): Promise<Pendente[]>
+recusadas(pessoaId: string): Promise<Recusada[]>
+dispensar(pessoaId: string, op_id: string): Promise<void>
+aoMudarAFila(ouvinte: () => void): () => void
 ```
 
 ## Rules and invariants
@@ -77,12 +119,20 @@ The contract's "What crosses": [mobile-client](../architecture-v2/mobile-client.
   Whoever writes over a copy the result of a change made without a network passes the `lidaEm` the copy had: the
   data is no newer than that read.
 - A value is stored as IndexedDB clones it: what a screen read from the server as JSON, never a function or a class.
+- A person's queue leaves only in that person's session, in the order the changes were made, one at a time
+  (`src/guarda/fila.ts::enviar`).
+- No queued change disappears in silence: it is applied, it waits, or it is in the refused list until the person
+  dismisses it (`src/guarda/fila.ts::dispensar`).
+- A route a screen queues must take the `op_id` and apply it once (`ninho/servidor/operacoes.py::uma_vez`).
 
 ## How to run and test
 
 `cd ninho/telas && npx vitest run src/guarda/copia.test.ts src/pedido.test.ts`. The tests run on `fake-indexeddb`:
 each one starts on an empty device, and `abrirPagina` loads the module again over the same IndexedDB, as a page
 reopened does.
+
+The queue: `npx vitest run src/guarda/fila.test.ts`, over a fake server (who the cookie says is in, whether the
+network is there, the answer to each change) and the same fake IndexedDB.
 
 The service worker: `npx vitest run src/guarda/Versao.test.tsx` (the notice, over a fake registration), and in a
 browser `npm run build && npx playwright test e2e/semrede.spec.ts` (open, cut the network, reload: the page mounts
@@ -118,12 +168,11 @@ from the service worker, and a request to `/api` fails; and a new version: the n
 
 | Arrow | Contract |
 | --- | --- |
-| Cópia local → Casca (TS import of the type `Eu`) | none |
-| Casca, App do calendário → Cópia local (each `main.tsx` mounts `Versao`, which registers the service worker) | none |
-| Cópia local → Comum às telas (TS import of the button's class, `src/listas.tsx::classeBotao`) | none |
+| Cópia local → Casca (the type `Eu`; the queue asks who is in the session, `src/eu.ts::lerEuOuNinguem`) | none |
+| Casca, App do calendário → Cópia local (each `main.tsx` mounts `Versao`, which registers the service worker; the shell keeps and reads who logged in last; the calendar makes the id of each change with the queue's `novoId`) | none |
+| Cópia local → Comum às telas (the button's class, `src/listas.tsx::classeBotao`; the queue sends through `src/pedido.ts::pedir`) | none |
 
 | Arrow (target) | Contract |
 | --- | --- |
 | Compras, Desejos → Cópia local (read it and queue changes); Finanças → Cópia local (only reads it) | [mobile-client](../architecture-v2/mobile-client.md), to build in df-4x4ht |
-| Cópia local → Comum às telas (`pedir`) | none |
 | Cópia local → [Lista de compras](casa.ninho.lista.md), [Desejos](casa.ninho.desejos.md) | [server-modules](../architecture-v2/server-modules.md); [mobile-client](../architecture-v2/mobile-client.md) |

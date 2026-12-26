@@ -24,8 +24,15 @@ export type Guarda = {
 
 type Guardado = { versao: number; valor: unknown; lidaEm: string }
 
-const VERSAO_DO_BANCO = 1
+// O banco de uma pessoa ganhou a fila na versão 2; o registro do aparelho não tem fila e segue na 1, para a página
+// com as telas de antes, que o lê e grava, não perder a conexão com ele.
+const VERSAO_DO_BANCO = 2
+const VERSAO_DO_APARELHO = 1
 const COPIA = 'copia'
+/** As mudanças que esperam a rede, na ordem em que foram feitas, e as que o servidor recusou (src/guarda/fila.ts):
+ * no banco da pessoa, ao lado da cópia. */
+export const FILA = 'fila'
+export const RECUSADAS = 'recusadas'
 const APARELHO = 'ninho-aparelho'
 const QUEM_ENTROU = 'quem-entrou'
 // A forma de Eu (src/eu.ts) que o registro do aparelho guarda.
@@ -40,9 +47,15 @@ function abrir(nome: string): Promise<IDBPDatabase> {
   const esquecer = () => {
     abertos.delete(nome)
   }
-  const banco = openDB(nome, VERSAO_DO_BANCO, {
-    upgrade(db) {
-      db.createObjectStore(COPIA)
+  const versao = nome === APARELHO ? VERSAO_DO_APARELHO : VERSAO_DO_BANCO
+  const banco = openDB(nome, versao, {
+    upgrade(db, antes) {
+      if (antes < 1) db.createObjectStore(COPIA)
+      // A chave que o banco dá a cada entrada cresce: é ela que guarda a ordem.
+      if (antes < 2 && versao >= 2) {
+        db.createObjectStore(FILA, { autoIncrement: true })
+        db.createObjectStore(RECUSADAS, { autoIncrement: true }).createIndex('op_id', 'op_id', { unique: true })
+      }
     },
     // Outra aba, com telas mais novas, quer mudar o banco: esta larga a conexão, ou a mudança esperaria por ela
     // até a aba fechar.
@@ -61,9 +74,9 @@ function abrir(nome: string): Promise<IDBPDatabase> {
 let pediuParaManter = false
 
 // O navegador pode apagar o que um site guardou quando falta espaço; com o pedido aceito, ele mantém. Vai uma vez,
-// na primeira gravação, e ninguém espera a resposta: recusado, ou num navegador sem isso, a cópia vale enquanto
-// o navegador não a apagar.
-function pedirParaManter(): void {
+// na primeira gravação, da cópia ou da fila, e ninguém espera a resposta: recusado, ou num navegador sem isso, o
+// guardado vale enquanto o navegador não o apagar.
+export function pedirParaManter(): void {
   if (pediuParaManter) return
   pediuParaManter = true
   navigator.storage?.persist?.().catch(() => undefined)
@@ -90,8 +103,13 @@ function guardaEm(nome: string): Guarda {
   }
 }
 
+const bancoDaPessoa = (pessoaId: string) => `ninho-pessoa-${pessoaId}`
+
 /** A guarda de uma pessoa neste aparelho: um banco IndexedDB só dela. */
-export const guardaDe = (pessoaId: string): Guarda => guardaEm(`ninho-pessoa-${pessoaId}`)
+export const guardaDe = (pessoaId: string): Guarda => guardaEm(bancoDaPessoa(pessoaId))
+
+/** O banco de uma pessoa, para a fila dela (src/guarda/fila.ts), que mora nele. */
+export const abrirBancoDe = (pessoaId: string): Promise<IDBPDatabase> => abrir(bancoDaPessoa(pessoaId))
 
 /** Quem entrou por último neste aparelho, ou null: ninguém entrou ainda, ou quem entrou saiu. */
 export async function quemEntrouPorUltimo(): Promise<Eu | null> {
