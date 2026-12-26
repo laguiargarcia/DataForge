@@ -144,7 +144,7 @@ def feature_branch() -> str:
 
 
 def refuse(title: str, text: str, routes: list[str]) -> None:
-    """Stops before the push on a route the watcher could not ask prod for, or a line CLAUDE.md forbids."""
+    """Stops before the push on a route the watcher could not ask prod for, or a line no commit or PR here carries."""
     if refused := prod_routes.refusal(routes):
         sys.exit(f"Refused before the push: the watcher could not ask prod for it after the deploy. {refused}")
     if FORBIDDEN.search(f"{title}\n{text}\n{run('git', 'log', f'origin/{BASE}..HEAD', '--format=%B')}"):
