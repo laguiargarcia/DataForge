@@ -410,3 +410,15 @@ def test_a_single_word_first_is_a_subcommand_and_starts_no_session(word):
     assert not guard.starts_session([word, "abc123"])
     assert guard.starts_session([f"{word} {word}"])
     assert guard.starts_session([f"--{word}"]) == (f"--{word}" not in guard.CLAUDE_INFO_FLAGS)
+
+
+@pytest.mark.parametrize("mode", ["warn", "block"])
+@pytest.mark.parametrize("tool_input", [{"path": ".worktrees/df-abc1"}, {"name": "x"}, {}])
+def test_enter_worktree_is_refused_in_any_mode(repo, tool_input, mode):
+    """df-iow7x: EnterWorktree drops the project's hooks for the rest of the session."""
+    event = {"hook_event_name": "PreToolUse", "session_id": ME, "cwd": str(repo),
+             "tool_name": "EnterWorktree", "tool_input": tool_input}
+    out = run(event, repo, mode)
+    assert out["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert "`cd` into it" in denial(out)
+    assert run(event, repo, "off") is None
