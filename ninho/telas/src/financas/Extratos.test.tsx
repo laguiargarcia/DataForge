@@ -69,6 +69,28 @@ it('sem rede o "Pedir o job" fica desligado, e a releitura da rede que volta, se
   expect(screen.queryByText(/^Não foi possível carregar os extratos/)).toBeNull()
 })
 
+// A releitura que a rede de volta pede toma o lugar da que fecharia o envio: se ela falha, a falha é a do envio, e aparece.
+it('a releitura da rede que volta, no lugar da que fecharia um envio, mostra o erro quando fica sem resposta', async () => {
+  await redeDoNinho(true)
+  let leituras = 0
+  vi.stubGlobal('fetch', vi.fn((_caminho: string, opcoes?: RequestInit) => {
+    if (opcoes?.method === 'POST') return Promise.resolve(resposta(502, { detail: 'o PDF ficou guardado, mas o job não pôde ser pedido' }))
+    leituras += 1
+    if (leituras === 1) return Promise.resolve(resposta(200, { arquivos: [GUARDADO] }))
+    return leituras === 2 ? new Promise<Response>(() => undefined) : Promise.reject(new TypeError('Failed to fetch'))
+  }))
+  render(<Extratos aoTerminar={() => undefined} />)
+  expect(await screen.findAllByRole('listitem')).toHaveLength(1)
+  const pdf = new File(['%PDF-'], 'novo.pdf', { type: 'application/pdf' })
+  fireEvent.change(screen.getByLabelText('Arquivo PDF do extrato'), { target: { files: [pdf] } })
+  await waitFor(() => expect(leituras).toBe(2))   // a releitura do envio, que fica sem resposta
+
+  await act(() => redeDoNinho(false))
+  await act(() => redeDoNinho(true))
+  expect(await screen.findByText(/^Não foi possível carregar os extratos/)).toBeTruthy()
+  expect(screen.queryAllByRole('listitem')).toHaveLength(0)
+})
+
 // O Safari fora da tela de início não guarda nada (src/guarda/leitura.ts::podeGuardar): sem cópia para onde cair, a
 // releitura que ninguém pediu não troca a lista boa pelo erro.
 it('sem cópia, a releitura da rede que volta e cai de novo deixa na tela a lista que estava', async () => {

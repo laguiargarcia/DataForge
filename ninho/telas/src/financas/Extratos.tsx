@@ -42,7 +42,8 @@ export function Extratos({ aoTerminar }: Props) {
   // fecha um envio ou um job, que a cópia não tem. Daí em diante, nesta tela aberta, cair na cópia é a releitura que
   // falhou (no "Tentar de novo" também), até o servidor responder uma: daí a cópia tem o envio, e uma releitura
   // pode mostrá-la. `deFundo`: a releitura que ninguém pediu (a rede voltou) ou a do aviso da cópia, que falha
-  // calada e deixa a lista que estava na tela. A resposta que chega depois de a cópia ir para a tela toma o lugar dela.
+  // calada e deixa a lista que estava na tela, a não ser que tome o lugar da que fecharia um envio: essa falha
+  // aparece. A resposta que chega depois de a cópia ir para a tela toma o lugar dela.
   const dono = useContext(DonoDaCopia)
   const aposMudar = useRef(false)
   const carregar = useCallback((mudou: boolean, deFundo = false) => {
@@ -50,7 +51,8 @@ export function Extratos({ aoTerminar }: Props) {
     if (mudou) aposMudar.current = true
     const falhou = (e: unknown) => {
       if (minha !== leitura.current) return
-      setLista(atual => (deFundo && atual.fase === 'ok' ? atual : { fase: 'erro', mensagem: mensagem(e) }))
+      const calada = deFundo && !aposMudar.current
+      setLista(atual => (calada && atual.fase === 'ok' ? atual : { fase: 'erro', mensagem: mensagem(e) }))
     }
     const mostrar = (lida: Lida<ExtratoGuardado[]>) => {
       if (minha !== leitura.current) return

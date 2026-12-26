@@ -47,7 +47,8 @@ export function useRede(): { semRede: boolean; voltas: number } {
  * (src/guarda/leitura.ts::lerComCopia). Sem dono, sem `copia` ou num navegador que não guarda (podeGuardar), lê só
  * do servidor, e a falha é a de `ler`. `mudou`: se a tela mudou a cópia depois de o pedido sair (o `alterar` de
  * useLeitura). `tardia`: chamada com a resposta do servidor que chegou depois de a cópia ser devolvida, quando ela
- * entrou na cópia: o servidor responde, e quem mostra a cópia pode trocá-la por ela. */
+ * vale mais que a cópia (entrou nela, ou só não entrou porque o aparelho não gravou): o servidor responde, e quem
+ * mostra a cópia pode trocá-la por ela. */
 export async function lerGuardando<T>(
   dono: string | null, copia: Parte | undefined, ler: () => Promise<T>, mudou: () => boolean = () => false,
   tardia?: (lida: Lida<T>) => void,

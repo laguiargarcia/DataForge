@@ -241,9 +241,10 @@ export function Conferencia({ pessoa, aplicados, aoGravar, aoLer }: Readonly<{
   const intervalo = c.intervalos.find(i => i.id === ativo) ?? null
   // O aviso vem antes de tudo, na tela e para quem ouve a página. Lado a lado (PC) ele fica em cima da lista, e o
   // resumo (ou o intervalo, que acompanha a rolagem) toma a coluna da esquerda desde o alto, para caber acima da barra.
+  // A linha do aviso tem a altura dele: um resumo mais alto que o aviso e a lista juntos não abre um vão entre os dois.
   const esquerda = soCopia ? 'lg:col-start-1 lg:row-start-1 lg:row-span-2' : ''
   return (
-    <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5">
+    <div className={`flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 ${soCopia ? 'lg:grid-rows-[auto_1fr]' : ''}`}>
       {soCopia && <AvisoDaCopia lidaEm={lidaEm} aoTentar={reler} className="lg:col-start-2 lg:row-start-1" />}
       {intervalo
         ? <Detalhe i={intervalo} voltar={voltar} aoMudar={aoMudar} soLeitura={pessoa !== null || soCopia} className={esquerda} />

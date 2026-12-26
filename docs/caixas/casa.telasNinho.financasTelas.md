@@ -301,8 +301,8 @@ status: pronto
   device, in the store of who logged in (`src/financas/leitura.ts::DonoDaCopia`, given by `src/financas/Financas.tsx::Financas`), and when the
   server does not answer (no network, a 5xx, or 4 s of silence once there is a copy) the read returns the copy. An
   answer that comes after the 4 s still goes to the copy, dated when its request left, unless the copy is newer than
-  that or the screen changed it meanwhile. When it goes in, a part that reads with `useLeitura`, and the list of
-  statements, show it in place of the copy, if no other read nor change of the screen came first (`lerGuardando`'s
+  that or the screen changed it meanwhile. Then a part that reads with `useLeitura`, and the list of
+  statements, show it in place of the copy (also when the device could not write it), if no other read nor change of the screen came first (`lerGuardando`'s
   `tardia`, df-4x4ht.16): on a slow network the part does not stay on the copy. The other readers (the pipeline
   notices, the months, the dots) show it at the next opening. The
   parts that read with `src/financas/leitura.ts::useLeitura` say where the read is kept (`src/financas/api.ts::COPIA`) and get back `daCopia`
@@ -319,8 +319,8 @@ status: pronto
   shows, above what it read, `src/financas/AvisoDaCopia.tsx::AvisoDaCopia`: "O ninho não respondeu: você vê o que este
   aparelho leu em DD/MM às HH:MM. Mudar, enviar e aplicar pedem rede." (`src/financas/deQuem.ts::avisoDaCopia`; a
   part with two reads says the older time), with "Tentar de novo", which asks its reads again and leaves the part on
-  screen with what the person has open (`useLeitura`'s `reler`; the button is off until the answer comes or the
-  4 s pass). What writes is off
+  screen with what the person has open (`useLeitura`'s `reler`; the button is off until the read ends: an answer or,
+  with a copy, the 4 s). What writes is off
   the way the admin's read-only view already had it: the rows of Transações and Investimentos are not buttons, and
   "Aplicar", the retry of a failed apply, the forms of Categorias, the explanations and decisions of the Conferência
   and the nickname of a holding are not offered. The band of pending edits says why it has no button: "Há edições
