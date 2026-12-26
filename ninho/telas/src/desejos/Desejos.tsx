@@ -281,8 +281,8 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Pro
   const [texto, setTexto] = useState('')
   const campo = useRef<HTMLInputElement>(null)
   // As mudanças dos cartões mexem só nos desejos.
-  const mudar = useCallback<Mudar>((mudanca, antes, direto = () => mandar(mudanca), depois) =>
-    alterar(direto, v => ({ ...v, desejos: antes(v.desejos) }), mudanca, depois), [alterar])
+  const mudar = useCallback<Mudar>((mudanca, antes, direto, depois) =>
+    alterar(direto ?? (() => mandar(mudanca)), v => ({ ...v, desejos: antes(v.desejos) }), mudanca, depois), [alterar])
 
   // O desejo criado agora há pouco pode ainda estar na fila: a marca do presente espera a fila sair, ou o servidor
   // responderia que o desejo não existe. Sem rede a fila não sai, e a marca falha como sempre falhou.

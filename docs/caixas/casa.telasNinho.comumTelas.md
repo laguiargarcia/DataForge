@@ -141,7 +141,7 @@ status: pronto
 
 `npm test` in `ninho/telas` runs `src/pedido.test.ts`, `src/pessoas.test.ts`, `src/desfazer.test.tsx` and `src/dados.test.tsx` (`useDados`: the stamp, the copy and the queue); `useDados` is also covered through the browser
 tests of `e2e/tela.spec.ts` "sem rede, na Lista e nos Desejos o apagar espera na fila…" (offline: the queued change stays), "no Safari do iPhone fora da tela de início…" (a change sent straight and refused is undone) and
-"na Lista, uma releitura sem resposta mantém os itens, da cópia…" (stale read); the `Logo` by "a página servida mostra o logo do ninho e tem os ícones da identidade"; the `Esqueleto` by "enquanto o Resumo não chega, a tela mostra o esqueleto…". Commands:
+"na Lista, uma releitura sem resposta mantém os itens, da cópia…" (stale read); the `Logo` by "a página servida mostra o logo do ninho e tem os ícones da identidade"; the `Esqueleto` by "enquanto o Resumo não chega, a tela mostra o esqueleto…". The index of lists is tested through each module's index (`src/lista/Indice.test.tsx`, `src/desejos/Listas.test.tsx`): the fake server and the cases the two have alike (pin, rename and archive; a refused delete; the browser that keeps nothing) are written once, in `src/test/indice.ts`. Commands:
 [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps
