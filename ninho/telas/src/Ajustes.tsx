@@ -1,8 +1,7 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
-import { BotaoVoltar, Bolinha, CLASSE_TITULO } from './Canto'
+import { BotaoVoltar, Bolinha, Canto, CLASSE_TITULO } from './Canto'
 import { DoisToques } from './DoisToques'
 import { LIMITE_NOME, trocarNome, type Eu } from './eu'
-import { Logo } from './Logo'
 
 // Os Ajustes (df-kzeez, aprovado por Lucas em 2026-12-14): o que não é de uso diário sai da barra e das
 // partes de Finanças e fica aqui, atrás da engrenagem do cabeçalho de cada tela (src/Canto.tsx). Finanças:
@@ -110,7 +109,7 @@ export function Ajustes({ nome, financas, painel, alertas, verComo, fechar, abri
         <div className="max-w-[480px] mx-auto flex items-center gap-2">
           <BotaoVoltar rotulo="Voltar" aoVoltar={fechar} />
           <h1 className={`${CLASSE_TITULO} flex-1`}>Ajustes</h1>
-          <Logo />
+          <Canto engrenagem={false} />
         </div>
       </header>
 

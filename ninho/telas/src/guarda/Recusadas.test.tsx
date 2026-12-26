@@ -88,6 +88,12 @@ describe('o aviso de sem rede, no canto do cabeçalho', () => {
   })
 })
 
+it('fora do canto só a tela de entrada, onde ninguém entrou, desenha o logo: o aviso de sem rede entra no lugar dele', () => {
+  const fontes: Record<string, string> = import.meta.glob(['../**/*.tsx', '!../**/*.test.tsx'], { query: '?raw', import: 'default', eager: true })
+  const comLogo = Object.keys(fontes).filter(arquivo => fontes[arquivo].includes('<Logo'))
+  expect(comLogo.sort()).toEqual(['../Canto.tsx', '../Entrar.tsx'])
+})
+
 describe('Recusadas', () => {
   it('sem recusadas e com rede, nada aparece', async () => {
     await enfileirar(eu.id, MARCAR)

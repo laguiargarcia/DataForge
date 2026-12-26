@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
 import type { Eu } from '../eu'
 import { classeDiscreto } from '../listas'
-import { aoMudarAFila, dispensar, recusadas, type Recusada } from './fila'
+import { dispensar } from './fila'
+import { useRecusadas } from './rede'
 
 /** As mudanças da pessoa que o servidor recusou ao receber a fila (src/guarda/fila.ts): o que ela quis fazer, o
  * motivo que o servidor deu e Dispensar. Uma de cada vez, a mais antiga primeiro, e a seguinte vem quando a pessoa
@@ -9,21 +9,7 @@ import { aoMudarAFila, dispensar, recusadas, type Recusada } from './fila'
  * (src/guarda/Versao.tsx), que passa por cima quando os dois aparecem: embaixo ficam o campo e os botões de cada
  * tela. A região existe desde o começo para o leitor de tela anunciar a recusa quando ela entra. */
 export function Recusadas({ eu }: Readonly<{ eu: Eu }>) {
-  const [lista, setLista] = useState<Recusada[]>([])
-  useEffect(() => {
-    let vale = true
-    const ler = () => {
-      recusadas(eu.id).then(lidas => {
-        if (vale) setLista(lidas)
-      }, () => {})
-    }
-    ler()
-    const parar = aoMudarAFila(ler)
-    return () => {
-      vale = false
-      parar()
-    }
-  }, [eu.id])
+  const lista = useRecusadas(eu.id)
   const primeira = lista.at(0)
   return (
     <div aria-live="assertive" className="fixed inset-x-0 z-20 px-4 pointer-events-none top-[max(8px,env(safe-area-inset-top))]">

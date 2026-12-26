@@ -139,19 +139,25 @@ status: pronto
     today (df-4x4ht.7 makes it false in the iPhone's plain Safari). False, `copia` and `naFila` change nothing.
 - **Built: what the person sees of it** (df-4x4ht.4): the "no network" notice, the refused changes, and the shell
   turning the sending on.
-  - `src/guarda/rede.ts::useSemRede` is true after a request with no answer (`src/pedido.ts::aoResponder` tells of
-    each request: the `fetch` rejected, the `prazo` ran out or a 5xx came, what `::semResposta` says) or after the
-    browser's `offline`, and false after an answered request, a refusal included. Never by `navigator.onLine`:
+  - `src/guarda/rede.ts::useSemRede` is true after a request with no answer or after the browser's `offline`, and
+    false after an answered request, a refusal included. `src/pedido.ts::aoResponder` tells of each request of
+    `::pedir`. No answer: the `fetch` rejected, the `prazo` ran out (with the answer half way too), or a 5xx came
+    without the ninho's `detail` (the 502 of `tailscale serve` in a deploy). A 5xx with the `detail` is the ninho
+    answering (Pluggy is down, `ninho/financas/rotas.py`): the network is fine, though `src/pedido.ts::semResposta` still
+    reads it as no answer for whoever decides to show the copy or to send again. A request left with no answer
+    says nothing when an answer arrived after it left: a read left hanging with the network off gives up minutes
+    after the network is back, and is older news than the answer. Never by `navigator.onLine`:
     with Tailscale off the browser says there is a network and the ninho server does not answer. The browser's
     `online` only makes it ask who is in (`src/eu.ts::lerEuOuNinguem`) when it is true, and the answer decides;
     without that, a notice would stay on a screen that asks nothing until the person's next touch.
   - **The notice** sits in the corner of every screen's header, in the place of the logo, which comes back with
-    the network (`src/Canto.tsx::Canto`, of Comum às telas): "Sem rede" and, when changes of the person wait,
+    the network (`src/Canto.tsx::Canto`, of Comum às telas; the Ajustes and "Meus presentes" included, and a test
+    keeps any screen but the entry one, where nobody is in, from drawing the logo outside it): "Sem rede" and, when changes of the person wait,
     "N a enviar". The header is stuck to the top of every screen, so the notice is always in sight, moves nothing
     (the logo keeps its room under it) and covers nothing. Below 360 px, where the logo does not fit either, a
     crossed-out cloud. A screen reader hears "Sem rede. N mudanças esperam o envio." from a polite live region.
     How many wait comes from the shell, which counts the queue of who is in (`src/guarda/rede.ts::useEsperam`,
-    again at each change of the queue) and gives it to the screens (`::Esperam`). Turned down: a band over the
+    again at each change of the queue, `::useDaFila`) and gives it to the screens (`::Esperam`). Turned down: a band over the
     whole page (the headers are stuck to the top and would go under it), a strip over the bottom bar (the field
     and the buttons of each screen sit there, at a height four files write down) and a toast like the new
     version's (that one is a question with two buttons; this is a state that may last a whole trip).
@@ -183,12 +189,14 @@ type Lido<T> = { valor: T; lidaEm: string }   // lidaEm: when it was read from t
 quemEntrouPorUltimo(): Promise<Eu | null>
 lembrarQuemEntrou(eu: Eu | null): Promise<void>
 semResposta(e: unknown): boolean              // src/pedido.ts
-aoResponder(ouvinte: (respondido: boolean) => void): () => void   // src/pedido.ts: each request, answered or not
+aoResponder(ouvinte: (respondido: boolean) => void): () => void   // src/pedido.ts: each request of pedir, answered or not
+class ErroPedido { status: number; doNinho: boolean }             // doNinho: the message is the server's detail
 
 // src/guarda/rede.ts
 useSemRede(): boolean                         // any screen may ask: the header's corner does, for the notice
 useEnvio(eu: Eu | null): void                 // the shell only
 useEsperam(pessoaId: string | null): number   // the shell only; the screens read the context Esperam
+useRecusadas(pessoaId: string): Recusada[]    // for Recusadas
 
 // src/guarda/fila.ts
 type Mudanca = { metodo: string; rota: string; corpo?: object; descricao: string }   // rota as pedir takes it: "api/lista/itens/abc"
@@ -293,8 +301,8 @@ from the service worker, and a request to `/api` fails; and a new version: the n
   its caches.
 - Not checked on a real phone: the service worker in the iPhone's Safari and inside the Android shell's WebView
   (df-4x4ht.17, df-8x67l).
-- A 5xx counts as no answer (a deploy stops the server), so a route that fails with a 500 of its own also lights
-  "Sem rede" until the next answered request.
+- A 5xx without the ninho's `detail` counts as no answer (a deploy stops the server), so a route that breaks with
+  a bare 500 also lights "Sem rede" until the next answered request.
 - With Tailscale turned back on while the app stays in front, the browser fires no `online`: the notice leaves
   and the queue goes at the next request, the next change, or when the app comes back to the front.
 - The record of the device stores `Eu` as it was read (`VERSAO_DE_EU`); a change to the shape of `Eu` raises it.

@@ -28,7 +28,7 @@ status: pronto
   `::SemResposta`; `::semResposta` is true for that error and for a 5xx (a deploy stops the server and `tailscale
   serve` answers 502), and false for a refusal or any other error. The queue, the shell and the
   reads of the [local copy](casa.appCelular.copiaLocal.md) go by it (df-4x4ht). `::aoResponder` tells a listener of each
-  request, answered (a refusal included) or not: the "no network" notice goes by it (`src/guarda/rede.ts::useSemRede`).
+  request, answered (a refusal included, and a 5xx that brings the server's `detail`: `::ErroPedido`, `doNinho`) or not: the "no network" notice goes by it (`src/guarda/rede.ts::useSemRede`; what counts: [local copy](casa.appCelular.copiaLocal.md)).
 - **401.** Besides refusing, it calls the shell's listener so the screens give way to "Quem é você?"
   (`src/pedido.ts::aoFicarSemSessao`, `::pedir`).
 - **`segmento`** encodes an id as one path segment, `.` included (`src/pedido.ts::segmento`).
@@ -107,6 +107,7 @@ status: pronto
   screens), so the longest title ("Investimentos") fits beside the corner. A page opened from the Ajustes
   uses `::TituloDosAjustes`: "‹ Ajustes" and the logo on one row (`Canto` with `engrenagem={false}`: no gear on a
   page the Ajustes opened, df-fjyxz), the title on the next.
+  The Ajustes page itself and "Meus presentes" end their header with the same `Canto` without the gear.
   While the server does not answer, the logo gives its place to the "no network" notice of the
   [local copy](casa.appCelular.copiaLocal.md), with how many changes wait (`src/guarda/rede.ts::useSemRede`, `::Esperam`;
   below 360 px a crossed-out cloud): the header stays the same size (df-4x4ht.4).

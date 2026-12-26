@@ -8,20 +8,20 @@ import { enfileirar, pendentes } from './fila'
 import { useEnvio, useEsperam, useSemRede } from './rede'
 
 // O servidor de mentira: se há rede, o status com que responde, e os pedidos de mudança que chegaram.
-const servidor = { rede: true, status: 200, mudancas: [] as string[] }
+const servidor = { rede: true, status: 200, corpo: '{}', mudancas: [] as string[] }
 // Cada teste com uma pessoa nova: o banco de cada uma é um aparelho vazio.
 let pessoas = 0
 let eu: Eu
 
 beforeEach(() => {
-  Object.assign(servidor, { rede: true, status: 200, mudancas: [] })
+  Object.assign(servidor, { rede: true, status: 200, corpo: '{}', mudancas: [] })
   eu = { id: `r${++pessoas}`, nome: 'Ana', modulos: ['lista'], admin: false }
   vi.stubGlobal('fetch', vi.fn((url: string, opcoes: RequestInit) => new Promise<Response>((responder, falhar) => {
     opcoes.signal?.addEventListener('abort', () => falhar(new DOMException('o prazo estourou', 'TimeoutError')))
     if (!servidor.rede) return   // mudo: só o prazo de quem pediu o encerra
     if (url === '/api/eu') return responder(new Response(JSON.stringify(eu)))
     if (opcoes.method !== 'GET') servidor.mudancas.push(`${opcoes.method} ${url}`)
-    responder(new Response(servidor.status === 204 ? null : '{}', { status: servidor.status }))
+    responder(new Response(servidor.status === 204 ? null : servidor.corpo, { status: servidor.status }))
   })))
 })
 
@@ -57,6 +57,47 @@ describe('useSemRede', () => {
     servidor.status = 404
     await act(pedido)
     expect(tela.result.current).toBe(false)
+  })
+
+  it('um 5xx com o motivo do ninho é resposta dele: o Pluggy fora do ar não é falta de rede', async () => {
+    const tela = renderHook(() => useSemRede())
+    servidor.rede = false
+    await act(pedido)
+    expect(tela.result.current).toBe(true)
+    Object.assign(servidor, { rede: true, status: 502, corpo: JSON.stringify({ detail: 'O Pluggy não respondeu.' }) })
+    await act(pedido)
+    expect(tela.result.current).toBe(false)
+  })
+
+  it('uma resposta que a tela não entende (um corpo que não é JSON) ainda é resposta do servidor', async () => {
+    const tela = renderHook(() => useSemRede())
+    servidor.rede = false
+    await act(pedido)
+    expect(tela.result.current).toBe(true)
+    Object.assign(servidor, { rede: true, corpo: '<html>' })
+    await act(pedido)
+    expect(tela.result.current).toBe(false)
+  })
+
+  it('o pedido que saiu antes da última resposta e só depois fica sem resposta não diz nada', async () => {
+    const tela = renderHook(() => useSemRede())
+    servidor.rede = false
+    const pendurado = pedir('GET', 'api/financas/resumo', undefined, 60).catch(() => 'sem resposta')
+    servidor.rede = true
+    await act(pedido)
+    expect(await act(() => pendurado)).toBe('sem resposta')
+    expect(tela.result.current).toBe(false)
+  })
+
+  it('a resposta que chega pela metade e estoura o prazo é falta de resposta', async () => {
+    const tela = renderHook(() => useSemRede())
+    vi.mocked(fetch as unknown as (url: string, opcoes: RequestInit) => Promise<Response>).mockImplementationOnce(async (_url, opcoes) => new Response(new ReadableStream({
+      start(fluxo) {
+        opcoes.signal?.addEventListener('abort', () => fluxo.error(new DOMException('o prazo estourou', 'TimeoutError')))
+      },
+    })))
+    await act(pedido)
+    expect(tela.result.current).toBe(true)
   })
 
   it('o offline do navegador diz que não há rede; o online só pergunta ao servidor, e vale a resposta dele', async () => {

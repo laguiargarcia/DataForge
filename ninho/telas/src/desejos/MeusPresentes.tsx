@@ -1,5 +1,5 @@
 import { darPresente, desfazerDado, resumoDosPresentes, type Desejo, type PresentesPara } from './api'
-import { Logo } from '../Logo'
+import { Canto } from '../Canto'
 import { classeBotao, classeDiscreto, IconeDaLista, Voltar } from '../listas'
 
 // "Meus presentes" (df-pgm5t): o que eu prometi dar, por pessoa, aberto pela entrada fixa no alto do
@@ -23,7 +23,7 @@ export function MeusPresentes({ grupos, faltam, ocupado, alterar, aoVoltar }: Pr
           <Voltar aoVoltar={aoVoltar} />
           <IconeDaLista lista={{ icone: '🎁', cor: 'var(--color-marca)' }} />
           <h1 className="flex-1 min-w-0 m-0 font-titulo text-[26px] leading-tight font-bold text-acento break-words">Meus presentes</h1>
-          <Logo />
+          <Canto engrenagem={false} />
         </div>
       </header>
 

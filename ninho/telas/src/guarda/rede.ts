@@ -4,7 +4,7 @@
 import { createContext, useEffect, useState, useSyncExternalStore } from 'react'
 import { lerEuOuNinguem, type Eu } from '../eu'
 import { aoResponder } from '../pedido'
-import { aoMudarAFila, ligarEnvio, pendentes } from './fila'
+import { aoMudarAFila, ligarEnvio, pendentes, recusadas, type Recusada } from './fila'
 
 let semRede = false
 const ouvintes = new Set<() => void>()
@@ -48,27 +48,33 @@ export function useEnvio(eu: Eu | null): void {
   useEffect(() => (eu ? ligarEnvio(eu) : undefined), [eu])
 }
 
-/** Quantas mudanças da pessoa esperam o envio; conta de novo quando a fila muda. */
-export function useEsperam(pessoaId: string | null): number {
-  const [contadas, setContadas] = useState({ pessoa: pessoaId, quantas: 0 })
+// O que `ler` dá da fila da pessoa, lido de novo a cada mudança da fila; vazio sem ninguém e até a primeira leitura.
+function useDaFila<T>(pessoaId: string | null, ler: (pessoaId: string) => Promise<T[]>): T[] {
+  const [lido, setLido] = useState<{ pessoa: string | null; itens: T[] }>({ pessoa: pessoaId, itens: [] })
   useEffect(() => {
     if (pessoaId === null) return
     let vale = true
-    const contar = () => {
-      pendentes(pessoaId).then(fila => {
-        if (vale) setContadas({ pessoa: pessoaId, quantas: fila.length })
+    const lerDeNovo = () => {
+      ler(pessoaId).then(itens => {
+        if (vale) setLido({ pessoa: pessoaId, itens })
       }, () => {})
     }
-    contar()
-    const parar = aoMudarAFila(contar)
+    lerDeNovo()
+    const parar = aoMudarAFila(lerDeNovo)
     return () => {
       vale = false
       parar()
     }
-  }, [pessoaId])
-  // A conta de quem estava dentro antes não é a de quem entrou agora.
-  return contadas.pessoa === pessoaId ? contadas.quantas : 0
+  }, [pessoaId, ler])
+  // O que foi lido de quem estava dentro antes não é de quem entrou agora.
+  return lido.pessoa === pessoaId ? lido.itens : []
 }
+
+/** Quantas mudanças da pessoa esperam o envio; conta de novo quando a fila muda. */
+export const useEsperam = (pessoaId: string | null): number => useDaFila(pessoaId, pendentes).length
+
+/** As mudanças da pessoa que o servidor recusou, a mais antiga primeiro; lê de novo quando a fila muda. */
+export const useRecusadas = (pessoaId: string): Recusada[] => useDaFila(pessoaId, recusadas)
 
 /** Quantas mudanças de quem entrou esperam o envio: a casca diz, e o canto de cada tela mostra (src/Canto.tsx). */
 export const Esperam = createContext(0)

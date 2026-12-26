@@ -7,10 +7,13 @@
 /** Pedido recusado, com a mensagem que a tela mostra e o status HTTP. */
 export class ErroPedido extends Error {
   readonly status: number
+  /** A mensagem é o `detail` que o servidor do ninho deu, e não a que se faz aqui só com o status. */
+  readonly doNinho: boolean
 
-  constructor(mensagem: string, status: number) {
+  constructor(mensagem: string, status: number, doNinho = false) {
     super(mensagem)
     this.status = status
+    this.doNinho = doNinho
   }
 }
 
@@ -19,9 +22,12 @@ export class SemResposta extends Error {}
 
 const ouvintesDaResposta = new Set<(respondido: boolean) => void>()
 
-/** Avisa de cada pedido: `true` quando o servidor respondeu, mesmo recusando; `false` quando ficou sem resposta (o
- * fetch rejeitou, o prazo estourou ou veio um 5xx: o que `semResposta` diz). É por onde o aviso de sem rede sabe
- * se há rede até o servidor (src/guarda/rede.ts). Devolve como parar de ouvir. */
+/** Avisa de cada pedido de `pedir`: `true` quando o servidor do ninho respondeu, mesmo recusando; `false` quando
+ * a resposta dele não chegou: o fetch rejeitou, o prazo estourou (também com a resposta pela metade) ou veio um 5xx
+ * sem o `detail` do ninho (o 502 do `tailscale serve` num deploy). Um 5xx com o `detail` é resposta: o ninho
+ * disse, por exemplo, que o Pluggy está fora do ar. É por onde o aviso de sem rede sabe se há rede até o servidor
+ * (src/guarda/rede.ts); quem decide se mostra a cópia ou tenta de novo segue perguntando ao `semResposta`.
+ * Devolve como parar de ouvir. */
 export function aoResponder(ouvinte: (respondido: boolean) => void): () => void {
   ouvintesDaResposta.add(ouvinte)
   return () => {
@@ -32,6 +38,18 @@ export function aoResponder(ouvinte: (respondido: boolean) => void): () => void 
 function avisar(respondido: boolean): void {
   for (const ouvinte of ouvintesDaResposta) ouvinte(respondido)
 }
+
+// Quantas respostas do ninho já chegaram: um pedido que fica sem resposta só avisa se nenhuma chegou desde que ele
+// saiu. O que saiu antes da última resposta é notícia mais velha que ela (a leitura que ficou pendurada com a rede
+// fora e só desiste minutos depois de a rede voltar).
+let respostas = 0
+
+function chegouResposta(): void {
+  respostas += 1
+  avisar(true)
+}
+
+const eRespostaDoNinho = (e: unknown) => (e instanceof ErroPedido ? e.status < 500 || e.doNinho : !(e instanceof SemResposta))
 
 let semSessao: (() => void) | null = null
 // Conta as trocas de sessão (alguém entrou, alguém saiu): a resposta de um pedido feito numa sessão
@@ -66,14 +84,13 @@ export const naRaiz = (endereco: string) => `/${endereco}`
 async function fazer<T>(endereco: string, opcoes: RequestInit): Promise<T> {
   const feitoNa = epoca
   const r = await fetch(naRaiz(endereco), opcoes).catch((e: unknown) => {
-    avisar(false)
     throw new SemResposta(e instanceof Error ? e.message : String(e), { cause: e })
   })
-  avisar(r.status < 500)
   if (!r.ok) {
     if (r.status === 401 && feitoNa === epoca) semSessao?.()
     const detalhe = await r.json().then((c: { detail?: unknown }) => c.detail, () => undefined)
-    throw new ErroPedido(typeof detalhe === 'string' ? detalhe : `Falha no pedido: HTTP ${r.status}`, r.status)
+    if (typeof detalhe === 'string') throw new ErroPedido(detalhe, r.status, true)
+    throw new ErroPedido(`Falha no pedido: HTTP ${r.status}`, r.status)
   }
   return (r.status === 204 ? undefined : await r.json()) as T
 }
@@ -84,6 +101,19 @@ async function fazer<T>(endereco: string, opcoes: RequestInit): Promise<T> {
  * mesmo de novo. */
 export async function pedir<T>(metodo: string, endereco: string, corpo?: unknown, prazo?: number): Promise<T> {
   const opcoes = opcoesDe(metodo, corpo)
+  const respostasAoSair = respostas
+  try {
+    const lido = await noPrazo<T>(endereco, opcoes, prazo)
+    chegouResposta()
+    return lido
+  } catch (e) {
+    if (eRespostaDoNinho(e)) chegouResposta()
+    else if (respostas === respostasAoSair) avisar(false)
+    throw e
+  }
+}
+
+function noPrazo<T>(endereco: string, opcoes: RequestInit, prazo: number | undefined): Promise<T> {
   if (prazo === undefined) return fazer(endereco, opcoes)
   const signal = AbortSignal.timeout(prazo)
   return fazer<T>(endereco, { ...opcoes, signal }).catch((e: unknown) => {
