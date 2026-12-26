@@ -48,8 +48,27 @@ async function ateArmar(relogios: number) {
   })
 }
 
-it('este navegador guarda a cópia e a fila', () => {
-  expect(leitura.podeGuardar()).toBe(true)
+describe('podeGuardar', () => {
+  // O `navigator.standalone` só existe no Safari do iPhone e do iPad: true com o ninho na tela de início.
+  const noNavegador = (standalone: boolean | undefined) => vi.stubGlobal('navigator', { standalone })
+
+  it('no Safari do iPhone, com o ninho fora da tela de início, não guarda', () => {
+    noNavegador(false)
+    expect(leitura.podeGuardar()).toBe(false)
+  })
+
+  it('no iPhone com o ninho instalado na tela de início, guarda', () => {
+    noNavegador(true)
+    expect(leitura.podeGuardar()).toBe(true)
+  })
+
+  it('na casca Android e num navegador de PC, que não têm o standalone, guarda', () => {
+    noNavegador(undefined)
+    expect(leitura.podeGuardar()).toBe(true)
+    vi.unstubAllGlobals()
+    expect('standalone' in navigator).toBe(false)   // o navegador do teste é um deles
+    expect(leitura.podeGuardar()).toBe(true)
+  })
 })
 
 describe('lerComCopia', () => {

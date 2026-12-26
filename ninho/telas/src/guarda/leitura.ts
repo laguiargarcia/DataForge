@@ -6,8 +6,11 @@ import { SemResposta, semResposta } from '../pedido'
 import { guardaDe, type Guarda } from './copia'
 import { aoMudarAFila, pendentes } from './fila'
 
-/** Verdade quando este navegador guarda a cópia e a fila; falso, a tela só funciona com rede, como antes delas. */
-export const podeGuardar = (): boolean => true
+/** Verdade quando este navegador guarda a cópia e a fila; falso, a tela só funciona com rede, como antes delas.
+ * Falso no Safari do iPhone ou do iPad com o ninho fora da tela de início: ali o Safari apaga o que o site guardou
+ * depois de 7 dias sem uso, e a fila se perderia. Só lá o `navigator.standalone` é `false`: instalado na tela de
+ * início é `true`, e nos outros navegadores (a casca Android, o PC) não existe. */
+export const podeGuardar = (): boolean => (navigator as { standalone?: boolean }).standalone !== false
 
 /** O que foi lido, de onde (`daCopia`: do aparelho, e não do servidor) e quando saiu do servidor (um instante ISO,
  * pelo relógio do aparelho). `erro`: o da leitura que ficou sem resposta, quando foi por isso que veio a cópia. */
