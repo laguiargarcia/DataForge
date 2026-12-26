@@ -1,7 +1,7 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { login, soDesejos } from '../playwright.config'
 
-// Desejos sem rede (df-4x4ht.13): o teste de navegador do contrato (docs/architecture-v2/mobile-client.md, "Check").
+// Desejos sem rede (df-4x4ht.13, df-4x4ht.14): o teste de navegador do contrato (docs/architecture-v2/mobile-client.md, "Check").
 // Roda no projeto que deixa o service worker ligado (playwright.config.ts), e a rede é cortada de verdade, só a da
 // página: os pedidos do teste ao servidor (`request`) seguem. Sem rede o Chromium escreve cada pedido que falha no
 // console, então aqui só um erro da página reprova o teste.
@@ -147,4 +147,95 @@ test('outra pessoa no mesmo aparelho, sem rede, não vê a cópia de quem entrou
   await expect(page.getByText(/vai dar/)).toHaveCount(0)
 
   await esvaziar(sessao, lista)
+})
+
+type ListaNoServidor = { id: string; nome: string; dono: string | null; escondida_de: string | null; arquivada: boolean }
+const listasNoServidor = async (sessao: APIRequestContext) =>
+  ((await (await sessao.get('api/desejos/listas')).json()) as { listas: ListaNoServidor[] }).listas
+
+// As listas que o teste do índice cria, com os desejos delas: os outros specs usam o mesmo servidor, e o CI repete um
+// caso no mesmo banco.
+async function semAsListas(sessao: APIRequestContext, nomes: readonly string[]) {
+  for (const { id } of (await listasNoServidor(sessao)).filter(l => nomes.includes(l.nome))) {
+    await esvaziar(sessao, id)
+    expect((await sessao.delete(`api/desejos/listas/${id}`)).status()).toBe(204)
+  }
+}
+
+test('sem rede, o índice de Desejos cria uma lista escondida de uma pessoa, que abre e recebe um desejo, e arquiva outra; a página reaberta sem rede mostra tudo, e com a rede o servidor recebe e a pessoa de quem ela se esconde não a vê', async ({ page, context, browser, baseURL }) => {
+  const ana = context.request
+  const idDaAna = await entrar(ana, login)
+  await semAsListas(ana, ['Viagens', 'Filmes'])
+  expect((await ana.post('api/desejos/listas', { data: { nome: 'Viagens', icone: '🎁', cor: '#addcaa', dono: idDaAna } })).status()).toBe(201)
+  const daAna = page.getByRole('region', { name: 'De ana', exact: true })
+  const filmes = daAna.getByRole('button', { name: 'Filmes', exact: true })
+  const viagens = daAna.getByRole('button', { name: 'Viagens', exact: true })
+
+  await page.goto('./?tela=listas&tipo=desejos')
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  await expect(viagens).toBeVisible()
+
+  await context.setOffline(true)
+  // Uma lista é arquivada pelo índice: segurar o dedo nela abre a edição. As arquivadas ficam recolhidas no fim:
+  // abertas, ela está lá, com a dona no nome.
+  await viagens.hover()
+  await page.mouse.down()
+  const edicao = page.getByRole('form', { name: 'Editar Viagens' })
+  await expect(edicao).toBeVisible()
+  await page.mouse.up()
+  await edicao.getByRole('button', { name: 'Arquivar' }).click()
+  await expect(viagens).toHaveCount(0)
+  const arquivadas = page.getByText(/^Arquivadas \(\d+\)$/)
+  const arquivada = page.getByRole('list', { name: 'Arquivadas', exact: true }).getByRole('button', { name: 'Viagens · ana', exact: true })
+  await arquivadas.click()
+  await expect(arquivada).toBeVisible()
+  // A lista nova, da ana e escondida do caio, abre e recebe um desejo.
+  await page.getByRole('button', { name: '+ Nova lista' }).click()
+  const nova = page.getByRole('form', { name: 'Nova lista' })
+  await nova.getByRole('textbox', { name: 'Nome da lista' }).fill('Filmes')
+  await nova.getByRole('combobox', { name: 'Escondida de' }).selectOption({ label: 'caio' })
+  await nova.getByRole('button', { name: 'Criar lista' }).click()
+  await expect(nova).toHaveCount(0)
+  await filmes.click()
+  await expect(page.getByRole('heading', { name: 'Filmes', exact: true })).toBeVisible()
+  const campo = page.getByRole('textbox', { name: 'Novo item' })
+  await campo.fill('Amélie')
+  await campo.press('Enter')
+  const amelie = abertosDe(page).getByRole('button', { name: 'Amélie', exact: true })
+  await expect(amelie).toBeVisible()
+  // O índice a que a tela volta lê da cópia: a lista nova já conta o desejo dela.
+  await page.getByRole('button', { name: 'Voltar para as listas' }).click()
+  const comUmDesejo = /^sem caio\s*1 em aberto$/
+  await expect(filmes).toHaveAccessibleDescription(comUmDesejo)
+  const cabecalho = page.locator('header').filter({ visible: true })
+  await expect(cabecalho.getByText('3 a enviar', { exact: true })).toBeVisible()
+
+  // A página reaberta com a rede ainda cortada mostra tudo, da cópia; o servidor ainda não sabe de nada.
+  await page.reload()
+  await expect(filmes).toHaveAccessibleDescription(comUmDesejo)
+  await expect(viagens).toHaveCount(0)
+  await arquivadas.click()
+  await expect(arquivada).toBeVisible()
+  await expect(cabecalho.getByText('3 a enviar', { exact: true })).toBeVisible()
+  await filmes.click()
+  await expect(amelie).toBeVisible()
+  const doTeste = async (sessao: APIRequestContext) =>
+    (await listasNoServidor(sessao)).filter(l => ['Viagens', 'Filmes'].includes(l.nome)).map(l => [l.nome, l.dono, l.escondida_de, l.arquivada])
+  expect(await doTeste(ana)).toEqual([['Viagens', idDaAna, null, false]])
+
+  // A rede volta: a fila sai em ordem. O servidor fica com a lista nova, do dono e escondida de quem a ana escolheu,
+  // com o desejo dela, e com a outra arquivada; o caio não vê a escondida.
+  const outra = await browser.newContext({ baseURL })
+  const caio = outra.request
+  const idDoCaio = await entrar(caio, soDesejos)
+  await context.setOffline(false)
+  await expect.poll(() => doTeste(ana)).toEqual([['Viagens', idDaAna, null, true], ['Filmes', idDaAna, idDoCaio, false]])
+  const idDeFilmes = (await listasNoServidor(ana)).find(l => l.nome === 'Filmes')!.id
+  await expect.poll(async () => (await desejosDa(ana, idDeFilmes)).map(d => d.titulo)).toEqual(['Amélie'])
+  expect(await doTeste(caio)).toEqual([['Viagens', idDaAna, null, true]])
+  await outra.close()
+  await expect(cabecalho.getByText(/a enviar$/)).toHaveCount(0)
+  await expect(page.getByText(/^Não foi feito: /)).toHaveCount(0)
+
+  await semAsListas(ana, ['Viagens', 'Filmes'])
 })

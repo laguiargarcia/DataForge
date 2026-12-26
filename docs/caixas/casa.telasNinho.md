@@ -49,8 +49,8 @@ status: pronto
   no data.
 - Compras works without a network (df-4x4ht.11, df-4x4ht.12, [its doc](casa.telasNinho.listaTelas.md)): the index and a list
   open from the [local copy](casa.appCelular.copiaLocal.md), and the changes to the lists and to the items wait in the queue.
-  Desejos too, for the wishes of a list (df-4x4ht.13, [its doc](casa.telasNinho.desejosTelas.md)): its index and a list open from
-  the copy and a change to a wish waits in the queue; the changes to a wishlist and the gift still need the network, and so does
+  Desejos too (df-4x4ht.13, df-4x4ht.14, [its doc](casa.telasNinho.desejosTelas.md)): its index and a list open from
+  the copy and the changes to a wishlist and to a wish wait in the queue; the gift still needs the network, and so does
   Finanças (offline is the target, below). What else stays on the device: who logged in last and a leave that did not reach
   the server ([the shell](casa.telasNinho.casca.md), "Who is in, without a network"), and the run id of an apply,
   in `localStorage` (`src/financas/Transacoes.tsx::Transacoes`). When the server does not answer, the corner of every

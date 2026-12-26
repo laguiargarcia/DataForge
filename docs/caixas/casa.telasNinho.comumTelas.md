@@ -41,7 +41,9 @@ status: pronto
   `alterar` with `antes` and `naFila` shows the change, queues it and does not wait for the server (df-4x4ht.3;
   the shape of `copia` and the rules are in that doc); its `depois` runs once the change is kept in the queue and
   in the copy, or accepted by the server when it went straight to it, which is when a screen closes a form or
-  goes back. Compras passes them (df-4x4ht.11); the other screens not yet. Used by
+  goes back. `src/dados.ts::mandar` takes a `Mudanca` straight to the server: it is the `acao` of a change that
+  also goes `naFila`, so the queue and the direct way send the same request. Compras and Desejos pass them
+  (df-4x4ht.11 to df-4x4ht.14); the other screens not yet. Used by
   [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md), the
   [calendar](../architecture-v2/calendar.md) and the admin's panel of the [shell](casa.telasNinho.casca.md);
   [Finanças](casa.telasNinho.financasTelas.md) has its own loading.
@@ -75,6 +77,9 @@ status: pronto
   `::Voltar`, `::LIMITE_NOME`, and `::CORES`, each with its dark tone, and `::EscolhaDeCor`, which the calendar's tags use too.
   Each module gives its sections, its icons and what saving, marking and deleting a list do (`::AcoesDaLista`, the same for the index and for the edit on a list's screen), and may put an entry on top
   (`topo`: Desejos' "Meus presentes"); under the title goes the row of the types of list (`partes`).
+  A change to the lists goes through `::mudarListas`, the one way the index and the screen of a list of both
+  modules make it (shown at the tap and redone in the copy with `::comLista` or `::semLista`, queued, or sent
+  straight where nothing is kept; df-4x4ht.12, df-4x4ht.14), and the sentence a refused edit shows is `::oQueMudaNaLista`.
 - **Near the thumb** (`src/listas.tsx::PertoDoPolegar`, df-8p78f): what a list screen adds with ("+ Nova lista"
   of both indexes, the new-item field of Compras and of a Desejos list) is fixed just above the bottom bar
   and, with the keyboard open, just above it (`::folgaDoTeclado`, from `visualViewport`); the page leaves
@@ -149,7 +154,7 @@ tests of `e2e/tela.spec.ts` "sem rede, na Lista e nos Desejos o apagar espera na
 | Arrow | Contract |
 | --- | --- |
 | Casca (with the admin's panel), Compras, Desejos, Finanças, the calendar → Comum (TS import) | none |
-| Comum → [Cópia local](casa.appCelular.copiaLocal.md) (`src/dados.ts::useDados` reads through the copy and queues the change a screen marks; `src/Canto.tsx::Canto` shows its "no network" notice) | none |
+| Comum → [Cópia local](casa.appCelular.copiaLocal.md) (`src/dados.ts::useDados` reads through the copy and queues the change a screen marks; `src/listas.tsx::mudarListas` takes the `Mudanca` of a list to it; `src/Canto.tsx::Canto` shows its "no network" notice) | none |
 
 The model draws no HTTP arrow from this box: `pedido.ts` carries the HTTP calls of the other boxes,
 whose arrows leave the file that writes the route (`arquitetura/componentes-telas.c4:9`, and the arrows `::cascaHoje->servidorHoje`, `::listaTelasHoje->listaHoje`, `::calendarioTelasHoje->calendarioHoje`, `::desejosTelasHoje->desejosHoje`, `::desejosTelasHoje->servidorHoje`, `::financasTelasHoje->financasNinhoHoje`).

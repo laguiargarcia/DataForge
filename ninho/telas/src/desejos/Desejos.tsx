@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   adicionar, anotar, apagar, apagarLista, comAnotacao, comDesejo, comoLink, darPresente, desanotar, desfazerDado, desmarcarPresente, destinos,
-  donoDaLista, editar, editarLista, eLink, ICONES, lerTudo, LIMITE_ANOTACAO, LIMITE_ANOTACOES, LIMITE_TITULO, linkCurto, mandar, marcarPresente,
+  donoDaLista, editar, editarLista, eLink, ICONES, lerTudo, LIMITE_ANOTACAO, LIMITE_ANOTACOES, LIMITE_TITULO, linkCurto, marcarPresente,
   movido, mudado, PARTES, passoDoPresente, PRIORIDADES, semAnotacao, semDesejo, type Anotacao, type Dados, type Desejo, type Lista, type Prioridade,
 } from './api'
 import type { Eu } from '../eu'
-import { useDados } from '../dados'
+import { mandar, useDados } from '../dados'
 import { enviar as enviarAFila, novoId, type Mudanca } from '../guarda/fila'
 import { useDesfazer } from '../desfazer'
 import { Esqueleto } from '../Esqueleto'
 import { Canto } from '../Canto'
 import {
-  classeBotao, classeDiscreto, classeFolgaDoPolegar, comMarcas, EdicaoNaTela, IconeQueEdita, PertoDoPolegar, Voltar, type AcoesDaLista,
+  classeBotao, classeDiscreto, classeFolgaDoPolegar, comLista, EdicaoNaTela, IconeQueEdita, mudarListas, PertoDoPolegar, semLista, Voltar,
+  type AcoesDaLista, type Aparencia, type Marcas,
 } from '../listas'
 import { useVoltar } from '../voltar'
 
@@ -26,9 +27,10 @@ import { useVoltar } from '../voltar'
 // oferece Desfazer, e o apagar só é feito quando ele termina, df-d0b9v). A lista é lida ao abrir a tela e de novo cada vez que a tela ou a página
 // volta a aparecer (src/dados.ts). Quem a monta dá `key` com o id da lista: a tela de outra lista
 // começa do zero.
-// Sem rede (df-4x4ht.13) ela mostra a cópia local do que leu (os desejos de todas as listas, as listas e as pessoas),
-// e cada mudança num desejo aparece no toque e espera na fila, que a manda quando há rede (src/guarda): a que o
-// servidor recusar aparece na lista das recusadas da casca. O presente e a edição da lista no alto ainda pedem rede.
+// Sem rede (df-4x4ht.13, df-4x4ht.14) ela mostra a cópia local do que leu (os desejos de todas as listas, as listas e
+// as pessoas), e cada mudança num desejo, e na lista pela edição no alto, aparece no toque e espera na fila, que a
+// manda quando há rede (src/guarda): a que o servidor recusar aparece na lista das recusadas da casca. O presente
+// ainda pede rede.
 
 /** aoApagar: um item foi apagado, talvez já fora desta tela (o apagar espera o aviso de Desfazer): o índice relê
  * as suas contagens. */
@@ -289,12 +291,16 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Pro
   const dados = carga.fase === 'ok' ? carga.valor : null
   // A lista como o servidor a manda agora (a outra pessoa pode tê-la renomeado); até lá, a que o índice deu (doIndice).
   const lista = dados?.listas.find(l => l.id === doIndice.id) ?? doIndice
-  // A edição no alto: salva, ela fecha; apagada a lista, a tela volta ao índice.
+  // A edição no alto mexe só nas listas. Salva, ela fecha; apagada a lista, a tela volta ao índice, que lê da cópia
+  // já sem ela (src/listas.tsx::mudarListas). Como o campo do item novo, o lápis espera a lista chegar: sem ela na
+  // tela a mudança iria direto ao servidor, sem fila nem prazo.
   const fecharEdicao = () => setEditando(false)
+  const editarALista = (l: Lista, mudancas: Partial<Aparencia> & Marcas, depois?: () => void) =>
+    mudarListas(alterar, editarLista(l, mudancas), comLista(l.id, mudancas), depois)
   const acoesDaLista: AcoesDaLista<Lista> = {
-    salvar: (l, mudancas) => alterar(() => editarLista(l.id, mudancas).then(fecharEdicao)),
-    marcar: (l, marcas) => alterar(() => editarLista(l.id, marcas), comMarcas<Lista, Dados>(l.id, marcas)),
-    apagar: l => alterar(() => apagarLista(l.id).then(aoVoltar)),
+    salvar: (l, mudancas) => editarALista(l, mudancas, fecharEdicao),
+    marcar: (l, marcas) => editarALista(l, marcas),
+    apagar: l => mudarListas(alterar, apagarLista(l), semLista(l.id), aoVoltar),
   }
   const pessoas = dados?.pessoas ?? []
   const dono = donoDaLista(lista, pessoas)
@@ -367,7 +373,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Pro
         <div className="max-w-[480px] mx-auto flex flex-col gap-2">
           <div className="flex items-center gap-2">
             <Voltar aoVoltar={aoVoltar} />
-            <IconeQueEdita lista={lista} editando={editando} alternar={() => setEditando(e => !e)} />
+            <IconeQueEdita lista={lista} editando={editando} alternar={() => setEditando(e => !e)} desligado={!dados} />
             <div className="flex-1 min-w-0">
               <h1 className="m-0 font-titulo text-[26px] leading-tight font-bold text-acento break-words">{lista.nome}</h1>
               {dono && <p className="m-0 text-[14px] text-secundario truncate">{dono}</p>}

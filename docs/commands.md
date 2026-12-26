@@ -959,15 +959,17 @@ reads `/api/desejos/listas`, `/api/pessoas` and `/api/desejos` (to count each li
 shows "Meus presentes" on top (df-pgm5t: the gifts I marked, by person, and how many are still to give; a tap
 opens them with "Dei" and "Ainda não dei"), then the pinned lists, a group per person ("De <name>") and "Dos dois", the archived
 ones in a collapsed "Arquivadas (n)" at the end. "+ Nova lista" (at the bottom, above the bar, in both indexes) asks name, icon, colour,
-owner and, on a person's list, whom it is hidden from. The pencil of a row
+owner and, on a person's list, whom it is hidden from. Without a network the index shows the local copy, and
+creating, editing, pinning, archiving and deleting a list wait in the queue, as in Compras (df-4x4ht.14,
+`docs/caixas/casa.telasNinho.desejosTelas.md`). The pencil of a row
 edits name, icon and colour, "Fixar no alto"/"Desafixar", "Arquivar"/"Desarquivar" and, on an empty
 list, "Apagar lista". A tap on a list opens it:
 The Desejos screen of one list (`src/desejos/Desejos.tsx`, df-8x0m.23.22.3, df-q0f5n.4), in the
 Lista's mould (same loading, empty, error and re-read states): it reads what the index reads
 (`GET /api/desejos`, `/api/desejos/listas` and `/api/pessoas`) and shows the wishes of its list. Without a
-network it shows the local copy of that, and a change to a wish shows at the touch and waits in the queue
-(df-4x4ht.13, `docs/caixas/casa.telasNinho.desejosTelas.md`); the gift and the changes to a list still ask
-for the network. On top, a back button to the
+network it shows the local copy of that, and a change to a wish, or to the list by the edit on top, shows at the
+touch and waits in the queue (df-4x4ht.13, df-4x4ht.14, `docs/caixas/casa.telasNinho.desejosTelas.md`); the gift
+still asks for the network. On top, a back button to the
 index, the list's icon on its colour, its name and its owner (a person's name or "Nós dois"). At the
 bottom, above the bar, a field adds to this list ("Novo item"); each
 item shows its title and its notes, and a note the server marks `link: true` is an

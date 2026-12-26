@@ -210,7 +210,7 @@ model {
     desejosTelasAlvo = componente 'Tela dos desejos' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.desejosTelas.md 'doc'
-      description 'O índice das listas de desejos, por dono (criar, editar, fixar, arquivar e apagar a vazia), os Meus presentes e a tela de uma lista: criar um desejo, mudar o título, mover de lista, marcar realizado, dar prioridade, apagar, anotar e marcar presente nos desejos dos outros. Sem rede, o índice e a lista aberta mostram a cópia local do que leram, e as mudanças num desejo (criar, o título, mover, realizar, a prioridade, apagar, anotar e tirar a anotação) aparecem no toque e esperam na fila; as mudanças nas listas e o presente ainda pedem rede. Muda: as mudanças nas listas, pelo índice e pelo alto da tela de uma lista, e o presente também esperam na fila (df-4x4ht)'
+      description 'O índice das listas de desejos, por dono (criar, editar, fixar, arquivar e apagar a vazia), os Meus presentes e a tela de uma lista: criar um desejo, mudar o título, mover de lista, marcar realizado, dar prioridade, apagar, anotar e marcar presente nos desejos dos outros. Sem rede, o índice e a lista aberta mostram a cópia local do que leram, e as mudanças numa lista (criar, editar, fixar, arquivar e apagar, pelo índice e pelo alto da tela dela) e num desejo (criar, o título, mover, realizar, a prioridade, apagar, anotar e tirar a anotação) aparecem no toque e esperam na fila; o presente ainda pede rede. Muda: o presente também espera na fila (df-4x4ht)'
       technology 'React, TypeScript'
       metadata {
         bead 'df-4x4ht'
@@ -971,9 +971,9 @@ model {
       codigo ['ninho/telas/src/guarda/Versao.tsx', 'ninho/telas/src/guarda/fila.ts', 'ninho/telas/src/guarda/leitura.ts', 'ninho/telas/src/guarda/rede.ts', 'ninho/telas/src/guarda/Recusadas.tsx']
     }
   }
-  casaAlvo.appCelularAlvo.comumTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'A leitura dos dados de uma tela lê pela cópia local e põe na fila a mudança que a tela marca; o canto do cabeçalho mostra o aviso de sem rede' {
+  casaAlvo.appCelularAlvo.comumTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'A leitura dos dados de uma tela lê pela cópia local e põe na fila a mudança que a tela marca; o índice de listas leva à fila a mudança numa lista; o canto do cabeçalho mostra o aviso de sem rede' {
     metadata {
-      codigo ['ninho/telas/src/dados.ts', 'ninho/telas/src/Canto.tsx']
+      codigo ['ninho/telas/src/dados.ts', 'ninho/telas/src/listas.tsx', 'ninho/telas/src/Canto.tsx']
     }
   }
   casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.servidorAlvo.listaAlvo 'Envia a fila quando a rede volta (/api/lista)' {
@@ -981,7 +981,7 @@ model {
       codigo ['ninho/telas/src/guarda/fila.ts', 'ninho/telas/src/pedido.ts']
     }
   }
-  casaAlvo.appCelularAlvo.desejosTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'O índice e a tela de uma lista dão a sua cópia à leitura dos dados; a tela de uma lista descreve cada mudança nos desejos para a fila e faz o id do desejo e da anotação novos com o da fila' {
+  casaAlvo.appCelularAlvo.desejosTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'O índice e a tela de uma lista dão a sua cópia à leitura dos dados, descrevem cada mudança nas listas e nos desejos para a fila e fazem o id da lista, do desejo e da anotação novos com o da fila' {
     metadata {
       codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx']
     }

@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { aoMudarAFila, enfileirar, pendentes as naFilaDe, type Mudanca } from './guarda/fila'
 import { lerPartes, mudarDireto, mudarPartes, podeGuardar, type Copia, type Lida } from './guarda/leitura'
+import { pedir } from './pedido'
 
 // O que uma tela de módulo lê do servidor e como ela muda (df-8x0m.23.22.3): comum à Lista e aos
 // Desejos. Os dados são dos dois: lidos ao abrir a tela e de novo cada vez que ela ou a página volta
 // a aparecer, porque a outra pessoa pode ter mexido. A tela que dá `copia` segue sem rede: mostra a
 // cópia local do que leu, e a mudança que ela marca com `naFila` espera a rede na fila (df-4x4ht.3;
 // src/guarda/leitura.ts e fila.ts). Sem `copia`, precisa de rede.
+
+/** Leva já ao servidor uma mudança, sem a fila: é a `acao` do `alterar` de uma mudança que a tela marca com `naFila`,
+ * e o que faz o navegador que não guarda (src/guarda/leitura.ts). */
+export const mandar = <T = unknown>(feita: Mudanca) => pedir<T>(feita.metodo, feita.rota, feita.corpo)
 
 export type Carga<T> = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; valor: T }
 

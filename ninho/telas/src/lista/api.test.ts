@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  adicionar, apagar, apagarLista, chave, comLista, criarLista, desfazerLimpeza, editarLista, foraDaLista, indice, lerHistorico, lerItens, lerListas,
-  lerCompras, limparComprados, mandar, marcar, mudarListas, semLista, separar, sugerir, type Comprado, type Item, type Lista,
+  adicionar, apagar, apagarLista, chave, criarLista, desfazerLimpeza, editarLista, foraDaLista, indice, lerHistorico, lerItens, lerListas,
+  lerCompras, limparComprados, marcar, separar, sugerir, type Comprado, type Item, type Lista,
 } from './api'
+import { mandar } from '../dados'
 
 const resposta = (status: number, corpo?: unknown) =>
   new Response(corpo === undefined ? null : JSON.stringify(corpo), { status })
@@ -129,27 +130,6 @@ describe('api da lista', () => {
       'Chamar de Remédios a lista Farmácia', 'Fixar a lista Farmácia', 'Desafixar a lista Farmácia', 'Arquivar a lista Farmácia',
       'Desarquivar a lista Farmácia',
     ])
-  })
-
-  it('as listas com uma mudada, e sem uma: as outras ficam como estavam, na mesma ordem', () => {
-    const listas = [lista('m'), lista('d')]
-    expect(comLista('d', { fixada: true, nome: 'Diversos' })(listas)).toEqual([lista('m'), lista('d', { fixada: true, nome: 'Diversos' })])
-    expect(semLista('m')(listas)).toEqual([lista('d')])
-  })
-
-  it('uma mudança nas listas vai ao alterar da tela: mandada direto, mostrada nas listas do que a tela lê, para a fila, e com o depois', async () => {
-    const f = falso(resposta(204))
-    const alterar = vi.fn()
-    const depois = vi.fn()
-    const feita = apagarLista(lista('m'))
-    mudarListas(alterar, feita, semLista('m'), depois)
-    const [direto, antes, naFila, aoFim] = alterar.mock.calls[0] as [() => Promise<unknown>, (v: object) => object, unknown, unknown]
-    expect(antes({ listas: [lista('m'), lista('d')], itens: [item('a')] })).toEqual({ listas: [lista('d')], itens: [item('a')] })
-    expect(naFila).toBe(feita)
-    expect(aoFim).toBe(depois)
-    await direto()
-    expect(f.mock.calls.map(([url, opcoes]) => [url, opcoes?.method])).toEqual([['/api/lista/listas/m', 'DELETE']])
-    expect(depois).not.toHaveBeenCalled()   // quem o chama é o alterar, quando a mudança está feita
   })
 
   it('lê as três partes de Compras juntas', async () => {

@@ -8,8 +8,11 @@ import { MeusPresentes } from './MeusPresentes'
 import type { Eu } from '../eu'
 import type { Pessoa } from '../pessoas'
 import { useDados } from '../dados'
+import { novoId, type Mudanca } from '../guarda/fila'
 import { useVoltar } from '../voltar'
-import { comMarcas, FormularioNovaLista, IconeDaLista, IndiceDeListas, type AcoesDaLista, type Aparencia } from '../listas'
+import {
+  comLista, FormularioNovaLista, IconeDaLista, IndiceDeListas, mudarListas, semLista, type AcoesDaLista, type Aparencia, type Marcas,
+} from '../listas'
 
 // A tela inicial do módulo desejos, a parte "Desejos" das Listas (src/TelaDeListas.tsx; df-q0f5n.5, desenho aprovado: o índice
 // agrupado por dono): as listas fixadas no alto, depois um grupo por dono (cada pessoa e os dois), cada
@@ -20,11 +23,15 @@ import { comMarcas, FormularioNovaLista, IconeDaLista, IndiceDeListas, type Acoe
 // voltar (src/dados.ts). A página do índice, a linha, a edição e o formulário são de src/listas.tsx.
 // No alto, a entrada fixa "Meus presentes" (df-pgm5t) diz quantos presentes que marquei faltam dar e
 // abre a tela deles (MeusPresentes.tsx), com os mesmos dados do índice.
-// Sem rede (df-4x4ht.13) o índice mostra a cópia local do que leu, a mesma da tela de uma lista (src/desejos/api.ts::PARTES),
-// e é por ele que se chega a uma lista com a página reaberta sem rede; as mudanças dele ainda pedem rede.
+// Sem rede (df-4x4ht.13, df-4x4ht.14) o índice mostra a cópia local do que leu, a mesma da tela de uma lista
+// (src/desejos/api.ts::PARTES), e é por ele que se chega a uma lista com a página reaberta sem rede. Criar, editar,
+// fixar, arquivar e apagar uma lista aparecem no toque e esperam na fila (src/guarda): a lista criada sem rede abre
+// e recebe desejos. Os presentes de "Meus presentes" ainda pedem rede.
 
 type Props = Readonly<{ aberta: boolean; eu: Eu; partes?: ReactNode }>
-type Alterar = (acao: () => Promise<unknown>, antes?: (valor: Dados) => Dados) => void
+// Uma mudança nas listas: `antes` a mostra no toque e a refaz na cópia, e ela vai para a fila. `depois` é o que a
+// tela faz quando a mudança está feita (src/listas.tsx::mudarListas).
+type Mudar = (mudanca: Mudanca, antes: (listas: Lista[]) => Lista[], depois?: () => void) => void
 
 const classeSelect = 'flex-1 min-w-0 h-11 px-4 rounded-[999px] bg-fundo text-texto disabled:opacity-40'
 
@@ -37,17 +44,21 @@ function Rotulado({ rotulo, children }: Readonly<{ rotulo: string; children: Rea
   )
 }
 
-type NovaProps = Readonly<{ pessoas: readonly Pessoa[]; eu: string; ocupado: boolean; alterar: Alterar; fechar: () => void }>
+type NovaProps = Readonly<{ pessoas: readonly Pessoa[]; eu: string; ocupado: boolean; mudar: Mudar; fechar: () => void }>
 
-/** A lista nova de Desejos: além de nome, ícone e cor, o dono e de quem fica escondida. */
-function NovaListaDeDesejos({ pessoas, eu, ocupado, alterar, fechar }: NovaProps) {
+/** A lista nova de Desejos: além de nome, ícone e cor, o dono e de quem fica escondida, com o id feito aqui. Entra
+ * no fim das listas no toque, e o formulário fecha com ela guardada na fila; no navegador que não guarda, só quando
+ * o servidor criou: recusada, a lista fica no formulário, com o aviso. */
+function NovaListaDeDesejos({ pessoas, eu, ocupado, mudar, fechar }: NovaProps) {
   const [dono, setDono] = useState<string | null>(pessoas.some(p => p.id === eu) ? eu : null)
   const [escondida, setEscondida] = useState('')
   const escondiveis = escondivelDe(pessoas, dono, eu)
   const escondida_de = escondiveis.some(p => p.id === escondida) ? escondida : null
 
-  // Fecha só quando o servidor criou: recusada, a lista fica no formulário, com o aviso.
-  const criar = (aparencia: Aparencia) => alterar(() => criarLista({ ...aparencia, dono, escondida_de }).then(fechar))
+  const criar = (aparencia: Aparencia) => {
+    const lista: Lista = { id: novoId(), ...aparencia, dono, escondida_de, fixada: false, arquivada: false }
+    mudar(criarLista(lista), listas => [...listas, lista], fechar)
+  }
 
   return (
     <FormularioNovaLista icones={ICONES} ocupado={ocupado} criar={criar} fechar={fechar}>
@@ -106,11 +117,9 @@ export function Listas({ aberta, eu, partes }: Props) {
     window.scrollTo(0, 0)
   }
   useVoltar(vendoPresentes, () => verPresentes(false))
-  const acoes: AcoesDaLista<Lista> = {
-    salvar: (lista, mudancas) => alterar(() => editarLista(lista.id, mudancas)),
-    marcar: (lista, marcas) => alterar(() => editarLista(lista.id, marcas), comMarcas<Lista, Dados>(lista.id, marcas)),
-    apagar: lista => alterar(() => apagarLista(lista.id), v => ({ ...v, listas: v.listas.filter(l => l.id !== lista.id) })),
-  }
+  const mudar: Mudar = (mudanca, antes, depois) => mudarListas(alterar, mudanca, antes, depois)
+  const editar = (lista: Lista, mudancas: Partial<Aparencia> & Marcas) => mudar(editarLista(lista, mudancas), comLista(lista.id, mudancas))
+  const acoes: AcoesDaLista<Lista> = { salvar: editar, marcar: editar, apagar: lista => mudar(apagarLista(lista), semLista(lista.id)) }
   // Nos grupos por dono o dono não se repete; nas fixadas e nas arquivadas, que juntam donos, ele aparece.
   const linha = (lista: Lista, chave: string) => {
     const dono = chave === 'fixadas' || chave === 'arquivadas' ? donoDaLista(lista, pessoas) : ''
@@ -127,7 +136,7 @@ export function Listas({ aberta, eu, partes }: Props) {
         secoes={[{ chave: 'fixadas', rotulo: 'Fixadas', listas: fixadas }, ...grupos]} arquivadas={arquivadas}
         linha={linha} icones={ICONES} acoes={acoes} abrir={trocar}
         criando={criando} aoCriar={() => setCriando(true)}
-        novaLista={<NovaListaDeDesejos pessoas={pessoas} eu={eu.id} ocupado={ocupado} alterar={alterar} fechar={() => setCriando(false)} />}
+        novaLista={<NovaListaDeDesejos pessoas={pessoas} eu={eu.id} ocupado={ocupado} mudar={mudar} fechar={() => setCriando(false)} />}
         topo={<EntradaDosPresentes faltam={presentes.faltam} abrir={() => verPresentes(true)} />} />
       {vendoPresentes && (
         <MeusPresentes grupos={presentes.grupos} faltam={presentes.faltam} ocupado={ocupado} aoVoltar={() => verPresentes(false)}

@@ -52,17 +52,17 @@ status: pronto
   - The history in the copy changes only with a read of the server: an item cleared without a network shows in
     "Comprar de novo" after the queue leaves.
   - In a browser that keeps nothing (the iPhone's plain Safari, `src/guarda/leitura.ts::podeGuardar`) the same
-    changes go straight to the server (`src/lista/api.ts::mandar`): a refused item puts its text back in the
+    changes go straight to the server (`src/dados.ts::mandar`): a refused item puts its text back in the
     field, and "Desfazer" of a clearing is offered when the server answers, with the items it cleared.
   - The lists themselves go the same way (df-4x4ht.12), from the index and from the edit on top of a list's
     screen: creating (the list gets an id made on the phone and goes to the end of the lists), changing name, icon and colour, pinning, archiving and deleting show at the tap and wait in the
     queue (`src/lista/api.ts::criarLista`, `::editarLista`, `::apagarLista`; what the screen and the copy show
-    is `::comLista` and `::semLista`). Each edit carries only the fields the person changed, so the other
+    is `src/listas.tsx::comLista` and `::semLista`, shared with Desejos). Each edit carries only the fields the person changed, so the other
     person's change to the same list stays. A list created without a network opens and takes items before the
     network is back: the queue sends the list first, then its items. Deleting a list the other person put an
     item in is refused by the server: it shows in the refused changes and the list comes back at the next read.
   - What the screen does once a change of a list is made (close the form, close the edit, go back to the index)
-    is the `depois` of `useDados`'s `alterar` (`src/lista/api.ts::mudarListas`, the one way both screens change
+    is the `depois` of `useDados`'s `alterar` (`src/listas.tsx::mudarListas`, the one way the screens of Compras and of Desejos change
     a list): it runs with the change kept in the queue and in the copy, a few milliseconds after the tap, so the
     index a deleted list's screen goes back to reads the copy already without it; where nothing is kept, only
     when the server did it, so a refusal there leaves the form open with the notice.
@@ -106,7 +106,7 @@ changes; two adds do not wait for the server). Commands:
 
 - The list is shared: a stale answer must never undo a tap, which `useDados` guards
   (df-8x0m.23.20.7, [Comum às telas](casa.telasNinho.comumTelas.md)).
-- A change is written as a `Mudanca` in `src/lista/api.ts` and sent by the queue or by `::mandar`, never by a
+- A change is written as a `Mudanca` in `src/lista/api.ts` and sent by the queue or by `src/dados.ts::mandar`, never by a
   second function with the same route: the two ways would drift apart.
 - The undo of a clearing that went through the queue carries every id the person saw, not the ones the server
   cleared (the answer comes later). Ana clears "leite" without a network, Beto clears it with one, Ana taps
