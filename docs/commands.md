@@ -939,12 +939,14 @@ the field clears and keeps the focus), the items to buy, then the bought ones st
 marks or unmarks one, ✕ deletes one, "Limpar comprados" (of this list only) shows only when something is bought; who
 added an item shows on its line, smaller, when it is someone else. The shell keeps every screen mounted and passes each
 `aberta`: the list reads `/api/lista` only when its screen is open, and again when it is reopened or
-the page becomes visible again (the other person may have changed it). Each change goes to the
-server and then the whole list is read again; marking and deleting show on the tap, and a tap
-discards any read still in flight. Once the list is on screen, a re-read that fails keeps it and
-shows a notice, which goes away at the next good re-read; only a first load that fails shows the
-error with "Tentar de novo" (df-8x0m.23.20.7). Needs the
-network: no local store, no queue (df-8x0m.23.8).
+the page becomes visible again (the other person may have changed it). Each change to the items shows on the tap
+and waits in the queue, which sends it when the network is there; while one waits the screen shows its local copy,
+and it reads the server again when the queue is empty; a tap discards any read still in flight. Once the list is on
+screen, a re-read with no answer keeps it, from the copy, with "Sem rede" in the corner of the header, and one the
+server refuses keeps it and shows a notice, which goes away at the next good re-read; only a first load that fails
+with no copy shows the error with "Tentar de novo" (df-8x0m.23.20.7). The index and a list open without a network
+(df-4x4ht.11, `docs/caixas/casa.telasNinho.listaTelas.md`); the changes of the index and the edit of a list still
+need it (df-4x4ht.12).
 
 The Desejos module opens on its index, the part "Desejos" of "Listas" in the bar (`src/desejos/Listas.tsx`, df-q0f5n.5, df-75a62; `?tela=listas&tipo=desejos`): it
 reads `/api/desejos/listas`, `/api/pessoas` and `/api/desejos` (to count each list's open items) and

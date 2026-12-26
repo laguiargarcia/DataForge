@@ -39,7 +39,7 @@ status: pronto
   goes on without a network: what it reads stays in the [local copy](casa.appCelular.copiaLocal.md), which it shows
   (`daCopia`, `lidaEm`) when the server gives no answer and while a change of the person waits in the queue; and
   `alterar` with `antes` and `naFila` shows the change, queues it and does not wait for the server (df-4x4ht.3;
-  the shape of `copia` and the rules are in that doc). No screen passes `copia` or `naFila` yet. Used by
+  the shape of `copia` and the rules are in that doc). Compras passes them (df-4x4ht.11); the other screens not yet. Used by
   [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md), the
   [calendar](../architecture-v2/calendar.md) and the admin's panel of the [shell](casa.telasNinho.casca.md);
   [Finanças](casa.telasNinho.financasTelas.md) has its own loading.
@@ -116,7 +116,8 @@ status: pronto
   in the device's zone, never "há N dias". Used by
   [Finanças](casa.telasNinho.financasTelas.md) (the last good run) and the admin's panel of the
   [shell](casa.telasNinho.casca.md) (backup and deploy).
-- A screen that passes no `copia` to `useDados` needs the network, and none passes one yet (`src/dados.ts:5-9`).
+- A screen that passes no `copia` to `useDados` needs the network; only Compras passes one
+  (`src/lista/Lista.tsx::Lista`, `src/lista/Indice.tsx::Indice`).
 
 ## Rules and invariants
 

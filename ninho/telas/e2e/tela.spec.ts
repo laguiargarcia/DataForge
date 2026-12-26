@@ -1285,9 +1285,11 @@ test('sem rede, na Lista o apagar espera na fila e sai quando a rede volta; nos 
   await expect.poll(() => comprasNoServidor(page)).toEqual(['sal grosso'])   // o acrescentar saiu da fila
   // A Lista tem cópia e fila (df-4x4ht.11): sem rede o apagar não volta atrás, espera na fila.
   await semRede('**/api/lista/**')
+  const ficouNaFila = page.waitForResponse(r => r.request().method() === 'DELETE' && r.status() === 503)
   await page.getByRole('button', { name: 'Apagar sal grosso' }).click()
   await expect(sal).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
+  await ficouNaFila   // a fila tentou, sem rede, e guarda a mudança: só agora a rede volta
   await page.unrouteAll()
   expect(await comprasNoServidor(page)).toEqual(['sal grosso'])
   await voltarAVer(page)   // o app volta à frente: a fila sai
@@ -1348,8 +1350,10 @@ test('na Lista, uma releitura sem resposta mantém os itens, da cópia, com o av
 
   // A rede ainda acordando: a releitura fica sem resposta. A lista tem cópia (df-4x4ht.11): os itens ficam, da
   // cópia, e quem diz que falta rede é o canto do cabeçalho, não um aviso de erro.
+  // Toda leitura da lista fica sem resposta: uma só que respondesse apagava o aviso de sem rede.
   const leitura = '**/api/lista/itens'
-  await page.route(leitura, r => (r.request().method() === 'GET' ? r.abort() : r.fallback()))
+  const todaLeitura = '**/api/lista/**'
+  await page.route(todaLeitura, r => (r.request().method() === 'GET' ? r.abort() : r.fallback()))
   const falhou = page.waitForEvent('requestfailed', r => r.url().endsWith('/api/lista/itens'))
   await voltarAVer(page)
   await falhou
@@ -1360,7 +1364,7 @@ test('na Lista, uma releitura sem resposta mantém os itens, da cópia, com o av
   await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0)
 
   // A rede voltou: uma releitura boa tira o aviso do canto.
-  await page.unroute(leitura)
+  await page.unroute(todaLeitura)
   await voltarAVer(page)
   await expect(cabecalho.getByText('Sem rede', { exact: true })).toHaveCount(0)
   await expect(fermento).not.toBeChecked()

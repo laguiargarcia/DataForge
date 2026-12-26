@@ -20,7 +20,8 @@ const item = (texto: string, comprado = false, lista_id = 'm'): Item => ({
 type Pedido = { metodo: string; caminho: string; corpo: unknown }
 // O servidor de mentira: se há rede, o que ele tem, o que responde a uma mudança (o padrão: 204) e as que recebeu.
 const servidor = {
-  rede: true, itens: [] as Item[], historico: [] as Comprado[], resposta: () => new Response(null, { status: 204 }), mudancas: [] as Pedido[],
+  rede: true, mudo: false, itens: [] as Item[], historico: [] as Comprado[],
+  resposta: (): Response | Promise<Response> => new Response(null, { status: 204 }), mudancas: [] as Pedido[],
 }
 const LEITURAS: Record<string, () => unknown> = {
   '/api/lista/itens': () => ({ itens: servidor.itens }),
@@ -34,12 +35,12 @@ let pessoas = 0
 let eu: Eu
 
 beforeEach(() => {
-  Object.assign(servidor, { rede: true, itens: [], historico: [], resposta: () => new Response(null, { status: 204 }), mudancas: [] })
+  Object.assign(servidor, { rede: true, mudo: false, itens: [], historico: [], resposta: () => new Response(null, { status: 204 }), mudancas: [] })
   eu = { id: `lista${++pessoas}`, nome: 'Ana', modulos: ['lista'], admin: false }
   vi.stubGlobal('fetch', vi.fn(async (caminho: string, opcoes?: RequestInit) => {
     if (!servidor.rede) throw new TypeError('Failed to fetch')
     const metodo = opcoes?.method ?? 'GET'
-    if (metodo === 'GET') return new Response(JSON.stringify(LEITURAS[caminho]()))
+    if (metodo === 'GET') return servidor.mudo ? new Promise<Response>(() => undefined) : new Response(JSON.stringify(LEITURAS[caminho]()))
     servidor.mudancas.push({ metodo, caminho, corpo: typeof opcoes?.body === 'string' ? JSON.parse(opcoes.body) : undefined })
     return servidor.resposta()
   }))
@@ -47,6 +48,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   Reflect.deleteProperty(navigator, 'standalone')
 })
@@ -137,8 +140,54 @@ describe('a tela de uma lista sem rede', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('desmarcado, o item volta ao lugar da sua data, e o marcado por último sobe nos comprados, como o servidor os dará', async () => {
+    servidor.itens = [item('arroz'), item('leite'), { ...item('ovo', true), criado_em: '2026-11-25T10:00:00+00:00' }]
+    vi.useFakeTimers({ toFake: ['Date'] })   // só a hora: o IndexedDB de mentira e o waitFor andam em relógios de verdade
+    vi.setSystemTime('2026-12-01T10:00:00Z')
+    abrir()
+    fireEvent.click(await caixa('ovo'))
+    expect(lista('A comprar')).toEqual(['ovo', 'arroz', 'leite'])
+    fireEvent.click(await caixa('arroz'))
+    vi.setSystemTime('2026-12-01T10:00:01Z')
+    fireEvent.click(await caixa('leite'))
+    expect(lista('Comprados')).toEqual(['leite', 'arroz'])
+    await waitFor(async () => expect(await itensDaCopia()).toEqual(['ovo', 'leite', 'arroz']))
+  })
+
+  it('antes de a lista chegar, Adicionar não manda nem enfileira: o texto espera no campo', async () => {
+    servidor.mudo = true
+    abrir()
+    const campo = await screen.findByRole('textbox', { name: 'Novo item' })
+    fireEvent.change(campo, { target: { value: 'pão' } })
+    expect((screen.getByRole('button', { name: 'Adicionar' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.submit(campo.closest('form') as HTMLFormElement)
+    await new Promise(depois => setTimeout(depois, 50))
+    expect((campo as HTMLInputElement).value).toBe('pão')
+    expect(await naFila()).toEqual([])
+    expect(servidor.mudancas).toEqual([])
+  })
+
+  it('no aparelho que não consegue guardar a fila, a limpeza vai direto e o desfazer é oferecido uma vez só, no toque', async () => {
+    vi.spyOn(indexedDB, 'open').mockImplementation(() => { throw new DOMException('o navegador recusou', 'SecurityError') })
+    servidor.itens = [item('leite', true)]
+    let responder!: (resposta: Response) => void
+    servidor.resposta = () => new Promise<Response>(ok => { responder = ok })
+    abrir()
+    await caixa('leite')
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar comprados' }))
+    await waitFor(() => expect(servidor.mudancas.map(m => m.caminho)).toEqual(['/api/lista/limpar-comprados']))
+    // Desfeita antes de o servidor responder à limpeza: a resposta não traz o aviso de volta.
+    servidor.resposta = () => new Response(JSON.stringify({ devolvidos: 1 }))
+    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
+    expect(screen.queryByText(/para o histórico/)).toBeNull()
+    responder(new Response(JSON.stringify({ limpos: ['id-leite'] })))
+    await waitFor(() => expect(servidor.mudancas.map(m => m.caminho)).toEqual(['/api/lista/limpar-comprados', '/api/lista/desfazer-limpeza']))
+    await caixa('leite')
+    expect(screen.queryByText(/para o histórico/)).toBeNull()
+  })
+
   it('limpar leva só os comprados que a pessoa via nesta lista e oferece desfazer no toque; desfeita, eles voltam', async () => {
-    servidor.itens = [item('pão'), item('leite', true), item('ovo', true), item('pilha', true, 'd')]
+    servidor.itens = [item('pão'), item('leite', true), item('ovo', true), { ...item('pilha', true, 'd'), comprado_em: '2026-11-23T11:00:00+00:00' }]
     abrir()
     await caixa('leite')
     fireEvent.click(screen.getByRole('button', { name: 'Limpar comprados' }))
@@ -154,7 +203,7 @@ describe('a tela de uma lista sem rede', () => {
     await waitFor(async () => expect((await naFila())[1]).toEqual({
       metodo: 'POST', rota: 'api/lista/desfazer-limpeza', corpo: { ids: ['id-leite', 'id-ovo'] }, descricao: 'Devolver a Mercado os comprados limpos',
     }))
-    await waitFor(async () => expect(await itensDaCopia()).toEqual(['pão', 'pilha', 'leite', 'ovo']))
+    await waitFor(async () => expect(await itensDaCopia()).toEqual(['pão', 'leite', 'ovo', 'pilha']))   // na ordem do servidor
   })
 
   it('desfazer a limpeza que o servidor recusou, com os itens já de volta na tela, não os põe duas vezes', async () => {

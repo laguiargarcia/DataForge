@@ -93,6 +93,13 @@ changes; two adds do not wait for the server). Commands:
   (df-8x0m.23.20.7, [Comum às telas](casa.telasNinho.comumTelas.md)).
 - A change is written as a `Mudanca` in `src/lista/api.ts` and sent by the queue or by `::mandar`, never by a
   second function with the same route: the two ways would drift apart.
+- The undo of a clearing that went through the queue carries every id the person saw, not the ones the server
+  cleared (the answer comes later). Ana clears "leite" without a network, Beto clears it with one, Ana taps
+  "Desfazer": her clearing does nothing on the server, and her undo brings back the "leite" Beto cleared.
+- A mark made on the phone gets the phone's time (`comprado_em`) to place the item as the server will
+  (`src/lista/api.ts::ordenar`); the next read brings the server's.
+- The field does not add before the list is on screen (`src/lista/Lista.tsx::Lista`): with nothing to change,
+  `useDados` would send the item straight to the server, with no queue and no deadline.
 - A refused add does not put the text back in the field when it went through the queue: the answer comes later,
   maybe on another screen, and the refused changes of the shell say it.
 

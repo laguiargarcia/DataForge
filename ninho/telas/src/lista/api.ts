@@ -100,6 +100,14 @@ export function separar(itens: readonly Item[], lista_id: string): { faltam: Ite
   return { faltam: da.filter(i => !i.comprado), comprados: da.filter(i => i.comprado) }
 }
 
+/** Os itens na ordem em que o servidor os dá (ninho/lista/itens.py, `listar`): os que faltam, do mais novo ao mais
+ * velho, e depois os comprados, do comprado por último ao primeiro. Com ela, a marca feita no toque deixa o item
+ * onde a próxima leitura o deixará, e não onde ele estava. */
+export function ordenar(itens: readonly Item[]): Item[] {
+  const quando = (i: Item) => Date.parse((i.comprado ? i.comprado_em : null) ?? i.criado_em)
+  return [...itens].sort((a, b) => Number(a.comprado) - Number(b.comprado) || quando(b) - quando(a))
+}
+
 /** O índice: as fixadas no alto, depois as outras, e as arquivadas à parte, no fim; na ordem do servidor. */
 export function indice(listas: readonly Lista[]): { fixadas: Lista[]; outras: Lista[]; arquivadas: Lista[] } {
   const ativas = listas.filter(l => !l.arquivada)

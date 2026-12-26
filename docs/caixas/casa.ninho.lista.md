@@ -91,12 +91,14 @@ pytest tests/ninho/test_lista.py   # fake people from tests/ninho/conftest.py
 | Arrow (`arquitetura/`) | Contract |
 | --- | --- |
 | Screen of the list → here (`/api/lista`) | `docs/architecture-v2/server-modules.md` |
+| [Cópia local](casa.appCelular.copiaLocal.md) → here: the queue sends the changes made on the phone, each with its `op_id` (`/api/lista`) | `docs/architecture-v2/server-modules.md`; `docs/architecture-v2/mobile-client.md` ("The queue") |
 | [Núcleo](casa.ninho.servidor.md) → here: mounts the router for module `lista` | `docs/architecture-v2/server-modules.md` |
 | Here → núcleo: person of the session, connection (`dependencias`); the id made on the phone and the change applied once (`operacoes`) | `docs/architecture-v2/server-modules.md`; `docs/architecture-v2/mobile-client.md` ("The queue") |
 | Here → [ninho.db](casa.bancoNinho.md): `lista_listas`, `lista_itens`, `lista_operacoes` | `docs/architecture-v2/server-modules.md` (Tables) |
 
 ## Target
 
-Same box as `casaAlvo.servidorAlvo.listaAlvo`: nothing of it is left to build. What will send the ids and
-`op_id`s is the phone-side queue ([Cópia local](casa.appCelular.copiaLocal.md), box `copiaLocalAlvo` in
-`arquitetura/componentes-alvo.c4`, df-4x4ht): until the screen of the list uses it, no screen sends one.
+Same box as `casaAlvo.servidorAlvo.listaAlvo`: nothing of it is left to build. The ids and `op_id`s come from
+the phone-side queue ([Cópia local](casa.appCelular.copiaLocal.md)), which sends the changes to the items made on
+the screen of a list (df-4x4ht.11); the changes to the lists themselves still come with no `op_id`, until the
+index queues them (df-4x4ht.12).
