@@ -32,7 +32,7 @@ EDITED = "edited:"  # affected.py's reason for a target whose own module or test
 REASON = re.compile(r"affected: (\S+): (.+)")  # affected.py's stderr line of one target: its module, its reason
 AFFECTED_SECONDS = 60
 COVER_SECONDS = 120  # past diff-cover --changed's own limit (90 s), which it says itself
-# The lines CLAUDE.md forbids, as the harness writes them; a text that only names them passes.
+# The lines no commit or PR here carries, as the harness writes them; a text that only names them passes.
 FORBIDDEN = re.compile(r"^\s*co-authored-by:|^\W*generated with \[?claude code", re.IGNORECASE | re.MULTILINE)
 
 
@@ -162,7 +162,7 @@ def main(argv: list[str]) -> int:
     routes = routes_line(args.routes)
     if FORBIDDEN.search(f"{args.title or ''}\n{text}\n{run('git', 'log', f'origin/{BASE}..HEAD', '--format=%B')}"):
         sys.exit("Refused: the title, body or a commit carries a Co-Authored-By or 'Generated with Claude Code' line "
-                 "(CLAUDE.md forbids them).")
+                 "(none goes in here): take it out and run this again.")
     top = Path(run("git", "rev-parse", "--show-toplevel"))
     for line in [*mutation_targets(top), *uncovered_lines(top), review_trigger.notice(top)]:
         if line:
