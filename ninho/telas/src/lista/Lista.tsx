@@ -163,7 +163,7 @@ export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
         <form className="flex gap-2" onSubmit={enviar}>
           <input ref={campo} type="text" aria-label="Novo item" placeholder="Novo item" value={texto} maxLength={LIMITE}
             enterKeyHint="done" autoComplete="off" disabled={!dados} onChange={e => setTexto(e.target.value)}
-            className="flex-1 min-w-0 h-11 px-4 rounded-[999px] bg-cartao font-sans text-[16px] text-texto placeholder:text-secundario" />
+            className="flex-1 min-w-0 h-11 px-4 rounded-[999px] bg-cartao font-sans text-[16px] text-texto placeholder:text-secundario disabled:opacity-40" />
           <button type="submit" className={classeBotao} disabled={!texto.trim()}>Adicionar</button>
         </form>
         {sugeridos.length > 0 && (
