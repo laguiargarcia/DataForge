@@ -30,12 +30,22 @@ status: pronto
   `::SemResposta` that `pedir` throws when the `fetch` rejected or the `prazo` ran out, and for a 5xx; false for a
   refusal and for any other error (a body that is not JSON, a defect of the caller), so a bug never reads as "no
   network".
-- **No screen uses any of it yet.** Every screen still needs the network: Lista and Desejos read through
+- **Built: the service worker** (df-4x4ht.5). The build writes `dist/sw.js` (Workbox, through `vite-plugin-pwa` in
+  `ninho/telas/vite.config.ts`) with the list of the build's files of both pages (HTML, JS, CSS, fonts, icons, the
+  calendar's manifest). Once a page has opened with a network, the same address opens without one: `/` and
+  `/calendario/` each get their own page, whatever the query (`?tela=`). It answers nothing else: a request to
+  `/api` always goes to the network, and no answer of the server is ever kept by it. There is one service worker,
+  at the root (`/sw.js`, scope `/`), registered by both pages through `src/guarda/Versao.tsx::Versao`, which
+  `src/main.tsx` and `src/calendario/main.tsx` mount beside the app. A new build is downloaded in the background and
+  waits: `src/guarda/Versao.tsx::Versao` then shows "Há uma versão nova." with "Atualizar", where the Desfazer notice goes and behind it,
+  and only that touch swaps the version and reloads the page, so an open form is not lost. Without the touch, the
+  new version comes in the next time the app is opened with no page of the old one left.
+- **No screen uses the copy yet.** Every screen still needs the network: Lista and Desejos read through
   `ninho/telas/src/dados.ts::useDados`, Finanças through `ninho/telas/src/financas/api.ts::pedir`, all by `fetch`
   (`ninho/telas/src/pedido.ts::pedir`); offline, a change fails and the screen goes back to what it showed
   (`ninho/telas/src/dados.ts::useDados`, df-8x0m.23.22.7).
 - Still to build (df-4x4ht): the queue and its sending, the list of refused changes, the "no network" notice, the
-  service worker, and each screen reading the copy and queuing its changes.
+  shell knowing who logged in without a network, and each screen reading the copy and queuing its changes.
 
 The signatures other code builds on (`src/guarda/copia.ts`, `src/pedido.ts`):
 
@@ -67,12 +77,32 @@ The contract's "What crosses": [mobile-client](../architecture-v2/mobile-client.
 each one starts on an empty device, and `abrirPagina` loads the module again over the same IndexedDB, as a page
 reopened does.
 
+The service worker: `npx vitest run src/guarda/Versao.test.tsx` (the notice, over a fake registration), and in a
+browser `npm run build && npx playwright test e2e/semrede.spec.ts` (open, cut the network, reload: the page mounts
+from the service worker, and a request to `/api` fails). That the server hands out `sw.js` with `no-cache`:
+`tests/ninho/test_telas.py`.
+
 ## Known traps
 
 - One connection per database is kept while the page lives (`src/guarda/copia.ts::abrir`). A change of
   `VERSAO_DO_BANCO` (a new object store) reaches a phone where a page with the older screens may still be open: that
   page drops its connection so the newer one does not wait for it, and from then on its own reads and writes fail.
   Whoever calls the copy treats a failure as no copy.
+- Playwright's `page.route` does not see a request a service worker answers, and the browser tests fake `/api`
+  with it: every spec runs with service workers blocked, except `e2e/semrede*.spec.ts`, which run in a project of
+  their own with it on (`ninho/telas/playwright.config.ts`). A browser test of a screen without a network is a new
+  `e2e/semrede-<screen>.spec.ts`.
+- The screens are built with `base: './'`, and the plugin would register `./sw.js`, which from `/calendario/` is
+  another file with a narrower scope: `vite.config.ts` gives the plugin `base`, `buildBase` and `scope` of `/`.
+- With the service worker on, a deploy reaches an open phone only after the touch on "Atualizar" or a reopen: until
+  then the old screens talk to the new server. `sw.js` is served with `no-cache`
+  (`ninho/servidor/app.py::tela`), so the browser sees the new one at the next load.
+- `npm run dev` registers no service worker; only the build has one.
+- A service worker stays on a phone until another replaces it. To take it out of every phone, deploy a build with
+  `selfDestroying: true` in the plugin's options (`vite.config.ts`): the new `sw.js` unregisters itself and drops
+  its caches.
+- Not checked on a real phone: the service worker in the iPhone's Safari and inside the Android shell's WebView
+  (df-4x4ht.17, df-8x67l).
 - The record of the device stores `Eu` as it was read (`VERSAO_DE_EU`); a change to the shape of `Eu` raises it.
 
 ## Who it talks to
@@ -80,6 +110,8 @@ reopened does.
 | Arrow | Contract |
 | --- | --- |
 | Cópia local → Casca (TS import of the type `Eu`) | none |
+| Casca, App do calendário → Cópia local (each `main.tsx` mounts `Versao`, which registers the service worker) | none |
+| Cópia local → Comum às telas (TS import of the button's class, `src/listas.tsx::classeBotao`) | none |
 
 | Arrow (target) | Contract |
 | --- | --- |

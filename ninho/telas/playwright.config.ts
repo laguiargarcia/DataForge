@@ -46,7 +46,12 @@ export default defineConfig({
     timezoneId: 'America/Sao_Paulo',
     locale: 'pt-BR',
   },
-  projects: [{ name: `iphone-${navegador}`, use: {} }],
+  // O page.route não vê o pedido que um service worker responde, e os specs imitam /api com ele: rodam com o
+  // service worker barrado. Os de sem rede (e2e/semrede*.spec.ts) rodam num projeto que o deixa ligado.
+  projects: [
+    { name: `iphone-${navegador}`, testIgnore: /semrede.*\.spec\.ts/, use: { serviceWorkers: 'block' } },
+    { name: `semrede-${navegador}`, testMatch: /semrede.*\.spec\.ts/ },
+  ],
   webServer: {
     // O comando único do esqueleto: copia o workspace, roda o finance_demo na cópia e sobe o
     // servidor do ninho sobre ela; a cópia some quando o teste encerra o servidor.

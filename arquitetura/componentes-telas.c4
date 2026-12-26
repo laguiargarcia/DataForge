@@ -38,8 +38,8 @@ model {
     copiaLocalHoje = componente 'Cópia local' {
       #servidoPelaProd
       link ../docs/caixas/casa.appCelular.copiaLocal.md 'doc'
-      description 'A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). Nenhuma tela a usa ainda'
-      technology 'TypeScript, IndexedDB (idb)'
+      description 'A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). Nenhuma tela usa a cópia ainda. E registra o service worker, que guarda os arquivos do build das duas páginas, nunca uma resposta de /api, para o ninho e o calendário abrirem sem rede; avisa quando há uma versão nova, que só entra no toque da pessoa'
+      technology 'TypeScript, IndexedDB (idb), service worker (Workbox, pelo vite-plugin-pwa)'
       metadata {
         codigo ['ninho/telas/src/guarda']
       }
@@ -144,6 +144,21 @@ model {
   casaHoje.telasNinhoHoje.copiaLocalHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Usa o tipo de quem entrou, que o registro do aparelho guarda' {
     metadata {
       codigo ['ninho/telas/src/guarda/copia.ts']
+    }
+  }
+  casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje 'Monta o aviso de versão nova, que registra o service worker' {
+    metadata {
+      codigo ['ninho/telas/src/main.tsx']
+    }
+  }
+  casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje 'Monta o aviso de versão nova, que registra o service worker' {
+    metadata {
+      codigo ['ninho/telas/src/calendario/main.tsx']
+    }
+  }
+  casaHoje.telasNinhoHoje.copiaLocalHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Usa a classe do botão no aviso de versão nova' {
+    metadata {
+      codigo ['ninho/telas/src/guarda/Versao.tsx']
     }
   }
   casaHoje.telasNinhoHoje.financasTelasHoje -> pluggyHoje 'Abre o Pluggy Connect no navegador da pessoa, só com o MeuPluggy, com o token que o servidor deu (df-qrc49.10)' {

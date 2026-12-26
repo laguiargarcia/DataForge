@@ -190,6 +190,7 @@ def tela(caminho: str) -> Response:
         arquivo = None
     if arquivo is None or caminho.startswith("api/") or not arquivo.is_relative_to(pasta) or not arquivo.is_file():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "não encontrado")
-    # A page names its files by the hash of their content; the page itself must be asked again.
-    cabecalhos = {"Cache-Control": "no-cache"} if arquivo.name == "index.html" else None
+    # A page names its files by the hash of their content; the page itself must be asked again, and so must the
+    # service worker (sw.js), which lists the files of the build: a cached one would hide a new version.
+    cabecalhos = {"Cache-Control": "no-cache"} if arquivo.name in {"index.html", "sw.js"} else None
     return FileResponse(arquivo, headers=cabecalhos)
