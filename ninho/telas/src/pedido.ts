@@ -17,7 +17,8 @@ export class ErroPedido extends Error {
   }
 }
 
-/** O servidor não respondeu: o fetch rejeitou (sem rede) ou o prazo dado a `pedir` estourou. */
+/** A resposta do servidor não chegou: o fetch rejeitou (sem rede), o corpo parou no meio do caminho ou o prazo dado
+ * a `pedir` estourou. */
 export class SemResposta extends Error {}
 
 const ouvintesDaResposta = new Set<(respondido: boolean) => void>()
@@ -40,8 +41,9 @@ function avisar(respondido: boolean): void {
 }
 
 // Quantas respostas do ninho já chegaram: um pedido que fica sem resposta só avisa se nenhuma chegou desde que ele
-// saiu. O que saiu antes da última resposta é notícia mais velha que ela (a leitura que ficou pendurada com a rede
-// fora e só desiste minutos depois de a rede voltar).
+// saiu. O que saiu antes da última resposta pode ser notícia mais velha que ela: a leitura que ficou pendurada com
+// a rede fora só desiste minutos depois de a rede voltar, e acenderia o aviso numa tela parada. O preço: a queda
+// de verdade que pega um pedido saído antes da última resposta só aparece no próximo que ficar sem resposta.
 let respostas = 0
 
 function chegouResposta(): void {
@@ -92,7 +94,12 @@ async function fazer<T>(endereco: string, opcoes: RequestInit): Promise<T> {
     if (typeof detalhe === 'string') throw new ErroPedido(detalhe, r.status, true)
     throw new ErroPedido(`Falha no pedido: HTTP ${r.status}`, r.status)
   }
-  return (r.status === 204 ? undefined : await r.json()) as T
+  if (r.status === 204) return undefined as T
+  // O corpo que chegou inteiro e não é JSON é defeito do servidor; o que não chegou inteiro (a rede caiu no meio)
+  // é falta de resposta.
+  return r.json().catch((e: unknown) => {
+    throw e instanceof SyntaxError ? e : new SemResposta(e instanceof Error ? e.message : String(e), { cause: e })
+  }) as Promise<T>
 }
 
 /** Faz o pedido e devolve o corpo JSON (nada num 204); recusado, lança ErroPedido com a mensagem

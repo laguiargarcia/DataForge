@@ -169,6 +169,14 @@ describe('pedido', () => {
     expect(semResposta(new TypeError('x is undefined'))).toBe(false)
   })
 
+  it('a resposta boa cujo corpo para no meio do caminho é falta de resposta, com ou sem prazo', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: () => Promise.reject(new TypeError('terminated')) })))
+    const semPrazo = await pedir('GET', 'api/x').catch((e: unknown) => e)
+    expect(semPrazo).toBeInstanceOf(SemResposta)
+    expect(semResposta(semPrazo)).toBe(true)
+    expect(semResposta(await pedir('GET', 'api/x', undefined, 1000).catch((e: unknown) => e))).toBe(true)
+  })
+
   it('a recusa cujo status chegou dentro do prazo segue sendo a recusa, mesmo sem o corpo dela chegar', async () => {
     const prazo = new AbortController()
     const limite = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(prazo.signal)

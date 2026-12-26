@@ -141,7 +141,8 @@ status: pronto
   turning the sending on.
   - `src/guarda/rede.ts::useSemRede` is true after a request with no answer or after the browser's `offline`, and
     false after an answered request, a refusal included. `src/pedido.ts::aoResponder` tells of each request of
-    `::pedir`. No answer: the `fetch` rejected, the `prazo` ran out (with the answer half way too), or a 5xx came
+    `::pedir`. No answer: the `fetch` rejected, the body stopped half way (`::pedir` throws `::SemResposta` for it
+    too), the `prazo` ran out, or a 5xx came
     without the ninho's `detail` (the 502 of `tailscale serve` in a deploy). A 5xx with the `detail` is the ninho
     answering (Pluggy is down, `ninho/financas/rotas.py`): the network is fine, though `src/pedido.ts::semResposta` still
     reads it as no answer for whoever decides to show the copy or to send again. A request left with no answer
@@ -303,6 +304,10 @@ from the service worker, and a request to `/api` fails; and a new version: the n
   (df-4x4ht.17, df-8x67l).
 - A 5xx without the ninho's `detail` counts as no answer (a deploy stops the server), so a route that breaks with
   a bare 500 also lights "Sem rede" until the next answered request.
+- A request left with no answer does not light the notice when an answer arrived after it left
+  (`src/pedido.ts::pedir`, `respostas`). So a real drop that catches a request sent before the last answer
+  (Finanças opens with several reads, the months are answered, Tailscale drops, the transactions fail) shows only
+  when the next request fails.
 - With Tailscale turned back on while the app stays in front, the browser fires no `online`: the notice leaves
   and the queue goes at the next request, the next change, or when the app comes back to the front.
 - The record of the device stores `Eu` as it was read (`VERSAO_DE_EU`); a change to the shape of `Eu` raises it.

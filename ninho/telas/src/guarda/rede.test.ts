@@ -89,6 +89,13 @@ describe('useSemRede', () => {
     expect(tela.result.current).toBe(false)
   })
 
+  it('a resposta que para no meio do caminho, sem prazo nenhum, é falta de resposta', async () => {
+    const tela = renderHook(() => useSemRede())
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(new ReadableStream({ start: fluxo => fluxo.error(new TypeError('terminated')) })))
+    await act(() => pedir('GET', 'api/financas/transacoes').catch(() => undefined))
+    expect(tela.result.current).toBe(true)
+  })
+
   it('a resposta que chega pela metade e estoura o prazo é falta de resposta', async () => {
     const tela = renderHook(() => useSemRede())
     vi.mocked(fetch as unknown as (url: string, opcoes: RequestInit) => Promise<Response>).mockImplementationOnce(async (_url, opcoes) => new Response(new ReadableStream({

@@ -24,7 +24,7 @@ status: pronto
 
 - **`pedir`** (`src/pedido.ts::pedir`): one `fetch` with the browser's session cookie, the
   address (`api/...`) counted from the server's root (`::naRaiz`), so a page in another folder, the calendar's `/calendario/`, asks the same; JSON body (a `Blob` goes raw, with its own type: the PDF of a statement); a refusal throws `ErroPedido` with the server's `detail` or the HTTP status. With `prazo` (ms) it gives up on a server that does not answer; only the calendar's
-  changes pass one, because there the same request can be sent again. With no network, or when the `prazo` runs out, it throws
+  changes pass one, because there the same request can be sent again. With no network, with a body that stopped half way, or when the `prazo` runs out, it throws
   `::SemResposta`; `::semResposta` is true for that error and for a 5xx (a deploy stops the server and `tailscale
   serve` answers 502), and false for a refusal or any other error. The queue, the shell and the
   reads of the [local copy](casa.appCelular.copiaLocal.md) go by it (df-4x4ht). `::aoResponder` tells a listener of each
