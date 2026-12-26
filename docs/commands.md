@@ -944,9 +944,9 @@ and waits in the queue, which sends it when the network is there; while one wait
 and it reads the server again when the queue is empty; a tap discards any read still in flight. Once the list is on
 screen, a re-read with no answer keeps it, from the copy, with "Sem rede" in the corner of the header, and one the
 server refuses keeps it and shows a notice, which goes away at the next good re-read; only a first load that fails
-with no copy shows the error with "Tentar de novo" (df-8x0m.23.20.7). The index and a list open without a network
-(df-4x4ht.11, `docs/caixas/casa.telasNinho.listaTelas.md`); the changes of the index and the edit of a list still
-need it (df-4x4ht.12).
+with no copy shows the error with "Tentar de novo" (df-8x0m.23.20.7). The index and a list open without a network,
+and creating, editing, pinning, archiving and deleting a list wait in the queue as the changes to the items do
+(df-4x4ht.11, df-4x4ht.12, `docs/caixas/casa.telasNinho.listaTelas.md`).
 
 The Desejos module opens on its index, the part "Desejos" of "Listas" in the bar (`src/desejos/Listas.tsx`, df-q0f5n.5, df-75a62; `?tela=listas&tipo=desejos`): it
 reads `/api/desejos/listas`, `/api/pessoas` and `/api/desejos` (to count each list's open items) and

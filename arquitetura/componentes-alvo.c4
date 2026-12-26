@@ -229,12 +229,11 @@ model {
       }
     }
     listaTelasAlvo = componente 'Tela da lista de compras' {
-      #muda #servidoPelaProd
+      #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.listaTelas.md 'doc'
-      description 'O índice das listas de compras (criar, editar, fixar, arquivar e apagar a vazia) e a tela de uma lista: acrescentar um item nela (o campo limpa e fica pronto para o próximo), marcar comprado, apagar e limpar os comprados; relê ao abrir e quando a página volta a aparecer. Sem rede, o índice e a lista aberta mostram a cópia local do que leram, e acrescentar, marcar, apagar, limpar os comprados e desfazer a limpeza aparecem no toque e esperam na fila. Muda: as mudanças do índice e a edição da lista no alto da tela dela também esperam na fila (df-4x4ht)'
+      description 'O índice das listas de compras (criar, editar, fixar, arquivar e apagar a vazia) e a tela de uma lista: acrescentar um item nela (o campo limpa e fica pronto para o próximo), marcar comprado, apagar e limpar os comprados; relê ao abrir e quando a página volta a aparecer. Sem rede, o índice e a lista aberta mostram a cópia local do que leram, e as mudanças nas listas (criar, editar, fixar, arquivar e apagar, pelo índice e pelo alto da tela de uma lista) e nos itens (acrescentar, marcar, apagar, limpar os comprados e desfazer a limpeza) aparecem no toque e esperam na fila'
       technology 'React, TypeScript'
       metadata {
-        bead 'df-4x4ht'
         codigo ['ninho/telas/src/lista']
       }
     }
@@ -953,7 +952,7 @@ model {
       codigo ['ninho/telas/src/lista/api.ts', 'ninho/telas/src/lista/Lista.tsx', 'ninho/telas/src/lista/Indice.tsx']
     }
   }
-  casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'O índice e a tela de uma lista dão a sua cópia à leitura dos dados; a tela de uma lista descreve cada mudança nos itens para a fila, faz o id do item novo com o da fila e pergunta se o navegador guarda' {
+  casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'O índice e a tela de uma lista dão a sua cópia à leitura dos dados, descrevem cada mudança nas listas e nos itens para a fila, fazem o id da lista e do item novos com o da fila e perguntam se o navegador guarda' {
     metadata {
       codigo ['ninho/telas/src/lista/api.ts', 'ninho/telas/src/lista/Lista.tsx', 'ninho/telas/src/lista/Indice.tsx']
     }

@@ -487,7 +487,7 @@
       "title": "Tela de finanças"
     },
     {
-      "description": "O índice das listas de compras (criar, editar, fixar, arquivar e apagar a vazia) e a tela de uma lista: acrescentar um item nela (o campo limpa e fica pronto para o próximo), marcar comprado, apagar e limpar os comprados; relê ao abrir e quando a página volta a aparecer. Sem rede, o índice e a lista aberta mostram a cópia local do que leram, e acrescentar, marcar, apagar, limpar os comprados e desfazer a limpeza aparecem no toque e esperam na fila. Muda: as mudanças do índice e a edição da lista no alto da tela dela também esperam na fila (df-4x4ht)",
+      "description": "O índice das listas de compras (criar, editar, fixar, arquivar e apagar a vazia) e a tela de uma lista: acrescentar um item nela (o campo limpa e fica pronto para o próximo), marcar comprado, apagar e limpar os comprados; relê ao abrir e quando a página volta a aparecer. Sem rede, o índice e a lista aberta mostram a cópia local do que leram, e as mudanças nas listas (criar, editar, fixar, arquivar e apagar, pelo índice e pelo alto da tela de uma lista) e nos itens (acrescentar, marcar, apagar, limpar os comprados e desfazer a limpeza) aparecem no toque e esperam na fila",
       "id": "casaAlvo.appCelularAlvo.listaTelasAlvo",
       "kind": "componente",
       "links": [
@@ -497,11 +497,9 @@
         }
       ],
       "metadata": {
-        "bead": "df-4x4ht",
         "codigo": "ninho/telas/src/lista"
       },
       "tags": [
-        "muda",
         "servidoPelaProd"
       ],
       "technology": "React, TypeScript",
@@ -2299,7 +2297,7 @@
       "title": "Tela de finanças"
     },
     {
-      "description": "O índice das listas de compras (criar, editar, fixar, arquivar e apagar a vazia) e a tela de uma lista: acrescentar um item nela (o campo limpa e fica pronto para o próximo), marcar comprado, apagar e limpar os comprados; relê ao abrir e quando a página volta a aparecer. Sem rede, o índice e a lista aberta mostram a cópia local do que leram, e acrescentar, marcar, apagar, limpar os comprados e desfazer a limpeza aparecem no toque e esperam na fila",
+      "description": "O índice das listas de compras (criar, editar, fixar, arquivar e apagar a vazia) e a tela de uma lista: acrescentar um item nela (o campo limpa e fica pronto para o próximo), marcar comprado, apagar e limpar os comprados; relê ao abrir e quando a página volta a aparecer. Sem rede, o índice e a lista aberta mostram a cópia local do que leram, e as mudanças nas listas (criar, editar, fixar, arquivar e apagar, pelo índice e pelo alto da tela de uma lista) e nos itens (acrescentar, marcar, apagar, limpar os comprados e desfazer a limpeza) aparecem no toque e esperam na fila",
       "id": "casaHoje.telasNinhoHoje.listaTelasHoje",
       "kind": "componente",
       "links": [
@@ -3050,7 +3048,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo: O índice e a tela de uma lista dão a sua cópia à leitura dos dados; a tela de uma lista descreve cada mudança nos itens para a fila, faz o id do item novo com o da fila e pergunta se o navegador guarda",
+      "id": "casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo: O índice e a tela de uma lista dão a sua cópia à leitura dos dados, descrevem cada mudança nas listas e nos itens para a fila, fazem o id da lista e do item novos com o da fila e perguntam se o navegador guarda",
       "kind": null,
       "links": [],
       "metadata": {
@@ -3064,7 +3062,7 @@
       "tags": [],
       "target": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
       "technology": null,
-      "title": "O índice e a tela de uma lista dão a sua cópia à leitura dos dados; a tela de uma lista descreve cada mudança nos itens para a fila, faz o id do item novo com o da fila e pergunta se o navegador guarda"
+      "title": "O índice e a tela de uma lista dão a sua cópia à leitura dos dados, descrevem cada mudança nas listas e nos itens para a fila, fazem o id da lista e do item novos com o da fila e perguntam se o navegador guarda"
     },
     {
       "description": null,
@@ -8078,7 +8076,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.listaTelasHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje: O índice e a tela de uma lista dão a sua cópia à leitura dos dados; a tela de uma lista descreve cada mudança nos itens para a fila, faz o id do item novo com o da fila e pergunta se o navegador guarda",
+      "id": "casaHoje.telasNinhoHoje.listaTelasHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje: O índice e a tela de uma lista dão a sua cópia à leitura dos dados, descrevem cada mudança nas listas e nos itens para a fila, fazem o id da lista e do item novos com o da fila e perguntam se o navegador guarda",
       "kind": null,
       "links": [],
       "metadata": {
@@ -8092,7 +8090,7 @@
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.copiaLocalHoje",
       "technology": null,
-      "title": "O índice e a tela de uma lista dão a sua cópia à leitura dos dados; a tela de uma lista descreve cada mudança nos itens para a fila, faz o id do item novo com o da fila e pergunta se o navegador guarda"
+      "title": "O índice e a tela de uma lista dão a sua cópia à leitura dos dados, descrevem cada mudança nas listas e nos itens para a fila, fazem o id da lista e do item novos com o da fila e perguntam se o navegador guarda"
     },
     {
       "description": null,

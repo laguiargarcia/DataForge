@@ -38,7 +38,7 @@ status: pronto
   changed (another person's change shows up without leaving the screen, df-7xeyb), and the optimistic mark/delete come from
   `useDados` ([Comum às telas](casa.telasNinho.comumTelas.md)). The behaviour in full:
   [commands.md, "The ninho screen"](../commands.md).
-- **Without a network** (df-4x4ht.11, [Cópia local e fila](casa.appCelular.copiaLocal.md)): the index and the
+- **Without a network** (df-4x4ht.11, df-4x4ht.12, [Cópia local e fila](casa.appCelular.copiaLocal.md)): the index and the
   screen of one list give `useDados` their `copia` (`src/lista/api.ts::PARTES`: the lists, the items and the
   history, each a resource of the server), so both open from what the phone read last, a reloaded page included.
   On the screen of one list, adding (the field, a frequent item, "Comprar de novo"), marking, unmarking, deleting,
@@ -54,7 +54,17 @@ status: pronto
   - In a browser that keeps nothing (the iPhone's plain Safari, `src/guarda/leitura.ts::podeGuardar`) the same
     changes go straight to the server (`src/lista/api.ts::mandar`): a refused item puts its text back in the
     field, and "Desfazer" of a clearing is offered when the server answers, with the items it cleared.
-  - Still needing the network: the changes of the index and the edit of the list on its screen (df-4x4ht.12).
+  - The lists themselves go the same way (df-4x4ht.12), from the index and from the edit on top of a list's
+    screen: creating (the list gets an id made on the phone and goes to the end of the lists; the form closes at
+    the tap), changing name, icon and colour, pinning, archiving and deleting show at the tap and wait in the
+    queue (`src/lista/api.ts::criarLista`, `::editarLista`, `::apagarLista`; what the screen and the copy show
+    is `::comLista` and `::semLista`). Each edit carries only the fields the person changed, so the other
+    person's change to the same list stays. A list created without a network opens and takes items before the
+    network is back: the queue sends the list first, then its items. Deleting a list the other person put an
+    item in is refused by the server: it shows in the refused changes and the list comes back at the next read.
+  - What the screen does once a change of a list is made (close the form, close the edit, go back to the index)
+    runs at the tap where the change is queued, and only when the server did it where nothing is kept, so a
+    refusal there leaves the form open with the notice (`src/lista/api.ts::comDepois`).
 
 ## Rules and invariants
 
@@ -73,11 +83,12 @@ status: pronto
 
 ## How to run and test
 
-`npm test` runs `src/lista/api.test.ts` and `src/lista/Lista.test.tsx` (the screen over a fake server and the
-real copy and queue on `fake-indexeddb`: reopened without a network, each change in the queue, the clearing and
-its undo, the plain Safari); `npm run build && npx playwright test e2e/semrede-compras.spec.ts` is the browser
-test of the contract (cut the network, add and mark, reload, bring it back, see the server and the refused
-change); browser tests `e2e/tela.spec.ts` "Compras abre no índice…" (the index, a new
+`npm test` runs `src/lista/api.test.ts`, `src/lista/Lista.test.tsx` and `src/lista/Indice.test.tsx` (the screen
+of a list and the index over a fake server and the real copy and queue on `fake-indexeddb`: reopened without a
+network, each change in the queue, the clearing and its undo, a list created and opened without a network, a
+refused delete that brings the list back, the plain Safari); `npm run build && npx playwright test
+e2e/semrede-compras.spec.ts` is the browser test of the contract, one test for the items and one for the lists
+(cut the network, change, reload, bring it back, see the server and the refused change); browser tests `e2e/tela.spec.ts` "Compras abre no índice…" (the index, a new
 list, an item that stays in its list, the counts, holding a row opens its edit, the pencil of a list's screen
 renames it, deleting an empty list from its screen), "na Lista, adiciona um item…" (add, reload,
 mark, clear, undo, buy again from the history), "na Lista, o campo vazio mostra os mais comprados…" (frequent items, a
@@ -102,6 +113,14 @@ changes; two adds do not wait for the server). Commands:
   `useDados` would send the item straight to the server, with no queue and no deadline.
 - A refused add does not put the text back in the field when it went through the queue: the answer comes later,
   maybe on another screen, and the refused changes of the shell say it.
+- A list created without a network opens only on a phone that opened some list with the network before: the
+  screen of a list shows its copy whole (the lists, the items and the history), and only that screen reads the
+  history. Without it the new list shows "Tentar de novo" until the network is back.
+- When the server refuses a list created without a network, every item put in it is refused after it (the list
+  does not exist there): one refused change for each.
+- `src/listas.tsx::EdicaoNaTela` closes itself only for pinning and archiving. Closing after a save and going
+  back after a delete are the module's (`::AcoesDaLista`): Compras does them at the tap, Desejos when the server
+  answers.
 
 ## Who it talks to
 
@@ -110,7 +129,6 @@ changes; two adds do not wait for the server). Commands:
 | [Casca](casa.telasNinho.casca.md) → Compras: mounts the screen (`arquitetura/componentes-telas.c4::cascaHoje->listaTelasHoje`) | none; TS import |
 | Compras → [Lista de compras](casa.ninho.lista.md) (`/api/lista`) | [server-modules](../architecture-v2/server-modules.md) |
 | Compras → Comum às telas (TS import) | none |
-| Compras → [Cópia local e fila](casa.appCelular.copiaLocal.md) (the `copia` of the index and of a list; the `Mudanca` of each change to the items, `src/guarda/fila.ts::novoId`, `src/guarda/leitura.ts::podeGuardar`) | [mobile-client](../architecture-v2/mobile-client.md) |
+| Compras → [Cópia local e fila](casa.appCelular.copiaLocal.md) (the `copia` of the index and of a list; the `Mudanca` of each change to the lists and to the items, `src/guarda/fila.ts::novoId`, `src/guarda/leitura.ts::podeGuardar`) | [mobile-client](../architecture-v2/mobile-client.md) |
 
-Target (`listaTelasAlvo`): the changes of the index and the edit of a list on its screen also wait in the
-queue (df-4x4ht).
+Target: same box as `listaTelasAlvo`; nothing of it is left to build.

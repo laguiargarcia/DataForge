@@ -69,9 +69,9 @@ status: pronto
   opens its edit ("Holding the finger", below; df-2cxyr, df-shar0), the new-list form (`::FormularioNovaLista`, which takes
   the module's extra fields as children), the edit (name, icon and colour; pin, archive, delete an empty list,
   "Fechar"), on a list's screen the icon with a small pencil that opens it (`::IconeQueEdita`) and the edit there
-  (`::EdicaoNaTela`: saving, pinning or archiving closes it, deleting goes back to the index), `::IconeDaLista`,
+  (`::EdicaoNaTela`: pinning or archiving closes it; closing after a save and going back to the index after a delete are the module's), `::IconeDaLista`,
   `::Voltar`, `::LIMITE_NOME`, and `::CORES`, each with its dark tone, and `::EscolhaDeCor`, which the calendar's tags use too.
-  Each module gives its sections, its icons and its server calls (`::AcoesDaLista`), and may put an entry on top
+  Each module gives its sections, its icons and what saving, marking and deleting a list do (`::AcoesDaLista`, the same for the index and for the edit on a list's screen), and may put an entry on top
   (`topo`: Desejos' "Meus presentes"); under the title goes the row of the types of list (`partes`).
 - **Near the thumb** (`src/listas.tsx::PertoDoPolegar`, df-8p78f): what a list screen adds with ("+ Nova lista"
   of both indexes, the new-item field of Compras and of a Desejos list) is fixed just above the bottom bar

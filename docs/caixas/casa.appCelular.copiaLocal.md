@@ -174,15 +174,14 @@ status: pronto
   - **The sending** is on while somebody is in: the shell calls `src/guarda/rede.ts::useEnvio` with who is in,
     which turns `src/guarda/fila.ts::ligarEnvio` on for that person and off when they leave or another comes in.
     The calendar's page turns nothing on: it queues nothing (its changes have their own resend).
-- **Built: Compras without a network** (df-4x4ht.11, [Tela da lista de compras](casa.telasNinho.listaTelas.md)):
-  the index and the screen of one list pass their `copia`, and the changes to the items of a list go into the
-  queue. It is the screen to copy from: each change is one `Mudanca` written in the screen's `api.ts`, which the
+- **Built: Compras without a network** (df-4x4ht.11, df-4x4ht.12, [Tela da lista de compras](casa.telasNinho.listaTelas.md)):
+  the index and the screen of one list pass their `copia`, and the changes to the lists and to the items of a
+  list go into the queue. It is the screen to copy from: each change is one `Mudanca` written in the screen's `api.ts`, which the
   queue sends, or the screen itself where nothing is kept.
 - **The other screens still need the network.** Desejos reads through `ninho/telas/src/dados.ts::useDados` with
   no `copia`, Finanças through `ninho/telas/src/financas/api.ts::pedir`, both by `fetch`
   (`ninho/telas/src/pedido.ts::pedir`); offline, a change fails and the screen goes back to what it showed
-  (`ninho/telas/src/dados.ts::useDados`, df-8x0m.23.22.7). So do the changes of the index of Compras and the
-  edit of a list on its screen.
+  (`ninho/telas/src/dados.ts::useDados`, df-8x0m.23.22.7).
 - Still to build (df-4x4ht): those screens passing their `copia` and queuing their changes.
 
 The signatures other code builds on (`src/guarda/copia.ts`, `src/guarda/fila.ts`, `src/guarda/leitura.ts`,

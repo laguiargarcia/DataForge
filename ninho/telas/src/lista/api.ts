@@ -2,6 +2,7 @@
 // mesmo servidor, com a sessão de quem entrou num cookie que o navegador manda em cada pedido daqui.
 
 import type { Mudanca } from '../guarda/fila'
+import { podeGuardar } from '../guarda/leitura'
 import { pedir as pedirAoServidor, segmento } from '../pedido'
 import type { Aparencia, ListaBase, Marcas } from '../listas'
 
@@ -42,22 +43,47 @@ const pedir = <T>(metodo: string, caminho: string, corpo?: unknown) =>
 
 /** As listas, na ordem do servidor. */
 export const lerListas = () => pedir<{ listas: Lista[] }>('GET', 'listas').then(c => c.listas)
-export const criarLista = (lista: Aparencia) => pedir<Lista>('POST', 'listas', lista)
-export const editarLista = (id: string, mudancas: Partial<Aparencia> & Marcas) =>
-  pedir<Lista>('PATCH', `listas/${segmento(id)}`, mudancas)
-/** Só uma lista vazia se apaga: com itens, o servidor recusa. */
-export const apagarLista = (id: string) => pedir<void>('DELETE', `listas/${segmento(id)}`)
-
 /** Os itens de todas as listas: os que faltam primeiro (mais novos em cima), depois os comprados. */
 export const lerItens = () => pedir<{ itens: Item[] }>('GET', 'itens').then(c => c.itens)
 
-// As mudanças nos itens, como a fila as guarda (src/guarda/fila.ts): a tela de uma lista põe cada uma na fila, que a
-// manda quando há rede. A `descricao` é o que a pessoa lê se o servidor recusar a mudança.
+// As mudanças nas listas e nos itens, como a fila as guarda (src/guarda/fila.ts): o índice e a tela de uma lista põem
+// cada uma na fila, que a manda quando há rede. A `descricao` é o que a pessoa lê se o servidor recusar a mudança.
 const mudanca = (metodo: string, caminho: string, descricao: string, corpo?: object): Mudanca =>
   ({ metodo, rota: `api/lista/${caminho}`, corpo, descricao })
 
 /** Leva já ao servidor uma mudança, sem a fila: é o que faz o navegador que não guarda (src/guarda/leitura.ts). */
 export const mandar = <T = unknown>(feita: Mudanca) => pedirAoServidor<T>(feita.metodo, feita.rota, feita.corpo)
+
+/** Como a tela leva <feita> direto ao servidor, com o que ela faz <depois> (fechar o formulário, voltar ao índice).
+ * Onde a mudança vai para a fila o <depois> roda já, no toque: a fila não espera o servidor. Onde nada é guardado,
+ * só quando o servidor a fez: recusada, a tela fica como está, com o aviso. */
+export function comDepois(feita: Mudanca, depois: () => void): () => Promise<void> {
+  const noToque = podeGuardar()
+  if (noToque) depois()
+  return () => mandar(feita).then(() => {
+    if (!noToque) depois()
+  })
+}
+
+/** A lista nova, com o id feito no aparelho: mandada de novo, o servidor não a cria duas vezes. */
+export const criarLista = (lista: Lista) =>
+  mudanca('POST', 'listas', `Criar a lista ${lista.nome}`, { id: lista.id, nome: lista.nome, icone: lista.icone, cor: lista.cor })
+
+// Fixar e arquivar vão sozinhos, cada um no seu toque; o resto é a edição do nome, do ícone e da cor.
+function oQueMuda(mudancas: Partial<Aparencia> & Marcas): string {
+  if (mudancas.fixada !== undefined) return mudancas.fixada ? 'Fixar' : 'Desafixar'
+  if (mudancas.arquivada !== undefined) return mudancas.arquivada ? 'Arquivar' : 'Desarquivar'
+  return mudancas.nome === undefined ? 'Editar' : `Chamar de ${mudancas.nome}`
+}
+/** Muda da lista só o que <mudancas> traz: o que a outra pessoa mudou dela fica. */
+export const editarLista = (lista: Lista, mudancas: Partial<Aparencia> & Marcas) =>
+  mudanca('PATCH', `listas/${segmento(lista.id)}`, `${oQueMuda(mudancas)} a lista ${lista.nome}`, mudancas)
+/** Só uma lista vazia se apaga: com itens, o servidor recusa. */
+export const apagarLista = (lista: Lista) => mudanca('DELETE', `listas/${segmento(lista.id)}`, `Apagar a lista ${lista.nome}`)
+/** As listas com a <id> já mudada, e sem ela: o que a tela mostra no toque e a cópia guarda. */
+export const comLista = (id: string, mudancas: Partial<Aparencia> & Marcas) => (listas: readonly Lista[]): Lista[] =>
+  listas.map(l => (l.id === id ? { ...l, ...mudancas } : l))
+export const semLista = (id: string) => (listas: readonly Lista[]): Lista[] => listas.filter(l => l.id !== id)
 
 /** O item novo na lista dele, com o id feito no aparelho: mandado de novo, o servidor não o põe duas vezes. */
 export const adicionar = (item: Item) =>

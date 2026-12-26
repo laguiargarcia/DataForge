@@ -47,8 +47,8 @@ status: pronto
 - The files of the build are kept on the phone by a service worker, so both pages open without a network
   (df-4x4ht.5; how, the new-version notice and the traps: [local copy](casa.appCelular.copiaLocal.md)). It keeps
   no data.
-- Compras works without a network (df-4x4ht.11, [its doc](casa.telasNinho.listaTelas.md)): the index and a list
-  open from the [local copy](casa.appCelular.copiaLocal.md), and the changes to the items wait in the queue. The
+- Compras works without a network (df-4x4ht.11, df-4x4ht.12, [its doc](casa.telasNinho.listaTelas.md)): the index and a list
+  open from the [local copy](casa.appCelular.copiaLocal.md), and the changes to the lists and to the items wait in the queue. The
   other screens still read the server and need the network (Desejos passes no `copia` to `useDados`; offline is
   the target, below). What else stays on the device: who logged in last and a leave that did not reach
   the server ([the shell](casa.telasNinho.casca.md), "Who is in, without a network"), and the run id of an apply,

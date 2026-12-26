@@ -10,7 +10,9 @@ import { useDados } from '../dados'
 import { useDesfazer } from '../desfazer'
 import { Esqueleto } from '../Esqueleto'
 import { Canto } from '../Canto'
-import { classeBotao, classeDiscreto, classeFolgaDoPolegar, EdicaoNaTela, IconeQueEdita, PertoDoPolegar, Voltar } from '../listas'
+import {
+  classeBotao, classeDiscreto, classeFolgaDoPolegar, comMarcas, EdicaoNaTela, IconeQueEdita, PertoDoPolegar, Voltar, type AcoesDaLista,
+} from '../listas'
 import { useVoltar } from '../voltar'
 
 // A tela de uma lista do módulo desejos (df-8x0m.23.22.3, df-q0f5n.4), para a tela de um iPhone, no
@@ -272,6 +274,13 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Pro
   const dados = carga.fase === 'ok' ? carga.valor : null
   // A lista como o servidor a manda agora (a outra pessoa pode tê-la renomeado); até lá, a que o índice deu (doIndice).
   const lista = dados?.listas.find(l => l.id === doIndice.id) ?? doIndice
+  // A edição no alto: salva, ela fecha; apagada a lista, a tela volta ao índice.
+  const fecharEdicao = () => setEditando(false)
+  const acoesDaLista: AcoesDaLista<Lista> = {
+    salvar: (l, mudancas) => alterarDados(() => editarLista(l.id, mudancas).then(fecharEdicao)),
+    marcar: (l, marcas) => alterarDados(() => editarLista(l.id, marcas), comMarcas<Lista, Dados>(l.id, marcas)),
+    apagar: l => alterarDados(() => apagarLista(l.id).then(aoVoltar)),
+  }
   const pessoas = dados?.pessoas ?? []
   const dono = donoDaLista(lista, pessoas)
   const opcoes = destinos(dados?.listas ?? [lista], lista).map(l => {
@@ -343,7 +352,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Pro
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
         {editando && (
           <EdicaoNaTela lista={lista} vazia={dados !== null && dados.desejos.length === 0} ocupado={ocupado} icones={ICONES}
-            alterar={alterarDados} editar={editarLista} apagar={apagarLista} fechar={() => setEditando(false)} aoApagar={aoVoltar} />
+            acoes={acoesDaLista} fechar={fecharEdicao} />
         )}
 
         <section className="flex flex-col gap-3" aria-label="Itens da lista">
