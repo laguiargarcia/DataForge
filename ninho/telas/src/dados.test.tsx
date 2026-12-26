@@ -275,6 +275,19 @@ describe('useDados com cópia', () => {
     expect(ler).toHaveBeenCalledTimes(2)   // a da abertura e a que estava no caminho
   })
 
+  it('a leitura pedida logo depois do toque, com a mudança ainda a caminho da fila e da cópia, não a tira da tela', async () => {
+    const tela = await pronta(montar())
+    let relida = Promise.resolve(false)
+    act(() => {
+      tela.result.current.alterar(vi.fn(() => Promise.resolve()), comPao, PAO)
+      relida = tela.result.current.reler()
+    })
+    await act(async () => { await relida })
+    expect(naTela(tela)).toEqual({ fase: 'ok', valor: { itens: ['leite', 'pão'], listas: ['mercado'] } })
+    expect(await guardado('lista/itens')).toEqual(['leite', 'pão'])
+    expect(await naFila()).toEqual(['Acrescentar pão'])
+  })
+
   it('com a mudança na fila, reler mostra a cópia e não pergunta ao servidor', async () => {
     const tela = await pronta(montar())
     servidor.rede = false

@@ -116,7 +116,9 @@ status: pronto
     with `copia`, the change shows at the touch, goes into the queue and is done again over the copy
     (`src/guarda/leitura.ts::mudarPartes` runs `antes` on what the copy holds and writes each part it changed,
     with the `lidaEm` that part had), without waiting for the server; `acao` is not called, and the screen is not
-    `ocupado`. With a part of the screen missing from the copy there is nothing to run `antes` over, and nothing
+    `ocupado`. The changes go into the queue and the copy one at a time, in the order of the touches, and a read
+    asked meanwhile waits for them: it is newer than the touch and would find the change neither in the queue nor
+    in the copy, and the screen would lose it until the queue left (df-4x4ht.20). With a part of the screen missing from the copy there is nothing to run `antes` over, and nothing
     is written: another screen of the same resource sees the change after the queue leaves. So `antes` runs twice, on the screen's value and on the copy's, and must depend only on the value
     it is given. The queue is written before the copy: a
     page that dies between the two still sends a change the copy does not show, never the other way round. A queue

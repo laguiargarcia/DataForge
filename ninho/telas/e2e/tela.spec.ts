@@ -1381,7 +1381,11 @@ test('no Safari do iPhone fora da tela de início, que não guarda a fila, um t�
   const violao = abertos.getByRole('button', { name: 'violão de nylon', exact: true })
   await page.route('**/api/desejos/*', r => (r.request().method() === 'DELETE' ? r.fulfill(recusa(503, 'sem rede')) : r.fallback()))
   await page.mouse.move(0, 0)   // o ponteiro em cima do aviso de Desfazer pararia o prazo dele (df-nqbkm)
-  await page.getByRole('button', { name: 'Apagar item' }).press('Enter')
+  // A descrição foi direto ao servidor, e até a tela reler o botão fica desligado: a tecla, ao contrário do clique,
+  // não espera por ele.
+  const apagarItem = page.getByRole('button', { name: 'Apagar item' })
+  await expect(apagarItem).toBeEnabled()
+  await apagarItem.press('Enter')
   await expect(violao).toHaveCount(0)
   await page.clock.fastForward(AVISO_DE_DESFAZER)
   await expect(page.getByRole('alert')).toContainText('sem rede')
