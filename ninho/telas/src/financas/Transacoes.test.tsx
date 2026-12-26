@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Correcao, Edicoes, Execucao, Transacao } from './api'
 import { Transacoes } from './Transacoes'
+import { redeDoNinho } from '../test/rede'
 
 // A parte Transações renderizada contra um servidor falso: os três avisos do aplicar (andamento, falha,
 // edições pendentes), que nunca aparecem juntos, a execução que falha e a retomada do id guardado; a lista em
@@ -69,6 +70,8 @@ const pendencia = () => screen.queryByText('Há edições não aplicadas')
 const andamento = () => screen.queryAllByRole('status').find(s => s.textContent !== 'Carregando…') ?? null
 
 beforeEach(() => localStorage.clear())
+// O teste que deixa a rede caída não a deixa caída para o seguinte, que releria ao vê-la voltar.
+beforeEach(() => redeDoNinho(true))
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('Transacoes: o aplicar', () => {
@@ -718,5 +721,33 @@ describe('Transacoes: revisar (df-8ghce.6, df-uyqru)', () => {
     soNaoRevisadas()
     expect(contagem()).toBe('1 transação')
     expect(screen.queryByRole('button', { name: 'Revisado' })).toBeNull()
+  })
+})
+
+describe('Transacoes: sem rede (df-4x4ht.16)', () => {
+  it('a lista só se lê, com o aviso e sem o Aplicar; a rede que volta relê as duas leituras e liga tudo de novo', async () => {
+    const pedidos = servidor({
+      [LER]: () => Response.json({ transacoes: [transacao] }),
+      [EDICOES]: () => Response.json(edicoes(true)),
+    })
+    mostrar()
+    const linha = () => within(screen.getByText('Mercado Central').closest('li')!)
+    const botaoDaLinha = () => linha().getAllByRole('button')[0]
+    await screen.findByRole('button', { name: 'Aplicar' })
+    fireEvent.click(botaoDaLinha())
+    expect(linha().getByRole('button', { name: 'Salvar' })).toBeTruthy()
+
+    await act(() => redeDoNinho(false))
+    expect(screen.getByRole('region', { name: 'Cópia do aparelho' }).textContent).toContain('Mudar, enviar e aplicar pedem rede')
+    expect(linha().queryByRole('button')).toBeNull()   // a linha não abre, e a que estava aberta fechou
+    expect(screen.getByText('Há edições não aplicadas')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Aplicar' })).toBeNull()
+    expect(pedidos).toHaveBeenCalledTimes(2)
+
+    await act(() => redeDoNinho(true))
+    expect(await screen.findByRole('button', { name: 'Aplicar' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Cópia do aparelho' })).toBeNull()
+    expect(botaoDaLinha().getAttribute('aria-expanded')).toBe('false')   // a correção não reabre sozinha
+    expect(pedidos.mock.calls.map(([url]) => url)).toEqual([LER, EDICOES, LER, EDICOES].map(rota => rota.replace('GET ', '')))
   })
 })

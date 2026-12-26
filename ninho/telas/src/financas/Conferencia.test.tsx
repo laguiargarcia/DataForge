@@ -22,11 +22,12 @@ describe('Conferencia', () => {
     await act(async () => soltar[1]())
     expect(container.innerHTML).toBe(lida)
 
-    // A rede que cai bem no fim da rodada: os números que estavam na tela ficam.
+    // A rede que cai bem no fim da rodada: os números que estavam na tela ficam, e o aviso diz que a parte só lê.
     f.mockImplementation(() => Promise.reject(new TypeError('Failed to fetch')))
     rerender(<Conferencia pessoa={null} aplicados={2} aoGravar={vi.fn()} />)
     await waitFor(() => expect(f).toHaveBeenCalledTimes(3))
-    await act(async () => undefined)
-    expect(container.innerHTML).toBe(lida)
+    const aviso = await screen.findByRole('region', { name: 'Cópia do aparelho' })
+    expect(aviso.textContent).toContain('Mudar, enviar e aplicar pedem rede')
+    expect(container.innerHTML.replace(aviso.outerHTML, '')).toBe(lida)
   })
 })

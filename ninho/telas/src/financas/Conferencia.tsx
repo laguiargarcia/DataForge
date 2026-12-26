@@ -1,6 +1,7 @@
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { COPIA, desfazerExplicacao, explicar, lerConferencia, type DeQuem, type LinhaConferencia } from './api'
 import { Esqueleto } from '../Esqueleto'
+import { AvisoDaCopia } from './AvisoDaCopia'
 import { mensagem } from './aplicar'
 import { useLeitura } from './leitura'
 import { montarConferencia, type Conferencia as Montada, type Intervalo, type Suspeito } from './conferenciaLogica'
@@ -13,7 +14,8 @@ import { useVoltar } from '../voltar'
 // o desenho parte da tela grande: o resumo (ou o intervalo aberto) ao lado da lista de intervalos. No
 // celular uma coluna só: a lista e o resumo; ao abrir um intervalo ele toma o lugar da lista.
 // Gravar ou apagar uma explicação muda a versão das edições (`aoGravar`): a faixa de pendência aparece.
-// Com os dados de outra pessoa a explicação só se lê: nada se marca nem se desfaz.
+// Com os dados de outra pessoa a explicação só se lê: nada se marca nem se desfaz. Sem resposta do servidor
+// também, com o aviso de quando é a cópia (df-4x4ht.16).
 
 const botao = 'min-h-11 px-4 rounded-[999px] font-semibold flex items-center disabled:opacity-40'
 const cartao = 'rounded-[20px] bg-cartao px-4 py-4 flex flex-col gap-4 min-w-0'
@@ -202,7 +204,7 @@ export function Conferencia({ pessoa, aplicados, aoGravar, aoLer }: Readonly<{
 }>) {
   // A leitura é a resposta do servidor como veio: é ela que fica na cópia, a mesma que a bolinha dos Ajustes lê.
   const ler = useCallback(() => lerConferencia(pessoa), [pessoa])
-  const { carga, carregar } = useLeitura(ler, aplicados, COPIA.conferencia(pessoa))
+  const { carga, carregar, soCopia, lidaEm } = useLeitura(ler, aplicados, COPIA.conferencia(pessoa))
   const lida = carga.fase === 'ok' ? carga.valor : null
   useEffect(() => { if (lida) aoLer?.(lida.intervalos) }, [lida, aoLer])
   const montada = useMemo(() => lida && montarConferencia(lida.intervalos, lida.suspeitos, lida.explicacoes), [lida])
@@ -238,8 +240,9 @@ export function Conferencia({ pessoa, aplicados, aoGravar, aoLer }: Readonly<{
   const intervalo = c.intervalos.find(i => i.id === ativo) ?? null
   return (
     <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5">
+      {soCopia && <AvisoDaCopia lidaEm={lidaEm} aoTentar={() => carregar(false)} className="lg:col-span-2" />}
       {intervalo
-        ? <Detalhe i={intervalo} voltar={voltar} aoMudar={aoMudar} soLeitura={pessoa !== null} />
+        ? <Detalhe i={intervalo} voltar={voltar} aoMudar={aoMudar} soLeitura={pessoa !== null || soCopia} />
         : <Resumo c={c} />}
       <Lista c={c} ativo={intervalo?.id ?? null} escolher={id => setAtivo(id === ativo ? null : id)} escondida={intervalo !== null} secao={lista} />
     </div>

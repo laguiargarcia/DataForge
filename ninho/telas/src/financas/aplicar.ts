@@ -67,15 +67,18 @@ export class Aplicador {
   /** Pede uma execução e a segue até o fim; `null`, sem pedir nada, quando uma já está em curso. */
   iniciar(): Promise<Fim> | null {
     return this.travado(async () => {
+      const vida = this.vida
       let execucao: Execucao
       try {
         execucao = await this.motor.pedirAplicar()
       } catch (erro) {
         return { tipo: 'naoComecou', erro }
       }
+      if (!acabou(execucao)) this.guarda.guardar(execucao.run_id)
+      // A tela foi embora com o pedido a caminho: a execução começou, e quem a segue é o `retomar` da tela seguinte.
+      if (vida !== this.vida) return { tipo: 'parada' }
       this.avisos.aoMudar(execucao)
       if (acabou(execucao)) return { tipo: 'acabou', execucao }
-      this.guarda.guardar(execucao.run_id)
       return this.seguir(execucao.run_id, ESPERA)
     })
   }

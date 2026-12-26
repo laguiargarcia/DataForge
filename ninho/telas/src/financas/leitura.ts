@@ -1,18 +1,34 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { guardaDe } from '../guarda/copia'
 import { lerComCopia, mudarPartes, podeGuardar, type Lida, type Parte } from '../guarda/leitura'
+import { useSemRede } from '../guarda/rede'
 import { mensagem } from './aplicar'
 
 // A leitura de uma parte das Finanças: lê ao abrir, e relê em silêncio, sem voltar ao esqueleto, depois de cada
 // gravação e, em segundo plano, quando um aplicar ou uma coleta termina. O que o servidor responde fica na cópia
 // local de quem entrou, e é ela que a parte mostra quando ele não responde (df-4x4ht.15;
-// docs/architecture-v2/mobile-client.md, "What each screen does without a network").
+// docs/architecture-v2/mobile-client.md, "What each screen does without a network"). Sem rede, ou com a cópia na tela,
+// a parte só lê (`soCopia`): o que grava, envia ou aplica fica desligado, com o aviso de src/financas/AvisoDaCopia.tsx,
+// e quando a rede volta a parte relê (df-4x4ht.16).
 
 export type Carga<T> = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; valor: T }
 
 /** Quem entrou: em cujo banco do aparelho as leituras das Finanças guardam a cópia (src/financas/Financas.tsx).
  * null, fora da tela de Finanças: as leituras vão só ao servidor. */
 export const DonoDaCopia = createContext<string | null>(null)
+
+/** Se o servidor do ninho responde (src/guarda/rede.ts::useSemRede) e quantas vezes a rede voltou com a tela
+ * montada: cada volta é a hora de reler o que ficou na tela enquanto ele não respondia. */
+export function useRede(): { semRede: boolean; voltas: number } {
+  const semRede = useSemRede()
+  const [voltas, setVoltas] = useState(0)
+  const estavaSemRede = useRef(semRede)
+  useEffect(() => {
+    if (estavaSemRede.current && !semRede) setVoltas(n => n + 1)
+    estavaSemRede.current = semRede
+  }, [semRede])
+  return { semRede, voltas }
+}
 
 /** Lê do servidor com `ler` e guarda o que veio na cópia de `dono`, em `copia`; sem resposta, devolve a cópia
  * (src/guarda/leitura.ts::lerComCopia). Sem dono, sem `copia` ou num navegador que não guarda (podeGuardar), lê só
@@ -44,18 +60,22 @@ export async function lerGuardando<T>(
   return lida
 }
 
-/** Lê com `ler` (uma função estável, do módulo ou de um useCallback) ao montar e a cada mudança de `aplicados`.
+/** Lê com `ler` (uma função estável, do módulo ou de um useCallback) ao montar, a cada mudança de `aplicados` e
+ * quando a rede volta.
  * `carregar(true)`, para depois de uma gravação, relê mantendo na tela o que já está, e mostra o erro se falhar; a
- * releitura de `aplicados`, que a pessoa não pediu, falha calada e deixa o que estava na tela (df-f3rxy).
+ * releitura de `aplicados` e a da rede que voltou, que a pessoa não pediu, falham caladas e deixam o que estava na
+ * tela (df-f3rxy).
  * Depois de uma gravação, a leitura que cai na cópia é uma releitura que falhou, até o servidor responder uma: a
  * cópia não tem o que foi gravado.
  * A promessa de `carregar` resolve quando a tela já mostra a leitura que vale, mesmo se outra tomou o lugar da pedida.
  * `alterar` muda o valor lido com o que acabou de ser gravado, sem reler.
  * Com `copia` (onde a leitura fica no aparelho: src/financas/api.ts::COPIA), a leitura passa por `lerGuardando`: sem
  * resposta do servidor a parte mostra a cópia, e `daCopia` e `lidaEm` dizem, com a carga em 'ok', que o valor na
- * tela é do aparelho e quando saiu do servidor. `alterar` muda a cópia também. */
+ * tela é do aparelho e quando saiu do servidor. `alterar` muda a cópia também.
+ * `soCopia`: o valor na tela é da cópia, ou o servidor não responde: nada do que a parte grava teria como chegar. */
 export function useLeitura<T>(ler: () => Promise<T>, aplicados: number, copia?: Parte) {
   const dono = useContext(DonoDaCopia)
+  const { semRede, voltas } = useRede()
   const chave = copia?.chave
   const versao = copia?.versao
   // A mesma chave e a mesma versão são a mesma cópia, mesmo que quem chama monte o objeto a cada desenho.
@@ -122,15 +142,17 @@ export function useLeitura<T>(ler: () => Promise<T>, aplicados: number, copia?: 
     }
   }, [dono, onde])
   // Outro `ler` (outra pessoa, outro período) é outro dado: volta ao esqueleto, mesmo se `aplicados` mudou junto.
-  const lidos = useRef({ ler, aplicados })
+  // A rede que volta pede a mesma releitura de segundo plano que um aplicar que termina.
+  const deFundo = aplicados + voltas
+  const lidos = useRef({ ler, deFundo })
   useEffect(() => {
-    if (lidos.current.ler === ler && lidos.current.aplicados !== aplicados) void pedir(true)
+    if (lidos.current.ler === ler && lidos.current.deFundo !== deFundo) void pedir(true)
     else {
       aposGravar.current = false
       void carregar(false)
     }
-    lidos.current = { ler, aplicados }
+    lidos.current = { ler, deFundo }
     return () => { leitura.current++; valendo.current = null }
-  }, [ler, pedir, carregar, aplicados])
-  return { carga, carregar, alterar, daCopia: origem.daCopia, lidaEm: origem.lidaEm }
+  }, [ler, pedir, carregar, deFundo])
+  return { carga, carregar, alterar, daCopia: origem.daCopia, lidaEm: origem.lidaEm, soCopia: semRede || origem.daCopia }
 }

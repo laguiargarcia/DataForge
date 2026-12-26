@@ -1,6 +1,7 @@
 import { createContext, useCallback, useEffect, useMemo, useState } from 'react'
 import { lerPessoas, type Pessoa } from '../pessoas'
 import type { Eu } from '../eu'
+import { diaEHora } from '../quando'
 import { mudarEndereco } from '../voltar'
 
 // De quem são os dados que a tela de finanças mostra (df-8x0m.23.6.8.10). null é quem entrou: a tela
@@ -73,6 +74,11 @@ export function avisoSoLeitura(escolha: string, pessoas: readonly Pessoa[] | nul
   if (!nome) return 'Você está vendo as finanças de outra pessoa, só para ler.'
   return `Você está vendo as finanças de ${nome}, só para ler.`
 }
+
+/** O que uma parte diz quando o servidor não responde e ela mostra o que o aparelho guardou (df-4x4ht.16): de
+ * quando é, e por que nada ali se grava. */
+export const avisoDaCopia = (lidaEm: string) =>
+  `O ninho não respondeu: você vê o que este aparelho leu em ${diaEHora(new Date(lidaEm))}. Mudar, enviar e aplicar pedem rede.`
 
 /** O que a parte Extratos diz no lugar do envio e da lista: o servidor só dá a quem entrou os extratos dela. */
 export const extratosSoLeitura = (escolha: string) => (escolha === SEM_DONO

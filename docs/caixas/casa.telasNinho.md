@@ -18,7 +18,7 @@ status: pronto
   ([calendar.md](../architecture-v2/calendar.md), "The shell").
 - Its parts are the boxes below: [Casca](casa.telasNinho.casca.md) (page, "Quem é você?", bar, Ajustes),
   [Comum às telas](casa.telasNinho.comumTelas.md) (request, read/re-read, Logo and the gear of the header),
-  [Cópia local](casa.appCelular.copiaLocal.md) (what a screen read, kept on the device per person, and the queue of changes made without a network; Compras and Desejos use them) and one screen per
+  [Cópia local e fila](casa.appCelular.copiaLocal.md) (what a screen read, kept on the device per person, and the queue of changes made without a network; Compras and Desejos use both, Finanças the copy) and one screen per
   module: [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md) (both parts of "Listas" in the bar),
   [Finanças](casa.telasNinho.financasTelas.md). The admin's control panel, with the last backup and the last deploy, is part
   of the shell; whose each account is belongs to the Bancos part of Finanças. The calendar's folder,
@@ -102,12 +102,11 @@ the tests the PR changed again and again (`e2e/mudados.mjs`, df-dht4f; commands.
 | Arrow | Contract |
 | --- | --- |
 | owner, other person → telas (use it on the phone; `arquitetura/componentes-telas.c4::donoHoje->cascaHoje`, `::outraHoje->cascaHoje`) | none |
-| telas → ninho (downloads the build, calls `/api` over HTTPS on Tailscale; `arquitetura/hoje.c4::telasNinhoHoje->ninhoHoje`) | [people-and-visibility](../architecture-v2/people-and-visibility.md), "The session"; each screen doc names its route's contract |
+| telas → ninho (downloads the build, calls `/api` over HTTPS on Tailscale and sends the queue of changes; `arquitetura/hoje.c4::telasNinhoHoje->ninhoHoje`) | [people-and-visibility](../architecture-v2/people-and-visibility.md), "The session"; each screen doc names its route's contract |
 | telas → modules (`/api/lista`, `/api/desejos`, `/api/calendario`); `/api/financas` goes to the server core | each module's box doc, linked from the screen docs |
 
 Target (`casaAlvo.appCelularAlvo`): the same front opened as an app from the home screen; the server
 reads and serves the build (`arquitetura/componentes-alvo.c4::nucleoAlvo->appCelularAlvo`) and the app reads and sends the
-queue of changes (`arquitetura/alvo.c4::appCelularAlvo->servidorAlvo`); with a
-[local copy and queue](casa.appCelular.copiaLocal.md);
-how it works offline is decided in [mobile-client](../architecture-v2/mobile-client.md) and is being built,
-part by part (df-4x4ht). The Android shell becomes a pure Kotlin app later (df-8x0m.23.8.2).
+queue of changes (`arquitetura/alvo.c4::appCelularAlvo->servidorAlvo`), as today, with the
+[local copy and queue](casa.appCelular.copiaLocal.md) that df-4x4ht built to the contract of
+[mobile-client](../architecture-v2/mobile-client.md). The Android shell becomes a pure Kotlin app later (df-8x0m.23.8.2).

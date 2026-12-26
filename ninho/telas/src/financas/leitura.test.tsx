@@ -8,6 +8,7 @@ import { PRAZO } from '../guarda/leitura'
 import { ErroPedido, SemResposta } from '../pedido'
 import { COPIA } from './api'
 import { DonoDaCopia, lerGuardando, useLeitura } from './leitura'
+import { redeDoNinho } from '../test/rede'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
@@ -170,8 +171,30 @@ describe('useLeitura com cópia', () => {
     const { result } = parte(dono, semRede)
     await waitFor(() => expect(result.current.carga).toEqual({ fase: 'ok', valor: 'do servidor' }))
     expect(result.current.daCopia).toBe(true)
+    expect(result.current.soCopia).toBe(true)   // com a cópia na tela a parte só lê, mesmo sem um pedido ter dito que a rede caiu
     expect(result.current.lidaEm).toBe(lidaEm)
     expect(lidaEm).toMatch(/^\d{4}-\d\d-\d\dT/)
+  })
+
+  // df-4x4ht.16: sem rede, nada do que a parte grava teria como chegar, mesmo com o valor do servidor na tela.
+  it('sem rede a parte só lê, mesmo com o que o servidor respondeu na tela, e a rede que volta a faz reler', async () => {
+    await redeDoNinho(true)
+    let resposta = 'do servidor'
+    const ler = vi.fn(async () => resposta)
+    const { result } = parte(outraPessoa(), ler)
+    await waitFor(() => expect(result.current.carga).toEqual({ fase: 'ok', valor: 'do servidor' }))
+    expect(result.current.soCopia).toBe(false)
+
+    await act(() => redeDoNinho(false))
+    expect(result.current.soCopia).toBe(true)
+    expect(result.current.daCopia).toBe(false)
+    expect(ler).toHaveBeenCalledTimes(1)
+
+    resposta = 'mais novo'
+    await act(() => redeDoNinho(true))
+    await waitFor(() => expect(result.current.carga).toEqual({ fase: 'ok', valor: 'mais novo' }))
+    expect(result.current.soCopia).toBe(false)
+    expect(ler).toHaveBeenCalledTimes(2)
   })
 
   it('a parte aberta que relê sem resposta passa a saber que mostra a cópia, e com a rede de volta, que não', async () => {

@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { apelidar, COPIA, lerInvestimentos, tirarApelido, type DeQuem, type Holding } from './api'
 import { Esqueleto } from '../Esqueleto'
+import { AvisoDaCopia } from './AvisoDaCopia'
 import { mensagem } from './aplicar'
 import { brl } from './formato'
 import { APELIDO_MAXIMO, apelidoValido, detalhe, esperaAplicar, titulo } from './investimentosLogica'
@@ -11,7 +12,8 @@ import { useVoltar } from '../voltar'
 // valor, o maior primeiro (o servidor só manda os ativos, df-5tb8h). Tocar num holding abre o apelido, o nome que a pessoa
 // dá a ele: gravar e tirar valem na hora no servidor, o nome publicado só muda no próximo Aplicar
 // (a faixa "Há edições não aplicadas", em Transacoes.tsx, aparece por `aoGravar`), e até lá a linha
-// mostra o apelido com "vale depois do Aplicar". Com os dados de outra pessoa só lê: nenhum holding abre.
+// mostra o apelido com "vale depois do Aplicar". Com os dados de outra pessoa só lê: nenhum holding abre. Sem
+// resposta do servidor também, com o aviso de quando é a cópia (df-4x4ht.16).
 
 const botao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold disabled:opacity-40'
 const botaoLeve = 'h-11 px-4 rounded-[999px] text-acento font-medium disabled:opacity-40'
@@ -80,8 +82,8 @@ export function Investimentos({ pessoa, aplicados, aoGravar }: Readonly<{
   aoGravar: () => void
 }>) {
   const ler = useCallback(() => lerInvestimentos(pessoa), [pessoa])
-  const { carga, carregar } = useLeitura(ler, aplicados, COPIA.investimentos(pessoa))
-  const soLeitura = pessoa !== null
+  const { carga, carregar, soCopia, lidaEm } = useLeitura(ler, aplicados, COPIA.investimentos(pessoa))
+  const soLeitura = pessoa !== null || soCopia
   const [aberto, setAberto] = useState<string | null>(null)   // o holding_uuid da linha aberta
   useVoltar(aberto !== null, () => setAberto(null))
 
@@ -105,6 +107,7 @@ export function Investimentos({ pessoa, aplicados, aoGravar }: Readonly<{
 
   return (
     <div className="flex flex-col gap-3">
+      {soCopia && <AvisoDaCopia lidaEm={lidaEm} aoTentar={() => carregar(false)} />}
       <section className="rounded-[20px] bg-cartao px-4 py-5 flex flex-col gap-1" aria-label="Total investido">
         <span className="text-secundario">Investido</span>
         <span className="text-[40px] leading-none font-semibold tracking-[-0.03em] text-acento tabular-nums">{brl(investido)}</span>
@@ -121,7 +124,7 @@ export function Investimentos({ pessoa, aplicados, aoGravar }: Readonly<{
                   <Conteudo h={h} />
                 </button>
               )}
-              {aberto === h.holding_uuid && (
+              {aberto === h.holding_uuid && !soLeitura && (
                 <Apelido holding={h} gravar={apelido => gravar(h.holding_uuid, apelido)} fechar={() => setAberto(null)} />
               )}
             </li>

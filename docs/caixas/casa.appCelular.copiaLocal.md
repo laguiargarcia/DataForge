@@ -13,7 +13,7 @@ status: pronto
 - It is the part of [Comum às telas](casa.telasNinho.comumTelas.md) that works without a network, drawn as its own
   box (`ninho/telas/src/guarda/`), and the one owner of the local copy, the queue and its sending, the list of
   refused changes and the service worker. What it holds, how the queue syncs and which screens join is decided in
-  [mobile-client](../architecture-v2/mobile-client.md) (df-8x0m.23.8); df-4x4ht builds it, one child bead per part.
+  [mobile-client](../architecture-v2/mobile-client.md) (df-8x0m.23.8); df-4x4ht built it, one child bead per part.
 - **Built: the local copy** (`src/guarda/copia.ts`, df-4x4ht.1), with the signatures below.
   - `::guardaDe` gives a person's store: one IndexedDB database per person, the person's id in its name, so two
     people on one phone never read each other's copy. The database is opened by the first read or write, so a
@@ -189,8 +189,11 @@ status: pronto
   writes to an older copy the answer that came after the deadline, which `lerComCopia` drops. After a write the part
   does not show the copy until the server answers a read: with no answer it is a failed re-read. It does
   not use `useDados` nor the queue: a change of another module waiting in the queue does not hold a Finanças read on
-  the copy, and an edit or an apply without a network fails.
-- Still to build (df-4x4ht): Finanças turning its edits and the apply off without a network.
+  the copy.
+- **Built: Finanças only reads without a network** (df-4x4ht.16): a part whose read came from the copy, or opened
+  while `src/guarda/rede.ts::useSemRede` says there is no network, shows a notice with the time of the copy and has
+  what writes off; when the notice of the shell goes off the parts read again
+  (`ninho/telas/src/financas/leitura.ts::useRede`).
 
 The signatures other code builds on (`src/guarda/copia.ts`, `src/guarda/fila.ts`, `src/guarda/leitura.ts`,
 `src/guarda/rede.ts`, `src/dados.ts`, `src/pedido.ts`):
@@ -356,4 +359,4 @@ from the service worker, and a request to `/api` fails; and a new version: the n
 | Cópia local → [Lista de compras](casa.ninho.lista.md) (the queue sends the changes to `/api/lista`, each with its `op_id`) | [server-modules](../architecture-v2/server-modules.md); [mobile-client](../architecture-v2/mobile-client.md) |
 | [Desejos](casa.telasNinho.desejosTelas.md) → Cópia local (the `copia` of the index and of one list, the `Mudanca` of each change to a wish, to a list and to the gift, `src/guarda/fila.ts::novoId`) | [mobile-client](../architecture-v2/mobile-client.md) |
 | Cópia local → [Lista de desejos](casa.ninho.desejos.md) (the queue sends the changes to `/api/desejos`, each with its `op_id`) | [server-modules](../architecture-v2/server-modules.md); [mobile-client](../architecture-v2/mobile-client.md) |
-| [Finanças](casa.telasNinho.financasTelas.md) → Cópia local (each read through `src/guarda/leitura.ts::lerComCopia`, a read value the screen changes through `::mudarPartes`, and `::podeGuardar`; the store is `src/guarda/copia.ts::guardaDe`) | [mobile-client](../architecture-v2/mobile-client.md) |
+| [Finanças](casa.telasNinho.financasTelas.md) → Cópia local (each read through `src/guarda/leitura.ts::lerComCopia`, a read value the screen changes through `::mudarPartes`, and `::podeGuardar`; the store is `src/guarda/copia.ts::guardaDe`; whether there is a network, to turn off what writes, is `src/guarda/rede.ts::useSemRede`) | [mobile-client](../architecture-v2/mobile-client.md) |

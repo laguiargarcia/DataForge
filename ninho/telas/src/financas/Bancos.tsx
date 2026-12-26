@@ -5,6 +5,7 @@ import { lerPessoas, type Pessoa } from '../pessoas'
 import { diaEHora } from '../quando'
 import { COPIA, desconectarBanco, lerBancos, lerDonos, marcarDono, marcarParado, type Banco, type Bancos as Conexoes, type ContaDoBanco, type Donos } from './api'
 import { mensagem } from './aplicar'
+import { AvisoDaCopia } from './AvisoDaCopia'
 import { AtualizarBanco } from './AtualizarBanco'
 import { ofereceParado, pedeAtencao, rotuloDoEstado, semBanco } from './bancosLogica'
 import { ConectarBanco } from './ConectarBanco'
@@ -19,6 +20,8 @@ import { useLeitura } from './leitura'
 // dono" quando ninguém conectou o banco dela. A troca é uma edição das finanças, e o aviso fica até a rodada. Sem a
 // leitura dos donos a parte segue de pé, sem os seletores: o Conectar um banco não depende dela. Os outros leem de quem é a conta que não é de quem
 // conectou. Abaixo da lista, o Conectar um banco (src/financas/ConectarBanco.tsx). Nada aqui passa pelo Aplicar.
+// Sem resposta do servidor a parte só mostra, com o aviso de quando é a cópia: os donos, o "Sei que está parado", o
+// Atualizar agora, o link, o Desconectar e o Conectar um banco ficam desligados (df-4x4ht.16).
 
 type Props = Readonly<{
   eu: Eu
@@ -68,7 +71,7 @@ function Selo({ b }: Readonly<{ b: Banco }>) {
 }
 
 export function Bancos({ eu, aoLer, aoColetar }: Props) {
-  const { carga, carregar } = useLeitura(eu.admin ? lerDoAdmin : lerDeQuemEntrou, 0, COPIA.bancos)
+  const { carga, carregar, soCopia, lidaEm } = useLeitura(eu.admin ? lerDoAdmin : lerDeQuemEntrou, 0, COPIA.bancos)
   const [ocupado, setOcupado] = useState<number | typeof SOLTAS | null>(null)   // o cartão com um pedido no caminho
   const [falha, setFalha] = useState<{ numero: number | typeof SOLTAS; mensagem: string } | null>(null)
   const atencao = carga.fase === 'ok' ? carga.valor.atencao : null
@@ -97,8 +100,10 @@ export function Bancos({ eu, aoLer, aoColetar }: Props) {
   const { bancos, pessoas, donos, semDonos } = carga.valor
   const nomeDe = (id: string | null) => pessoas.find(p => p.id === id)?.nome ?? 'outra pessoa'
   const soltas = donos ? semBanco(donos.contas, bancos) : []
+  const parado = ocupado !== null || soCopia   // um pedido no caminho, ou nenhum teria como chegar
   return (
     <div className="flex flex-col gap-3">
+    {soCopia && <AvisoDaCopia lidaEm={lidaEm} aoTentar={() => carregar(false)} />}
     {donos?.pendente && (
       <output className="block rounded-[20px] bg-ativa px-4 py-3">Há trocas de dono não aplicadas.</output>
     )}
@@ -124,7 +129,7 @@ export function Bancos({ eu, aoLer, aoColetar }: Props) {
                 {b.contas.map(c => (
                   <li key={c.account_uuid} className={LINHA_DA_CONTA}>
                     <span className="flex-1 min-w-0 break-words">{c.nome}</span>
-                    {donos && <Dono conta={c} pessoas={pessoas} padrao={b.pessoa_id} ocupado={ocupado !== null}
+                    {donos && <Dono conta={c} pessoas={pessoas} padrao={b.pessoa_id} ocupado={parado}
                       marcar={pessoa => mudar(b.numero, marcarDono(c.account_uuid, pessoa))} />}
                     {!donos && c.pessoa_id !== b.pessoa_id && <span className="text-[14px] text-secundario break-words">De {nomeDe(c.pessoa_id)}</span>}
                   </li>
@@ -134,15 +139,15 @@ export function Bancos({ eu, aoLer, aoColetar }: Props) {
             {meu && ofereceParado(b) && (
               <label className="min-h-11 flex items-center justify-between gap-3">
                 <span>Sei que está parado</span>
-                <input type="checkbox" role="switch" checked={b.parado_aceito} disabled={ocupado !== null} className="size-5 accent-acento"
+                <input type="checkbox" role="switch" checked={b.parado_aceito} disabled={parado} className="size-5 accent-acento"
                   onChange={e => mudar(b.numero, marcarParado(b.numero, e.target.checked))} />
               </label>
             )}
-            {meu && <AtualizarBanco banco={b} aoMudar={relerCalado} aoColetar={aoColetar} />}
+            {meu && <AtualizarBanco banco={b} desligado={soCopia} aoMudar={relerCalado} aoColetar={aoColetar} />}
             {meu && (
               <div className="flex justify-end">
                 <DoisToques rotulo="Desconectar" confirmar="Desconectar?" aviso="Toque em Desconectar de novo para confirmar."
-                  disabled={ocupado !== null} aoConfirmar={() => mudar(b.numero, desconectarBanco(b.numero))} />
+                  disabled={parado} aoConfirmar={() => mudar(b.numero, desconectarBanco(b.numero))} />
               </div>
             )}
             {falha?.numero === b.numero && <p role="alert" className="m-0 text-[14px] text-alerta break-words">{falha.mensagem}</p>}
@@ -161,7 +166,7 @@ export function Bancos({ eu, aoLer, aoColetar }: Props) {
                 <span className="block break-words">{c.nome}</span>
                 <span className="block text-[13px] text-secundario break-words">{c.instituicao} · {c.tipo}</span>
               </div>
-              <Dono conta={c} pessoas={pessoas} padrao={c.pessoa_do_item} ocupado={ocupado !== null}
+              <Dono conta={c} pessoas={pessoas} padrao={c.pessoa_do_item} ocupado={parado}
                 marcar={pessoa => mudar(SOLTAS, marcarDono(c.account_uuid, pessoa))} />
             </li>
           ))}
@@ -169,7 +174,7 @@ export function Bancos({ eu, aoLer, aoColetar }: Props) {
         {falha?.numero === SOLTAS && <p role="alert" className="m-0 text-[14px] text-alerta break-words">{falha.mensagem}</p>}
       </section>
     )}
-    <ConectarBanco aoMudar={relerCalado} aoColetar={aoColetar} />
+    <ConectarBanco desligado={soCopia} aoMudar={relerCalado} aoColetar={aoColetar} />
     </div>
   )
 }

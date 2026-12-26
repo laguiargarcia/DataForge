@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Extratos } from './Extratos'
 import { DonoDaCopia } from './leitura'
+import { redeDoNinho } from '../test/rede'
 
 // A lista da parte Extratos com a cópia local (df-4x4ht.15). O envio e o job estão em extratosLogica.test.ts e, no
 // navegador, em e2e/tela.spec.ts; a parte aberta sem rede, em e2e/semrede-financas.spec.ts.
@@ -38,4 +39,24 @@ it('o PDF guardado cuja releitura fica sem resposta mostra o erro, e não a list
   rede = true
   fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
   expect(await screen.findAllByRole('listitem')).toHaveLength(1)
+})
+
+it('sem rede o envio fica desligado, com o aviso de quando é a lista; a rede que volta relê e liga o envio (df-4x4ht.16)', async () => {
+  await redeDoNinho(true)
+  const pedidos = vi.fn(async () => resposta(200, { arquivos: [GUARDADO] }))
+  vi.stubGlobal('fetch', pedidos)
+  render(<DonoDaCopia value="p-sem-rede"><Extratos aoTerminar={() => undefined} /></DonoDaCopia>)
+  expect(await screen.findAllByRole('listitem')).toHaveLength(1)
+  const escolher = screen.getByRole('button', { name: 'Escolher PDF' }) as HTMLButtonElement
+  expect(escolher.disabled).toBe(false)
+
+  await act(() => redeDoNinho(false))
+  expect(escolher.disabled).toBe(true)
+  expect(screen.getByRole('region', { name: 'Cópia do aparelho' }).textContent).toContain('Mudar, enviar e aplicar pedem rede')
+  expect(screen.getAllByRole('listitem')).toHaveLength(1)
+
+  await act(() => redeDoNinho(true))
+  await waitFor(() => expect(escolher.disabled).toBe(false))
+  expect(screen.queryByRole('region', { name: 'Cópia do aparelho' })).toBeNull()
+  expect(pedidos).toHaveBeenCalledTimes(2)
 })

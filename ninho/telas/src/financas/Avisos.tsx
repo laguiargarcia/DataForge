@@ -3,12 +3,12 @@ import { COPIA, lerAvisos, type AvisosDoPipeline } from './api'
 import { mensagem } from './aplicar'
 import { idadeDoDado, textoAviso, tituloAvisos } from './avisosLogica'
 import { TEXTO_DA_COLETA, type EstadoDaColeta } from './coleta'
-import { DonoDaCopia, lerGuardando } from './leitura'
+import { DonoDaCopia, lerGuardando, useRede } from './leitura'
 
 // O aviso do pipeline no topo das telas de finanças (df-8x0m.23.68): o que a rodada deixou pendente (um
 // dado suspeito, a rodada que falhou e quais tasks), em qualquer parte. A tela não limpa nada: mostra o que o arquivo
 // traz, e o pipeline o limpa na rodada boa seguinte. Relê quando a página volta a ficar visível (o app deixado
-// aberto vê o aviso da rodada da manhã) e quando um aplicar ou um job de extrato termina. Depois dele, de
+// aberto vê o aviso da rodada da manhã), quando um aplicar ou um job de extrato termina e quando a rede volta. Depois dele, de
 // quando é o dado (df-8x0m.23.69): a rodada que nem começou não deixa aviso, então a tela diz há quantos dias
 // foi a última rodada boa, e avisa quando passa do limite. Em dia, essa linha discreta vai para o fim do conteúdo
 // (order-last; df-j54dc); o alerta de dado velho fica no alto. Ao lado dela, no fim, a checagem da coleta que a tela
@@ -26,6 +26,7 @@ export function Avisos({ aplicados, coleta }: Readonly<{ aplicados: number; cole
     return () => document.removeEventListener('visibilitychange', aoVoltar)
   }, [])
   const dono = useContext(DonoDaCopia)
+  const { voltas: redeVoltou } = useRede()
   useEffect(() => {
     let atual = true   // uma resposta velha, de antes de outra releitura, não troca a que já chegou
     lerGuardando(dono, COPIA.avisos, lerAvisos).then(
@@ -33,7 +34,7 @@ export function Avisos({ aplicados, coleta }: Readonly<{ aplicados: number; cole
       (e: unknown) => { if (atual) setCarga({ fase: 'erro', mensagem: mensagem(e) }) },
     )
     return () => { atual = false }
-  }, [aplicados, voltas, dono])
+  }, [aplicados, voltas, redeVoltou, dono])
 
   if (carga.fase === 'erro') {
     return <p role="alert" className="m-0 text-[14px] text-alerta">Não foi possível ler os avisos do pipeline: {carga.mensagem}</p>

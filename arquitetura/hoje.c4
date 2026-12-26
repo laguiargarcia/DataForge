@@ -51,7 +51,7 @@ model {
     }
     telasNinhoHoje = conteiner 'Telas do ninho' {
       link ../docs/caixas/casa.telasNinho.md 'doc'
-      description 'As telas do ninho: Quem é você?, lista de compras, desejos e finanças, cada pessoa com as suas, com a identidade visual do ninho'
+      description 'As telas do ninho: Quem é você?, lista de compras, desejos e finanças, cada pessoa com as suas, com a identidade visual do ninho; guardam no aparelho uma cópia local do que mostram e uma fila das mudanças feitas sem rede, que vai ao servidor quando a rede volta'
       technology 'React, TypeScript; web app no navegador do celular, e no Android dentro de uma casca Capacitor'
       metadata {
         codigo ['ninho/telas', 'ninho/identidade', 'ninho/celular']
@@ -93,7 +93,7 @@ model {
   // (README, Regras do desenho, 5; df-8x0m.23.47.13).
   donoHoje -> casaHoje.dataforgeHoje 'Administra pela tela de admin e pela CLI'
 
-  casaHoje.telasNinhoHoje -> casaHoje.ninhoHoje 'Baixa o build (ninho/telas/dist) e chama /api (HTTPS pela Tailscale)' {
+  casaHoje.telasNinhoHoje -> casaHoje.ninhoHoje 'Baixa o build (ninho/telas/dist), chama /api (HTTPS pela Tailscale) e envia a fila de mudanças' {
     metadata {
       chamada 'http'
       codigo ['ninho/telas/index.html', 'ninho/telas/src/pedido.ts']
