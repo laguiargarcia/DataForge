@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
+import 'fake-indexeddb/auto'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
-import { useLeitura } from './leitura'
+import type { ReactNode } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { guardaDe } from '../guarda/copia'
+import { ErroPedido, SemResposta } from '../pedido'
+import { COPIA } from './api'
+import { DonoDaCopia, lerGuardando, useLeitura } from './leitura'
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('useLeitura', () => {
   it('lê ao montar com o esqueleto, e relê em silêncio quando um aplicar ou uma coleta termina', async () => {
@@ -93,5 +98,165 @@ describe('useLeitura', () => {
     expect(pedidos).toHaveLength(3)
     await act(async () => pedidos[2].responder('do servidor, com a mudança'))
     expect(result.current.carga).toEqual({ fase: 'ok', valor: 'do servidor, com a mudança' })
+  })
+})
+
+// Cada teste num aparelho seu: o banco é o de quem entrou, e cada teste entra como outra pessoa.
+let aparelhos = 0
+const outraPessoa = () => `pessoa-${++aparelhos}`
+const semRede = () => Promise.reject(new SemResposta('Failed to fetch'))
+const ONDE = COPIA.transacoes(null)
+const guardado = (dono: string, onde = ONDE) => guardaDe(dono).ler<string>(onde.chave, onde.versao)
+
+/** A parte aberta por `dono`, lendo com `ler` e guardando em `onde`. */
+function parte(dono: string | null, ler: () => Promise<string>, onde: typeof ONDE | null = ONDE) {
+  const quemEntrou = ({ children }: { children: ReactNode }) => <DonoDaCopia value={dono}>{children}</DonoDaCopia>
+  return renderHook(({ lendo, aplicados }) => useLeitura(lendo, aplicados, onde ?? undefined), { initialProps: { lendo: ler, aplicados: 0 }, wrapper: quemEntrou })
+}
+/** A parte já aberta uma vez com rede, que leu 'do servidor', e fechada. */
+async function jaAberta(dono: string, onde = ONDE) {
+  const tela = parte(dono, async () => 'do servidor', onde)
+  await waitFor(() => expect(tela.result.current.carga).toEqual({ fase: 'ok', valor: 'do servidor' }))
+  const lidaEm = tela.result.current.lidaEm
+  tela.unmount()
+  return lidaEm
+}
+
+describe('useLeitura com cópia', () => {
+  it('com rede, a cópia é regravada a cada leitura, e a tela sabe que o valor veio do servidor', async () => {
+    const dono = outraPessoa()
+    let resposta = 'antes'
+    const ler = async () => resposta
+    const { result, rerender } = parte(dono, ler)
+    await waitFor(() => expect(result.current.carga).toEqual({ fase: 'ok', valor: 'antes' }))
+    expect(result.current.daCopia).toBe(false)
+    expect((await guardado(dono))?.valor).toBe('antes')
+
+    resposta = 'depois'
+    rerender({ lendo: ler, aplicados: 1 })
+    await waitFor(() => expect(result.current.carga).toEqual({ fase: 'ok', valor: 'depois' }))
+    expect(await guardado(dono)).toEqual({ valor: 'depois', lidaEm: result.current.lidaEm })
+  })
+
+  it('a leitura sem resposta e com cópia mostra a cópia, e a tela sabe que é cópia e de quando', async () => {
+    const dono = outraPessoa()
+    const lidaEm = await jaAberta(dono)
+    const { result } = parte(dono, semRede)
+    await waitFor(() => expect(result.current.carga).toEqual({ fase: 'ok', valor: 'do servidor' }))
+    expect(result.current.daCopia).toBe(true)
+    expect(result.current.lidaEm).toBe(lidaEm)
+    expect(lidaEm).toMatch(/^\d{4}-\d\d-\d\dT/)
+  })
+
+  it('a parte aberta que relê sem resposta passa a saber que mostra a cópia, e com a rede de volta, que não', async () => {
+    let rede = true
+    let resposta = 'do servidor'
+    const { result } = parte(outraPessoa(), () => (rede ? Promise.resolve(resposta) : semRede()))
+    await waitFor(() => expect(result.current.carga.fase).toBe('ok'))
+    expect(result.current.daCopia).toBe(false)
+
+    rede = false
+    await act(() => result.current.carregar(true))
+    expect(result.current.carga).toEqual({ fase: 'ok', valor: 'do servidor' })
+    expect(result.current.daCopia).toBe(true)
+
+    rede = true
+    resposta = 'mais novo'
+    await act(() => result.current.carregar(true))
+    expect(result.current.carga).toEqual({ fase: 'ok', valor: 'mais novo' })
+    expect(result.current.daCopia).toBe(false)
+  })
+
+  it('sem cópia, o erro de hoje', async () => {
+    const { result } = parte(outraPessoa(), semRede)
+    await waitFor(() => expect(result.current.carga).toEqual({ fase: 'erro', mensagem: 'Failed to fetch' }))
+  })
+
+  it('uma recusa do servidor não cai na cópia: é o erro dela que a parte mostra', async () => {
+    const dono = outraPessoa()
+    await jaAberta(dono)
+    const { result } = parte(dono, () => Promise.reject(new ErroPedido('você não tem o módulo financas', 403)))
+    await waitFor(() => expect(result.current.carga).toEqual({ fase: 'erro', mensagem: 'você não tem o módulo financas' }))
+  })
+
+  it('a cópia dos dados de uma pessoa não aparece quando o admin olha os de outra, nem os do período de outro período', async () => {
+    const admin = outraPessoa()
+    await jaAberta(admin, COPIA.transacoes(null))
+    await jaAberta(admin, COPIA.resumo('2026-05', '2026-05', null))
+    for (const onde of [COPIA.transacoes('outra-pessoa'), COPIA.transacoes('sem-dono'), COPIA.resumo('2026-06', '2026-06', null), COPIA.resumo('2026-05', '2026-06', null), COPIA.resumo('2026-05', '2026-05', 'outra-pessoa')]) {
+      const { result, unmount } = parte(admin, semRede, onde)
+      await waitFor(() => expect(result.current.carga).toEqual({ fase: 'erro', mensagem: 'Failed to fetch' }))
+      unmount()
+    }
+    // O que o admin leu dos dados de outra pessoa fica noutra chave, e é o que ele vê dela sem rede.
+    const daOutra = parte(admin, async () => 'da outra pessoa', COPIA.transacoes('outra-pessoa'))
+    await waitFor(() => expect(daOutra.result.current.carga.fase).toBe('ok'))
+    daOutra.unmount()
+    const semRedeDaOutra = parte(admin, semRede, COPIA.transacoes('outra-pessoa'))
+    await waitFor(() => expect(semRedeDaOutra.result.current.carga).toEqual({ fase: 'ok', valor: 'da outra pessoa' }))
+    expect((await guardado(admin))?.valor).toBe('do servidor')
+  })
+
+  it('a cópia é de quem entrou: outra pessoa no mesmo aparelho, sem rede, não a vê', async () => {
+    await jaAberta(outraPessoa())
+    const { result } = parte(outraPessoa(), semRede)
+    await waitFor(() => expect(result.current.carga).toEqual({ fase: 'erro', mensagem: 'Failed to fetch' }))
+  })
+
+  it('alterar muda a cópia também, com a hora da leitura que ela tinha', async () => {
+    const dono = outraPessoa()
+    const { result, unmount } = parte(dono, async () => 'do servidor')
+    await waitFor(() => expect(result.current.carga.fase).toBe('ok'))
+    const lidaEm = result.current.lidaEm
+    act(() => result.current.alterar(valor => `${valor}, revisado`))
+    await waitFor(async () => expect(await guardado(dono)).toEqual({ valor: 'do servidor, revisado', lidaEm }))
+    unmount()
+    const semRedeDepois = parte(dono, semRede)
+    await waitFor(() => expect(semRedeDepois.result.current.carga).toEqual({ fase: 'ok', valor: 'do servidor, revisado' }))
+  })
+
+  it('no navegador que não guarda (o Safari do iPhone fora da tela de início), nada vai para a cópia nem vem dela', async () => {
+    const dono = outraPessoa()
+    await jaAberta(dono)
+    vi.stubGlobal('navigator', { standalone: false })
+    const comRede = parte(dono, async () => 'mais novo')
+    await waitFor(() => expect(comRede.result.current.carga).toEqual({ fase: 'ok', valor: 'mais novo' }))
+    act(() => comRede.result.current.alterar(valor => `${valor}, revisado`))
+    comRede.unmount()
+    const { result } = parte(dono, semRede)
+    await waitFor(() => expect(result.current.carga).toEqual({ fase: 'erro', mensagem: 'Failed to fetch' }))
+    expect((await guardado(dono))?.valor).toBe('do servidor')
+  })
+
+  it('sem dizer onde guardar, ou fora da tela de Finanças (sem dono), a leitura vai só ao servidor', async () => {
+    const dono = outraPessoa()
+    await jaAberta(dono)
+    const semOnde = parte(dono, semRede, null)
+    await waitFor(() => expect(semOnde.result.current.carga).toEqual({ fase: 'erro', mensagem: 'Failed to fetch' }))
+    await expect(lerGuardando(null, ONDE, semRede)).rejects.toThrow('Failed to fetch')
+    expect(await lerGuardando(null, ONDE, async () => 'lido')).toMatchObject({ valor: 'lido', daCopia: false })
+  })
+})
+
+describe('lerGuardando', () => {
+  it('guarda o que o servidor respondeu e, sem resposta, devolve a cópia de quem entrou', async () => {
+    const dono = outraPessoa()
+    const lida = await lerGuardando(dono, COPIA.avisos, async () => 'do servidor')
+    expect(lida).toMatchObject({ valor: 'do servidor', daCopia: false })
+    expect(await lerGuardando(dono, COPIA.avisos, semRede)).toMatchObject({ valor: 'do servidor', daCopia: true, lidaEm: lida.lidaEm })
+    await expect(lerGuardando(dono, COPIA.extratos, semRede)).rejects.toThrow('Failed to fetch')
+  })
+})
+
+describe('COPIA', () => {
+  it('a chave leva a rota e o que a leitura pede: de quem são os dados e o período', () => {
+    expect(COPIA.transacoes(null)).toEqual({ chave: 'financas/transacoes', versao: 1 })
+    expect(COPIA.transacoes('b2').chave).toBe('financas/transacoes?pessoa=b2')
+    expect(COPIA.resumo('2026-05', '2026-05', null).chave).toBe('financas/resumo?mes=2026-05')
+    expect(COPIA.resumo('2026-05', '2026-06', 'b2').chave).toBe('financas/resumo?mes=2026-05&ate=2026-06&pessoa=b2')
+    const chaves = [COPIA.transacoes(null), COPIA.meses(null), COPIA.edicoes(null), COPIA.resumo('2026-05', '2026-05', null),
+      COPIA.investimentos(null), COPIA.conferencia(null), COPIA.historico(null), COPIA.avisos, COPIA.extratos, COPIA.bancos,
+      COPIA.parteBancos].map(onde => onde.chave)
+    expect(new Set(chaves).size).toBe(chaves.length)
   })
 })

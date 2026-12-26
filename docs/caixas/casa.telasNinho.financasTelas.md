@@ -294,8 +294,32 @@ status: pronto
 - It has its own loading, not `useDados`; it uses `pedir`, `Logo` and `Esqueleto` from
   [Comum às telas](casa.telasNinho.comumTelas.md). It covers what the PC Finanças app (deleted, df-8x0m.23.61) did
   (df-8x0m.23.19).
+- **Without a network each part shows its local copy** (df-4x4ht.15, [Cópia local](casa.appCelular.copiaLocal.md);
+  contract: [mobile-client](../architecture-v2/mobile-client.md), "What each screen does without a network"). Every
+  read of the module goes through `src/financas/leitura.ts::lerGuardando`: what the server answers is kept on the
+  device, in the store of who logged in (`::DonoDaCopia`, given by `src/financas/Financas.tsx::Financas`), and when the
+  server does not answer (no network, a 5xx, or 4 s of silence once there is a copy) the read returns the copy. The
+  parts that read with `src/financas/leitura.ts::useLeitura` say where the read is kept (`src/financas/api.ts::COPIA`) and get back `daCopia`
+  and `lidaEm`: that the value on screen is the device's, and when it left the server. The pipeline notices
+  (`src/financas/Avisos.tsx::Avisos`), the list of statements (`src/financas/Extratos.tsx::Extratos`) and the months
+  and the two dots of the Ajustes (`src/financas/Financas.tsx::Financas`) call `lerGuardando` themselves. A part never
+  opened on this device has no copy and shows the error it always showed, with "Tentar de novo"; a refusal of the
+  server (a 403, a 422) never falls to the copy. Nothing of Finanças enters the queue: an edit or an apply without a
+  network fails as before. Turning them off, and saying on the screen that it shows a copy and from when, is still to
+  build (df-4x4ht). In a browser that keeps nothing (`src/guarda/leitura.ts::podeGuardar`) the reads go only to the
+  server.
 
 ## Rules and invariants
+
+- The key of a copy is the route with what the read asks for, whose data and which period
+  (`src/financas/api.ts::COPIA`): what the admin read looking at another person's data stays under another key, in
+  the admin's own store, and never shows as his; each period of the Resumo is its own copy.
+- The copy holds what the server answered as it came: the Conferência assembles its view from it
+  (`src/financas/Conferencia.tsx::Conferencia`), and the Conferência dot of the Ajustes reads and writes the same copy
+  (`COPIA.conferencia`). The Bancos part reads three routes in one go and keeps them as one value
+  (`COPIA.parteBancos`); the Bancos dot keeps the connections alone (`COPIA.bancos`).
+- A change the screen makes to a read value without re-reading (the "Revisado" mark, `useLeitura`'s `alterar`) is
+  made on the copy too, which keeps the read time it had.
 
 - One apply never becomes two: `iniciar` and `retomar` return `null` while one is running
   (`src/financas/aplicar.ts::Aplicador`), and a follow error retries the same id (its `aoFalhar`,
@@ -317,7 +341,9 @@ status: pronto
 ## How to run and test
 
 `npm test` runs `src/financas/{api,aplicar,avisos,coleta,conferencia,deQuem,efeito,extratos,filtro,formato}.test.ts` and the
-component tests `src/financas/{Linha,Transacoes,Resumo,Conferencia,leitura}.test.tsx` (save, refused save and undo of a row; the three exclusive
+component tests `src/financas/{Linha,Transacoes,Resumo,Conferencia,leitura}.test.tsx` (`leitura.test.tsx` has the local copy, over a
+fake IndexedDB: the read with no answer shows the copy and says from when, another person's or another period's
+copy never shows, no copy is the old error, each answered read rewrites the copy; save, refused save and undo of a row; the three exclusive
 apply notices, the failed run, the apply that never started, resuming the kept run id, the read-only person; the day
 headers and their sums, the held finger, the finger that scrolls, Android's context menu, the batch,
 its undo, the batch and the undo that stop halfway; all months drawn 40 at a time as the list nears the end, and the
@@ -330,12 +356,19 @@ panel with search, period, bank and the count), with
 no request other than a GET and the fetch check; each part shows data only her reads have, and the admin's failed apply kept in
 `localStorage` is not asked about until he goes back to himself), a late month list of a person already left, and
 someone who is not admin (`/api/eu` served without the mark) with `?pessoa=`
-typed in the address. Commands: [commands.md, "The ninho screen"](../commands.md).
+typed in the address. Without a network, with the service worker on: `npm run build && npx playwright test
+e2e/semrede-financas.spec.ts` opens the eight parts, cuts the network, reloads, and each part shows what it showed;
+a month of the Resumo never opened shows the error. Commands: [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps
 
 - The browser test applies on a scratch copy after `finance_demo` (`playwright.config.ts:51-53`);
   never against prod data.
+- A read that was on its way when the person marked rows "Revisado" writes the server's older answer to the local
+  copy; the read is asked again (df-1xv0d) and its answer corrects the copy. When the network drops between the two,
+  the copy, and the screen that then shows it, lack the mark until the next answered read; the server has it.
+- Nothing removes a copy: each period of the Resumo ever opened, and each person the admin looked at, stays in the
+  store of who logged in.
 
 ## Who it talks to
 
@@ -344,6 +377,7 @@ typed in the address. Commands: [commands.md, "The ninho screen"](../commands.md
 | [Casca](casa.telasNinho.casca.md) → Finanças: mounts the screen (`arquitetura/componentes-telas.c4::cascaHoje->financasTelasHoje`) | none; TS import |
 | Finanças → [Finanças no ninho](casa.ninho.financasNinho.md) (`/api/financas`), the router the [ninho server](casa.ninho.servidor.md) mounts (`arquitetura/componentes-telas.c4::financasTelasHoje->financasNinhoHoje`) | [server-modules](../architecture-v2/server-modules.md); corrections: [edits](../architecture-v2/edits.md); the run: [engine-interface](../architecture-v2/engine-interface.md) |
 | Finanças → Comum às telas (TS import) | none |
+| Finanças → [Cópia local](casa.appCelular.copiaLocal.md): each read keeps and reads its copy (`src/financas/leitura.ts::lerGuardando`; `arquitetura/componentes-telas.c4::financasTelasHoje->copiaLocalHoje`) | [mobile-client](../architecture-v2/mobile-client.md) |
 
 Target (`financasTelasAlvo`): the same arrow to the finance module
-(`arquitetura/componentes-alvo.c4::financasTelasAlvo->financasNinhoAlvo`); it covers what the deleted PC Finanças app had (df-8x0m.23.19); without a network it only reads the local copy, and edits and "aplicar" are off (df-4x4ht).
+(`arquitetura/componentes-alvo.c4::financasTelasAlvo->financasNinhoAlvo`); it covers what the deleted PC Finanças app had (df-8x0m.23.19); without a network, edits and "aplicar" are off and the screen says why (df-4x4ht).

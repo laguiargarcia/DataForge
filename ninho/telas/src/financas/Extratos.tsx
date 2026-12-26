@@ -1,7 +1,8 @@
-import { type ChangeEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { type ChangeEvent, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { Esqueleto } from '../Esqueleto'
-import { andamentoExtrato, enviarPdf, lerExtratos, pedirJobExtrato, type ExtratoGuardado } from './api'
+import { andamentoExtrato, COPIA, enviarPdf, lerExtratos, pedirJobExtrato, type ExtratoGuardado } from './api'
 import { Aplicador, guardaLocal, mensagem, textoSemContato, type Fim } from './aplicar'
+import { DonoDaCopia, lerGuardando } from './leitura'
 import { enviarExtrato, jobDe, rotuloGuardado, textoEnvio, textoJob, type Envio, type Job } from './extratosLogica'
 
 // A parte Extratos do módulo finanças (df-8x0m.23.19.9): a pessoa envia o PDF do extrato da conta
@@ -34,13 +35,15 @@ export function Extratos({ aoTerminar }: Props) {
       aoPerderContato: e => setSemContato(textoSemContato(e).replace('O aplicar segue', 'O job segue')),
     }))
 
+  // Sem resposta do servidor, a lista é a da cópia de quem entrou (src/financas/leitura.ts).
+  const dono = useContext(DonoDaCopia)
   const carregar = useCallback(() => {
     const minha = ++leitura.current
-    return lerExtratos().then(
-      valor => { if (minha === leitura.current) setLista({ fase: 'ok', valor }) },
+    return lerGuardando(dono, COPIA.extratos, lerExtratos).then(
+      lida => { if (minha === leitura.current) setLista({ fase: 'ok', valor: lida.valor }) },
       e => { if (minha === leitura.current) setLista({ fase: 'erro', mensagem: mensagem(e) }) },
     )
-  }, [])
+  }, [dono])
   useEffect(() => { carregar() }, [carregar])
 
   const acompanhar = useCallback((seguindo: Promise<Fim> | null) => {

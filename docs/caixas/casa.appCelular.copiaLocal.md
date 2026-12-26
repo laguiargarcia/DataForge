@@ -183,9 +183,12 @@ status: pronto
   lists and to the wishes of a list go into the queue. The gift goes into the queue too, and its `antes` writes
   the request on the wish, never a mark (`src/desejos/api.ts::pedidoDoPresente`): the screen says what was asked
   until a server read replaces the copy, since only the server decides the mark.
-- **Finanças still needs the network**: it reads through `ninho/telas/src/financas/api.ts::pedir`, by `fetch`
-  (`ninho/telas/src/pedido.ts::pedir`).
-- Still to build (df-4x4ht): Finanças reading its copy.
+- **Built: Finanças reads its copy** (df-4x4ht.15, [Tela de finanças](casa.telasNinho.financasTelas.md)): every read
+  of the module goes through `ninho/telas/src/financas/leitura.ts::lerGuardando`, which calls `lerComCopia` with the
+  store of who logged in, one key for each route with what the read asks for (`src/financas/api.ts::COPIA`). It does
+  not use `useDados` nor the queue: a change of another module waiting in the queue does not hold a Finanças read on
+  the copy, and an edit or an apply without a network fails.
+- Still to build (df-4x4ht): Finanças turning its edits and the apply off without a network.
 
 The signatures other code builds on (`src/guarda/copia.ts`, `src/guarda/fila.ts`, `src/guarda/leitura.ts`,
 `src/guarda/rede.ts`, `src/dados.ts`, `src/pedido.ts`):
@@ -284,7 +287,7 @@ src/guarda/Recusadas.test.tsx`, over a fake server and the real queue on the fak
 stays in the module (`rede.test.ts` cannot load it again, React would be loaded twice): each test starts from an
 answered request. In a browser, `e2e/semrede.spec.ts` cuts the network with a change in the queue (the notice and
 its count), brings it back (the server refuses the change, which shows until dismissed) and leaves a capture of
-each in `test-results/`. A whole screen without a network: `e2e/semrede-compras.spec.ts` and `e2e/semrede-desejos.spec.ts`, with the service worker
+each in `test-results/`. A whole screen without a network: `e2e/semrede-compras.spec.ts`, `e2e/semrede-desejos.spec.ts` and `e2e/semrede-financas.spec.ts`, with the service worker
 on (the reloaded page comes from it, the data from the copy).
 
 The service worker: `npx vitest run src/guarda/Versao.test.tsx` (the notice, over a fake registration), and in a
@@ -351,7 +354,4 @@ from the service worker, and a request to `/api` fails; and a new version: the n
 | Cópia local → [Lista de compras](casa.ninho.lista.md) (the queue sends the changes to `/api/lista`, each with its `op_id`) | [server-modules](../architecture-v2/server-modules.md); [mobile-client](../architecture-v2/mobile-client.md) |
 | [Desejos](casa.telasNinho.desejosTelas.md) → Cópia local (the `copia` of the index and of one list, the `Mudanca` of each change to a wish, to a list and to the gift, `src/guarda/fila.ts::novoId`) | [mobile-client](../architecture-v2/mobile-client.md) |
 | Cópia local → [Lista de desejos](casa.ninho.desejos.md) (the queue sends the changes to `/api/desejos`, each with its `op_id`) | [server-modules](../architecture-v2/server-modules.md); [mobile-client](../architecture-v2/mobile-client.md) |
-
-| Arrow (target) | Contract |
-| --- | --- |
-| Finanças → Cópia local (only reads it) | [mobile-client](../architecture-v2/mobile-client.md), to build in df-4x4ht |
+| [Finanças](casa.telasNinho.financasTelas.md) → Cópia local (each read through `src/guarda/leitura.ts::lerComCopia`, a read value the screen changes through `::mudarPartes`, and `::podeGuardar`; the store is `src/guarda/copia.ts::guardaDe`) | [mobile-client](../architecture-v2/mobile-client.md) |

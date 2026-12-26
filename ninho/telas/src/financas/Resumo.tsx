@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { lerResumo, type CategoriaDoResumo, type DeQuem, type Resumo as DoMes } from './api'
+import { COPIA, lerResumo, type CategoriaDoResumo, type DeQuem, type Resumo as DoMes } from './api'
 import { Esqueleto } from '../Esqueleto'
 import { useLeitura } from './leitura'
 import type { Periodo } from './filtro'
@@ -76,7 +76,7 @@ function Detalhe({ categoria: c, voltar, rotuloVoltar }: Readonly<{ categoria: C
 
 export function Resumo({ periodo: { de, ate }, pessoa, aplicados }: Readonly<{ periodo: Periodo; pessoa: DeQuem; aplicados: number }>) {
   const ler = useCallback(() => lerResumo(de, ate, pessoa), [de, ate, pessoa])
-  const { carga, carregar } = useLeitura(ler, aplicados)
+  const { carga, carregar } = useLeitura(ler, aplicados, COPIA.resumo(de, ate, pessoa))
   // O detalhe aberto, com a leitura (o período e a pessoa) em que abriu: noutro período ele não está aberto, e o de uma
   // categoria que a releitura não trouxe fecha, em vez de ficar aberto sem nada na tela.
   const [aberta, setAberta] = useState<{ ler: typeof ler; categoria: string } | null>(null)

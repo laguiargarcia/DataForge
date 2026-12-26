@@ -1,5 +1,5 @@
 import { type CSSProperties, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { andamento, lerBancos, lerConferencia, lerMeses, pedirColetaDaTela, type LinhaConferencia } from './api'
+import { andamento, COPIA, lerBancos, lerConferencia, lerMeses, pedirColetaDaTela, type LinhaConferencia } from './api'
 import { Avisos } from './Avisos'
 import { Bancos } from './Bancos'
 import { Categorias } from './Categorias'
@@ -10,6 +10,7 @@ import { avisoSoLeitura, extratosSoLeitura, VistaDaCasca } from './deQuem'
 import { Extratos } from './Extratos'
 import { Historico } from './Historico'
 import { Investimentos } from './Investimentos'
+import { DonoDaCopia, lerGuardando } from './leitura'
 import { umMes } from './filtro'
 import { mesDe } from './formato'
 import { SeletorDeMes } from './Mes'
@@ -35,6 +36,8 @@ import { LinhaDePartes, useTrocaDePartes } from '../partes'
 // De quem são os dados de todas as partes é escolha do admin, nos Ajustes (src/financas/deQuem.ts; df-8x0m.23.6.8.10,
 // df-hncv6). Com outra pessoa (ou as contas sem dono) a tela só lê, diz por quê e oferece voltar às dele; o conteúdo
 // se monta de novo a cada troca, para nada de uma pessoa ficar na tela da outra.
+// O que cada parte lê fica na cópia local de quem entrou, e é ela que a tela mostra quando o servidor não responde
+// (src/financas/leitura.ts; df-4x4ht.15): as partes sabem de quem é a cópia por DonoDaCopia.
 
 const PARTES = [
   { id: 'resumo', rotulo: 'Resumo' },
@@ -128,18 +131,19 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
   useEffect(() => {
     if (!alertar || naConferencia) return undefined
     let atual = true
-    lerConferencia(null).then(d => { if (atual) alertar('conferencia', temDiferenca(d.intervalos)) }, () => undefined)
+    lerGuardando(eu.id, COPIA.conferencia(null), () => lerConferencia(null))
+      .then(lida => { if (atual) alertar('conferencia', temDiferenca(lida.valor.intervalos)) }, () => undefined)
     return () => { atual = false }
-  }, [alertar, aplicados, naConferencia])
+  }, [alertar, aplicados, naConferencia, eu.id])
   const aoLerConferencia = useCallback((linhas: LinhaConferencia[] | null) => alertar?.('conferencia', temDiferenca(linhas)), [alertar])
   // A bolinha dos Bancos (df-qrc49.9), do mesmo jeito: o servidor diz se uma conexão de quem entrou pede atenção.
   const nosBancos = parte === 'bancos'
   useEffect(() => {
     if (!alertar || nosBancos) return undefined
     let atual = true
-    lerBancos().then(d => { if (atual) alertar('bancos', d.atencao) }, () => undefined)
+    lerGuardando(eu.id, COPIA.bancos, lerBancos).then(lida => { if (atual) alertar('bancos', lida.valor.atencao) }, () => undefined)
     return () => { atual = false }
-  }, [alertar, aplicados, nosBancos])
+  }, [alertar, aplicados, nosBancos, eu.id])
   const aoLerBancos = useCallback((atencao: boolean) => alertar?.('bancos', atencao), [alertar])
   const titulo = PARTES.find(p => p.id === parte)?.rotulo ?? ''
 
@@ -156,9 +160,10 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
   useEffect(() => {
     if (esperando) return
     let atual = true   // a resposta de uma escolha que já mudou (o admin trocou de pessoa antes dela chegar) não vale
-    lerMeses(deQuem).then(lidos => { if (atual) setMeses(lidos) }, () => { if (atual) setMeses(null) })
+    lerGuardando(eu.id, COPIA.meses(deQuem), () => lerMeses(deQuem))
+      .then(lida => { if (atual) setMeses(lida.valor) }, () => { if (atual) setMeses(null) })
     return () => { atual = false }
-  }, [deQuem, esperando])
+  }, [deQuem, esperando, eu.id])
   // A altura do cartão que diz de quem são os dados (só com os de outra pessoa), acima do conteúdo: o detalhe fixo da
   // Conferência a desconta (--de-quem), para caber acima da barra com a página no topo.
   const soLeitura = deQuem !== null
@@ -189,7 +194,7 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
   const { conteudo, gesto } = useTrocaDePartes(NA_LINHA, parte, setParte)
   const largura = LARGURA[parte] ?? LARGURA_PADRAO
   return (
-    <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto" style={{ '--de-quem': `${comCartaoDeQuem ? alturaDeQuem : 0}px`, '--cabecalho': `${alturaCabecalho}px` } as CSSProperties}>
+    <DonoDaCopia value={eu.id}><div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto" style={{ '--de-quem': `${comCartaoDeQuem ? alturaDeQuem : 0}px`, '--cabecalho': `${alturaCabecalho}px` } as CSSProperties}>
       <header ref={cabecalho} className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-2 px-4">
         <div className="max-w-[480px] mx-auto">
           {dosAjustes ? <TituloDosAjustes titulo={titulo} aoVoltar={voltarAosAjustes} /> : (
@@ -230,6 +235,6 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
           {parte === 'historico' && <Historico pessoa={deQuem} />}
         </main>
       )}
-    </div>
+    </div></DonoDaCopia>
   )
 }

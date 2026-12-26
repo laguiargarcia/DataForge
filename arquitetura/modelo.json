@@ -464,7 +464,7 @@
       "title": "Tela dos desejos"
     },
     {
-      "description": "As seis partes das finanças: as transações de um mês, com a troca de mês, corrigir e desfazer a subcategoria; o resumo por categoria; os investimentos, com o apelido de cada holding; as categorias e as regras; a conferência de saldo com as explicações; e o envio de extratos em PDF. Mais o aviso de que há correções ainda não aplicadas e o aplicar, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar). Muda: sem rede, mostra a cópia local, com editar e aplicar desligados e o porquê na tela (df-4x4ht)",
+      "description": "As seis partes das finanças: as transações de um mês, com a troca de mês, corrigir e desfazer a subcategoria; o resumo por categoria; os investimentos, com o apelido de cada holding; as categorias e as regras; a conferência de saldo com as explicações; e o envio de extratos em PDF. Mais o aviso de que há correções ainda não aplicadas e o aplicar, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar). Sem rede, cada parte mostra a cópia local do que já leu neste aparelho. Muda: sem rede, editar e aplicar ficam desligados, com o porquê na tela (df-4x4ht)",
       "id": "casaAlvo.appCelularAlvo.financasTelasAlvo",
       "kind": "componente",
       "links": [
@@ -2274,7 +2274,7 @@
       "title": "Tela dos desejos"
     },
     {
-      "description": "As seis partes das finanças: as transações de um mês, com a troca de mês, corrigir e desfazer a subcategoria; o resumo por categoria; os investimentos, com o apelido de cada holding; as categorias e as regras; a conferência de saldo com as explicações; e o envio de extratos em PDF. Mais o aviso de que há correções ainda não aplicadas e o aplicar, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar)",
+      "description": "As seis partes das finanças: as transações de um mês, com a troca de mês, corrigir e desfazer a subcategoria; o resumo por categoria; os investimentos, com o apelido de cada holding; as categorias e as regras; a conferência de saldo com as explicações; e o envio de extratos em PDF. Mais o aviso de que há correções ainda não aplicadas e o aplicar, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar). Sem rede, cada parte mostra a cópia local do que já leu neste aparelho",
       "id": "casaHoje.telasNinhoHoje.financasTelasHoje",
       "kind": "componente",
       "links": [
@@ -2983,19 +2983,20 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo: Só lê a cópia local, quando não há rede",
+      "id": "casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo: Cada leitura das finanças guarda na cópia local de quem entrou o que o servidor respondeu e, sem resposta, mostra o que a cópia tem",
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-4x4ht"
+        "codigo": [
+          "ninho/telas/src/financas/leitura.ts",
+          "ninho/telas/src/financas/api.ts"
+        ]
       },
       "source": "casaAlvo.appCelularAlvo.financasTelasAlvo",
-      "tags": [
-        "novo"
-      ],
+      "tags": [],
       "target": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
       "technology": null,
-      "title": "Só lê a cópia local, quando não há rede"
+      "title": "Cada leitura das finanças guarda na cópia local de quem entrou o que o servidor respondeu e, sem resposta, mostra o que a cópia tem"
     },
     {
       "description": null,
@@ -8060,6 +8061,23 @@
       "target": "casaHoje.telasNinhoHoje.comumTelasHoje",
       "technology": null,
       "title": "Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular, sabe do dedo segurado"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje: Cada leitura das finanças guarda na cópia local de quem entrou o que o servidor respondeu e, sem resposta, mostra o que a cópia tem",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/telas/src/financas/leitura.ts",
+          "ninho/telas/src/financas/api.ts"
+        ]
+      },
+      "source": "casaHoje.telasNinhoHoje.financasTelasHoje",
+      "tags": [],
+      "target": "casaHoje.telasNinhoHoje.copiaLocalHoje",
+      "technology": null,
+      "title": "Cada leitura das finanças guarda na cópia local de quem entrou o que o servidor respondeu e, sem resposta, mostra o que a cópia tem"
     },
     {
       "description": null,

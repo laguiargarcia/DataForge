@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { andamento, corrigir, desfazer, lerEdicoes, lerTransacoes, pedirAplicar, type DeQuem, type Execucao } from './api'
+import { andamento, COPIA, corrigir, desfazer, lerEdicoes, lerTransacoes, pedirAplicar, type DeQuem, type Execucao } from './api'
 import { Aplicador, guardaLocal, mensagem, textoAndamento, textoFim, textoSemContato, type Fim } from './aplicar'
 import { SEM_DONO } from './deQuem'
 import { bancosDe, categoriasDe, contasDe, escolhidosEm, filtrar, haFiltro, maisDeUmAno, SEM_FILTRO, type Filtro } from './filtro'
@@ -61,10 +61,10 @@ function BotaoFiltros({ escolhidos, aberto, aoTocar }: Readonly<{ escolhidos: nu
 export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, coletas }: Props) {
   const soLeitura = pessoa !== null
   const lerAsTransacoes = useCallback(() => lerTransacoes(pessoa), [pessoa])
-  const { carga: transacoes, carregar: carregarTransacoes, alterar: alterarTransacoes } = useLeitura(lerAsTransacoes, coletas)
+  const { carga: transacoes, carregar: carregarTransacoes, alterar: alterarTransacoes } = useLeitura(lerAsTransacoes, coletas, COPIA.transacoes(pessoa))
   // null: as linhas sem dono, que não têm edições.
   const lerAsEdicoes = useCallback(() => (pessoa === SEM_DONO ? Promise.resolve(null) : lerEdicoes(pessoa)), [pessoa])
-  const { carga: edicoes, carregar: carregarEdicoes } = useLeitura(lerAsEdicoes, coletas)
+  const { carga: edicoes, carregar: carregarEdicoes } = useLeitura(lerAsEdicoes, coletas, pessoa === SEM_DONO ? undefined : COPIA.edicoes(pessoa))
   const gravacoesLidas = useRef(gravacoes)
   useEffect(() => {
     if (gravacoesLidas.current === gravacoes) return

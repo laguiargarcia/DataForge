@@ -51,7 +51,8 @@ status: pronto
   open from the [local copy](casa.appCelular.copiaLocal.md), and the changes to the lists and to the items wait in the queue.
   Desejos too (df-4x4ht.13, df-4x4ht.14, [its doc](casa.telasNinho.desejosTelas.md)): its index and a list open from
   the copy and the changes to a wishlist, to a wish and to the gift wait in the queue (df-4x4ht.18: the gift without
-  showing done). Finanças still needs the network (offline is the target, below). What else stays on the device: who logged in last and a leave that did not reach
+  showing done). Finanças shows the copy of each part already opened on the device (df-4x4ht.15, [its doc](casa.telasNinho.financasTelas.md));
+  its edits and the apply need the network. What else stays on the device: who logged in last and a leave that did not reach
   the server ([the shell](casa.telasNinho.casca.md), "Who is in, without a network"), and the run id of an apply,
   in `localStorage` (`src/financas/Transacoes.tsx::Transacoes`). When the server does not answer, the corner of every
   screen's header says "Sem rede" (df-4x4ht.4: [local copy](casa.appCelular.copiaLocal.md)).

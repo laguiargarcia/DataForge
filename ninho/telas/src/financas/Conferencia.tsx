@@ -1,5 +1,5 @@
-import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
-import { desfazerExplicacao, explicar, lerConferencia, type DeQuem, type LinhaConferencia } from './api'
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { COPIA, desfazerExplicacao, explicar, lerConferencia, type DeQuem, type LinhaConferencia } from './api'
 import { Esqueleto } from '../Esqueleto'
 import { mensagem } from './aplicar'
 import { useLeitura } from './leitura'
@@ -200,10 +200,12 @@ export function Conferencia({ pessoa, aplicados, aoGravar, aoLer }: Readonly<{
   /** Cada leitura que chega, com os intervalos: a bolinha dos Ajustes (df-fjyxz), só com os dados de quem entrou. */
   aoLer?: (linhas: LinhaConferencia[] | null) => void
 }>) {
-  const ler = useCallback(() => lerConferencia(pessoa).then(d =>
-    ({ linhas: d.intervalos, montada: montarConferencia(d.intervalos, d.suspeitos, d.explicacoes) })), [pessoa])
-  const { carga, carregar } = useLeitura(ler, aplicados)
-  useEffect(() => { if (carga.fase === 'ok') aoLer?.(carga.valor.linhas) }, [carga, aoLer])
+  // A leitura é a resposta do servidor como veio: é ela que fica na cópia, a mesma que a bolinha dos Ajustes lê.
+  const ler = useCallback(() => lerConferencia(pessoa), [pessoa])
+  const { carga, carregar } = useLeitura(ler, aplicados, COPIA.conferencia(pessoa))
+  const lida = carga.fase === 'ok' ? carga.valor : null
+  useEffect(() => { if (lida) aoLer?.(lida.intervalos) }, [lida, aoLer])
+  const montada = useMemo(() => lida && montarConferencia(lida.intervalos, lida.suspeitos, lida.explicacoes), [lida])
   const [ativo, setAtivo] = useState<string | null>(null)
   // Ao voltar do intervalo (no celular a lista volta no lugar dele), o foco volta ao botão dele na lista.
   const lista = useRef<HTMLElement>(null)
@@ -222,7 +224,6 @@ export function Conferencia({ pessoa, aplicados, aoGravar, aoLer }: Readonly<{
     await carregar(true)
   }, [aoGravar, carregar])
 
-  if (carga.fase === 'carregando') return <Esqueleto destaque />
   if (carga.fase === 'erro') {
     return (
       <div role="alert" className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
@@ -232,7 +233,8 @@ export function Conferencia({ pessoa, aplicados, aoGravar, aoLer }: Readonly<{
     )
   }
 
-  const c = carga.valor.montada
+  if (!montada) return <Esqueleto destaque />
+  const c = montada
   const intervalo = c.intervalos.find(i => i.id === ativo) ?? null
   return (
     <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5">

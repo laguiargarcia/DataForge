@@ -219,7 +219,7 @@ model {
     financasTelasAlvo = componente 'Tela de finanças' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.financasTelas.md 'doc'
-      description 'As seis partes das finanças: as transações de um mês, com a troca de mês, corrigir e desfazer a subcategoria; o resumo por categoria; os investimentos, com o apelido de cada holding; as categorias e as regras; a conferência de saldo com as explicações; e o envio de extratos em PDF. Mais o aviso de que há correções ainda não aplicadas e o aplicar, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar). Muda: sem rede, mostra a cópia local, com editar e aplicar desligados e o porquê na tela (df-4x4ht)'
+      description 'As seis partes das finanças: as transações de um mês, com a troca de mês, corrigir e desfazer a subcategoria; o resumo por categoria; os investimentos, com o apelido de cada holding; as categorias e as regras; a conferência de saldo com as explicações; e o envio de extratos em PDF. Mais o aviso de que há correções ainda não aplicadas e o aplicar, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar). Sem rede, cada parte mostra a cópia local do que já leu neste aparelho. Muda: sem rede, editar e aplicar ficam desligados, com o porquê na tela (df-4x4ht)'
       technology 'React, TypeScript'
       metadata {
         bead 'df-4x4ht'
@@ -985,10 +985,9 @@ model {
       codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx']
     }
   }
-  casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Só lê a cópia local, quando não há rede' {
-    #novo
+  casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Cada leitura das finanças guarda na cópia local de quem entrou o que o servidor respondeu e, sem resposta, mostra o que a cópia tem' {
     metadata {
-      bead 'df-4x4ht'
+      codigo ['ninho/telas/src/financas/leitura.ts', 'ninho/telas/src/financas/api.ts']
     }
   }
   casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.servidorAlvo.desejosAlvo 'Envia a fila quando a rede volta (/api/desejos)' {

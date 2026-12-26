@@ -3,7 +3,7 @@ import { DoisToques } from '../DoisToques'
 import type { Eu } from '../eu'
 import { lerPessoas, type Pessoa } from '../pessoas'
 import { diaEHora } from '../quando'
-import { desconectarBanco, lerBancos, lerDonos, marcarDono, marcarParado, type Banco, type Bancos as Conexoes, type ContaDoBanco, type Donos } from './api'
+import { COPIA, desconectarBanco, lerBancos, lerDonos, marcarDono, marcarParado, type Banco, type Bancos as Conexoes, type ContaDoBanco, type Donos } from './api'
 import { mensagem } from './aplicar'
 import { AtualizarBanco } from './AtualizarBanco'
 import { ofereceParado, pedeAtencao, rotuloDoEstado, semBanco } from './bancosLogica'
@@ -67,7 +67,7 @@ function Selo({ b }: Readonly<{ b: Banco }>) {
 }
 
 export function Bancos({ eu, aoLer, aoColetar }: Props) {
-  const { carga, carregar } = useLeitura(eu.admin ? lerDoAdmin : lerDeQuemEntrou, 0)
+  const { carga, carregar } = useLeitura(eu.admin ? lerDoAdmin : lerDeQuemEntrou, 0, COPIA.parteBancos)
   const [ocupado, setOcupado] = useState<number | typeof SOLTAS | null>(null)   // o cartão com um pedido no caminho
   const [falha, setFalha] = useState<{ numero: number | typeof SOLTAS; mensagem: string } | null>(null)
   const atencao = carga.fase === 'ok' ? carga.valor.atencao : null
