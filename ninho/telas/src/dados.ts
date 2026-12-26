@@ -43,6 +43,10 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
   // O que a tela mostra, fora do estado: a mudança parte dele no toque, sem esperar o React desenhar.
   const naTela = useRef<Lida<T> | null>(null)
   const emCurso = useRef(0)   // as mudanças no caminho, para o carimbo não ler no meio delas
+  // As mudanças a caminho da fila e da cópia, uma de cada vez e na ordem dos toques. A leitura pedida nesse meio
+  // espera por elas: já é mais nova que o toque e ainda não acharia a mudança na fila nem na cópia, e a tela a
+  // perderia até a fila sair (df-4x4ht.20).
+  const aCaminhoDaFila = useRef<Promise<void>>(Promise.resolve())
 
   const mostrar = useCallback((lida: Lida<T>) => {
     naTela.current = lida
@@ -51,7 +55,7 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
   }, [])
 
   const lerTudo = useCallback((): Promise<Lida<T>> => {
-    if (guardada) return lerPartes(guardada, ler)
+    if (guardada) return aCaminhoDaFila.current.then(() => lerPartes(guardada, ler))
     return ler().then(valor => ({ valor, daCopia: false, lidaEm: new Date().toISOString() }))
   }, [guardada, ler])
 
@@ -175,17 +179,21 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
     // A fila antes da cópia: se a página morrer entre as duas, a mudança que a cópia não mostra ainda é
     // enviada; ao contrário, a cópia mostraria uma mudança que nunca sairia. A cópia que não grava não
     // segura a mudança, que já está na fila; a fila que não guarda manda a mudança como numa tela sem cópia.
-    const pelaFila = async () => {
+    const guardar = async (): Promise<boolean> => {
       try {
         await enfileirar(guardada.pessoa, naFila)
       } catch {
-        pelaRede()
-        return
+        return false
       }
       await mudarPartes(guardada, antes).catch(() => undefined)
-      depois?.()
+      return true
     }
-    void pelaFila()
+    const guardou = aCaminhoDaFila.current.then(guardar)
+    aCaminhoDaFila.current = guardou.then(() => undefined)
+    void guardou.then(naFilaENaCopia => {
+      if (naFilaENaCopia) depois?.()
+      else pelaRede()
+    })
   }, [lerDeNovo, mostrar, guardada])
 
   /** A primeira carga falhou: volta ao esqueleto e lê de novo. */
