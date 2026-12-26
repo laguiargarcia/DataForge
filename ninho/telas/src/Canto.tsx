@@ -38,7 +38,7 @@ export const Bolinha = ({ className = '' }: Readonly<{ className?: string }>) =>
 )
 
 const NuvemCortada = () => (
-  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M22.6 17A5 5 0 0 0 18 10h-1.3a8 8 0 0 0-7-6M5 5a8 8 0 0 0 4 15h9a5 5 0 0 0 1.7-.3" />
     <path d="M2 2l20 20" />
   </svg>
@@ -51,7 +51,7 @@ const NuvemCortada = () => (
 function LogoOuSemRede({ semRede, esperam }: Readonly<{ semRede: boolean; esperam: number }>) {
   return (
     <>
-      {semRede && <span aria-hidden="true" className="shrink-0 text-secundario min-[360px]:hidden"><NuvemCortada /></span>}
+      {semRede && <span className="shrink-0 text-secundario min-[360px]:hidden"><NuvemCortada /></span>}
       <span className="relative hidden min-[360px]:block">
         <span className={semRede ? 'invisible' : undefined}><Logo /></span>
         {semRede && (
@@ -65,7 +65,12 @@ function LogoOuSemRede({ semRede, esperam }: Readonly<{ semRede: boolean; espera
   )
 }
 
-const quantasEsperam = (esperam: number) => (esperam === 1 ? ' 1 mudança espera o envio.' : ` ${esperam} mudanças esperam o envio.`)
+// O que quem lê a tela ouve do aviso; com rede, nada.
+function falado(semRede: boolean, esperam: number): string {
+  if (!semRede) return ''
+  if (esperam === 0) return 'Sem rede.'
+  return esperam === 1 ? 'Sem rede. 1 mudança espera o envio.' : `Sem rede. ${esperam} mudanças esperam o envio.`
+}
 
 /** A engrenagem (um alvo de 44 px, no tom secundário) e o logo, lado a lado; com uma parte dos Ajustes pedindo
  * atenção, a engrenagem ganha a bolinha. Abaixo de 360 px (o iPhone de 320 px) o logo sai do canto: com ele, um
@@ -88,7 +93,7 @@ export function Canto({ engrenagem = true }: Readonly<{ engrenagem?: boolean }>)
         </button>
       )}
       {/* A região existe desde o começo, para o leitor de tela anunciar o aviso quando ele entra. */}
-      <span aria-live="polite" className="sr-only">{semRede ? `Sem rede.${esperam > 0 ? quantasEsperam(esperam) : ''}` : ''}</span>
+      <span aria-live="polite" className="sr-only">{falado(semRede, esperam)}</span>
       <LogoOuSemRede semRede={semRede} esperam={esperam} />
     </div>
   )
