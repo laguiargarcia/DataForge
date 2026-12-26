@@ -52,7 +52,8 @@ status: pronto
   [local copy](casa.appCelular.copiaLocal.md) they will read, with the `useDados` that reads it, is built,
   df-4x4ht.1 and df-4x4ht.3). What stays on the device: who logged in last and a leave that did not reach
   the server ([the shell](casa.telasNinho.casca.md), "Who is in, without a network"), and the run id of an apply,
-  in `localStorage` (`src/financas/Transacoes.tsx::Transacoes`).
+  in `localStorage` (`src/financas/Transacoes.tsx::Transacoes`). When the server does not answer, the corner of every
+  screen's header says "Sem rede" (df-4x4ht.4: [local copy](casa.appCelular.copiaLocal.md)).
 
 ## Rules and invariants
 

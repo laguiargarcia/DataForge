@@ -24,7 +24,7 @@ export class SemResposta extends Error {}
 const ouvintesDaResposta = new Set<(respondido: boolean) => void>()
 
 /** Avisa de cada pedido de `pedir`: `true` quando o servidor do ninho respondeu, mesmo recusando; `false` quando
- * a resposta dele não chegou: o fetch rejeitou, o prazo estourou (também com a resposta pela metade) ou veio um 5xx
+ * a resposta dele não chegou: o fetch rejeitou, o corpo parou no meio do caminho, o prazo estourou ou veio um 5xx
  * sem o `detail` do ninho (o 502 do `tailscale serve` num deploy). Um 5xx com o `detail` é resposta: o ninho
  * disse, por exemplo, que o Pluggy está fora do ar. É por onde o aviso de sem rede sabe se há rede até o servidor
  * (src/guarda/rede.ts); quem decide se mostra a cópia ou tenta de novo segue perguntando ao `semResposta`.
@@ -130,8 +130,8 @@ function noPrazo<T>(endereco: string, opcoes: RequestInit, prazo: number | undef
   })
 }
 
-/** Verdade quando o pedido ficou sem resposta do servidor do ninho: o fetch rejeitou (sem rede), o prazo estourou
- * ou veio um 5xx (um deploy para o servidor, e o `tailscale serve` responde 502). É como a fila, a casca e as
+/** Verdade quando o pedido ficou sem resposta do servidor do ninho: o fetch rejeitou (sem rede), o corpo parou no
+ * meio do caminho, o prazo estourou ou veio um 5xx (um deploy para o servidor, e o `tailscale serve` responde 502). É como a fila, a casca e as
  * leituras sabem que não há rede. Uma recusa do servidor (401, 404, 422) é resposta, e qualquer outro erro (um
  * corpo que não é JSON, um defeito de quem chamou) não é falta de rede. */
 export function semResposta(e: unknown): boolean {
