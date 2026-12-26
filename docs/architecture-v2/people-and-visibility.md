@@ -121,9 +121,11 @@ in df-q0f5n.3), for things such as a list of gift ideas for the other person.
   hidden from a list changes `escondida_de`.
 - **What still shows.** A gap in `ordem` (a new list goes after the largest one, hidden or not); a
   deleted list leaves the same gap. Whoever operates the server machine reads the database (as with
-  the gift). An id made on the phone that is taken is 409 whatever has it (df-4x4ht.10): who kept the id
-  of a list, a wish or a note from before it was hidden, and sends a creation with it by hand, learns
-  that it still exists; no screen sends one.
+  the gift). The creation of a list with an id made on the phone that is taken is 409 whatever has it
+  (df-4x4ht.10): with the id of a list from before it was hidden from them, a person learns that it still
+  exists (deleted, the creation would be 201). That takes a request made by hand, or the phone's queue
+  sending again, after the 30 days the server keeps a change, the creation of a list that person made and
+  another hid since. A wish or a note says nothing: its list, or its wish, is looked at before the id.
 - **The hidden person's gift mark goes.** A mark "vou dar" the person put on a wish is deleted when
   its list is hidden from that person or the wish moves onto such a list, in the same transaction;
   it does not come back when the list is shown again (Lucas, 2026-12-13, df-q0f5n.8). Kept, the others

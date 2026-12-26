@@ -1548,6 +1548,35 @@ def test_a_mudanca_do_celular_sobre_o_que_esta_escondido_e_a_de_um_id_que_nao_ex
     assert (_salvo(banco), _operacoes(banco)) == (antes, [])
 
 
+def test_criar_numa_lista_escondida_com_um_id_que_ja_existe_e_o_422_da_lista_que_nao_existe(servidor, banco, ids):
+    """The list is looked at before the id: a creation the phone sends again after the 30 days, on a list hidden
+    since, does not say that the wish is still there."""
+    valores = _de_beto(servidor, ids)
+    servidor.patch(f"/api/desejos/listas/{valores['da_lista']}", json={"escondida_de": ids["ana"]}, auth=BETO)
+    antes = _salvo(banco)
+    criar = {"titulo": "duna", "id": valores["desejo"].rjust(32, "0")}
+    assert criar["id"] == valores["desejo"]   # an id as the phone makes them
+    nenhuma = servidor.post("/api/desejos", json=criar | {"lista_id": "nao-existe"}, auth=ANA)
+    escondida = servidor.post("/api/desejos", json=criar | {"lista_id": valores["da_lista"]}, auth=ANA)
+    assert (escondida.status_code, escondida.content) == (nenhuma.status_code, nenhuma.content) == (422, nenhuma.content)
+    assert (_salvo(banco), _operacoes(banco)) == (antes, [])
+
+
+def test_sem_op_id_a_mudanca_cujo_desejo_some_antes_da_resposta_segue_ausente(banco, monkeypatch):
+    """Between the change and the read of its answer another person deletes the wish: the screen with a network
+    gets the 404 it always got; the phone, whose change is in, gets nothing to show."""
+    with banco_do_app.aberto(banco) as conn:
+        desejo = desejos.adicionar(conn, {"titulo": "tênis", "lista_id": _desejos_nas_regras(conn, "a")}, "a", CASA)["id"]
+
+        def sumiu(*_):
+            raise desejos.Ausente(desejo)
+
+        monkeypatch.setattr(desejos, "_um", sumiu)
+        with pytest.raises(desejos.Ausente):
+            desejos.editar(conn, desejo, {"titulo": "tênis novo"}, "a", CASA)
+        assert desejos.editar(conn, desejo, {"titulo": "tênis azul"}, "a", CASA, OP) is None
+
+
 def test_mudar_pelo_celular_um_desejo_apagado_e_404(servidor, banco, ids):
     """Deleted on the server stays deleted: the later change is refused and the person sees it; the deletion of
     what is gone is 404 too, which the phone counts as done."""

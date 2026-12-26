@@ -200,22 +200,19 @@ def marcar(id_: str, conn: Conexao, quem: Pessoa, casa: DaCasa, corpo: Presente 
         return _ou_nada(desejos.marcar(conn, id_, quem["id"], casa, _op(corpo and corpo.op_id)))
 
 
-def _dar(id_: str, dado: bool, conn: sqlite3.Connection, quem: dict, casa: desejos.Casa, op_id: str | None) -> dict | Response:  # noqa: PLR0913 -- the op_id adds to what the route is handed
-    with _recusas():
-        return _ou_nada(desejos.dar(conn, id_, dado, quem["id"], casa, _op(op_id)))
-
-
 @rotas.put("/{id_}/presente/dado", response_model=None)
 def dar(id_: str, conn: Conexao, quem: Pessoa, casa: DaCasa, corpo: Presente | None = None) -> dict | Response:
     """"Dei": the second step of the person calling's "vou dar" (marking it, when nobody had); answers
     the wish. The same 422 as marking for the owner and a wish of both."""
-    return _dar(id_, True, conn, quem, casa, corpo and corpo.op_id)
+    with _recusas():
+        return _ou_nada(desejos.dar(conn, id_, True, quem["id"], casa, _op(corpo and corpo.op_id)))
 
 
 @rotas.delete("/{id_}/presente/dado", response_model=None)
 def desfazer_dado(id_: str, conn: Conexao, quem: Pessoa, casa: DaCasa, op_id: str | None = None) -> dict | Response:
     """Back from "dei" to "vou dar"; answers the wish."""
-    return _dar(id_, False, conn, quem, casa, op_id)
+    with _recusas():
+        return _ou_nada(desejos.dar(conn, id_, False, quem["id"], casa, _op(op_id)))
 
 
 @rotas.delete("/{id_}/presente", status_code=status.HTTP_204_NO_CONTENT)

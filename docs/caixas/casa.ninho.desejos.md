@@ -109,10 +109,16 @@ id that does not exist answers, and its `op_id` on any other change or target is
 
 - Any new way a wish leaves the module must go through `_vista`, or it leaks the gift. What a change answers
   when sent again is one of them: it reads the wish again, never keeps the first answer.
-- An id made on the phone that is taken answers 409 whatever has it, a hidden list or a wish or note of one
-  too: a creation cannot be answered as if the id were free. So a person who kept the id of something from
-  before it was hidden from them, and sends a creation with it by hand, learns that it still exists
-  (`docs/architecture-v2/people-and-visibility.md`, "What still shows"). The screens never send such an id.
+- An id made on the phone that is taken answers 409 whatever has it, a hidden list or a note of a wish
+  the person still sees too: a creation cannot be answered as if the id were free. So a creation with the id of
+  a list hidden from who sends it says that the list still exists (deleted, it would be 201). It takes the id
+  from before the hiding: a request made by hand, or the phone's own queue sending the creation of that list
+  again after the 30 days, when the server no longer knows it applied it
+  (`docs/architecture-v2/people-and-visibility.md`, "What still shows"). A wish and a note do not say it: the
+  list, or the wish, is looked at first (`ninho/desejos/desejos.py::adicionar`, `::anotar`), and hidden it is
+  the 422 or the 404 of one that does not exist.
+- A change sent without an `op_id` whose wish is deleted before its answer is read is still 404; with one it is
+  204 (`ninho/desejos/desejos.py::_ainda`).
 - The code from before df-q0f5n.2 cannot run on a database it migrated: it reads and writes
   `de_quem`, which is gone. Undoing the deploy breaks the wishlist until it is done again.
 

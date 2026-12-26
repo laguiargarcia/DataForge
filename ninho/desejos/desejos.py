@@ -40,7 +40,7 @@ now, or None when they no longer do: deleted and hidden from them are one answer
 import json
 import sqlite3
 import uuid
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -140,9 +140,11 @@ def _aplicar(conn: sqlite3.Connection, eu: str, op_id: str | None, pedido: Mappi
     operacoes.uma_vez(conn, _OPERACOES, eu, op_id, json.dumps(pedido, sort_keys=True), mudar)
 
 
-def _ainda(ler: Callable[[], dict]) -> dict | None:
-    """What <ler> gives, or None: a change sent again finds what it changed gone since, deleted or hidden from
-    who sent it."""
+def _ainda(op_id: str | None, ler: Callable[[], dict]) -> dict | None:
+    """What a change answers: what <ler> gives. Of a change a phone sent (with <op_id>), None when there is nothing
+    to give: sent again, it finds what it changed gone since, deleted or hidden from who sent it."""
+    if op_id is None:
+        return ler()
     try:
         return ler()
     except Ausente:
@@ -333,10 +335,11 @@ def listar(conn: sqlite3.Connection, eu: str, casa: Casa, lista_id: str | None =
     return [_vista(conn, linha, eu, casa) for linha in linhas]
 
 
-def _inserir_anotacoes(conn: sqlite3.Connection, desejo_id: str, textos: Iterable[str]) -> None:
-    for texto in textos:
+def _inserir_anotacoes(conn: sqlite3.Connection, desejo_id: str, textos: Sequence[str], ids: Sequence[str] | None = None) -> None:
+    """The notes <textos> at the end of a wish, each with a new id, or with its one of <ids>, made on the phone."""
+    for n, texto in enumerate(textos):
         conn.execute("INSERT INTO desejos_anotacoes (id, desejo_id, texto, criada_em) VALUES (?, ?, ?, ?)",
-                     (uuid.uuid4().hex, desejo_id, texto, _agora()))
+                     (ids[n] if ids else uuid.uuid4().hex, desejo_id, texto, _agora()))
 
 
 def _destino(conn: sqlite3.Connection, lista_id: object, eu: str) -> tuple[str, str | None]:
@@ -369,9 +372,9 @@ def adicionar(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, c
     _tabelas(conn, casa)
 
     def inserir() -> None:
+        lista_id = _destino(conn, pedido["lista_id"], eu)[0]   # first what <eu> sees: a hidden list is no list, whatever the id
         if conn.execute("SELECT 1 FROM desejos_desejos WHERE id = ?", (id_,)).fetchone() is not None:
             raise Conflito("já há outro item com esse id")
-        lista_id = _destino(conn, pedido["lista_id"], eu)[0]
         conn.execute("INSERT INTO desejos_desejos (id, titulo, lista_id, adicionado_por, criado_em) VALUES (?, ?, ?, ?, ?)",
                      (id_, titulo, lista_id, casa.nomes.get(eu, ""), _agora()))
         _inserir_anotacoes(conn, id_, textos)
@@ -379,7 +382,7 @@ def adicionar(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, c
     with _escrita(conn):
         _aplicar(conn, eu, op_id, {"mudanca": "adicionar", "titulo": titulo, "lista_id": pedido["lista_id"],
                                    "anotacoes": textos}, inserir)
-    return _ainda(lambda: _um(conn, id_, eu, casa))
+    return _ainda(op_id, lambda: _um(conn, id_, eu, casa))
 
 
 def editar(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, object], eu: str,  # noqa: PLR0913 -- the op_id adds to the five of the change
@@ -413,7 +416,7 @@ def editar(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, object], e
 
     with _escrita(conn):
         _aplicar(conn, eu, op_id, {"mudanca": "editar", "id": id_, **mudancas, **validos}, mudar)
-    return _ainda(lambda: _um(conn, id_, eu, casa))
+    return _ainda(op_id, lambda: _um(conn, id_, eu, casa))
 
 
 def _prioridade(prioridade: object) -> int | None:
@@ -473,12 +476,11 @@ def anotar(conn: sqlite3.Connection, id_: str, texto: str, eu: str, casa: Casa, 
         (quantas,) = conn.execute("SELECT COUNT(*) FROM desejos_anotacoes WHERE desejo_id = ?", (id_,)).fetchone()
         if quantas >= LIMITE_ANOTACOES:
             raise Invalido(f"um item tem no máximo {LIMITE_ANOTACOES} anotações")
-        conn.execute("INSERT INTO desejos_anotacoes (id, desejo_id, texto, criada_em) VALUES (?, ?, ?, ?)",
-                     (anotacao_id, id_, texto, _agora()))
+        _inserir_anotacoes(conn, id_, [texto], [anotacao_id])
 
     with _escrita(conn):
         _aplicar(conn, eu, op_id, {"mudanca": "anotar", "id": id_, "texto": texto}, inserir)
-    return _ainda(lambda: _um(conn, id_, eu, casa))
+    return _ainda(op_id, lambda: _um(conn, id_, eu, casa))
 
 
 def desanotar(conn: sqlite3.Connection, id_: str, anotacao_id: str, eu: str, casa: Casa,  # noqa: PLR0913 -- the op_id adds to the five of the change
@@ -523,7 +525,7 @@ def marcar(conn: sqlite3.Connection, id_: str, eu: str, casa: Casa, op_id: str |
 
     with _escrita(conn):
         _aplicar(conn, eu, op_id, {"mudanca": "marcar", "id": id_}, por)
-    return _ainda(lambda: _um(conn, id_, eu, casa))
+    return _ainda(op_id, lambda: _um(conn, id_, eu, casa))
 
 
 def dar(conn: sqlite3.Connection, id_: str, dado: bool, eu: str, casa: Casa,  # noqa: PLR0913 -- the op_id adds to the five of the change
@@ -549,7 +551,7 @@ def dar(conn: sqlite3.Connection, id_: str, dado: bool, eu: str, casa: Casa,  # 
 
     with _escrita(conn):
         _aplicar(conn, eu, op_id, {"mudanca": "dar", "id": id_, "dado": dado}, passar)
-    return _ainda(lambda: _um(conn, id_, eu, casa))
+    return _ainda(op_id, lambda: _um(conn, id_, eu, casa))
 
 
 def desmarcar(conn: sqlite3.Connection, id_: str, eu: str, casa: Casa, op_id: str | None = None) -> None:
@@ -636,7 +638,7 @@ def criar_lista(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str,
 
     with _escrita(conn):
         _aplicar(conn, eu, op_id, {"mudanca": "criar_lista", **lista}, inserir)
-    return _ainda(lambda: _uma_lista(conn, id_, eu))
+    return _ainda(op_id, lambda: _uma_lista(conn, id_, eu))
 
 
 def editar_lista(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, object], eu: str, casa: Casa,  # noqa: PLR0913 -- the op_id adds to the five of the change
@@ -662,7 +664,7 @@ def editar_lista(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, obje
 
     with _escrita(conn):
         _aplicar(conn, eu, op_id, {"mudanca": "editar_lista", "id": id_, **mudancas, **validos}, mudar)
-    return _ainda(lambda: _uma_lista(conn, id_, eu))
+    return _ainda(op_id, lambda: _uma_lista(conn, id_, eu))
 
 
 def apagar_lista(conn: sqlite3.Connection, id_: str, eu: str, casa: Casa, op_id: str | None = None) -> None:
