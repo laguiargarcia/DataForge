@@ -2,6 +2,7 @@
 // servidor, e a sessão de quem entrou vai num cookie que o navegador manda sozinho em cada pedido
 // daqui (src/pedido.ts).
 
+import type { Parte } from '../guarda/leitura'
 import { pedir as pedirAoServidor, segmento } from '../pedido'
 
 /** Uma linha de fact_transaction_classified, com as colunas de ninho/financas/leitura.py (COLUNAS) e o banco.
@@ -103,11 +104,12 @@ export type Resumo = {
   investido: number | null
   categorias: CategoriaDoResumo[]
 }
-/** De `de` a `ate` (AAAA-MM); iguais, é o resumo de um mês. */
-export function lerResumo(de: string, ate: string, pessoa: DeQuem) {
+function caminhoDoResumo(de: string, ate: string, pessoa: DeQuem): string {
   const final = ate === de ? '' : `&ate=${ate}`
-  return pedir<Resumo>('GET', comPessoa(`resumo?mes=${de}${final}`, pessoa))
+  return comPessoa(`resumo?mes=${de}${final}`, pessoa)
 }
+/** De `de` a `ate` (AAAA-MM); iguais, é o resumo de um mês. */
+export const lerResumo = (de: string, ate: string, pessoa: DeQuem) => pedir<Resumo>('GET', caminhoDoResumo(de, ate, pessoa))
 
 /** Um holding de report_investimentos_holdings (ninho/financas/leitura.py::COLUNAS_HOLDINGS): `nome` é o nome
  * publicado e `apelido` o que a pessoa gravou (aplicado ou não), ou null; o vencimento vem AAAA-MM-DD. */
@@ -275,3 +277,22 @@ export const registrarBanco = (itemId: string) => pedir<BancoRegistrado>('POST',
 /** Marca (PUT) ou tira a marca (DELETE) 'revisado' de vários lançamentos de quem entrou (df-8ghce.1); os ids vão no corpo. */
 export const marcarRevisados = (ids: string[]) => pedir<void>('PUT', 'revisoes', { transacao_ids: ids })
 export const desmarcarRevisados = (ids: string[]) => pedir<void>('DELETE', 'revisoes', { transacao_ids: ids })
+
+const naCopia = (caminho: string): Parte => ({ chave: `financas/${caminho}`, versao: 1 })
+/** Onde cada leitura fica na cópia local de quem entrou (src/financas/leitura.ts; df-4x4ht.15). A chave é a rota com
+ * o que a leitura pede (de quem são os dados, o período): o que o admin leu olhando os dados de outra pessoa fica
+ * noutra chave. A versão é a da forma do que a leitura devolve: sobe quando um campo que a tela lê muda, e a cópia
+ * antiga deixa de valer. */
+export const COPIA = {
+  transacoes: (pessoa: DeQuem) => naCopia(comPessoa('transacoes', pessoa)),
+  meses: (pessoa: DeQuem) => naCopia(comPessoa('meses', pessoa)),
+  edicoes: (pessoa: DeQuem) => naCopia(comPessoa('edicoes', pessoa)),
+  resumo: (de: string, ate: string, pessoa: DeQuem) => naCopia(caminhoDoResumo(de, ate, pessoa)),
+  investimentos: (pessoa: DeQuem) => naCopia(comPessoa('investimentos', pessoa)),
+  conferencia: (pessoa: DeQuem) => naCopia(comPessoa('conferencia', pessoa)),
+  historico: (pessoa: DeQuem) => naCopia(comPessoa('historico', pessoa)),
+  avisos: naCopia('avisos'),
+  extratos: naCopia('extratos'),
+  /** As três rotas que a parte Bancos lê de uma vez (as conexões, as pessoas e, o admin, os donos), guardadas juntas. */
+  bancos: naCopia('bancos+pessoas+donos'),
+}

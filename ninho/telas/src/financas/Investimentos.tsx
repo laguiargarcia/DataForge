@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { apelidar, lerInvestimentos, tirarApelido, type DeQuem, type Holding } from './api'
+import { apelidar, COPIA, lerInvestimentos, tirarApelido, type DeQuem, type Holding } from './api'
 import { Esqueleto } from '../Esqueleto'
 import { mensagem } from './aplicar'
 import { brl } from './formato'
@@ -80,7 +80,7 @@ export function Investimentos({ pessoa, aplicados, aoGravar }: Readonly<{
   aoGravar: () => void
 }>) {
   const ler = useCallback(() => lerInvestimentos(pessoa), [pessoa])
-  const { carga, carregar } = useLeitura(ler, aplicados)
+  const { carga, carregar } = useLeitura(ler, aplicados, COPIA.investimentos(pessoa))
   const soLeitura = pessoa !== null
   const [aberto, setAberto] = useState<string | null>(null)   // o holding_uuid da linha aberta
   useVoltar(aberto !== null, () => setAberto(null))

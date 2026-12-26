@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { diaEHora } from '../quando'
-import { lerHistorico, type DeQuem } from './api'
+import { COPIA, lerHistorico, type DeQuem } from './api'
 import { SEM_DONO } from './deQuem'
 import { autorDe, frase } from './historicoLogica'
 import { useLeitura } from './leitura'
@@ -22,7 +22,7 @@ export function Historico({ pessoa }: Props) {
 
 function DaPessoa({ pessoa }: Props) {
   const ler = useCallback(() => lerHistorico(pessoa), [pessoa])
-  const { carga, carregar } = useLeitura(ler, 0)
+  const { carga, carregar } = useLeitura(ler, 0, COPIA.historico(pessoa))
 
   if (carga.fase === 'carregando') return <p className="m-0 px-4 py-6 text-secundario">Carregando…</p>
   if (carga.fase === 'erro') {

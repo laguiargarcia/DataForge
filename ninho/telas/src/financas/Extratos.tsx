@@ -1,7 +1,8 @@
-import { type ChangeEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { type ChangeEvent, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { Esqueleto } from '../Esqueleto'
-import { andamentoExtrato, enviarPdf, lerExtratos, pedirJobExtrato, type ExtratoGuardado } from './api'
+import { andamentoExtrato, COPIA, enviarPdf, lerExtratos, pedirJobExtrato, type ExtratoGuardado } from './api'
 import { Aplicador, guardaLocal, mensagem, textoSemContato, type Fim } from './aplicar'
+import { DonoDaCopia, lerGuardando } from './leitura'
 import { enviarExtrato, jobDe, rotuloGuardado, textoEnvio, textoJob, type Envio, type Job } from './extratosLogica'
 
 // A parte Extratos do módulo finanças (df-8x0m.23.19.9): a pessoa envia o PDF do extrato da conta
@@ -34,14 +35,28 @@ export function Extratos({ aoTerminar }: Props) {
       aoPerderContato: e => setSemContato(textoSemContato(e).replace('O aplicar segue', 'O job segue')),
     }))
 
-  const carregar = useCallback(() => {
+  // Sem resposta do servidor, a lista é a da cópia de quem entrou (src/financas/leitura.ts). `mudou`: a leitura
+  // fecha um envio ou um job, que a cópia não tem. Daí em diante, nesta tela aberta, cair na cópia é a releitura que
+  // falhou (no "Tentar de novo" também): toda leitura seguinte fecha um envio ou repete uma que falhou.
+  const dono = useContext(DonoDaCopia)
+  const aposMudar = useRef(false)
+  const carregar = useCallback((mudou: boolean) => {
     const minha = ++leitura.current
-    return lerExtratos().then(
-      valor => { if (minha === leitura.current) setLista({ fase: 'ok', valor }) },
-      e => { if (minha === leitura.current) setLista({ fase: 'erro', mensagem: mensagem(e) }) },
+    if (mudou) aposMudar.current = true
+    const falhou = (e: unknown) => { if (minha === leitura.current) setLista({ fase: 'erro', mensagem: mensagem(e) }) }
+    return lerGuardando(dono, COPIA.extratos, lerExtratos).then(
+      lida => {
+        if (minha !== leitura.current) return
+        if (lida.daCopia && aposMudar.current) {
+          falhou(lida.erro)
+          return
+        }
+        setLista({ fase: 'ok', valor: lida.valor })
+      },
+      falhou,
     )
-  }, [])
-  useEffect(() => { carregar() }, [carregar])
+  }, [dono])
+  useEffect(() => { void carregar(false) }, [carregar])
 
   const acompanhar = useCallback((seguindo: Promise<Fim> | null) => {
     if (!seguindo) return   // um job já está sendo seguido: o toque não pede outro
@@ -52,7 +67,7 @@ export function Extratos({ aoTerminar }: Props) {
         if (fim.tipo === 'parada') return
         if (fim.tipo === 'naoComecou') { setJob(null); setAviso(`O job refazer não começou: ${mensagem(fim.erro)}`); return }
         if (fim.tipo === 'esquecida') { setJob(null); return }
-        await carregar()
+        await carregar(true)
         aoTerminar()
       })
       .catch((e: unknown) => setAviso(`Erro na tela ao acompanhar o job: ${mensagem(e)}`))
@@ -74,7 +89,7 @@ export function Extratos({ aoTerminar }: Props) {
     const resultado = await enviarExtrato(arquivo, arquivo.name, enviarPdf)
     emEnvio.current = false
     setEnvio(resultado)
-    if (resultado.fase !== 'recusado' && resultado.fase !== 'erro') carregar()   // aceito ou guardado: o PDF está na lista
+    if (resultado.fase !== 'recusado' && resultado.fase !== 'erro') void carregar(true)   // aceito ou guardado: o PDF está na lista
     if (resultado.fase === 'aceito') acompanhar(aplicador.seguirPedida(resultado.execucao.run_id))
   }
 
@@ -116,7 +131,7 @@ export function Extratos({ aoTerminar }: Props) {
         {lista.fase === 'erro' && (
           <div className="px-4 py-6 flex flex-col gap-3 items-start">
             <p className="m-0 break-words">Não foi possível carregar os extratos: {lista.mensagem}</p>
-            <button type="button" className={botao} onClick={() => { setLista({ fase: 'carregando' }); carregar() }}>Tentar de novo</button>
+            <button type="button" className={botao} onClick={() => { setLista({ fase: 'carregando' }); void carregar(false) }}>Tentar de novo</button>
           </div>
         )}
         {lista.fase === 'ok' && lista.valor.length === 0 && <p className="m-0 px-4 py-6 text-secundario">Nenhum extrato enviado ainda.</p>}

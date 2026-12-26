@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
-import { lerAvisos, type AvisosDoPipeline } from './api'
+import { useContext, useEffect, useState } from 'react'
+import { COPIA, lerAvisos, type AvisosDoPipeline } from './api'
 import { mensagem } from './aplicar'
 import { idadeDoDado, textoAviso, tituloAvisos } from './avisosLogica'
 import { TEXTO_DA_COLETA, type EstadoDaColeta } from './coleta'
+import { DonoDaCopia, lerGuardando } from './leitura'
 
 // O aviso do pipeline no topo das telas de finanças (df-8x0m.23.68): o que a rodada deixou pendente (um
 // dado suspeito, a rodada que falhou e quais tasks), em qualquer parte. A tela não limpa nada: mostra o que o arquivo
@@ -11,7 +12,8 @@ import { TEXTO_DA_COLETA, type EstadoDaColeta } from './coleta'
 // quando é o dado (df-8x0m.23.69): a rodada que nem começou não deixa aviso, então a tela diz há quantos dias
 // foi a última rodada boa, e avisa quando passa do limite. Em dia, essa linha discreta vai para o fim do conteúdo
 // (order-last; df-j54dc); o alerta de dado velho fica no alto. Ao lado dela, no fim, a checagem da coleta que a tela
-// pediu ao abrir diz que está atualizando, em poucas palavras (df-7p0bm.4).
+// pediu ao abrir diz que está atualizando, em poucas palavras (df-7p0bm.4). Sem resposta do servidor, o aviso e a
+// idade do dado são os da cópia de quem entrou (src/financas/leitura.ts).
 
 type Carga = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | ({ fase: 'ok' } & AvisosDoPipeline)
 
@@ -23,14 +25,15 @@ export function Avisos({ aplicados, coleta }: Readonly<{ aplicados: number; cole
     document.addEventListener('visibilitychange', aoVoltar)
     return () => document.removeEventListener('visibilitychange', aoVoltar)
   }, [])
+  const dono = useContext(DonoDaCopia)
   useEffect(() => {
     let atual = true   // uma resposta velha, de antes de outra releitura, não troca a que já chegou
-    lerAvisos().then(
-      lidos => { if (atual) setCarga({ fase: 'ok', ...lidos }) },
+    lerGuardando(dono, COPIA.avisos, lerAvisos).then(
+      lida => { if (atual) setCarga({ fase: 'ok', ...lida.valor }) },
       (e: unknown) => { if (atual) setCarga({ fase: 'erro', mensagem: mensagem(e) }) },
     )
     return () => { atual = false }
-  }, [aplicados, voltas])
+  }, [aplicados, voltas, dono])
 
   if (carga.fase === 'erro') {
     return <p role="alert" className="m-0 text-[14px] text-alerta">Não foi possível ler os avisos do pipeline: {carga.mensagem}</p>

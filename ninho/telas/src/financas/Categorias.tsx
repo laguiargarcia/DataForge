@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { apagarCategoria, apagarRegra, lerEdicoes, salvarCategoria, salvarRegra, type Categoria, type DeQuem, type Regra } from './api'
+import { apagarCategoria, apagarRegra, COPIA, lerEdicoes, salvarCategoria, salvarRegra, type Categoria, type DeQuem, type Regra } from './api'
 import { Esqueleto } from '../Esqueleto'
 import { mensagem } from './aplicar'
 import { SEM_DONO } from './deQuem'
@@ -184,7 +184,7 @@ function DaPessoa({ pessoa, aplicados, aoGravar }: Props) {
   const [aba, setAba] = useState<Aba>('categorias')
   const { aviso, oferecer } = useDesfazer()
   const ler = useCallback(() => lerEdicoes(pessoa), [pessoa])
-  const { carga, carregar } = useLeitura(ler, aplicados)
+  const { carga, carregar } = useLeitura(ler, aplicados, COPIA.edicoes(pessoa))
   const soLeitura = pessoa !== null
   // Gravou: a faixa de pendência relê e a lista também, sem voltar ao esqueleto.
   const gravou = async <R,>(pedido: Promise<R>) => {
