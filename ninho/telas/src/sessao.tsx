@@ -14,9 +14,7 @@ import { aoFicarSemSessao, ErroPedido, semResposta, sessaoMudou } from './pedido
 type Carga = { fase: 'carregando' } | { fase: 'fora' } | { fase: 'semRede'; defeito: boolean } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; eu: Eu }
 
 // Onde o navegador recusa o IndexedDB a casca segue igual; só não abre sem rede.
-function lembrar(eu: Eu | null): void {
-  lembrarQuemEntrou(eu).catch(() => undefined)
-}
+const lembrar = (eu: Eu | null): Promise<void> => lembrarQuemEntrou(eu).catch(() => undefined)
 
 /** Pergunta quem entrou ao montar e ouve o 401 de qualquer pedido, que devolve a casca à pergunta. Quando o
  * servidor não responde, quem entrou por último neste aparelho segue dentro, e sem ninguém lembrado a casca diz
@@ -51,15 +49,18 @@ export function useSessao() {
     }
     lerEuOuNinguem().then(seAindaVale(eu => {
       semRede.current = false
-      lembrar(eu)
-      const antes = mostrada.current
-      if (calada && eu && antes.fase === 'ok' && antes.eu.id !== eu.id) {
-        // Outra pessoa entrou neste navegador (o cookie é de todas as páginas): a casca passa pela espera, como
-        // em qualquer troca de pessoa, para as telas de quem estava não ficarem para quem chega.
-        perguntar(false)
-        return
-      }
-      setCarga(eu ? { fase: 'ok', eu } : { fase: 'fora' })
+      // O aparelho guarda quem entrou antes de a casca mostrar as telas dessa pessoa: a página fechada logo depois
+      // e aberta sem rede entraria como quem o aparelho lembrava, com as telas e as cópias de quem estava antes.
+      void lembrar(eu).then(seAindaVale(() => {
+        const antes = mostrada.current
+        if (calada && eu && antes.fase === 'ok' && antes.eu.id !== eu.id) {
+          // Outra pessoa entrou neste navegador (o cookie é de todas as páginas): a casca passa pela espera, como
+          // em qualquer troca de pessoa, para as telas de quem estava não ficarem para quem chega.
+          perguntar(false)
+          return
+        }
+        setCarga(eu ? { fase: 'ok', eu } : { fase: 'fora' })
+      }))
     }), seAindaVale((e: unknown) => {
       if (calada) {
         semRede.current = semResposta(e)
@@ -85,7 +86,7 @@ export function useSessao() {
   // Só quem está dentro pode ficar sem sessão: enquanto a casca pergunta quem entrou, é a resposta
   // dessa pergunta que decide. O aparelho deixa de lembrar quem era.
   useEffect(() => aoFicarSemSessao(() => {
-    lembrar(null)
+    void lembrar(null)
     setCarga(c => (c.fase === 'ok' ? { fase: 'fora' } : c))
   }), [])
   // A rede voltou, ou o app voltou à frente (o `online` não dispara quando quem estava fora era o servidor): se a
@@ -109,12 +110,12 @@ export function useSessao() {
     pergunta.current += 1
     sair().catch(() => undefined)
     sessaoMudou()
-    lembrar(null)
+    void lembrar(null)
     setCarga({ fase: 'fora' })
   }, [])
   /** Quem entrou mudou o próprio nome. */
   const renomear = useCallback((eu: Eu) => {
-    lembrar(eu)
+    void lembrar(eu)
     setCarga({ fase: 'ok', eu })
   }, [])
   return { carga, entrar, encerrar, renomear }
