@@ -66,6 +66,30 @@ live on one list (df-q0f5n.2), seen and edited by everyone but the person a list
   in what a wish answers: the owner of its list.
 - What `de_quem`, a link and the limits of title and notes are: `docs/commands.md`, "The wishlist".
   The tables: [ninho.db](casa.bancoNinho.md).
+- **What a phone without a network sends later** ([mobile-client](../architecture-v2/mobile-client.md), "The
+  queue"; df-4x4ht.10):
+  - `POST /api/desejos`, `POST /api/desejos/listas` and `POST /api/desejos/{id}/anotacoes` take an `id` made
+    on the phone (a UUID in 32 hex digits, `ninho/servidor/operacoes.py::id_valido`): it is the id of the wish,
+    the list or the note, and the `op_id` of the creation. The queue sends an `op_id` with every change: in a
+    creation it has to be the `id`, else 422 (`ninho/desejos/rotas.py::_criacao`). An id another wish, note or
+    list already has is 409. Every other write takes an `op_id`: in the body of a `PATCH` and of the two `PUT`
+    of the gift, in the query of every `DELETE` (`ninho/desejos/rotas.py::_op`); a bad one is 422. Without
+    either, each route does what it did before.
+  - A change with an `op_id` is applied once (`ninho/desejos/desejos.py::_aplicar`, over
+    `ninho/servidor/operacoes.py::uma_vez`): the module keeps it in `desejos_operacoes`, with the person who
+    sent it, for 30 days, in the same write transaction as the change (`ninho/desejos/desejos.py::_escrita`). A
+    change that is refused (404, 409, 422) is not kept. The same `op_id` with another request, or on another
+    wish, note or list, is 409.
+  - Sent again with the same `op_id` (the answer was lost), a change answers 2xx and changes nothing: the wish
+    or the list **as that person sees it now**, through the same `_vista` and `_VISIVEIS` as every read, and
+    204 with nothing when they no longer see it (`ninho/desejos/desejos.py::_ainda`). Deleted by someone and
+    hidden from them since are the same answer, status and bytes, so a repeat never says which happened; a
+    `DELETE` sent again is 204. The applied changes are kept by person: nobody's `op_id` answers for another's.
+  - A change the phone sends for the first time on what is hidden from the person is, status and bytes, the one
+    on an id that does not exist, and is not kept.
+  - Who wins: the last change to reach the server, by field. Editing a wish or a list writes only the fields
+    sent (`ninho/desejos/desejos.py::editar`, `::editar_lista`), so a new title and a new priority from two
+    phones both stay; a change to a wish deleted since is 404.
 
 ## How to run and test
 
@@ -75,9 +99,26 @@ Routes and shapes: `docs/commands.md`, "The wishlist".
 pytest tests/ninho/test_desejos.py   # fake people ana and beto, tests/ninho/conftest.py
 ```
 
+What the phone sends is checked over one table of every write (`tests/ninho/test_desejos.py::ENVIOS`; a test
+fails when a new write route is left out): each one sent twice is applied once, sent again after the wish was
+deleted or its list hidden answers 204 with nothing, sent for the first time on what is hidden answers what an
+id that does not exist answers, and its `op_id` on any other change or target is 409. The owner's comparison
+(`::DO_DONO`) asks each change with an `op_id` twice, marked and not.
+
 ## Known traps
 
-- Any new way a wish leaves the module must go through `_vista`, or it leaks the gift.
+- Any new way a wish leaves the module must go through `_vista`, or it leaks the gift. What a change answers
+  when sent again is one of them: it reads the wish again, never keeps the first answer.
+- An id made on the phone that is taken answers 409 whatever has it, a hidden list or a note of a wish
+  the person still sees too: a creation cannot be answered as if the id were free. So a creation with the id of
+  a list hidden from who sends it says that the list still exists (deleted, it would be 201). It takes the id
+  from before the hiding: a request made by hand, or the phone's own queue sending the creation of that list
+  again after the 30 days, when the server no longer knows it applied it
+  (`docs/architecture-v2/people-and-visibility.md`, "What still shows"). A wish and a note do not say it: the
+  list, or the wish, is looked at first (`ninho/desejos/desejos.py::adicionar`, `::anotar`), and hidden it is
+  the 422 or the 404 of one that does not exist.
+- A change sent without an `op_id` whose wish is deleted before its answer is read is still 404; with one it is
+  204 (`ninho/desejos/desejos.py::_ainda`).
 - The code from before df-q0f5n.2 cannot run on a database it migrated: it reads and writes
   `de_quem`, which is gone. Undoing the deploy breaks the wishlist until it is done again.
 
@@ -87,11 +128,9 @@ pytest tests/ninho/test_desejos.py   # fake people ana and beto, tests/ninho/con
 | --- | --- |
 | Screen of the wishlist → here (`/api/desejos`) | `docs/architecture-v2/people-and-visibility.md` |
 | [Núcleo](casa.ninho.servidor.md) → here: mounts the router for module `desejos` | `docs/architecture-v2/server-modules.md` |
-| Here → núcleo: person, people of the house, connection (`dependencias`) | `docs/architecture-v2/server-modules.md` |
-| Here → [ninho.db](casa.bancoNinho.md): wishes, notes, marks | `docs/architecture-v2/server-modules.md` (Tables) |
+| Here → núcleo: person, people of the house, connection (`dependencias`); the id made on the phone, the conflict and the change applied once (`operacoes`) | `docs/architecture-v2/server-modules.md`, `docs/architecture-v2/mobile-client.md` |
+| Here → [ninho.db](casa.bancoNinho.md): lists, wishes, notes, marks, `desejos_operacoes` | `docs/architecture-v2/server-modules.md` (Tables) |
 
 ## Target
 
-Same box as `casaAlvo.servidorAlvo.desejosAlvo`. What is left: it accepts an id made on the phone and keeps the
-`op_id` of each change it applied, for the queue of changes made without a network (df-4x4ht,
-[mobile-client](../architecture-v2/mobile-client.md)).
+Same box as `casaAlvo.servidorAlvo.desejosAlvo`; nothing of it is left to build.

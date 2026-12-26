@@ -132,12 +132,11 @@ model {
       }
     }
     desejosAlvo = componente 'Lista de desejos' {
-      #muda #servidoPelaProd
+      #servidoPelaProd
       link ../docs/caixas/casa.ninho.desejos.md 'doc'
-      description 'Rotas /api/desejos e as regras dos desejos, das anotações (um endereço http ou https inteiro é link) e do presente surpresa, que o dono do desejo nunca vê, nas tabelas desejos_* do ninho.db, criadas no primeiro uso. Muda: aceita o id que o celular deu ao que nasceu sem rede e guarda o op_id de cada mudança aplicada, para a repetida valer uma vez (df-4x4ht)'
+      description 'Rotas /api/desejos e as regras dos desejos, das anotações (um endereço http ou https inteiro é link) e do presente surpresa, que o dono do desejo nunca vê, nas tabelas desejos_* do ninho.db, criadas no primeiro uso. Aceita o id que o celular deu ao desejo, à anotação ou à lista que nasceu sem rede e guarda na tabela desejos_operacoes o op_id de cada mudança aplicada, para a repetida valer uma vez sem dizer a ninguém o que não vê'
       technology 'Python, FastAPI, SQLite'
       metadata {
-        bead 'df-4x4ht'
         codigo ['ninho/desejos']
       }
     }
@@ -736,12 +735,12 @@ model {
       codigo ['ninho/servidor/app.py']
     }
   }
-  casaAlvo.servidorAlvo.desejosAlvo -> casaAlvo.bancoAppAlvo 'Lê e escreve os desejos, as anotações e os presentes' {
+  casaAlvo.servidorAlvo.desejosAlvo -> casaAlvo.bancoAppAlvo 'Lê e escreve as listas, os desejos, as anotações, os presentes e o op_id de cada mudança aplicada' {
     metadata {
       codigo ['ninho/desejos/desejos.py']
     }
   }
-  casaAlvo.servidorAlvo.desejosAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)' {
+  casaAlvo.servidorAlvo.desejosAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos); usa o id feito no celular, o erro de conflito e a mudança aplicada uma vez (operacoes)' {
     metadata {
       codigo ['ninho/desejos/rotas.py', 'ninho/desejos/desejos.py']
     }

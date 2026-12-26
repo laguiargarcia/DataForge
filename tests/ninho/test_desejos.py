@@ -6,6 +6,7 @@ import contextlib
 import itertools
 import sqlite3
 import threading
+import typing
 import uuid
 
 import pytest
@@ -39,6 +40,7 @@ ROTAS = [("GET", "/api/desejos", None, 200),
 IDS = [f"{metodo} {caminho}" for metodo, caminho, *_ in ROTAS]
 CASA = desejos.Casa({"a": "ana", "b": "beto", "c": "caio"}, {"a", "b", "c"})   # for the rules called without the routes: ids are fixed
 LIVROS = {"nome": "livros", "icone": "📚", "cor": "#addcaa", "dono": None}
+ID, OP, OUTRO_OP = "1" * 32, "2" * 32, "3" * 32   # as the phone makes them
 
 
 @pytest.fixture
@@ -647,7 +649,17 @@ DO_DONO = [("GET", "/api/desejos", None),
            ("PATCH", "/api/desejos/{desejo}", {"lista_id": "{da_beto}"}),
            ("PATCH", "/api/desejos/{desejo}", {"lista_id": "{escondida}"}),
            ("PATCH", "/api/desejos/{desejo}", {"lista_id": "nenhuma"}),
-           ("PATCH", "/api/desejos/listas/{lista}", {"escondida_de": "{beto}"})]
+           ("PATCH", "/api/desejos/listas/{lista}", {"escondida_de": "{beto}"}),
+           # What her phone sends later (df-4x4ht.10), each asked twice: the answer and the one to the same change again.
+           ("PATCH", "/api/desejos/{desejo}", {"titulo": "tênis novo", "op_id": OP}),
+           ("PATCH", "/api/desejos/{desejo}", {"lista_id": "{da_beto}", "op_id": OP}),
+           ("DELETE", f"/api/desejos/{{desejo}}?op_id={OP}", None),
+           ("POST", "/api/desejos/{desejo}/anotacoes", {"texto": LINK, "id": OP, "op_id": OP}),
+           ("DELETE", f"/api/desejos/{{desejo}}/anotacoes/{{anotacao}}?op_id={OP}", None),
+           ("PUT", "/api/desejos/{desejo}/presente", {"op_id": OP}),
+           ("DELETE", f"/api/desejos/{{desejo}}/presente?op_id={OP}", None),
+           ("PUT", "/api/desejos/{desejo}/presente/dado", {"op_id": OP}),
+           ("DELETE", f"/api/desejos/{{desejo}}/presente/dado?op_id={OP}", None)]
 IDS_DO_DONO = [f"{metodo} {caminho} {corpo}" for metodo, caminho, corpo in DO_DONO]
 
 
@@ -655,7 +667,8 @@ def _o_que_a_ana_recebe(tmp_path, monkeypatch, pedido, passo):
     """ana's answer to <pedido> about her wish, and then her list, on a house of its own built the
     same way every time (fixed ids and times), with beto's mark on that wish at <passo> ("vou dar" or
     "dei") or without it (None). ana
-    has another list and one hidden from beto to move it to."""
+    has another list and one hidden from beto to move it to. A <pedido> with an op_id is asked twice, as the
+    phone does when the answer was lost, and both answers come back."""
     contador = itertools.count(1)
     monkeypatch.setattr(uuid, "uuid4", lambda: uuid.UUID(int=next(contador)))
     monkeypatch.setattr(desejos, "_agora", lambda: HORA)
@@ -680,10 +693,10 @@ def _o_que_a_ana_recebe(tmp_path, monkeypatch, pedido, passo):
     metodo, caminho, corpo = pedido
     if corpo is not None:
         corpo = {k: v.format(**ids, **listas) if isinstance(v, str) else v for k, v in corpo.items()}
-    r = servidor.request(metodo, caminho.format(desejo=desejo["id"], anotacao=desejo["anotacoes"][0]["id"], **listas),
-                         json=corpo, auth=ANA)
+    endereco = caminho.format(desejo=desejo["id"], anotacao=desejo["anotacoes"][0]["id"], **listas)
+    respostas = [servidor.request(metodo, endereco, json=corpo, auth=ANA) for _ in range(2 if OP in str(pedido) else 1)]
     lista = servidor.get("/api/desejos", auth=ANA)
-    return (r.status_code, r.headers.get("content-type"), r.content), (lista.status_code, lista.content)
+    return [(r.status_code, r.headers.get("content-type"), r.content) for r in respostas], (lista.status_code, lista.content)
 
 
 @pytest.mark.parametrize("pedido", DO_DONO, ids=IDS_DO_DONO)
@@ -1185,24 +1198,25 @@ def _o_que_da(chamada, id_):
     return None
 
 
-def _pedidos_de_a(conn, lista, desejo, anotacao, meu):
-    """Every call of the rules by id that a can make, on the list <lista> or the wish <desejo> (with
-    its note <anotacao>); <meu> is a wish a sees, for moving to <lista>."""
+def _pedidos_de_a(conn, alvo, meu, op=None):
+    """Every call of the rules by id that a can make, on <alvo>: a list, a wish and a note of that wish; <meu> is
+    a wish a sees, for moving to the list. With <op>, as a's phone sends them."""
+    lista, desejo, anotacao = alvo
     return [lambda: desejos.listar(conn, "a", CASA, lista),
-            lambda: desejos.editar_lista(conn, lista, {"nome": "x"}, "a", CASA),
-            lambda: desejos.editar_lista(conn, lista, {"escondida_de": None}, "a", CASA),
-            lambda: desejos.apagar_lista(conn, lista, "a", CASA),
-            lambda: desejos.adicionar(conn, {"titulo": "x", "lista_id": lista}, "a", CASA),
-            lambda: desejos.editar(conn, meu, {"lista_id": lista}, "a", CASA),
-            lambda: desejos.editar(conn, desejo, {"titulo": "x"}, "a", CASA),
-            lambda: desejos.editar(conn, desejo, {"realizado": True}, "a", CASA),
-            lambda: desejos.apagar(conn, desejo, "a", CASA),
-            lambda: desejos.anotar(conn, desejo, "x", "a", CASA),
-            lambda: desejos.desanotar(conn, desejo, anotacao, "a", CASA),
-            lambda: desejos.marcar(conn, desejo, "a", CASA),
-            lambda: desejos.desmarcar(conn, desejo, "a", CASA),
-            lambda: desejos.dar(conn, desejo, True, "a", CASA),
-            lambda: desejos.dar(conn, desejo, False, "a", CASA)]
+            lambda: desejos.editar_lista(conn, lista, {"nome": "x"}, "a", CASA, op),
+            lambda: desejos.editar_lista(conn, lista, {"escondida_de": None}, "a", CASA, op),
+            lambda: desejos.apagar_lista(conn, lista, "a", CASA, op),
+            lambda: desejos.adicionar(conn, {"titulo": "x", "lista_id": lista}, "a", CASA, op),
+            lambda: desejos.editar(conn, meu, {"lista_id": lista}, "a", CASA, op),
+            lambda: desejos.editar(conn, desejo, {"titulo": "x"}, "a", CASA, op),
+            lambda: desejos.editar(conn, desejo, {"realizado": True}, "a", CASA, op),
+            lambda: desejos.apagar(conn, desejo, "a", CASA, op),
+            lambda: desejos.anotar(conn, desejo, "x", "a", CASA, op),
+            lambda: desejos.desanotar(conn, desejo, anotacao, "a", CASA, op),
+            lambda: desejos.marcar(conn, desejo, "a", CASA, op),
+            lambda: desejos.desmarcar(conn, desejo, "a", CASA, op),
+            lambda: desejos.dar(conn, desejo, True, "a", CASA, op),
+            lambda: desejos.dar(conn, desejo, False, "a", CASA, op)]
 
 
 def _passo_dos_outros(conn, passo, listas, itens):
@@ -1228,9 +1242,9 @@ def _passo_dos_outros(conn, passo, listas, itens):
 @given(passos=_DOS_OUTROS)
 def test_a_lista_escondida_de_a_nunca_chega_a_a(passos):
     """Whatever b and c do, in any order, from a list of b hidden from a with a wish on it: a never
-    gets a list hidden from a nor a wish of one, every call by id on such a list or wish gives a
-    the error of an id that does not exist and changes nothing, and no wish keeps a mark of someone
-    its list is hidden from (df-q0f5n.8)."""
+    gets a list hidden from a nor a wish of one, every call by id on such a list or wish, as a screen with
+    a network makes it and as a phone sends it later (with an op_id), gives a the error of an id that does not
+    exist and changes nothing, and no wish keeps a mark of someone its list is hidden from (df-q0f5n.8)."""
     with contextlib.closing(sqlite3.connect(":memory:")) as conn:
         listas = [lista["id"] for lista in desejos.listar_listas(conn, "a", CASA)]
         meu = desejos.adicionar(conn, {"titulo": "tênis", "lista_id": listas[0]}, "a", CASA)["id"]   # on a's own list
@@ -1244,12 +1258,12 @@ def test_a_lista_escondida_de_a_nunca_chega_a_a(passos):
             assert all(desejo["lista_id"] not in escondidas for desejo in desejos.listar(conn, "a", CASA))
             assert not conn.execute("SELECT 1 FROM desejos_presentes p JOIN desejos_desejos d ON d.id = p.desejo_id "
                                     "JOIN desejos_listas l ON l.id = d.lista_id WHERE l.escondida_de = p.quem").fetchall()
-            nenhum = _pedidos_de_a(conn, "nao-existe", "nao-existe", "nao-existe", meu)
             for desejo, anotacao in itens:
                 lista = conn.execute("SELECT lista_id FROM desejos_desejos WHERE id = ?", (desejo,)).fetchone()[0]
-                if lista in escondidas:
+                for op in (None, OP) if lista in escondidas else ():
                     antes = _tudo(conn)
-                    pedidos = _pedidos_de_a(conn, lista, desejo, anotacao, meu)
+                    nenhum = _pedidos_de_a(conn, ("nao-existe", "nao-existe", "nao-existe"), meu, op)
+                    pedidos = _pedidos_de_a(conn, (lista, desejo, anotacao), meu, op)
                     assert [_o_que_da(p, lista) for p in pedidos[:6]] == [_o_que_da(p, "nao-existe") for p in nenhum[:6]]
                     assert [_o_que_da(p, desejo) for p in pedidos[6:]] == [_o_que_da(p, "nao-existe") for p in nenhum[6:]]
                     assert _tudo(conn) == antes
@@ -1324,8 +1338,9 @@ def test_a_lista_escondida_e_o_mesmo_404_de_um_id_que_nao_existe_pelas_rotas(ser
 def _ids_que_a_rota_recebe(rota):
     """The names of what <rota> takes, in its path, its query and its body."""
     campos = [*rota.dependant.path_params, *rota.dependant.query_params]
-    corpo = [modelo for param in rota.dependant.body_params for modelo in [param.field_info.annotation]]
-    return {campo.name for campo in campos} | {nome for modelo in corpo for nome in modelo.model_fields}
+    corpo = [modelo for param in rota.dependant.body_params   # a body that may not come is the model or None
+             for modelo in typing.get_args(param.field_info.annotation) or [param.field_info.annotation]]
+    return {campo.name for campo in campos} | {nome for modelo in corpo for nome in getattr(modelo, "model_fields", ())}
 
 
 def test_a_comparacao_da_lista_escondida_cobre_todas_as_rotas_com_id():
@@ -1336,3 +1351,270 @@ def test_a_comparacao_da_lista_escondida_cobre_todas_as_rotas_com_id():
               for rota in rotas_dos_desejos.routes for metodo in rota.methods
               if _ids_que_a_rota_recebe(rota) & {"id_", "lista_id", "anotacao_id", "lista"}}
     assert com_id <= {(metodo, caminho.split("?")[0]) for metodo, caminho, _ in POR_ID}
+
+
+# What a phone without a network sends later (df-4x4ht.10, docs/architecture-v2/mobile-client.md, "The queue"):
+# a creation with the id the phone made, every other write with an op_id, each applied once; and what it sends
+# again never tells a person what they do not see.
+
+# Every write as ana's phone sends it, as (name, method, path, body): {op} is its op_id (of a creation, the id),
+# {da_lista} a list of beto with the wish {desejo} and its note {anotacao} on it, {lista} an empty list of his.
+ENVIOS = [("criar", "POST", "/api/desejos", {"titulo": "violão", "lista_id": "{da_lista}", "id": "{op}", "op_id": "{op}"}),
+          ("editar", "PATCH", "/api/desejos/{desejo}", {"titulo": "bicicleta nova", "op_id": "{op}"}),
+          ("apagar", "DELETE", "/api/desejos/{desejo}?op_id={op}", None),
+          ("anotar", "POST", "/api/desejos/{desejo}/anotacoes", {"texto": LINK, "id": "{op}"}),
+          ("desanotar", "DELETE", "/api/desejos/{desejo}/anotacoes/{anotacao}?op_id={op}", None),
+          ("vou dar", "PUT", "/api/desejos/{desejo}/presente", {"op_id": "{op}"}),
+          ("não vou dar", "DELETE", "/api/desejos/{desejo}/presente?op_id={op}", None),
+          ("dei", "PUT", "/api/desejos/{desejo}/presente/dado", {"op_id": "{op}"}),
+          ("não dei", "DELETE", "/api/desejos/{desejo}/presente/dado?op_id={op}", None),
+          ("criar lista", "POST", "/api/desejos/listas", LIVROS | {"dono": "{beto}", "id": "{op}"}),
+          ("editar lista", "PATCH", "/api/desejos/listas/{lista}", {"nome": "filmes", "op_id": "{op}"}),
+          ("apagar lista", "DELETE", "/api/desejos/listas/{lista}?op_id={op}", None)]
+NOMES_DOS_ENVIOS = [nome for nome, *_ in ENVIOS]
+ENVIOS_POR_ID = [envio for envio in ENVIOS if envio[0] != "criar lista"]   # a new list names nothing that exists
+
+
+def _de_beto(servidor, ids):
+    """What ana changes from her phone without owning it: a list of beto with a wish and its note, and an
+    empty list of his; by the names of ENVIOS."""
+    lista = _criar_lista(servidor, auth=BETO, dono=ids["beto"])
+    vazia = _criar_lista(servidor, auth=BETO, dono=ids["beto"], nome="séries")
+    desejo = servidor.post("/api/desejos", json={"titulo": "duna", "lista_id": lista["id"], "anotacoes": ["capa dura"]},
+                           auth=BETO).json()
+    return {"da_lista": lista["id"], "lista": vazia["id"], "desejo": desejo["id"],
+            "anotacao": desejo["anotacoes"][0]["id"], "beto": ids["beto"]}
+
+
+def _enviar(servidor, envio, valores, op=OP, auth=ANA):
+    """<envio> as the phone of <auth> sends it, with <op> as its op_id."""
+    _, metodo, caminho, corpo = envio
+    valores = valores | {"op": op}
+    corpo = corpo and {k: v.format(**valores) if isinstance(v, str) else v for k, v in corpo.items()}
+    return servidor.request(metodo, caminho.format(**valores), json=corpo, auth=auth)
+
+
+def _salvo(banco):
+    with banco_do_app.aberto(banco) as conn:
+        return _tudo(conn)
+
+
+def _operacoes(banco):
+    """The changes kept as applied: who sent each and its op_id."""
+    with banco_do_app.aberto(banco) as conn:
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'desejos_operacoes'").fetchone() is None:
+            return []
+        return conn.execute("SELECT pessoa, op_id FROM desejos_operacoes ORDER BY pessoa, op_id").fetchall()
+
+
+def test_os_envios_cobrem_todas_as_escritas_dos_desejos():
+    """A new write of the wishlist has to enter ENVIOS: the checks of what the phone sends are only as wide as it."""
+    do_router = {(metodo, rota.path.replace("{id_}", "{desejo}").replace("{anotacao_id}", "{anotacao}")
+                  .replace("{lista_id}", "{lista}"))
+                 for rota in rotas_dos_desejos.routes for metodo in rota.methods if metodo != "GET"}
+    assert do_router == {(metodo, caminho.split("?")[0]) for _, metodo, caminho, _ in ENVIOS}
+
+
+def test_o_desejo_a_anotacao_e_a_lista_criados_com_o_id_do_celular_ficam_com_ele(servidor, ids):
+    lista = servidor.post("/api/desejos/listas", json=LIVROS | {"id": ID}, auth=ANA)
+    assert (lista.status_code, lista.json()["id"]) == (201, ID)
+    desejo = servidor.post("/api/desejos", json={"titulo": "duna", "lista_id": ID, "id": OP}, auth=ANA)
+    assert (desejo.status_code, desejo.json()["id"], desejo.json()["lista_id"]) == (201, OP, ID)
+    anotado = servidor.post(f"/api/desejos/{OP}/anotacoes", json={"texto": "capa dura", "id": OUTRO_OP}, auth=ANA)
+    assert (anotado.status_code, anotado.json()["anotacoes"]) == (201, [{"id": OUTRO_OP, "texto": "capa dura", "link": False}])
+    assert servidor.delete(f"/api/desejos/{OP}/anotacoes/{OUTRO_OP}", auth=BETO).status_code == 204   # the id is the one everyone uses
+
+
+def test_a_criacao_mandada_de_novo_responde_o_que_ja_existe_como_esta_agora(servidor, ids):
+    lista = servidor.post("/api/desejos/listas", json=LIVROS | {"id": ID}, auth=ANA).json()
+    servidor.patch(f"/api/desejos/listas/{ID}", json={"fixada": True}, auth=BETO)
+    de_novo = servidor.post("/api/desejos/listas", json=LIVROS | {"id": ID}, auth=ANA)   # the answer was lost
+    assert (de_novo.status_code, de_novo.json()) == (201, lista | {"fixada": True})
+    assert [li["id"] for li in _listas(servidor)].count(ID) == 1
+    desejo = {"titulo": "duna", "lista_id": ID, "anotacoes": ["capa dura"], "id": OP}
+    assert servidor.post("/api/desejos", json=desejo, auth=ANA).status_code == 201
+    servidor.patch(f"/api/desejos/{OP}", json={"prioridade": 3}, auth=BETO)
+    de_novo = servidor.post("/api/desejos", json=desejo, auth=ANA)
+    assert (de_novo.status_code, de_novo.json()["prioridade"], len(de_novo.json()["anotacoes"])) == (201, 3, 1)
+    assert [d["id"] for d in _todos(servidor)] == [OP]
+
+
+@pytest.mark.parametrize("criacao", [
+    ("/api/desejos", {"titulo": "duna"}, {"titulo": "duna", "anotacoes": ["capa dura"]}, "já há outro item com esse id"),
+    ("/api/desejos/{desejo}/anotacoes", {"texto": "capa dura"}, {"texto": "de bolso"}, "já há outra anotação com esse id"),
+    ("/api/desejos/listas", LIVROS, LIVROS | {"nome": "filmes"}, "já há outra lista com esse id")],
+    ids=["desejo", "anotação", "lista"])
+def test_um_id_que_ja_tem_dono_e_409_e_nada_entra(servidor, banco, ids, criacao):
+    caminho, primeiro, outro, aviso = criacao
+    caminho = caminho.format(desejo=_criar(servidor)["id"])
+    doutro = {"lista_id": _desejos_de(servidor, None)} if caminho == "/api/desejos" else {}
+    assert servidor.post(caminho, json=primeiro | doutro | {"id": ID}, auth=ANA).status_code == 201
+    antes = _salvo(banco)
+    de_beto = servidor.post(caminho, json=outro | doutro | {"id": ID}, auth=BETO)   # another phone made the same id
+    assert (de_beto.status_code, de_beto.json()["detail"]) == (409, aviso)
+    de_ana = servidor.post(caminho, json=outro | doutro | {"id": ID}, auth=ANA)     # the same phone, with something else
+    assert (de_ana.status_code, de_ana.json()["detail"]) == (409, "esse op_id já é de outra mudança")
+    assert _salvo(banco) == antes
+
+
+@pytest.mark.parametrize("ruim", ["x", "1" * 31, "A" * 32, "1" * 33, ""])
+@pytest.mark.parametrize("envio", ENVIOS, ids=NOMES_DOS_ENVIOS)
+def test_um_id_ou_op_id_fora_da_forma_e_422_e_nada_muda(servidor, banco, ids, envio, ruim):
+    valores = _de_beto(servidor, ids)
+    antes = _salvo(banco)
+    r = _enviar(servidor, envio, valores, op=ruim)
+    assert r.status_code == 422, r.text
+    assert (_salvo(banco), _operacoes(banco)) == (antes, [])
+
+
+@pytest.mark.parametrize(("caminho", "corpo"), [("/api/desejos", {"titulo": "duna", "lista_id": "{lista}"}),
+                                                ("/api/desejos/{desejo}/anotacoes", {"texto": "capa dura"}),
+                                                ("/api/desejos/listas", LIVROS)], ids=["desejo", "anotação", "lista"])
+def test_a_criacao_que_a_fila_do_celular_manda_traz_o_id_tambem_como_op_id(servidor, banco, ids, caminho, corpo):
+    """The queue sends the op_id with every change (ninho/telas/src/guarda/fila.ts): in a creation it is the id."""
+    valores = _de_beto(servidor, ids)
+    corpo = {k: v.format(**valores) if isinstance(v, str) else v for k, v in corpo.items()}
+    antes = _salvo(banco)
+    # An op_id that is not the id, or comes without one, would be saved under an id the phone does not know.
+    for fora in ({"id": OP, "op_id": OUTRO_OP}, {"op_id": OP}):
+        recusa = servidor.post(caminho.format(**valores), json=corpo | fora, auth=ANA)
+        assert (recusa.status_code, recusa.json()["detail"]) == (422, "numa criação o op_id é o id")
+    assert _salvo(banco) == antes
+    assert servidor.post(caminho.format(**valores), json=corpo | {"id": ID, "op_id": ID}, auth=ANA).status_code == 201
+    assert servidor.post(caminho.format(**valores), json=corpo | {"id": ID, "op_id": ID}, auth=ANA).status_code == 201
+    assert _operacoes(banco) == [(ids["ana"], ID)]
+
+
+@pytest.mark.parametrize("envio", ENVIOS, ids=NOMES_DOS_ENVIOS)
+def test_a_mesma_mudanca_mandada_duas_vezes_e_aplicada_uma(servidor, banco, ids, envio):
+    """The answer was lost and the phone sends the change again: the same answer, and nothing more is done."""
+    valores = _de_beto(servidor, ids)
+    primeira = _enviar(servidor, envio, valores)
+    assert primeira.status_code in (200, 201, 204), primeira.text
+    antes = _salvo(banco)
+    de_novo = _enviar(servidor, envio, valores)
+    assert (de_novo.status_code, de_novo.content) == (primeira.status_code, primeira.content)
+    assert (_salvo(banco), _operacoes(banco)) == (antes, [(ids["ana"], OP)])
+
+
+def test_a_mudanca_mandada_de_novo_nao_desfaz_o_que_veio_depois_dela(servidor, ids):
+    """Applied again, each of these would undo what another change did since: the wish as it is now comes back."""
+    valores = _de_beto(servidor, ids)
+    desejo = f"/api/desejos/{valores['desejo']}"
+    titulo, realizado, dei = ({"titulo": "duna, capa dura", "op_id": OP}, {"realizado": True, "op_id": OUTRO_OP}, {"op_id": ID})
+    assert servidor.patch(desejo, json=titulo, auth=ANA).json()["titulo"] == "duna, capa dura"
+    assert servidor.patch(desejo, json=realizado, auth=ANA).json()["realizado"] is True
+    assert servidor.put(f"{desejo}/presente/dado", json=dei, auth=ANA).json()["presente"]["dado"] is True
+    servidor.patch(desejo, json={"titulo": "duna, de bolso", "realizado": False}, auth=BETO)
+    servidor.delete(f"{desejo}/presente", auth=ANA)
+    agora = {"titulo": "duna, de bolso", "realizado": False, "presente": None}
+    for de_novo in (servidor.patch(desejo, json=titulo, auth=ANA), servidor.patch(desejo, json=realizado, auth=ANA),
+                    servidor.put(f"{desejo}/presente/dado", json=dei, auth=ANA)):
+        assert (de_novo.status_code, {campo: de_novo.json()[campo] for campo in agora}) == (200, agora)
+
+
+@pytest.mark.parametrize("como", ["apagado", "escondido"])
+@pytest.mark.parametrize("envio", ENVIOS, ids=NOMES_DOS_ENVIOS)
+def test_a_mudanca_mandada_de_novo_sobre_o_que_a_pessoa_nao_ve_mais_responde_204_e_nada(servidor, banco, ids, envio, como):
+    """ana's phone sends a change again after beto deleted what it changed, or hid its list from her: 2xx with
+    nothing, and the same answer (status and bytes) either way, so it never tells her which of the two happened."""
+    valores = _de_beto(servidor, ids)
+    assert _enviar(servidor, envio, valores).status_code in (200, 201, 204)
+    if como == "apagado":
+        for caminho in (f"/api/desejos/{valores['desejo']}", f"/api/desejos/{OP}",
+                        f"/api/desejos/listas/{valores['lista']}", f"/api/desejos/listas/{OP}"):
+            servidor.delete(caminho, auth=BETO)
+    else:
+        for lista in (valores["da_lista"], valores["lista"], OP):
+            servidor.patch(f"/api/desejos/listas/{lista}", json={"escondida_de": ids["ana"]}, auth=BETO)
+    antes = _salvo(banco)
+    de_novo = _enviar(servidor, envio, valores)
+    assert (de_novo.status_code, de_novo.content) == (204, b"")
+    assert _salvo(banco) == antes
+
+
+@pytest.mark.parametrize("envio", ENVIOS_POR_ID, ids=[nome for nome, *_ in ENVIOS_POR_ID])
+def test_a_mudanca_do_celular_sobre_o_que_esta_escondido_e_a_de_um_id_que_nao_existe(servidor, banco, ids, envio):
+    """A change the phone sends for the first time on a list hidden from ana, or a wish or a note of one: status
+    and bytes, what she gets for ids that do not exist; nothing changes and nothing is kept as applied."""
+    valores = _de_beto(servidor, ids)
+    for lista in (valores["da_lista"], valores["lista"]):
+        assert servidor.patch(f"/api/desejos/listas/{lista}", json={"escondida_de": ids["ana"]}, auth=BETO).status_code == 200
+    antes = _salvo(banco)
+    nenhum = _enviar(servidor, envio, valores | dict.fromkeys(("da_lista", "lista", "desejo", "anotacao"), "nao-existe"))
+    escondido = _enviar(servidor, envio, valores)
+    assert nenhum.status_code in (404, 422)
+    assert (escondido.status_code, escondido.content) == (nenhum.status_code, nenhum.content)
+    assert (_salvo(banco), _operacoes(banco)) == (antes, [])
+
+
+def test_criar_numa_lista_escondida_com_um_id_que_ja_existe_e_o_422_da_lista_que_nao_existe(servidor, banco, ids):
+    """The list is looked at before the id: a creation the phone sends again after the 30 days, on a list hidden
+    since, does not say that the wish is still there."""
+    valores = _de_beto(servidor, ids)
+    servidor.patch(f"/api/desejos/listas/{valores['da_lista']}", json={"escondida_de": ids["ana"]}, auth=BETO)
+    antes = _salvo(banco)
+    criar = {"titulo": "duna", "id": valores["desejo"].rjust(32, "0")}
+    assert criar["id"] == valores["desejo"]   # an id as the phone makes them
+    nenhuma = servidor.post("/api/desejos", json=criar | {"lista_id": "nao-existe"}, auth=ANA)
+    escondida = servidor.post("/api/desejos", json=criar | {"lista_id": valores["da_lista"]}, auth=ANA)
+    assert (escondida.status_code, escondida.content) == (nenhuma.status_code, nenhuma.content) == (422, nenhuma.content)
+    assert (_salvo(banco), _operacoes(banco)) == (antes, [])
+
+
+def test_sem_op_id_a_mudanca_cujo_desejo_some_antes_da_resposta_segue_ausente(banco, monkeypatch):
+    """Between the change and the read of its answer another person deletes the wish: the screen with a network
+    gets the 404 it always got; the phone, whose change is in, gets nothing to show."""
+    with banco_do_app.aberto(banco) as conn:
+        desejo = desejos.adicionar(conn, {"titulo": "tênis", "lista_id": _desejos_nas_regras(conn, "a")}, "a", CASA)["id"]
+
+        def sumiu(*_):
+            raise desejos.Ausente(desejo)
+
+        monkeypatch.setattr(desejos, "_um", sumiu)
+        with pytest.raises(desejos.Ausente):
+            desejos.editar(conn, desejo, {"titulo": "tênis novo"}, "a", CASA)
+        assert desejos.editar(conn, desejo, {"titulo": "tênis azul"}, "a", CASA, OP) is None
+
+
+def test_mudar_pelo_celular_um_desejo_apagado_e_404(servidor, banco, ids):
+    """Deleted on the server stays deleted: the later change is refused and the person sees it; the deletion of
+    what is gone is 404 too, which the phone counts as done."""
+    valores = _de_beto(servidor, ids)
+    assert servidor.delete(f"/api/desejos/{valores['desejo']}", auth=BETO).status_code == 204
+    antes = _salvo(banco)
+    for envio in ENVIOS[1:9]:   # every change of the wish
+        assert _enviar(servidor, envio, valores).status_code == 404, envio[0]
+    assert (_salvo(banco), _operacoes(banco)) == (antes, [])
+
+
+def test_duas_pessoas_mudando_campos_diferentes_ficam_as_duas_e_no_mesmo_campo_vale_a_ultima(servidor, ids):
+    desejo = f"/api/desejos/{_criar(servidor, 'duna')['id']}"
+    servidor.patch(desejo, json={"titulo": "duna, capa dura", "op_id": OP}, auth=ANA)
+    servidor.patch(desejo, json={"prioridade": 3, "op_id": OP}, auth=BETO)   # the op_id is of each person
+    assert [(d["titulo"], d["prioridade"]) for d in _todos(servidor)] == [("duna, capa dura", 3)]
+    servidor.patch(desejo, json={"titulo": "duna, de bolso", "op_id": OUTRO_OP}, auth=BETO)
+    servidor.patch(desejo, json={"titulo": "duna, ilustrado", "op_id": OUTRO_OP}, auth=ANA)
+    assert [(d["titulo"], d["prioridade"]) for d in _todos(servidor)] == [("duna, ilustrado", 3)]
+
+
+def test_o_op_id_de_tirar_uma_anotacao_nao_tira_outra_do_mesmo_desejo(servidor):
+    desejo = _criar(servidor, anotacoes=["capa dura", "de bolso"])
+    primeira, segunda = (f"/api/desejos/{desejo['id']}/anotacoes/{anotacao['id']}" for anotacao in desejo["anotacoes"])
+    assert servidor.delete(primeira, params={"op_id": OP}, auth=ANA).status_code == 204
+    assert servidor.delete(segunda, params={"op_id": OP}, auth=ANA).status_code == 409
+    assert [anotacao["texto"] for anotacao in _todos(servidor)[0]["anotacoes"]] == ["de bolso"]
+
+
+@pytest.mark.parametrize("envio", ENVIOS, ids=NOMES_DOS_ENVIOS)
+def test_o_mesmo_op_id_noutra_mudanca_ou_noutro_alvo_e_409_e_nada_muda(servidor, banco, ids, envio):
+    """What a change asks and what it changes are part of it: its op_id does not pass for any other change, nor
+    for the same change to another wish, note or list."""
+    valores, outros = _de_beto(servidor, ids), _de_beto(servidor, ids)
+    assert _enviar(servidor, envio, valores).status_code in (200, 201, 204)
+    antes = _salvo(banco)
+    noutro_alvo = [(envio, outros)] if envio in ENVIOS_POR_ID else []
+    for outra, alvo in [*[(e, valores) for e in ENVIOS if e != envio], *noutro_alvo]:
+        r = _enviar(servidor, outra, alvo)
+        assert (r.status_code, r.json()["detail"], outra[0]) == (409, "esse op_id já é de outra mudança", outra[0])
+    assert (_salvo(banco), _operacoes(banco)) == (antes, [(ids["ana"], OP)])
