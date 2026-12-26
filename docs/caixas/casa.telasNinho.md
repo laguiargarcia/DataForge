@@ -17,7 +17,8 @@ status: pronto
   `base: './'`: ninho's at `/` and the calendar's at `/calendario/`, an app with a shell of its own
   ([calendar.md](../architecture-v2/calendar.md), "The shell").
 - Its parts are the boxes below: [Casca](casa.telasNinho.casca.md) (page, "Quem é você?", bar, Ajustes),
-  [Comum às telas](casa.telasNinho.comumTelas.md) (request, read/re-read, Logo and the gear of the header) and one screen per
+  [Comum às telas](casa.telasNinho.comumTelas.md) (request, read/re-read, Logo and the gear of the header),
+  [Cópia local](casa.appCelular.copiaLocal.md) (what a screen read, kept on the device per person; no screen uses it yet) and one screen per
   module: [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md) (both parts of "Listas" in the bar),
   [Finanças](casa.telasNinho.financasTelas.md). The admin's control panel, with the last backup and the last deploy, is part
   of the shell; whose each account is belongs to the Bancos part of Finanças. The calendar's folder,
@@ -35,8 +36,9 @@ status: pronto
   Tailscale once (`ninho/celular/android/app/src/main/java/app/ninho/casa/RedePlugin.java`). The iPhone keeps opening the screens in Safari.
 - Every screen follows the visual identity in `ninho/identidade/README.md` (logo, colours, fonts,
   what is still open); where its colours and fonts live in the code: [the shell](casa.telasNinho.casca.md), "Page".
-- It keeps no local copy of the data: the screens read the server and need the network (Lista and
-  Desejos: `src/dados.ts:3-6`; offline is the target, below). Only the run id of an apply stays on the
+- No screen reads a local copy of the data yet: the screens read the server and need the network (Lista and
+  Desejos: `src/dados.ts:3-6`; offline is the target, below, and the [local copy](casa.appCelular.copiaLocal.md)
+  it will read is built, df-4x4ht.1). Only the run id of an apply stays on the
   device, in `localStorage` (`src/financas/Transacoes.tsx::Transacoes`).
 
 ## Rules and invariants
@@ -89,5 +91,5 @@ Target (`casaAlvo.appCelularAlvo`): the same front opened as an app from the hom
 reads and serves the build (`arquitetura/componentes-alvo.c4::nucleoAlvo->appCelularAlvo`) and the app reads and sends the
 queue of changes (`arquitetura/alvo.c4::appCelularAlvo->servidorAlvo`); with a
 [local copy and queue](casa.appCelular.copiaLocal.md);
-how it works offline is decided in [mobile-client](../architecture-v2/mobile-client.md) and not built
-(df-4x4ht). The Android shell becomes a pure Kotlin app later (df-8x0m.23.8.2).
+how it works offline is decided in [mobile-client](../architecture-v2/mobile-client.md) and is being built,
+part by part (df-4x4ht). The Android shell becomes a pure Kotlin app later (df-8x0m.23.8.2).

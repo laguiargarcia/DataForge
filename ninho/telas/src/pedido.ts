@@ -66,3 +66,12 @@ export async function pedir<T>(metodo: string, endereco: string, corpo?: unknown
     throw signal.aborted ? new Error('o servidor não respondeu a tempo') : e
   })
 }
+
+/** Verdade quando o pedido ficou sem resposta do servidor do ninho: o fetch rejeitou (sem rede), o prazo estourou
+ * ou veio um 5xx (um deploy para o servidor, e o `tailscale serve` responde 502). É como a fila, a casca e as
+ * leituras sabem que não há rede. Uma recusa do servidor (401, 404, 422) é resposta. */
+export function semResposta(e: unknown): boolean {
+  // O que `pedir` lança sem ser ErroPedido não chegou a ser uma resposta: a rejeição do fetch ou o prazo.
+  if (e instanceof ErroPedido) return e.status >= 500
+  return true
+}

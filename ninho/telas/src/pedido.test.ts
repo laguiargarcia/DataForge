@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { aoFicarSemSessao, ErroPedido, pedir, segmento, sessaoMudou } from './pedido'
+import { aoFicarSemSessao, ErroPedido, pedir, segmento, semResposta, sessaoMudou } from './pedido'
 
 function falso(resposta: Response) {
   const f = vi.fn(async (_url: string, _opcoes?: RequestInit) => resposta)
@@ -130,6 +130,35 @@ describe('pedido', () => {
     await expect(pedir('POST', 'api/x', {}, 5000)).rejects.toMatchObject({ message: 'não pode', status: 422 })
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))))
     await expect(pedir('POST', 'api/x', {}, 5000)).rejects.toThrow('Failed to fetch')
+  })
+
+  it('semResposta: o fetch rejeitado, o prazo estourado e um 5xx', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))))
+    expect(semResposta(await pedir('GET', 'api/x').catch((e: unknown) => e))).toBe(true)
+
+    const prazo = new AbortController()
+    const limite = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(prazo.signal)
+    vi.stubGlobal('fetch', vi.fn((_: string, opcoes: RequestInit) => new Promise((_, recusar) => {
+      opcoes.signal?.addEventListener('abort', () => recusar(opcoes.signal!.reason))
+    })))
+    const pedido = pedir('GET', 'api/x', undefined, 5000).catch((e: unknown) => e)
+    prazo.abort()
+    expect(semResposta(await pedido)).toBe(true)
+    limite.mockRestore()
+
+    for (const status of [500, 502, 503]) {
+      falso(new Response('<html>', { status }))
+      expect(semResposta(await pedir('GET', 'api/x').catch((e: unknown) => e))).toBe(true)
+    }
+  })
+
+  it('semResposta: uma recusa do servidor é resposta', async () => {
+    for (const status of [401, 403, 404, 409, 422]) {
+      falso(new Response(JSON.stringify({ detail: 'não pode' }), { status }))
+      const erro = await pedir('GET', 'api/x').catch((e: unknown) => e)
+      expect(erro).toBeInstanceOf(ErroPedido)
+      expect(semResposta(erro)).toBe(false)
+    }
   })
 
   it('segmento troca "/" e "."', () => {
