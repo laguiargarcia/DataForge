@@ -426,7 +426,7 @@
       "title": "Comum às telas"
     },
     {
-      "description": "A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi guardado, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). Nenhuma tela a usa ainda. Muda: passa a se chamar Cópia local e fila e a fazer o ninho funcionar sem rede: ganha a fila das mudanças feitas sem rede, que envia ao servidor quando a rede volta (vence a última a chegar ao servidor, por campo), a lista das mudanças recusadas, que mostra à pessoa, e o service worker, que guarda só os arquivos das telas para o app abrir sem rede; e as telas passam a usá-la: Compras e Desejos enfileiram; Finanças só lê a cópia, e editar e aplicar exigem rede (df-8x0m.23.8.5). Contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht",
+      "description": "A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). Nenhuma tela a usa ainda. Muda: passa a se chamar Cópia local e fila e a fazer o ninho funcionar sem rede: ganha a fila das mudanças feitas sem rede, que envia ao servidor quando a rede volta (vence a última a chegar ao servidor, por campo), a lista das mudanças recusadas, que mostra à pessoa, e o service worker, que guarda só os arquivos das telas para o app abrir sem rede; e as telas passam a usá-la: Compras e Desejos enfileiram; Finanças só lê a cópia, e editar e aplicar exigem rede (df-8x0m.23.8.5). Contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht",
       "id": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
       "kind": "componente",
       "links": [
@@ -2246,7 +2246,7 @@
       "title": "Comum às telas"
     },
     {
-      "description": "A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi guardado, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). Nenhuma tela a usa ainda",
+      "description": "A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). Nenhuma tela a usa ainda",
       "id": "casaHoje.telasNinhoHoje.copiaLocalHoje",
       "kind": "componente",
       "links": [

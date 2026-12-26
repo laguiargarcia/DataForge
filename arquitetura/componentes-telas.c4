@@ -38,7 +38,7 @@ model {
     copiaLocalHoje = componente 'Cópia local' {
       #servidoPelaProd
       link ../docs/caixas/casa.appCelular.copiaLocal.md 'doc'
-      description 'A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi guardado, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). Nenhuma tela a usa ainda'
+      description 'A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). Nenhuma tela a usa ainda'
       technology 'TypeScript, IndexedDB (idb)'
       metadata {
         codigo ['ninho/telas/src/guarda']

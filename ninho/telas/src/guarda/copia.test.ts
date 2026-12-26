@@ -27,7 +27,7 @@ const ANA: Eu = { id: 'a1', nome: 'Ana', modulos: ['lista'], admin: false }
 
 describe('a cópia local', () => {
   it('o que uma pessoa gravou a outra não lê', async () => {
-    const [ana, bia] = [await copia.guardaDe('a1'), await copia.guardaDe('b2')]
+    const [ana, bia] = [copia.guardaDe('a1'), copia.guardaDe('b2')]
     await ana.gravar('lista/itens', 1, ['pão'])
     expect(await bia.ler('lista/itens', 1)).toBeUndefined()
     expect((await ana.ler('lista/itens', 1))?.valor).toEqual(['pão'])
@@ -36,17 +36,28 @@ describe('a cópia local', () => {
   it('reaberta a página, devolve o gravado com a hora; gravar de novo troca os dois', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-25T12:00:00Z'))
-    await (await copia.guardaDe('a1')).gravar('lista/itens', 1, ['pão'])
+    await copia.guardaDe('a1').gravar('lista/itens', 1, ['pão'])
     await abrirPagina()
-    const ana = await copia.guardaDe('a1')
+    const ana = copia.guardaDe('a1')
     expect(await ana.ler('lista/itens', 1)).toEqual({ valor: ['pão'], lidaEm: '2026-12-25T12:00:00.000Z' })
     vi.setSystemTime(new Date('2026-12-25T13:30:00Z'))
     await ana.gravar('lista/itens', 1, ['pão', 'leite'])
     expect(await ana.ler('lista/itens', 1)).toEqual({ valor: ['pão', 'leite'], lidaEm: '2026-12-25T13:30:00.000Z' })
   })
 
+  it('gravar com a hora que a cópia já tinha a mantém: o resultado de uma mudança feita sem rede não é de agora', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-25T12:00:00Z'))
+    const ana = copia.guardaDe('a1')
+    await ana.gravar('lista/itens', 1, ['pão'])
+    vi.setSystemTime(new Date('2026-12-27T09:00:00Z'))
+    const antes = await ana.ler<string[]>('lista/itens', 1)
+    await ana.gravar('lista/itens', 1, [...antes!.valor, 'leite'], antes!.lidaEm)
+    expect(await ana.ler('lista/itens', 1)).toEqual({ valor: ['pão', 'leite'], lidaEm: '2026-12-25T12:00:00.000Z' })
+  })
+
   it('sem nada gravado sob a chave, não há o que ler', async () => {
-    const ana = await copia.guardaDe('a1')
+    const ana = copia.guardaDe('a1')
     await ana.gravar('lista/itens', 1, ['pão'])
     expect(await ana.ler('desejos', 1)).toBeUndefined()
   })
@@ -54,7 +65,7 @@ describe('a cópia local', () => {
   it('um valor de versão anterior sai migrado, com a hora em que foi gravado', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-25T12:00:00Z'))
-    const ana = await copia.guardaDe('a1')
+    const ana = copia.guardaDe('a1')
     await ana.gravar('lista/itens', 1, ['pão'])
     const migrar = vi.fn((antigo: unknown) => (antigo as string[]).map(texto => ({ texto })))
     expect(await ana.ler('lista/itens', 2, migrar)).toEqual({ valor: [{ texto: 'pão' }], lidaEm: '2026-12-25T12:00:00.000Z' })
@@ -62,7 +73,7 @@ describe('a cópia local', () => {
   })
 
   it('o que não migra sai undefined: sem migrar, com um migrar que não dá conta, ou gravado numa versão mais nova', async () => {
-    const ana = await copia.guardaDe('a1')
+    const ana = copia.guardaDe('a1')
     await ana.gravar('lista/itens', 2, ['pão'])
     expect(await ana.ler('lista/itens', 3)).toBeUndefined()
     expect(await ana.ler('lista/itens', 3, () => undefined)).toBeUndefined()
@@ -74,12 +85,12 @@ describe('a cópia local', () => {
   it('pede ao navegador para manter o que guarda uma vez só, na primeira gravação', async () => {
     const persist = vi.fn(async () => true)
     vi.stubGlobal('navigator', { storage: { persist } })
-    const ana = await copia.guardaDe('a1')
+    const ana = copia.guardaDe('a1')
     await ana.ler('lista/itens', 1)
     expect(persist).not.toHaveBeenCalled()
     await ana.gravar('lista/itens', 1, ['pão'])
     await ana.gravar('lista/itens', 1, ['pão', 'leite'])
-    await (await copia.guardaDe('b2')).gravar('lista/itens', 1, [])
+    await copia.guardaDe('b2').gravar('lista/itens', 1, [])
     await copia.lembrarQuemEntrou(ANA)
     expect(persist).toHaveBeenCalledTimes(1)
   })
@@ -88,14 +99,14 @@ describe('a cópia local', () => {
     for (const storage of [{ persist: async () => false }, { persist: () => Promise.reject(new Error('não pode')) }, {}, undefined]) {
       vi.stubGlobal('navigator', { storage })
       await abrirPagina()
-      const ana = await copia.guardaDe('a1')
+      const ana = copia.guardaDe('a1')
       await ana.gravar('lista/itens', 1, ['pão'])
       expect((await ana.ler('lista/itens', 1))?.valor).toEqual(['pão'])
     }
   })
 
   it('outra aba, com telas mais novas, muda o banco sem esperar por esta, que passa a falhar', async () => {
-    const ana = await copia.guardaDe('a1')
+    const ana = copia.guardaDe('a1')
     await ana.gravar('lista/itens', 1, ['pão'])
     const [{ name }] = await indexedDB.databases()
     const nova = await openDB(name!, 2)   // sem esta aba largar a conexão, ficaria esperando
@@ -121,7 +132,7 @@ describe('quem entrou por último neste aparelho', () => {
 
   it('fica fora do banco de qualquer pessoa', async () => {
     await copia.lembrarQuemEntrou(ANA)
-    const ana = await copia.guardaDe(ANA.id)
+    const ana = copia.guardaDe(ANA.id)
     expect(await ana.ler('quem-entrou', 1)).toBeUndefined()
   })
 })

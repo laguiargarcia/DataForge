@@ -14,6 +14,9 @@ export class ErroPedido extends Error {
   }
 }
 
+/** O servidor não respondeu: o fetch rejeitou (sem rede) ou o prazo dado a `pedir` estourou. */
+export class SemResposta extends Error {}
+
 let semSessao: (() => void) | null = null
 // Conta as trocas de sessão (alguém entrou, alguém saiu): a resposta de um pedido feito numa sessão
 // que já não é a da tela não avisa nada, ou o 401 atrasado da sessão velha derrubaria a nova.
@@ -46,7 +49,9 @@ export const naRaiz = (endereco: string) => `/${endereco}`
 
 async function fazer<T>(endereco: string, opcoes: RequestInit): Promise<T> {
   const feitoNa = epoca
-  const r = await fetch(naRaiz(endereco), opcoes)
+  const r = await fetch(naRaiz(endereco), opcoes).catch((e: unknown) => {
+    throw new SemResposta(e instanceof Error ? e.message : String(e), { cause: e })
+  })
   if (!r.ok) {
     if (r.status === 401 && feitoNa === epoca) semSessao?.()
     const detalhe = await r.json().then((c: { detail?: unknown }) => c.detail, () => undefined)
@@ -56,22 +61,25 @@ async function fazer<T>(endereco: string, opcoes: RequestInit): Promise<T> {
 }
 
 /** Faz o pedido e devolve o corpo JSON (nada num 204); recusado, lança ErroPedido com a mensagem
- * do servidor (`detail`) ou, sem ela, o status. Com `prazo` (ms), desiste de um servidor que não responde: ele
- * pode ter atendido, então só o usa quem pode mandar o mesmo de novo. */
+ * do servidor (`detail`) ou, sem ela, o status; sem rede, lança SemResposta. Com `prazo` (ms), desiste de um
+ * servidor que não responde, também com SemResposta: ele pode ter atendido, então só o usa quem pode mandar o
+ * mesmo de novo. */
 export async function pedir<T>(metodo: string, endereco: string, corpo?: unknown, prazo?: number): Promise<T> {
   const opcoes = opcoesDe(metodo, corpo)
   if (prazo === undefined) return fazer(endereco, opcoes)
   const signal = AbortSignal.timeout(prazo)
   return fazer<T>(endereco, { ...opcoes, signal }).catch((e: unknown) => {
-    throw signal.aborted ? new Error('o servidor não respondeu a tempo') : e
+    // A recusa cujo status chegou dentro do prazo segue sendo a recusa, mesmo sem o corpo dela ter chegado.
+    if (signal.aborted && !(e instanceof ErroPedido)) throw new SemResposta('o servidor não respondeu a tempo')
+    throw e
   })
 }
 
 /** Verdade quando o pedido ficou sem resposta do servidor do ninho: o fetch rejeitou (sem rede), o prazo estourou
  * ou veio um 5xx (um deploy para o servidor, e o `tailscale serve` responde 502). É como a fila, a casca e as
- * leituras sabem que não há rede. Uma recusa do servidor (401, 404, 422) é resposta. */
+ * leituras sabem que não há rede. Uma recusa do servidor (401, 404, 422) é resposta, e qualquer outro erro (um
+ * corpo que não é JSON, um defeito de quem chamou) não é falta de rede. */
 export function semResposta(e: unknown): boolean {
-  // O que `pedir` lança sem ser ErroPedido não chegou a ser uma resposta: a rejeição do fetch ou o prazo.
   if (e instanceof ErroPedido) return e.status >= 500
-  return true
+  return e instanceof SemResposta
 }

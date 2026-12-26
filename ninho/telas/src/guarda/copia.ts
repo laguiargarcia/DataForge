@@ -7,13 +7,15 @@
 import { openDB, type IDBPDatabase } from 'idb'
 import type { Eu } from '../eu'
 
-/** O que `ler` devolve: o valor e quando ele foi guardado (um instante ISO, pelo relógio do aparelho). */
+/** O que `ler` devolve: o valor e quando ele foi lido do servidor (um instante ISO, pelo relógio do aparelho). */
 export type Lido<T> = { valor: T; lidaEm: string }
 
 /** O que uma pessoa guardou neste aparelho. */
 export type Guarda = {
-  /** Guarda `valor` sob `chave`, no lugar do que havia, com a `versao` da forma dele e a hora de agora. */
-  gravar<T>(chave: string, versao: number, valor: T): Promise<void>
+  /** Guarda `valor` sob `chave`, no lugar do que havia, com a `versao` da forma dele e a hora em que foi lido do
+   * servidor: agora, a não ser que venha `lidaEm`. Quem grava por cima o resultado de uma mudança feita sem rede
+   * passa a hora que a cópia já tinha, ou a tela diria que o dado velho é de agora. */
+  gravar<T>(chave: string, versao: number, valor: T, lidaEm?: string): Promise<void>
   /** O que está guardado sob `chave`. O que foi guardado numa versão anterior passa por `migrar`, que recebe o
    * valor antigo e a versão dele; sai undefined quando não há nada, quando `migrar` falta ou não dá conta, e
    * quando o guardado é de uma versão mais nova que a pedida (uma aba com telas velhas). */
@@ -67,12 +69,12 @@ function pedirParaManter(): void {
   navigator.storage?.persist?.().catch(() => undefined)
 }
 
-async function guardaEm(nome: string): Promise<Guarda> {
-  await abrir(nome)
+// O banco só é aberto na primeira leitura ou gravação: é ali que quem chama vê um navegador que recusa o IndexedDB.
+function guardaEm(nome: string): Guarda {
   return {
-    async gravar<T>(chave: string, versao: number, valor: T): Promise<void> {
+    async gravar<T>(chave: string, versao: number, valor: T, lidaEm = new Date().toISOString()): Promise<void> {
       pedirParaManter()
-      const guardado: Guardado = { versao, valor, lidaEm: new Date().toISOString() }
+      const guardado: Guardado = { versao, valor, lidaEm }
       const banco = await abrir(nome)
       await banco.put(COPIA, guardado, chave)
     },
@@ -89,17 +91,15 @@ async function guardaEm(nome: string): Promise<Guarda> {
 }
 
 /** A guarda de uma pessoa neste aparelho: um banco IndexedDB só dela. */
-export const guardaDe = (pessoaId: string): Promise<Guarda> => guardaEm(`ninho-pessoa-${pessoaId}`)
+export const guardaDe = (pessoaId: string): Guarda => guardaEm(`ninho-pessoa-${pessoaId}`)
 
 /** Quem entrou por último neste aparelho, ou null: ninguém entrou ainda, ou quem entrou saiu. */
 export async function quemEntrouPorUltimo(): Promise<Eu | null> {
-  const aparelho = await guardaEm(APARELHO)
-  const lido = await aparelho.ler<Eu | null>(QUEM_ENTROU, VERSAO_DE_EU)
+  const lido = await guardaEm(APARELHO).ler<Eu | null>(QUEM_ENTROU, VERSAO_DE_EU)
   return lido?.valor ?? null
 }
 
 /** Guarda no aparelho quem entrou, ou null quando a pessoa saiu. */
 export async function lembrarQuemEntrou(eu: Eu | null): Promise<void> {
-  const aparelho = await guardaEm(APARELHO)
-  await aparelho.gravar(QUEM_ENTROU, VERSAO_DE_EU, eu)
+  await guardaEm(APARELHO).gravar(QUEM_ENTROU, VERSAO_DE_EU, eu)
 }
