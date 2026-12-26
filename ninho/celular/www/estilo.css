@@ -19,10 +19,11 @@ input {
   font: inherit; color: inherit; padding: 12px 14px; border: 1px solid #ece2cc; border-radius: 14px;
   background: #fffbf2;
 }
-button {
+button, a.botao {
   font: inherit; font-weight: 700; color: #041e42; background: #99b2d9; border: 0; border-radius: 14px;
   padding: 12px 16px;
 }
+a.botao { text-align: center; text-decoration: none; }
 button.leve { background: #fffbf2; border: 1px solid #ece2cc; }
 button.link { background: none; color: #3d5a8f; padding: 4px; align-self: center; text-decoration: underline; }
 #estado { text-align: center; }

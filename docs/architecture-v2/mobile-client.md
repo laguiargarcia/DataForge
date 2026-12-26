@@ -77,7 +77,9 @@ stays deleted: a later change to it is refused (404 above), and the person sees 
 - The common part of the screens (`ninho/telas`, "Comum às telas") owns the local copy, the queue and
   its sending, the list of refused changes, and the service worker. A module's screen says only which
   of its data is copied and which of its changes are queued.
-- The Android shell (`ninho/celular`) owns joining the private network, and nothing of the data.
+- The Android shell (`ninho/celular`) owns joining the private network, and nothing of the data. Once the
+  ninho has opened on the phone, the shell loads its address even when the server does not answer, so the
+  service worker can serve the screens (`docs/caixas/casa.telasNinho.md`).
 
 ## Check
 

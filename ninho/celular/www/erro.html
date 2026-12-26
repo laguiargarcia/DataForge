@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- O que a casca mostra quando o endereço do ninho não abre (server.errorPath em capacitor.config.json):
+     sem rede e sem tela guardada pelo service worker, ou o servidor respondeu com erro. O Capacitor não dá
+     os plugins a esta página, então ela só manda de volta à de entrada, com a marca que casca.js entende. -->
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>ninho</title>
+    <link rel="stylesheet" href="estilo.css" />
+  </head>
+  <body>
+    <main>
+      <img class="logo" src="logo-ninho.svg" alt="ninho" />
+
+      <section>
+        <p id="estado">O ninho não abriu.</p>
+        <p class="secundario">A rede da casa pode estar desligada, ou o ninho fora do ar por um instante.</p>
+        <a class="botao" href="index.html#nada-guardado">Tentar de novo</a>
+      </section>
+    </main>
+  </body>
+</html>

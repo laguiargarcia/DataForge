@@ -194,7 +194,7 @@ model {
     cascaAndroidAlvo = componente 'Casca Android' {
       #muda
       link ../docs/caixas/casa.telasNinho.md 'doc'
-      description 'O app Android (Capacitor) que abre no celular dela as telas do servidor: a página de entrada pergunta uma vez o endereço do ninho na rede privada, espera ele responder e libera a WebView só para ele; ao abrir, pede ao app do Tailscale para conectar e oferece a tela de VPN do sistema. Instalado e em uso no aparelho dela desde 2026-12-14 (df-8x0m.23.8.3). Muda: ganha um segundo app instalado, o do calendário, que abre /calendario/ (calendar.md, df-8j22x.30); e a casca Capacitor vira um app nativo em Kotlin puro (mobile-client.md, df-8x0m.23.8.2)'
+      description 'O app Android (Capacitor) que abre no celular dela as telas do servidor: a página de entrada pergunta uma vez o endereço do ninho na rede privada, espera ele responder e libera a WebView só para ele, e o ninho que já abriu neste aparelho abre mesmo sem resposta, para o service worker das telas entregar o que guardou, com uma página de erro da casca quando nada abre; ao abrir, pede ao app do Tailscale para conectar e oferece a tela de VPN do sistema. Instalado e em uso no aparelho dela desde 2026-12-14 (df-8x0m.23.8.3). Muda: ganha um segundo app instalado, o do calendário, que abre /calendario/ (calendar.md, df-8j22x.30); e a casca Capacitor vira um app nativo em Kotlin puro (mobile-client.md, df-8x0m.23.8.2)'
       technology 'Capacitor, Java'
       metadata {
         bead ['df-8j22x.30', 'df-8x0m.23.8.2']

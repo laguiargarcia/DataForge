@@ -2,6 +2,9 @@
   "appId": "app.ninho.casa",
   "appName": "ninho",
   "webDir": "www",
+  "server": {
+    "errorPath": "erro.html"
+  },
   "android": {
     "backgroundColor": "#f8f0de"
   }

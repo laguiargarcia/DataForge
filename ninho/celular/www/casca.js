@@ -2,12 +2,19 @@
 // ninho na rede da casa e o guarda no aparelho; depois espera o servidor responder pela rede privada,
 // libera a navegação só para ele (RedePlugin.permitir) e troca a página pela do servidor. O pedido ao Tailscale para ligar sai do lado nativo
 // (MainActivity.onStart); daqui só se pede de novo pelo botão.
+//
+// Sem rede (df-4x4ht.19): o ninho que já respondeu neste aparelho abre mesmo sem resposta, depois de uma
+// espera curta, e quem entrega as telas é o service worker delas. Se nada estava guardado, o Capacitor
+// mostra erro.html (server.errorPath em capacitor.config.json), que manda de volta para cá.
 
 const CHAVE = 'ninho.endereco';
+const ABRIU = 'ninho.abriu';              // o endereço que já respondeu neste aparelho
+const NADA_GUARDADO = '#nada-guardado';   // como erro.html manda de volta: o endereço não abriu
 const MAQUINA_DA_REDE = /^[a-z0-9-]+\.[a-z0-9-]+\.ts\.net$/i;   // o mesmo molde de RedePlugin.java
 const INTERVALO_MS = 2000;
 const PRAZO_MS = 4000;
 const AJUDA_DEPOIS_MS = 12000;
+const SEM_RESPOSTA_MS = 4000;   // dá tempo de o Tailscale ligar antes de abrir sem resposta
 
 // O endereço digitado, limpo: só a origem, sempre https, e só uma máquina da rede privada (outra
 // abriria no navegador do celular, fora da casca). Devolve {endereco} ou {erro}.
@@ -59,7 +66,8 @@ function pedir() {
 
 let tentativa = 0;
 
-// Só navega para um endereço que passou de novo pelo molde: o guardado no aparelho também.
+// Só navega para um endereço que passou de novo pelo molde: o guardado no aparelho também. Troca para
+// ele quando responde, ou sem resposta depois de SEM_RESPOSTA_MS quando ele já abriu neste aparelho.
 async function ligar(guardado) {
   const { endereco } = normalizarEndereco(guardado ?? '');
   if (!endereco) {
@@ -69,19 +77,26 @@ async function ligar(guardado) {
   const minha = ++tentativa;
   mostrar('ligando');
   document.getElementById('ajuda').hidden = true;
+  const jaAbriu = localStorage.getItem(ABRIU) === endereco;
   const inicio = Date.now();
   while (minha === tentativa) {
-    if (await responde(endereco)) {
+    const respondeu = await responde(endereco);
+    const espera = Date.now() - inicio;
+    if (respondeu || (jaAbriu && espera >= SEM_RESPOSTA_MS)) {
+      if (respondeu) localStorage.setItem(ABRIU, endereco);
       await rede()?.permitir({ endereco });
       location.replace(endereco);
       return;
     }
-    if (Date.now() - inicio > AJUDA_DEPOIS_MS) document.getElementById('ajuda').hidden = false;
+    if (espera > AJUDA_DEPOIS_MS) document.getElementById('ajuda').hidden = false;
     await new Promise((pronto) => setTimeout(pronto, INTERVALO_MS));
   }
 }
 
-function iniciar() {
+export function iniciar() {
+  // Não havia tela guardada para abrir sem rede: daqui em diante espera a resposta, como quem nunca abriu.
+  if (location.hash === NADA_GUARDADO) localStorage.removeItem(ABRIU);
+
   document.getElementById('pedir').addEventListener('submit', (evento) => {
     evento.preventDefault();
     const { endereco, erro } = normalizarEndereco(document.getElementById('endereco').value);

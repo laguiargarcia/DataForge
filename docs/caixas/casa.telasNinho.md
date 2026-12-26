@@ -28,7 +28,15 @@ status: pronto
   network, keeps it on the phone (`localStorage`, `ninho/celular/www/casca.js::normalizarEndereco` accepts only an
   `https://<machine>.<tailnet>.ts.net` origin), waits until `/api/eu` answers below 500 (a 502 is
   `tailscale serve` with the server stopped, as during a deploy; the probe goes through the native
-  `CapacitorHttp`, which reads the status) and then loads the server's page, so each deploy reaches the phone with no new APK and the session is the browser's. On
+  `CapacitorHttp`, which reads the status) and then loads the server's page, so each deploy reaches the phone with no new APK and the session is the browser's.
+  Without a network (df-4x4ht.19): the address that answered is kept as the one that already opened on this phone
+  (`ninho.abriu` in `localStorage`), and from then on a start with no answer for 4 s (`::ligar`, time for Tailscale
+  to come up) loads the address anyway, for the screens' service worker to serve what it kept (the service worker
+  is df-4x4ht.5; that it serves inside the WebView is checked on her phone, df-4x4ht.17). When the address does not
+  load, with nothing kept or an error status from the server, Capacitor shows the shell's own `www/erro.html`
+  (`server.errorPath` in `ninho/celular/capacitor.config.json`; that page gets no plugin), whose "Tentar de novo"
+  goes back to the start page; the start page then forgets that the address opened (`ninho/celular/www/casca.js::iniciar`) and waits for an
+  answer as before, with the Tailscale help. An address that never answered on this phone always waits. On
   open and on each return to the app, `MainActivity.onStart` asks the Tailscale app to connect
   (`Tailscale.java`: the `com.tailscale.ipn.CONNECT_VPN` activity, the broadcast as fallback); the
   start page also offers the system's VPN screen, where she turns on Android's always-on VPN for

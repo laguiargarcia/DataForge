@@ -73,7 +73,7 @@ model {
     }
     cascaAndroidHoje = componente 'Casca Android' {
       link ../docs/caixas/casa.telasNinho.md 'doc'
-      description 'O app Android (Capacitor) que abre no celular dela as telas do servidor: a página de entrada pergunta uma vez o endereço do ninho na rede privada, espera ele responder e libera a WebView só para ele; ao abrir, pede ao app do Tailscale para conectar e oferece a tela de VPN do sistema. Instalado e em uso no aparelho dela desde 2026-12-14 (df-8x0m.23.8.3)'
+      description 'O app Android (Capacitor) que abre no celular dela as telas do servidor: a página de entrada pergunta uma vez o endereço do ninho na rede privada, espera ele responder e libera a WebView só para ele, e o ninho que já abriu neste aparelho abre mesmo sem resposta, para o service worker das telas entregar o que guardou, com uma página de erro da casca quando nada abre; ao abrir, pede ao app do Tailscale para conectar e oferece a tela de VPN do sistema. Instalado e em uso no aparelho dela desde 2026-12-14 (df-8x0m.23.8.3)'
       technology 'Capacitor, Java'
       metadata {
         codigo ['ninho/celular/www', 'ninho/celular/android', 'ninho/celular/preparar.mjs', 'ninho/celular/testes']
