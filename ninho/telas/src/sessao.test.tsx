@@ -128,7 +128,7 @@ it('onde o navegador recusa guardar, quem o servidor diz que entrou fica dentro 
   servidor.sessao = ANA
   vi.mocked(lembrarQuemEntrou).mockRejectedValueOnce(new Error('o IndexedDB não abre'))
   render(<Casca />)
-  await dentro()
+  expect(await dentro()).toBeTruthy()
 })
 
 it('sem resposta do servidor e com alguém lembrado, a casca monta as telas dos módulos dele', async () => {
