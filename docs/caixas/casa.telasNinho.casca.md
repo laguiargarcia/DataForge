@@ -44,6 +44,11 @@ status: pronto
   novo") no silent question goes out: that one decides, and when it ends without an answer after the network
   returned in the meantime, one silent question follows. A 401 of
   any request and Trocar de pessoa erase who the device remembers.
+- **The queue of who is in** (df-4x4ht.4). With somebody in, the shell turns the sending of that person's queue on
+  and off when they leave (`src/guarda/rede.ts::useEnvio`), counts how many of their changes wait and gives it to
+  the screens for the "no network" notice in each header's corner (`::useEsperam`, `::Esperam`), and mounts the
+  changes the server refused over the page (`src/guarda/Recusadas.tsx::Recusadas`). What each does:
+  [local copy](casa.appCelular.copiaLocal.md) (`src/App.tsx::App`).
 - **Quem é você?** (df-szrn9: no password, the house's private network is the door). `Entrar` reads
   the people of the house (`GET /api/pessoas`, open without a session) and shows one button per
   person; one touch opens that person's session, which the device keeps in its cookie. Two quick
@@ -166,7 +171,7 @@ the app (built in df-ezrzv, `src/voltar.ts`).
 
 ## How to run and test
 
-Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test.ts`, `src/sessao.test.tsx` (the session with and without a network, over a fake server and a fake IndexedDB), `e2e/semrede.spec.ts` (in a browser with the service worker: the shell opens without a network with who logged in last, and who left without one does not come back in when it returns),
+Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test.ts`, `src/sessao.test.tsx` (the session with and without a network, over a fake server and a fake IndexedDB), `e2e/semrede.spec.ts` (in a browser with the service worker: the shell opens without a network with who logged in last, and who left without one does not come back in when it returns; the notice and a refused change),
 `src/admin/saudeLogica.test.ts` (unit), `e2e/painel.spec.ts` (nobody else sees the panel, the admin with no module, the backup and deploy lines),
 `e2e/entrar.spec.ts` ("Quem é você?", Trocar de pessoa through the Ajustes, session ended on the server, the sliding bar at the iPhone widths), `e2e/voltar.spec.ts` (the phone's back with `page.goBack()`, the Ajustes and what they open), the bar tests of
 `e2e/tela.spec.ts` ("a barra embaixo abre a Lista…", "quem só tem a lista vê a barra…" and "deslizar o dedo de lado…") and the logo

@@ -23,11 +23,12 @@ status: pronto
 ## What it does, and what not
 
 - **`pedir`** (`src/pedido.ts::pedir`): one `fetch` with the browser's session cookie, the
-  address (`api/...`) counted from the server's root (`::naRaiz`), so a page in another folder, the calendar's `/calendario/`, asks the same; JSON body (a `Blob` goes raw, with its own type: the PDF of a statement); a refusal throws `ErroPedido` with the server's `detail` or the HTTP status. With `prazo` (ms) it gives up on a server that does not answer; only the calendar's
-  changes pass one, because there the same request can be sent again. With no network, or when the `prazo` runs out, it throws
-  `::SemResposta`; `::semResposta` is true for that error and for a 5xx (a deploy stops the server and `tailscale
+  address (`api/...`) counted from the server's root (`::naRaiz`), so a page in another folder, the calendar's `/calendario/`, asks the same; JSON body (a `Blob` goes raw, with its own type: the PDF of a statement); a refusal throws `ErroPedido` with the server's `detail` or the HTTP status. With `prazo` (ms) it gives up on a server that does not answer; only what can send the same request again passes one: the calendar's
+  changes, the queue (`src/guarda/fila.ts::enviar`), and the question of who is in and the leave (`src/eu.ts::lerEuOuNinguem`, `::sair`). With no network, with a body that stopped half way, or when the `prazo` runs out, it throws
+  `src/pedido.ts::SemResposta`; `::semResposta` is true for that error and for a 5xx (a deploy stops the server and `tailscale
   serve` answers 502), and false for a refusal or any other error. The queue, the shell and the
-  reads of the [local copy](casa.appCelular.copiaLocal.md) go by it (df-4x4ht).
+  reads of the [local copy](casa.appCelular.copiaLocal.md) go by it (df-4x4ht). `::aoResponder` tells a listener of each
+  request, answered (a refusal included, and a 5xx that brings the server's `detail`: `::ErroPedido`, `doNinho`) or not: the "no network" notice goes by it (`src/guarda/rede.ts::useSemRede`; what counts: [local copy](casa.appCelular.copiaLocal.md)).
 - **401.** Besides refusing, it calls the shell's listener so the screens give way to "Quem é você?"
   (`src/pedido.ts::aoFicarSemSessao`, `::pedir`).
 - **`segmento`** encodes an id as one path segment, `.` included (`src/pedido.ts::segmento`).
@@ -106,7 +107,11 @@ status: pronto
   screens), so the longest title ("Investimentos") fits beside the corner. A page opened from the Ajustes
   uses `::TituloDosAjustes`: "‹ Ajustes" and the logo on one row (`Canto` with `engrenagem={false}`: no gear on a
   page the Ajustes opened, df-fjyxz), the title on the next.
-  `::BotaoVoltar` is the header's one back button (the lists' `src/listas.tsx::Voltar` included).
+  The Ajustes page itself and "Meus presentes" end their header with the same `Canto` without the gear.
+  While the server does not answer, the logo gives its place to the "no network" notice of the
+  [local copy](casa.appCelular.copiaLocal.md), with how many changes wait (`src/guarda/rede.ts::useSemRede`, `::Esperam`;
+  below 360 px a crossed-out cloud): the header stays the same size (df-4x4ht.4).
+  `src/Canto.tsx::BotaoVoltar` is the header's one back button (the lists' `src/listas.tsx::Voltar` included).
 - **When something happened** (`src/quando.ts::diaEHora`, df-xca50): an instant as "10/12 às 14:32"
   in the device's zone, never "há N dias". Used by
   [Finanças](casa.telasNinho.financasTelas.md) (the last good run) and the admin's panel of the
@@ -140,7 +145,7 @@ tests of `e2e/tela.spec.ts` "sem rede, apagar falha e a releitura também…" (o
 | Arrow | Contract |
 | --- | --- |
 | Casca (with the admin's panel), Compras, Desejos, Finanças, the calendar → Comum (TS import) | none |
-| Comum → [Cópia local](casa.appCelular.copiaLocal.md) (`src/dados.ts::useDados` reads through the copy and queues the change a screen marks) | none |
+| Comum → [Cópia local](casa.appCelular.copiaLocal.md) (`src/dados.ts::useDados` reads through the copy and queues the change a screen marks; `src/Canto.tsx::Canto` shows its "no network" notice) | none |
 
 The model draws no HTTP arrow from this box: `pedido.ts` carries the HTTP calls of the other boxes,
 whose arrows leave the file that writes the route (`arquitetura/componentes-telas.c4:9`, and the arrows `::cascaHoje->servidorHoje`, `::listaTelasHoje->listaHoje`, `::calendarioTelasHoje->calendarioHoje`, `::desejosTelasHoje->desejosHoje`, `::desejosTelasHoje->servidorHoje`, `::financasTelasHoje->financasNinhoHoje`).

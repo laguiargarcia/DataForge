@@ -7,15 +7,51 @@
 /** Pedido recusado, com a mensagem que a tela mostra e o status HTTP. */
 export class ErroPedido extends Error {
   readonly status: number
+  /** A mensagem é o `detail` que o servidor do ninho deu, e não a que se faz aqui só com o status. */
+  readonly doNinho: boolean
 
-  constructor(mensagem: string, status: number) {
+  constructor(mensagem: string, status: number, doNinho = false) {
     super(mensagem)
     this.status = status
+    this.doNinho = doNinho
   }
 }
 
-/** O servidor não respondeu: o fetch rejeitou (sem rede) ou o prazo dado a `pedir` estourou. */
+/** A resposta do servidor não chegou: o fetch rejeitou (sem rede), o corpo parou no meio do caminho ou o prazo dado
+ * a `pedir` estourou. */
 export class SemResposta extends Error {}
+
+const ouvintesDaResposta = new Set<(respondido: boolean) => void>()
+
+/** Avisa de cada pedido de `pedir`: `true` quando o servidor do ninho respondeu, mesmo recusando; `false` quando
+ * a resposta dele não chegou: o fetch rejeitou, o corpo parou no meio do caminho, o prazo estourou ou veio um 5xx
+ * sem o `detail` do ninho (o 502 do `tailscale serve` num deploy). Um 5xx com o `detail` é resposta: o ninho
+ * disse, por exemplo, que o Pluggy está fora do ar. É por onde o aviso de sem rede sabe se há rede até o servidor
+ * (src/guarda/rede.ts); quem decide se mostra a cópia ou tenta de novo segue perguntando ao `semResposta`.
+ * Devolve como parar de ouvir. */
+export function aoResponder(ouvinte: (respondido: boolean) => void): () => void {
+  ouvintesDaResposta.add(ouvinte)
+  return () => {
+    ouvintesDaResposta.delete(ouvinte)
+  }
+}
+
+function avisar(respondido: boolean): void {
+  for (const ouvinte of ouvintesDaResposta) ouvinte(respondido)
+}
+
+// Quantas respostas do ninho já chegaram: um pedido que fica sem resposta só avisa se nenhuma chegou desde que ele
+// saiu. O que saiu antes da última resposta pode ser notícia mais velha que ela: a leitura que ficou pendurada com
+// a rede fora só desiste minutos depois de a rede voltar, e acenderia o aviso numa tela parada. O preço: a queda
+// de verdade que pega um pedido saído antes da última resposta só aparece no próximo que ficar sem resposta.
+let respostas = 0
+
+function chegouResposta(): void {
+  respostas += 1
+  avisar(true)
+}
+
+const eRespostaDoNinho = (e: unknown) => (e instanceof ErroPedido ? e.status < 500 || e.doNinho : !(e instanceof SemResposta))
 
 let semSessao: (() => void) | null = null
 // Conta as trocas de sessão (alguém entrou, alguém saiu): a resposta de um pedido feito numa sessão
@@ -55,9 +91,15 @@ async function fazer<T>(endereco: string, opcoes: RequestInit): Promise<T> {
   if (!r.ok) {
     if (r.status === 401 && feitoNa === epoca) semSessao?.()
     const detalhe = await r.json().then((c: { detail?: unknown }) => c.detail, () => undefined)
-    throw new ErroPedido(typeof detalhe === 'string' ? detalhe : `Falha no pedido: HTTP ${r.status}`, r.status)
+    if (typeof detalhe === 'string') throw new ErroPedido(detalhe, r.status, true)
+    throw new ErroPedido(`Falha no pedido: HTTP ${r.status}`, r.status)
   }
-  return (r.status === 204 ? undefined : await r.json()) as T
+  if (r.status === 204) return undefined as T
+  // O corpo que chegou inteiro e não é JSON é defeito do servidor; o que não chegou inteiro (a rede caiu no meio)
+  // é falta de resposta.
+  return r.json().catch((e: unknown) => {
+    throw e instanceof SyntaxError ? e : new SemResposta(e instanceof Error ? e.message : String(e), { cause: e })
+  }) as Promise<T>
 }
 
 /** Faz o pedido e devolve o corpo JSON (nada num 204); recusado, lança ErroPedido com a mensagem
@@ -66,6 +108,19 @@ async function fazer<T>(endereco: string, opcoes: RequestInit): Promise<T> {
  * mesmo de novo. */
 export async function pedir<T>(metodo: string, endereco: string, corpo?: unknown, prazo?: number): Promise<T> {
   const opcoes = opcoesDe(metodo, corpo)
+  const respostasAoSair = respostas
+  try {
+    const lido = await noPrazo<T>(endereco, opcoes, prazo)
+    chegouResposta()
+    return lido
+  } catch (e) {
+    if (eRespostaDoNinho(e)) chegouResposta()
+    else if (respostas === respostasAoSair) avisar(false)
+    throw e
+  }
+}
+
+function noPrazo<T>(endereco: string, opcoes: RequestInit, prazo: number | undefined): Promise<T> {
   if (prazo === undefined) return fazer(endereco, opcoes)
   const signal = AbortSignal.timeout(prazo)
   return fazer<T>(endereco, { ...opcoes, signal }).catch((e: unknown) => {
@@ -75,8 +130,8 @@ export async function pedir<T>(metodo: string, endereco: string, corpo?: unknown
   })
 }
 
-/** Verdade quando o pedido ficou sem resposta do servidor do ninho: o fetch rejeitou (sem rede), o prazo estourou
- * ou veio um 5xx (um deploy para o servidor, e o `tailscale serve` responde 502). É como a fila, a casca e as
+/** Verdade quando o pedido ficou sem resposta do servidor do ninho: o fetch rejeitou (sem rede), o corpo parou no
+ * meio do caminho, o prazo estourou ou veio um 5xx (um deploy para o servidor, e o `tailscale serve` responde 502). É como a fila, a casca e as
  * leituras sabem que não há rede. Uma recusa do servidor (401, 404, 422) é resposta, e qualquer outro erro (um
  * corpo que não é JSON, um defeito de quem chamou) não é falta de rede. */
 export function semResposta(e: unknown): boolean {

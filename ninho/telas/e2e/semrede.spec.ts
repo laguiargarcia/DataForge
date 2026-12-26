@@ -70,6 +70,51 @@ test('sem rede a casca abre com quem entrou por último, e quem troca de pessoa 
   expect((await context.request.get('api/eu')).status()).toBe(401)
 })
 
+test('sem rede o canto do cabeçalho avisa e conta o que espera; com a rede, a mudança que o servidor recusa aparece até ser dispensada', async ({ page, context }, info) => {
+  expect((await context.request.post('api/entrar', { data: login })).status()).toBe(204)
+  await abrirEGuardar(page, './?tela=listas')
+  const cabecalho = page.locator('header').filter({ visible: true })
+  await expect(cabecalho.getByAltText('ninho')).toBeVisible()
+  await expect(cabecalho.getByText('Sem rede', { exact: true })).toHaveCount(0)
+
+  // Uma mudança na fila da ana, como a tela de uma lista a poria: marcar um item que já não existe no servidor.
+  const eu = await (await context.request.get('api/eu')).json() as { id: string }
+  await context.setOffline(true)
+  await page.evaluate(async pessoa => {
+    const banco = await new Promise<IDBDatabase>((abriu, falhou) => {
+      const pedido = indexedDB.open(`ninho-pessoa-${pessoa}`)
+      pedido.onsuccess = () => abriu(pedido.result)
+      pedido.onerror = () => falhou(pedido.error)
+    })
+    const troca = banco.transaction('fila', 'readwrite')
+    troca.objectStore('fila').add({
+      metodo: 'PATCH', rota: `api/lista/itens/${'e'.repeat(32)}`, corpo: { comprado: true }, descricao: 'Marcar Leite como comprado',
+      op_id: 'f'.repeat(32), pessoa, feitaEm: new Date().toISOString(),
+    })
+    await new Promise<void>((feito, falhou) => {
+      troca.oncomplete = () => feito()
+      troca.onerror = () => falhou(troca.error)
+    })
+    banco.close()
+  }, eu.id)
+  await page.reload()
+  await expect(cabecalho.getByText('Sem rede', { exact: true })).toBeVisible()
+  await expect(cabecalho.getByText('1 a enviar', { exact: true })).toBeVisible()
+  await expect(cabecalho.getByAltText('ninho')).toBeHidden()
+  await page.screenshot({ path: info.outputPath('sem-rede.png') })
+  // A rede volta: a fila sai, o servidor recusa a mudança, e ela aparece no alto com o motivo.
+  await context.setOffline(false)
+  await expect(page.getByText('Marcar Leite como comprado', { exact: true })).toBeVisible()
+  await expect(page.getByText(/^Não foi feito: /)).toBeVisible()
+  await expect(cabecalho.getByText('Sem rede', { exact: true })).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath('recusada.png') })
+  await page.getByRole('button', { name: 'Dispensar', exact: true }).click()
+  await expect(page.getByText('Marcar Leite como comprado', { exact: true })).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('navigation', { name: 'Módulos' })).toBeVisible()
+  await expect(page.getByText('Marcar Leite como comprado', { exact: true })).toHaveCount(0)   // dispensada, não volta
+})
+
 /** Abre a página já entregue pelo service worker, com a ana dentro. */
 async function abrirControlada(page: Page, endereco: string) {
   await abrirEGuardar(page, endereco)
