@@ -177,3 +177,62 @@ test('sem rede, o aplicar e as edições ficam desligados, com o aviso, e a cole
   await irParaParte(page, 'Transações')
   await expect(transacoes.getByRole('listitem').first().getByRole('button').first()).toBeVisible()
 })
+
+// O pedido que fica sem resposta é o que acende o "Sem rede": o que a pessoa tinha aberto fica aberto, com o erro da
+// gravação e o que ela digitou; só o que estava fechado deixa de abrir.
+test('a rede que cai com uma edição aberta deixa-a aberta, com o erro da gravação e o que a pessoa digitou', async ({ page, context }) => {
+  expect((await context.request.post('api/entrar', { data: login })).status()).toBe(204)
+  await semColeta(page)
+  await abrirNoMes(page, 'Investimentos', './?tela=financas')
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  const investimentos = page.getByRole('region', { name: 'Investimentos', exact: true })
+  const primeiro = investimentos.getByRole('listitem').first()
+  await primeiro.getByRole('button').first().click()
+  await primeiro.getByLabel('Apelido').fill('Reserva e2e')
+  await context.setOffline(true)
+  await primeiro.getByRole('button', { name: 'Salvar' }).click()
+  await expect(primeiro.getByRole('alert')).toBeVisible()
+  await expect(avisoDaCopia(page)).toBeVisible()
+  await expect(primeiro.getByLabel('Apelido')).toHaveValue('Reserva e2e')
+  await expect(primeiro.getByRole('button', { name: 'Salvar' })).toBeEnabled()
+  await expect(investimentos.getByRole('listitem').nth(1).getByRole('button')).toHaveCount(0)
+
+  // A rede volta: a segunda edição, nas Categorias, abre, e cai do mesmo jeito.
+  await context.setOffline(false)
+  await expect(semRedeNoCabecalho(page)).toHaveCount(0)
+  await irParaParte(page, 'Categorias')
+  const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
+  await dicionario.getByRole('button', { name: 'Adicionar categoria' }).click()
+  await dicionario.getByLabel('Subcategoria').fill('Subcat sem rede')
+  await dicionario.getByLabel('Categoria', { exact: true }).fill('Grupo sem rede')
+  await dicionario.getByLabel('Tipo').selectOption({ index: 1 })
+  await context.setOffline(true)
+  await dicionario.getByRole('button', { name: 'Salvar' }).click()
+  await expect(dicionario.getByRole('alert')).toBeVisible()
+  await expect(avisoDaCopia(page)).toBeVisible()
+  await expect(dicionario.getByLabel('Subcategoria')).toHaveValue('Subcat sem rede')
+  await expect(dicionario.getByRole('listitem').first()).toBeVisible()
+  await expect(dicionario.getByRole('listitem').getByRole('button')).toHaveCount(0)
+})
+
+// Uma rota que quebra sem dizer o motivo conta como sem resposta (src/pedido.ts): respondida antes das outras, acende
+// o "Sem rede", e a resposta seguinte o apaga. Sem o mínimo entre duas voltas (src/financas/leitura.ts::ENTRE_VOLTAS),
+// cada volta faria a tela reler tudo e pedir a coleta de novo, sem parar.
+test('uma rota de Finanças que quebra a cada pedido não faz a tela reler nem pedir a coleta sem parar', async ({ page, context }) => {
+  expect((await context.request.post('api/entrar', { data: login })).status()).toBe(204)
+  const depois = () => new Promise(pronto => { setTimeout(pronto, 150) })
+  await page.route('**/api/financas/**', async rota => { await depois(); await rota.fallback() })
+  await page.route('**/api/financas/coleta', async rota => { await depois(); await rota.fulfill({ status: 202, json: { run_id: null, motivo: 'recente' } }) })
+  await page.route('**/api/financas/avisos', rota => rota.fulfill({ status: 500, body: '' }))
+  const pedidos: Record<string, number> = {}
+  page.on('request', pedido => {
+    const rota = `${pedido.method()} ${new URL(pedido.url()).pathname.split('/api/financas/')[1]}`
+    if (!rota.endsWith('undefined')) pedidos[rota] = (pedidos[rota] ?? 0) + 1
+  })
+  await abrirNoMes(page, 'Transações', './?tela=financas')
+  await expect(page.getByRole('region', { name: 'Transações', exact: true }).getByRole('listitem').first()).toBeVisible()
+  await expect.poll(() => pedidos['GET avisos']).toBeGreaterThanOrEqual(2)   // a volta que conta fez reler uma vez
+  await page.waitForTimeout(2000)
+  expect(Object.entries(pedidos).filter(([, vezes]) => vezes > 3)).toEqual([])
+  expect(pedidos['POST coleta']).toBeLessThanOrEqual(2)
+})

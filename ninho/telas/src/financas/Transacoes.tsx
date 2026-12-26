@@ -20,7 +20,8 @@ import { useVoltar } from '../voltar'
 // como revisadas, e o aviso que fica oferece desfazer), o aviso de edições não aplicadas e o aplicar com o andamento. Com os dados de
 // outra pessoa (o admin escolheu em "De quem") só lê: nenhuma linha abre, o Aplicar não é oferecido e o aplicar
 // dele não é seguido nem mostrado. Sem resposta do servidor também só lê, com o aviso de quando é a cópia
-// (src/financas/AvisoDaCopia.tsx; df-4x4ht.16); o aplicar que já estava em curso segue sendo acompanhado. As
+// (src/financas/AvisoDaCopia.tsx; df-4x4ht.16): só a linha que já estava aberta e a seleção já ligada ficam, e o
+// aplicar que já estava em curso segue sendo acompanhado. As
 // linhas sem dono não têm edições nem marca de revisado: nem as lê, nem oferece o filtro. Quando a lista junta mais de um ano, cada dia leva o ano.
 
 const classeBotao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold shrink-0 disabled:opacity-40'
@@ -95,12 +96,9 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, coletas }: P
   useVoltar(visivel && aberta !== null, () => setAberta(null))
   // A seleção ligada é um passo do voltar, como o "Cancelar" dela.
   useVoltar(visivel && marcadas !== null, () => setMarcadas(null))
-  // A linha aberta e a seleção não ficam esperando a rede voltar: o que ofereciam não pode ser gravado.
-  useEffect(() => {
-    if (!soCopia) return
-    setAberta(null)
-    setMarcadas(null)
-  }, [soCopia])
+  // Na cópia nenhuma linha abre nem se marca. A que já estava aberta, e a seleção já ligada, ficam: o que a pessoa
+  // escolheu não some, e a gravação que não chega diz ali mesmo por quê.
+  const parada = (id: string) => deOutraPessoa || (soCopia && aberta !== id && marcadas === null)
   // Do toque em "Aplicar" (ou da página aberta com um aplicar em curso) até as leituras voltarem.
   const [aplicando, setAplicando] = useState(false)
   const [execucao, setExecucao] = useState<Execucao | null>(null)
@@ -227,7 +225,7 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, coletas }: P
         )}
         {!aplicando && !falhaAplicar && valorEdicoes?.pendente && (
           <div className="rounded-[20px] bg-cartao px-4 py-3 flex items-center gap-3">
-            <p className="m-0 flex-1">Há edições não aplicadas</p>
+            <p className="m-0 flex-1">Há edições não aplicadas{soCopia && !deOutraPessoa && '. Aplicar pede rede.'}</p>
             {!soLeitura && <button type="button" className={classeBotao} onClick={iniciarAplicar}>Aplicar</button>}
           </div>
         )}
@@ -317,7 +315,7 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, coletas }: P
               </h2>
               <ul className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden" aria-labelledby={`dia-${dia}`}>
                 {doDia.map(t => (
-                  <Linha key={t.id} transacao={t} correcao={correcao(t.id)} categorias={valorEdicoes?.categorias ?? []} soLeitura={soLeitura}
+                  <Linha key={t.id} transacao={t} correcao={correcao(t.id)} categorias={valorEdicoes?.categorias ?? []} soLeitura={parada(t.id)}
                     aberta={aberta === t.id} marcada={marcadas?.has(t.id)}
                     alternar={() => tocar(t.id)}
                     segurar={soLeitura || marcadas || ocupado ? undefined : () => ligarSelecao([t.id])}

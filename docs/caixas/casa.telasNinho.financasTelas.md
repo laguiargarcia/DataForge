@@ -300,8 +300,11 @@ status: pronto
   agora", in `src/financas/AtualizarBanco.tsx`, asks the server alone): what the server answers is kept on the
   device, in the store of who logged in (`src/financas/leitura.ts::DonoDaCopia`, given by `src/financas/Financas.tsx::Financas`), and when the
   server does not answer (no network, a 5xx, or 4 s of silence once there is a copy) the read returns the copy. An
-  answer that comes after the 4 s is not shown, and still goes to the copy, dated when its request left, unless the
-  copy is newer than that or the screen changed it meanwhile: on a slow network the next opening shows it. The
+  answer that comes after the 4 s still goes to the copy, dated when its request left, unless the copy is newer than
+  that or the screen changed it meanwhile. When it goes in, a part that reads with `useLeitura`, and the list of
+  statements, show it in place of the copy, if no other read nor change of the screen came first (`lerGuardando`'s
+  `tardia`, df-4x4ht.16): on a slow network the part does not stay on the copy. The other readers (the pipeline
+  notices, the months, the dots) show it at the next opening. The
   parts that read with `src/financas/leitura.ts::useLeitura` say where the read is kept (`src/financas/api.ts::COPIA`) and get back `daCopia`
   and `lidaEm`: that the value on screen is the device's, and when it left the server. The pipeline notices
   (`src/financas/Avisos.tsx::Avisos`), the list of statements (`src/financas/Extratos.tsx::Extratos`) and the months
@@ -316,16 +319,23 @@ status: pronto
   shows, above what it read, `src/financas/AvisoDaCopia.tsx::AvisoDaCopia`: "O ninho não respondeu: você vê o que este
   aparelho leu em DD/MM às HH:MM. Mudar, enviar e aplicar pedem rede." (`src/financas/deQuem.ts::avisoDaCopia`; a
   part with two reads says the older time), with "Tentar de novo", which asks its reads again. What writes is off
-  the way the admin's read-only view already had it: the rows of Transações and Investimentos are not buttons, an
-  open editor and the selection close, and "Aplicar", the retry of a failed apply, the forms of Categorias, the
-  explanations and decisions of the Conferência and the nickname of a holding are not offered. What has no read-only
+  the way the admin's read-only view already had it: the rows of Transações and Investimentos are not buttons, and
+  "Aplicar", the retry of a failed apply, the forms of Categorias, the explanations and decisions of the Conferência
+  and the nickname of a holding are not offered. The band of pending edits says why it has no button: "Há edições
+  não aplicadas. Aplicar pede rede.". Nothing new opens, and what the person had open stays open (the open row of
+  Transações and the selection, the nickname of a holding, a form of Categorias, the reason of an explanation): the
+  request with no answer that lights "Sem rede" is often that editor's own save, and it is there that the failure
+  shows, with what was typed. What has no read-only
   form is disabled: "Desfazer" of a batch, "Escolher PDF" and "Pedir o job" in Extratos, and in Bancos the owner of
   an account, the switch, the removal, "Conectar um banco", "Atualizar agora" (a disabled button in place of the
   link to MeuPluggy) and the form of its link. An apply already running keeps being followed: it only reads. The
   fetch check of the opening (`POST /coleta`) is not asked while the shell knows there is no network. When the
   shell's notice goes off (`src/financas/leitura.ts::useRede`, its `voltas`), the check is asked and every mounted
   part, the months, the dots and the pipeline notices read again in the background: everything turns back on with
-  no tap.
+  no tap. A return less than 10 s after the last counted one does not count (`src/financas/leitura.ts::ENTRE_VOLTAS`):
+  the re-read of a return can itself light and clear the notice (below, "Known traps"), and each return would ask
+  for the next. In the Conferência side by side (PC) the notice sits above the list, so the open interval, which
+  follows the scroll, starts at the top and fits above the bar.
 
 ## Rules and invariants
 
@@ -369,7 +379,8 @@ status: pronto
 component tests `src/financas/{Linha,Transacoes,Resumo,Conferencia,leitura}.test.tsx` (`leitura.test.tsx` has the local copy, over a
 fake IndexedDB: the read with no answer shows the copy and says from when, another person's or another period's
 copy never shows, no copy is the old error, a read answered in time rewrites the copy and a late one only an older
-copy the screen did not change, the re-read after a write that gets no answer shows the error; `Bancos.test.tsx` and
+copy the screen did not change, and then takes the copy's place on screen, the return of the network that re-reads
+once and not again within `ENTRE_VOLTAS`, the re-read after a write that gets no answer shows the error; `Bancos.test.tsx` and
 `Extratos.test.tsx` have that last case on the screen; save, refused save and undo of a row; the three exclusive
 apply notices, the failed run, the apply that never started, resuming the kept run id, the read-only person; the day
 headers and their sums, the held finger, the finger that scrolls, Android's context menu, the batch,
@@ -388,7 +399,9 @@ e2e/semrede-financas.spec.ts` opens the eight parts, cuts the network, reloads, 
 under the notice of the copy, less what only a network offers; a month of the Resumo never opened shows the error;
 the months of the grid and the two dots of the Ajustes come back from the copy too; and, with an edit waiting to be
 applied, no "Aplicar", no row to tap, no "Adicionar categoria", "Escolher PDF" and "Conectar um banco" disabled and
-no fetch check asked, until the network returns and all of it is back without a reload (the contract's "Check"). Commands: [commands.md, "The ninho screen"](../commands.md).
+no fetch check asked, until the network returns and all of it is back without a reload (the contract's "Check");
+a nickname and a new category whose save drops with the network stay open with the error and what was typed; and a
+route that breaks with a bare 500 at every request does not make the screen re-read without end. Commands: [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps
 
@@ -407,6 +420,11 @@ no fetch check asked, until the network returns and all of it is back without a 
   500 of another screen's route included ([Cópia local e fila](casa.appCelular.copiaLocal.md), "Known traps"), and
   which only an answered request turns off: with Tailscale back on and ninho in front, no event says so, and
   "Tentar de novo" in the notice is the way out.
+- A Finanças route that breaks with a bare 500 at every request, answered before the others, lights "Sem rede" at
+  each read and the next answer clears it. `ENTRE_VOLTAS` keeps that from becoming an endless re-read (one re-read
+  and one more `POST /coleta`, then nothing), and the price is the network that drops and returns twice within
+  10 s: the second return re-reads nothing, and a part that fell to the copy in between stays on it until "Tentar
+  de novo" or the next background re-read.
 - Nothing removes a copy: each period of the Resumo ever opened, and each person the admin looked at, stays in the
   store of who logged in.
 

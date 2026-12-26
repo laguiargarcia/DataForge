@@ -7,10 +7,10 @@ import { guardaDe } from '../guarda/copia'
 import { PRAZO } from '../guarda/leitura'
 import { ErroPedido, SemResposta } from '../pedido'
 import { COPIA } from './api'
-import { DonoDaCopia, lerGuardando, useLeitura } from './leitura'
+import { DonoDaCopia, ENTRE_VOLTAS, lerGuardando, useLeitura } from './leitura'
 import { redeDoNinho } from '../test/rede'
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers() })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); vi.restoreAllMocks() })
 
 describe('useLeitura', () => {
   it('lê ao montar com o esqueleto, e relê em silêncio quando um aplicar ou uma coleta termina', async () => {
@@ -197,6 +197,53 @@ describe('useLeitura com cópia', () => {
     expect(ler).toHaveBeenCalledTimes(2)
   })
 
+  // Uma rota que quebra com um 500 sem `detail`, respondida antes das outras, acende o "Sem rede" a cada releitura, e
+  // a resposta seguinte o apaga: sem o mínimo entre duas voltas, a parte releria sem parar.
+  it('a volta da rede que vem logo depois de outra não pede outra releitura; passado o mínimo, pede', async () => {
+    await redeDoNinho(true)
+    const relogio = vi.spyOn(performance, 'now').mockReturnValue(50_000)
+    const cairEVoltar = async () => {
+      await act(() => redeDoNinho(false))
+      await act(() => redeDoNinho(true))
+    }
+    const ler = vi.fn(async () => 'do servidor')
+    const { result } = parte(outraPessoa(), ler)
+    await waitFor(() => expect(result.current.carga.fase).toBe('ok'))
+
+    await cairEVoltar()
+    await waitFor(() => expect(ler).toHaveBeenCalledTimes(2))
+    await cairEVoltar()
+    await cairEVoltar()
+    expect(result.current.soCopia).toBe(false)
+    expect(ler).toHaveBeenCalledTimes(2)
+
+    relogio.mockReturnValue(50_000 + ENTRE_VOLTAS)
+    await cairEVoltar()
+    await waitFor(() => expect(ler).toHaveBeenCalledTimes(3))
+  })
+
+  // Numa rede lenta as transações passam do prazo a cada leitura: sem isto a parte ficaria só lendo para sempre.
+  it('a resposta que passou do prazo toma o lugar da cópia na tela, e a parte deixa de só ler', async () => {
+    await redeDoNinho(true)
+    const dono = outraPessoa()
+    await jaAberta(dono)
+    await pausa(5)
+    soOPrazo()
+    let responder: (valor: string) => void = () => undefined
+    const { result } = parte(dono, () => new Promise<string>(r => { responder = r }))
+    await prazoArmado()
+    await act(() => vi.advanceTimersByTimeAsync(PRAZO))
+    vi.useRealTimers()
+    await waitFor(() => expect(result.current.daCopia).toBe(true))
+    expect(result.current.soCopia).toBe(true)
+
+    responder('mais novo')
+    await waitFor(() => expect(result.current.carga).toEqual({ fase: 'ok', valor: 'mais novo' }))
+    expect(result.current.daCopia).toBe(false)
+    expect(result.current.soCopia).toBe(false)
+    expect((await guardado(dono))?.valor).toBe('mais novo')
+  })
+
   it('a parte aberta que relê sem resposta passa a saber que mostra a cópia, e com a rede de volta, que não', async () => {
     let rede = true
     let resposta = 'do servidor'
@@ -281,6 +328,7 @@ describe('useLeitura com cópia', () => {
     responder('do servidor')   // de antes da marca
     await pausa(30)
     expect((await guardado(dono))?.valor).toBe('do servidor, revisado')
+    expect(result.current.carga).toEqual({ fase: 'ok', valor: 'do servidor, revisado' })   // nem na tela
   })
 
   it('a de segundo plano que toma o lugar da de uma gravação ainda no ar e fica sem resposta também mostra o erro', async () => {

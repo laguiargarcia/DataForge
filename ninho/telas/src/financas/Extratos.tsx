@@ -40,21 +40,23 @@ export function Extratos({ aoTerminar }: Props) {
 
   // Sem resposta do servidor, a lista é a da cópia de quem entrou (src/financas/leitura.ts). `mudou`: a leitura
   // fecha um envio ou um job, que a cópia não tem. Daí em diante, nesta tela aberta, cair na cópia é a releitura que
-  // falhou (no "Tentar de novo" também): toda leitura seguinte fecha um envio ou repete uma que falhou.
+  // falhou (no "Tentar de novo" também), até o servidor responder uma: daí a cópia tem o envio, e a releitura que a
+  // rede de volta pede pode mostrá-la. A resposta que chega depois de a cópia ir para a tela toma o lugar dela.
   const dono = useContext(DonoDaCopia)
   const aposMudar = useRef(false)
   const carregar = useCallback((mudou: boolean) => {
     const minha = ++leitura.current
     if (mudou) aposMudar.current = true
     const falhou = (e: unknown) => { if (minha === leitura.current) setLista({ fase: 'erro', mensagem: mensagem(e) }) }
-    return lerGuardando(dono, COPIA.extratos, lerExtratos).then(
+    const mostrar = (lida: { valor: ExtratoGuardado[]; daCopia: boolean; lidaEm: string }) => {
+      if (minha !== leitura.current) return
+      if (!lida.daCopia) aposMudar.current = false
+      setLista({ fase: 'ok', valor: lida.valor, daCopia: lida.daCopia, lidaEm: lida.lidaEm })
+    }
+    return lerGuardando(dono, COPIA.extratos, lerExtratos, undefined, mostrar).then(
       lida => {
-        if (minha !== leitura.current) return
-        if (lida.daCopia && aposMudar.current) {
-          falhou(lida.erro)
-          return
-        }
-        setLista({ fase: 'ok', valor: lida.valor, daCopia: lida.daCopia, lidaEm: lida.lidaEm })
+        if (lida.daCopia && aposMudar.current) falhou(lida.erro)
+        else mostrar(lida)
       },
       falhou,
     )

@@ -8,8 +8,8 @@ import { mensagem } from './aplicar'
 // gravação e, em segundo plano, quando um aplicar ou uma coleta termina. O que o servidor responde fica na cópia
 // local de quem entrou, e é ela que a parte mostra quando ele não responde (df-4x4ht.15;
 // docs/architecture-v2/mobile-client.md, "What each screen does without a network"). Sem rede, ou com a cópia na tela,
-// a parte só lê (`soCopia`): o que grava, envia ou aplica fica desligado, com o aviso de src/financas/AvisoDaCopia.tsx,
-// e quando a rede volta a parte relê (df-4x4ht.16).
+// a parte só lê (`soCopia`): o que grava, envia ou aplica fica desligado, com o aviso de src/financas/AvisoDaCopia.tsx.
+// Ela sai da cópia quando a rede volta, que a faz reler, e quando chega a resposta que passou do prazo (df-4x4ht.16).
 
 export type Carga<T> = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; valor: T }
 
@@ -17,15 +17,25 @@ export type Carga<T> = { fase: 'carregando' } | { fase: 'erro'; mensagem: string
  * null, fora da tela de Finanças: as leituras vão só ao servidor. */
 export const DonoDaCopia = createContext<string | null>(null)
 
+/** O mínimo (ms) entre duas voltas da rede que contam. A releitura de uma volta pode ela mesma apagar e acender o
+ * "Sem rede" (uma rota que quebra com um 500 sem `detail`, respondida antes das outras): sem este mínimo, cada volta
+ * pediria a seguinte, sem parar. */
+export const ENTRE_VOLTAS = 10_000
+
 /** Se o servidor do ninho responde (src/guarda/rede.ts::useSemRede) e quantas vezes a rede voltou com a tela
- * montada: cada volta é a hora de reler o que ficou na tela enquanto ele não respondia. */
+ * montada: cada volta é a hora de reler o que ficou na tela enquanto ele não respondia. A que vem menos de
+ * ENTRE_VOLTAS depois da última contada não conta: quem ficou na cópia tem o "Tentar de novo" do aviso. */
 export function useRede(): { semRede: boolean; voltas: number } {
   const semRede = useSemRede()
   const [voltas, setVoltas] = useState(0)
   const estavaSemRede = useRef(semRede)
+  const ultimaVolta = useRef(-Infinity)
   useEffect(() => {
-    if (estavaSemRede.current && !semRede) setVoltas(n => n + 1)
+    const voltou = estavaSemRede.current && !semRede
     estavaSemRede.current = semRede
+    if (!voltou || performance.now() - ultimaVolta.current < ENTRE_VOLTAS) return
+    ultimaVolta.current = performance.now()
+    setVoltas(n => n + 1)
   }, [semRede])
   return { semRede, voltas }
 }
@@ -33,9 +43,11 @@ export function useRede(): { semRede: boolean; voltas: number } {
 /** Lê do servidor com `ler` e guarda o que veio na cópia de `dono`, em `copia`; sem resposta, devolve a cópia
  * (src/guarda/leitura.ts::lerComCopia). Sem dono, sem `copia` ou num navegador que não guarda (podeGuardar), lê só
  * do servidor, e a falha é a de `ler`. `mudou`: se a tela mudou a cópia depois de o pedido sair (o `alterar` de
- * useLeitura). */
+ * useLeitura). `tardia`: chamada com a resposta do servidor que chegou depois de a cópia ser devolvida, quando ela
+ * entrou na cópia: o servidor responde, e quem mostra a cópia pode trocá-la por ela. */
 export async function lerGuardando<T>(
   dono: string | null, copia: Parte | undefined, ler: () => Promise<T>, mudou: () => boolean = () => false,
+  tardia?: (lida: Lida<T>) => void,
 ): Promise<Lida<T>> {
   if (dono === null || !copia || !podeGuardar()) {
     return ler().then(valor => ({ valor, daCopia: false, lidaEm: new Date().toISOString() }))
@@ -54,7 +66,9 @@ export async function lerGuardando<T>(
   if (lida.daCopia) {
     void doServidor?.then(async valor => {
       const agora = await guarda.ler<T>(copia.chave, copia.versao)
-      if (agora && agora.lidaEm < saiuEm && !mudou()) await guarda.gravar(copia.chave, copia.versao, valor, saiuEm)
+      if (!agora || agora.lidaEm >= saiuEm || mudou()) return
+      await guarda.gravar(copia.chave, copia.versao, valor, saiuEm)
+      tardia?.({ valor, daCopia: false, lidaEm: saiuEm })
     }).catch(() => undefined)
   }
   return lida
@@ -71,7 +85,9 @@ export async function lerGuardando<T>(
  * `alterar` muda o valor lido com o que acabou de ser gravado, sem reler.
  * Com `copia` (onde a leitura fica no aparelho: src/financas/api.ts::COPIA), a leitura passa por `lerGuardando`: sem
  * resposta do servidor a parte mostra a cópia, e `daCopia` e `lidaEm` dizem, com a carga em 'ok', que o valor na
- * tela é do aparelho e quando saiu do servidor. `alterar` muda a cópia também.
+ * tela é do aparelho e quando saiu do servidor. `alterar` muda a cópia também. A resposta do servidor que chega
+ * depois de a cópia ir para a tela toma o lugar dela, se nenhuma outra leitura nem um `alterar` veio antes: numa
+ * rede lenta a parte não fica presa na cópia.
  * `soCopia`: o valor na tela é da cópia, ou o servidor não responde: nada do que a parte grava teria como chegar. */
 export function useLeitura<T>(ler: () => Promise<T>, aplicados: number, copia?: Parte) {
   const dono = useContext(DonoDaCopia)
@@ -101,20 +117,22 @@ export function useLeitura<T>(ler: () => Promise<T>, aplicados: number, copia?: 
       mostrarFalha.current = false
       setCarga(atual => (mostrar || atual.fase !== 'ok' ? { fase: 'erro', mensagem: mensagem(e) } : atual))
     }
+    const mostrar = (lida: Lida<T>) => {
+      mostrarFalha.current = false
+      aposGravar.current = false
+      setCarga({ fase: 'ok', valor: lida.valor })
+      setOrigem({ daCopia: lida.daCopia, lidaEm: lida.lidaEm })
+    }
     const tentar = (): Promise<void> => {
       const antes = alteracoes.current
-      return lerGuardando(dono, onde, ler, () => alteracoes.current !== antes).then(
+      const mudou = () => alteracoes.current !== antes
+      const tardia = (lida: Lida<T>) => { if (leitura.current === minha && !mudou()) mostrar(lida) }
+      return lerGuardando(dono, onde, ler, mudou, tardia).then(
         lida => {
           if (leitura.current !== minha) return valendo.current ?? undefined
-          if (alteracoes.current !== antes) return tentar()
-          if (lida.daCopia && aposGravar.current) {
-            falhou(lida.erro)
-            return undefined
-          }
-          mostrarFalha.current = false
-          aposGravar.current = false
-          setCarga({ fase: 'ok', valor: lida.valor })
-          setOrigem({ daCopia: lida.daCopia, lidaEm: lida.lidaEm })
+          if (mudou()) return tentar()
+          if (lida.daCopia && aposGravar.current) falhou(lida.erro)
+          else mostrar(lida)
           return undefined
         },
         e => {

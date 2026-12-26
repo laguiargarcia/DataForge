@@ -95,10 +95,13 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
   const [checagem] = useState(() => new Checagem({ pedirColeta: pedirColetaDaTela, andamento }, setColeta))
   useEffect(() => () => checagem.parar(), [checagem])
   const { semRede, voltas: redeVoltou } = useRede()
+  const semRedeAgora = useRef(semRede)
+  semRedeAgora.current = semRede
   // Trocar de módulo não para a rodada seguida: a tela segue montada, e os dados relidos esperam a volta. Sem rede a
-  // checagem não é pedida: ela não teria como chegar, e é pedida quando a rede volta.
+  // checagem não é pedida: ela não teria como chegar, e é pedida quando a rede volta (`redeVoltou`, que não conta
+  // a volta que a própria releitura provoca: src/financas/leitura.ts::ENTRE_VOLTAS).
   useEffect(() => {
-    if (!escolhida || semRede) return undefined
+    if (!escolhida || semRedeAgora.current) return undefined
     const checar = () => {
       if (document.visibilityState !== 'visible') return
       void checagem.checar().then(haNovo => {
@@ -110,7 +113,7 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
     checar()
     document.addEventListener('visibilitychange', checar)
     return () => document.removeEventListener('visibilitychange', checar)
-  }, [escolhida, checagem, semRede])
+  }, [escolhida, checagem, redeVoltou])
   const [gravacoes, setGravacoes] = useState(0)   // quantas gravações das Categorias mudaram a versão das edições
   const aoGravar = useCallback(() => setGravacoes(n => n + 1), [])
   const [meses, setMeses] = useState<string[] | null>(null)   // null: ainda não veio, ou não veio (a troca anda um mês por vez)

@@ -41,6 +41,34 @@ it('o PDF guardado cuja releitura fica sem resposta mostra o erro, e não a list
   expect(await screen.findAllByRole('listitem')).toHaveLength(1)
 })
 
+// Depois que o servidor respondeu a releitura do envio, a cópia tem o PDF: a releitura que fica sem resposta a mostra.
+it('sem rede o "Pedir o job" fica desligado, e a releitura da rede que volta, sem resposta, deixa a lista do envio na tela', async () => {
+  await redeDoNinho(true)
+  let rede = true
+  const pedidos = vi.fn(async (_caminho: string, opcoes?: RequestInit) => {
+    if (opcoes?.method === 'POST') return resposta(502, { detail: 'o PDF ficou guardado, mas o job não pôde ser pedido' })
+    if (!rede) throw new TypeError('Failed to fetch')
+    return resposta(200, { arquivos: [GUARDADO] })
+  })
+  vi.stubGlobal('fetch', pedidos)
+  render(<DonoDaCopia value="p-do-job"><Extratos aoTerminar={() => undefined} /></DonoDaCopia>)
+  expect(await screen.findAllByRole('listitem')).toHaveLength(1)
+  const pdf = new File(['%PDF-'], 'novo.pdf', { type: 'application/pdf' })
+  fireEvent.change(screen.getByLabelText('Arquivo PDF do extrato'), { target: { files: [pdf] } })
+  const pedirJob = await screen.findByRole('button', { name: 'Pedir o job' }) as HTMLButtonElement
+  await waitFor(() => expect(pedidos).toHaveBeenCalledTimes(3))   // a leitura, o envio e a releitura dele
+  expect(pedirJob.disabled).toBe(false)
+
+  rede = false
+  await act(() => redeDoNinho(false))
+  expect(pedirJob.disabled).toBe(true)
+  await act(() => redeDoNinho(true))
+  await waitFor(() => expect(pedidos).toHaveBeenCalledTimes(4))
+  expect(await screen.findByRole('region', { name: 'Cópia do aparelho' })).toBeTruthy()
+  expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  expect(screen.queryByText(/^Não foi possível carregar os extratos/)).toBeNull()
+})
+
 it('sem rede o envio fica desligado, com o aviso de quando é a lista; a rede que volta relê e liga o envio (df-4x4ht.16)', async () => {
   await redeDoNinho(true)
   const pedidos = vi.fn(async () => resposta(200, { arquivos: [GUARDADO] }))

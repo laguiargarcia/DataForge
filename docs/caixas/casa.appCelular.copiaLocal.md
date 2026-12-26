@@ -186,14 +186,16 @@ status: pronto
 - **Built: Finanças reads its copy** (df-4x4ht.15, [Tela de finanças](casa.telasNinho.financasTelas.md)): every read
   that fills a part goes through `ninho/telas/src/financas/leitura.ts::lerGuardando`, which calls `lerComCopia` with the
   store of who logged in, one key for each route with what the read asks for (`src/financas/api.ts::COPIA`), and
-  writes to an older copy the answer that came after the deadline, which `lerComCopia` drops. After a write the part
+  writes to an older copy the answer that came after the deadline, which `lerComCopia` drops, and hands it to the
+  part, which shows it in place of the copy (df-4x4ht.16). After a write the part
   does not show the copy until the server answers a read: with no answer it is a failed re-read. It does
   not use `useDados` nor the queue: a change of another module waiting in the queue does not hold a Finanças read on
   the copy.
 - **Built: Finanças only reads without a network** (df-4x4ht.16): a part whose read came from the copy, or opened
   while `src/guarda/rede.ts::useSemRede` says there is no network, shows a notice with the time of the copy and has
-  what writes off; when the notice of the shell goes off the parts read again
-  (`ninho/telas/src/financas/leitura.ts::useRede`).
+  what writes off, except the editor already open, which stays to say its own failed save; when the notice of the
+  shell goes off the parts read again, at most once in 10 s
+  (`ninho/telas/src/financas/leitura.ts::useRede`, `::ENTRE_VOLTAS`).
 
 The signatures other code builds on (`src/guarda/copia.ts`, `src/guarda/fila.ts`, `src/guarda/leitura.ts`,
 `src/guarda/rede.ts`, `src/dados.ts`, `src/pedido.ts`):

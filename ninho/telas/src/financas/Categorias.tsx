@@ -40,7 +40,8 @@ type SecaoProps<T extends Record<string, string>> = Readonly<{
   linha: (item: T) => [string, string]
   salvar: (antiga: string | null, item: T) => Promise<Aviso | null>
   apagando: Apagando
-  /** Os dados de outra pessoa, ou a cópia do aparelho: só a lista, sem formulário. */
+  /** Os dados de outra pessoa, ou a cópia do aparelho: só a lista, e nenhum formulário abre (o que já estava aberto
+   * fica, e a gravação que não chega diz ali por quê). */
   soLeitura: boolean
 }>
 
@@ -105,12 +106,12 @@ function Secao<T extends Record<string, string>>(p: SecaoProps<T>) {
 
   return (
     <section className="rounded-[20px] bg-cartao py-3 flex flex-col" aria-label={p.titulo}>
-      {!p.soLeitura && (
+      {(!p.soLeitura || aberta === NOVO) && (
         <div className="px-4 pb-3">
           <button type="button" aria-expanded={aberta === NOVO} onClick={() => abrir(NOVO, p.novo)} className={botao}>{p.adicionar}</button>
         </div>
       )}
-      {aberta === NOVO && !p.soLeitura && formulario(null)}
+      {aberta === NOVO && formulario(null)}
       {aviso && (
         <output className="block mx-4 mb-2 rounded-[16px] bg-ativa px-3 py-2">
           {aviso.resumo}
@@ -131,12 +132,12 @@ function Secao<T extends Record<string, string>>(p: SecaoProps<T>) {
           )
           return (
             <li key={chave} className="border-t border-linha">
-              {p.soLeitura ? <div className={classeLinha}>{texto}</div> : (
+              {p.soLeitura && aberta !== chave ? <div className={classeLinha}>{texto}</div> : (
                 <button type="button" aria-expanded={aberta === chave} onClick={() => abrir(chave, item)} className={classeLinha}>
                   {texto}
                 </button>
               )}
-              {aberta === chave && !p.soLeitura && formulario(chave)}
+              {aberta === chave && formulario(chave)}
             </li>
           )
         })}

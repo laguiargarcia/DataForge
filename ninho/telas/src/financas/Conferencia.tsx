@@ -102,7 +102,8 @@ function Explicacao({ i, aoMudar, soLeitura }: Readonly<{ i: Intervalo; aoMudar:
     )
   } else if (podeExplicar && motivo === null) {
     corpo = <button type="button" className={`${botao} self-start bg-marca text-texto`} onClick={() => { setErro(null); setMotivo('') }}>Marcar como explicado</button>
-  } else if (podeExplicar) {
+  } else if (i.podeExplicar && motivo !== null) {
+    // O formulário já aberto fica aberto quando a parte passa a só ler: a gravação que caiu com a rede diz o erro nele.
     corpo = (
       <form className="flex flex-col gap-3" onSubmit={e => { e.preventDefault(); if (motivo?.trim() && !gravando) executar(salvar()) }}>
         <label className="flex flex-col gap-1 text-[14px] text-secundario">
@@ -240,11 +241,15 @@ export function Conferencia({ pessoa, aplicados, aoGravar, aoLer }: Readonly<{
   const intervalo = c.intervalos.find(i => i.id === ativo) ?? null
   return (
     <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5">
-      {soCopia && <AvisoDaCopia lidaEm={lidaEm} aoTentar={() => carregar(false)} className="lg:col-span-2" />}
       {intervalo
         ? <Detalhe i={intervalo} voltar={voltar} aoMudar={aoMudar} soLeitura={pessoa !== null || soCopia} />
         : <Resumo c={c} />}
-      <Lista c={c} ativo={intervalo?.id ?? null} escolher={id => setAtivo(id === ativo ? null : id)} escondida={intervalo !== null} secao={lista} />
+      {/* No celular o aviso vem antes de tudo; lado a lado (PC) fica em cima da lista, para o detalhe fixo começar no
+          alto e caber acima da barra. */}
+      <div className="contents lg:flex lg:flex-col lg:gap-3 lg:min-w-0">
+        {soCopia && <AvisoDaCopia lidaEm={lidaEm} aoTentar={() => carregar(false)} className="order-first lg:order-none" />}
+        <Lista c={c} ativo={intervalo?.id ?? null} escolher={id => setAtivo(id === ativo ? null : id)} escondida={intervalo !== null} secao={lista} />
+      </div>
     </div>
   )
 }

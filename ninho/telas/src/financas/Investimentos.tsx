@@ -13,7 +13,8 @@ import { useVoltar } from '../voltar'
 // dá a ele: gravar e tirar valem na hora no servidor, o nome publicado só muda no próximo Aplicar
 // (a faixa "Há edições não aplicadas", em Transacoes.tsx, aparece por `aoGravar`), e até lá a linha
 // mostra o apelido com "vale depois do Aplicar". Com os dados de outra pessoa só lê: nenhum holding abre. Sem
-// resposta do servidor também, com o aviso de quando é a cópia (df-4x4ht.16).
+// resposta do servidor também, com o aviso de quando é a cópia (df-4x4ht.16); o que já estava aberto fica, e a
+// gravação que não chega diz ali por quê.
 
 const botao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold disabled:opacity-40'
 const botaoLeve = 'h-11 px-4 rounded-[999px] text-acento font-medium disabled:opacity-40'
@@ -118,13 +119,13 @@ export function Investimentos({ pessoa, aplicados, aoGravar }: Readonly<{
         <ul className="m-0 p-0 list-none">
           {holdings.map(h => (
             <li key={h.holding_uuid} className="border-t border-linha">
-              {soLeitura ? <div className={classeLinha}><Conteudo h={h} /></div> : (
+              {soLeitura && aberto !== h.holding_uuid ? <div className={classeLinha}><Conteudo h={h} /></div> : (
                 <button type="button" aria-expanded={aberto === h.holding_uuid}
                   onClick={() => setAberto(aberto === h.holding_uuid ? null : h.holding_uuid)} className={classeLinha}>
                   <Conteudo h={h} />
                 </button>
               )}
-              {aberto === h.holding_uuid && !soLeitura && (
+              {aberto === h.holding_uuid && (
                 <Apelido holding={h} gravar={apelido => gravar(h.holding_uuid, apelido)} fechar={() => setAberto(null)} />
               )}
             </li>
