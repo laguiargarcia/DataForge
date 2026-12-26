@@ -17,6 +17,7 @@ def telas(tmp_path, banco, monkeypatch):
     (dist / "assets").mkdir(parents=True)
     (dist / "index.html").write_text("<!doctype html><p>tela</p>", encoding="utf-8")
     (dist / "assets" / "tela.js").write_text("console.log('tela')", encoding="utf-8")
+    (dist / "sw.js").write_text("// service worker", encoding="utf-8")
     (dist / "calendario").mkdir()
     (dist / "calendario" / "index.html").write_text("<!doctype html><p>calendário</p>", encoding="utf-8")
     (dist / "calendario" / "app.webmanifest").write_text("{}", encoding="utf-8")
@@ -46,6 +47,15 @@ def test_a_pagina_vem_na_raiz_sem_cache(telas):
     assert r.headers["content-type"].startswith("text/html")
     assert "<p>tela</p>" in r.text
     assert r.headers["cache-control"] == "no-cache"   # a new build is seen at the next load
+
+
+def test_o_service_worker_vem_da_raiz_sem_cache_e_os_outros_arquivos_nao(telas):
+    """The service worker lists the files of the build (df-4x4ht.5): a cached one would hide a new version."""
+    r = telas.get("/sw.js")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith(("text/javascript", "application/javascript"))
+    assert r.headers["cache-control"] == "no-cache"
+    assert "cache-control" not in telas.get("/assets/tela.js").headers
 
 
 def test_a_pagina_do_calendario_vem_no_endereco_dela_sem_cache(telas):

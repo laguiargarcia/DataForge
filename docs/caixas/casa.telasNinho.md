@@ -44,6 +44,9 @@ status: pronto
   Tailscale once (`ninho/celular/android/app/src/main/java/app/ninho/casa/RedePlugin.java`). The iPhone keeps opening the screens in Safari.
 - Every screen follows the visual identity in `ninho/identidade/README.md` (logo, colours, fonts,
   what is still open); where its colours and fonts live in the code: [the shell](casa.telasNinho.casca.md), "Page".
+- The files of the build are kept on the phone by a service worker, so both pages open without a network
+  (df-4x4ht.5; how, the new-version notice and the traps: [local copy](casa.appCelular.copiaLocal.md)). It keeps
+  no data.
 - No screen reads a local copy of the data yet: the screens read the server and need the network (Lista and
   Desejos: `src/dados.ts:3-6`; offline is the target, below, and the [local copy](casa.appCelular.copiaLocal.md)
   it will read is built, df-4x4ht.1). Only the run id of an apply stays on the
@@ -84,6 +87,8 @@ the tests the PR changed again and again (`e2e/mudados.mjs`, df-dht4f; commands.
 
 - The browser test runs Chromium with the iPhone size; WebKit needs system libraries this machine
   lacks (`playwright.config.ts::navegador`).
+- The browser tests run with service workers blocked, except `e2e/semrede*.spec.ts`
+  (why: [local copy](casa.appCelular.copiaLocal.md), "Known traps").
 - A new front makes Sonar fail on new-code coverage: `bd memories sonar-front-novo-cobertura-e-e2e`.
 - What a screen reads is done only after the prod server served it (df-p0pu).
 

@@ -22,7 +22,8 @@ status: pronto
 ## What it does, and what not
 
 - **Page.** `index.html` (cream `theme-color`, the two icons of `public/`) loads `main.tsx`, which
-  mounts `App` with `index.css` (`index.html:1-16`, `src/main.tsx:1-10`). The colours and fonts in
+  mounts `App` with `index.css` and, beside it, the new-version notice that registers the service worker and shows over the header
+  (`src/guarda/Versao.tsx::Versao`, of the [local copy](casa.appCelular.copiaLocal.md)) (`index.html:1-16`, `src/main.tsx:1-12`). The colours and fonts in
   `src/index.css:13-30` are those of `ninho/identidade/README.md`, its surface tones `faixa`, `linha`
   and `ativa` included (`src/index.css:22-24`; df-f1x0); titles fall back to a system
   serif until Migra is licensed (`src/index.css:28-29`).
