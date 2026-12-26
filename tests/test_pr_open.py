@@ -70,6 +70,13 @@ def test_routes_given_later_are_added_to_the_body_of_the_open_pr_once(world):
     assert not any(c[1:2] == ["api"] for c in world["calls"])
 
 
+def test_only_the_routes_the_open_pr_does_not_ask_yet_are_added(world):
+    world["listed"], world["body"] = URL, "old body\n\nprod-routes: /api/ab /api/b\n"
+    assert pr_open.main(["--routes", "/api/a", "/api/b"]) == 0
+    patch = next(c for c in world["calls"] if c[1:2] == ["api"])
+    assert patch[patch.index("-f") + 1] == "body=old body\n\nprod-routes: /api/ab /api/b\n\nprod-routes: /api/a\n"
+
+
 @pytest.mark.parametrize(("diff", "said"), [("1\t0\tscripts/prod/deploy.sh\n", True), ("1\t0\tREADME.md\n", False)])
 def test_a_diff_that_calls_for_a_review_is_said_and_still_pushed(world, capsys, diff, said):
     world["diff"] = diff

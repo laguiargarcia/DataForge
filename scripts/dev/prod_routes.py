@@ -12,8 +12,9 @@ ROUTE = re.compile(r"(?:(?:GET|POST|PUT|PATCH|DELETE)(?:=[0-9]{3})?:)?/[\w/.?=&-
 
 
 def in_body(body: str) -> list[str]:
-    """The words of the body's first `prod-routes:` line."""
-    return found.group(1).split() if (found := LINE.search(body)) else []
+    """The words of every `prod-routes:` line of the body, each once: pr_open.py adds a line for the routes given later
+    (df-dh77f)."""
+    return list(dict.fromkeys(word for line in LINE.findall(body) for word in line.split()))
 
 
 def refusal(routes: list[str]) -> str:

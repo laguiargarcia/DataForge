@@ -56,8 +56,8 @@ status: pronto
   (the hook's timeout is 240). A new head gets its own 10 minutes for its CI to start. A job still running when auto-merge merged is not required and is said as such, without the force-cancel hint of a stuck job (df-8eylu). Every gh and Sonar call has a timeout and is tried
   up to 5 times (Sonar: df-ta9kl). On the way it reads Sonar once it analysed the head (gate, issues, hotspots; what is left open
   after the merge is said, to fix in a new PR or a bead; a gate NONE, a branch's first analysis, says to run the job again), waits until `$PROD_TMP/df-deploy.state` says a
-  deploy that holds the merge went through, asks the routes of `--routes` or of the PR body's
-  `prod-routes: /api/a /api/b` line (giving the `Servido pela prod:` line for the bead's close; a write route in the
+  deploy that holds the merge went through, asks the routes of `--routes` or of every
+  `prod-routes: /api/a /api/b` line of the PR body (giving the `Servido pela prod:` line for the bead's close; a write route in the
   forms of `ninho-com-login.sh`, `PUT=422:/api/a` or `'POST=202:/api/b#campo=valor'`: it runs for real on prod, and again
   each time the watcher is run again on the merged PR: df-5dzyj, df-45iw1, df-f9j3a), and removes
   the PR's worktree under `.worktrees/` and its local branch only when its branch is at the merged head and it
@@ -65,7 +65,7 @@ status: pronto
   lacks, a change, an untracked file or another ignored one (a `dataforge.db`, `ninho-dados/`)
   keeps both; when the session's shell was in the removed worktree, the report says to spend the next command on a `cd` out alone, since Claude Code does not run it (df-9xcp2). By hand, in the background: `python3 scripts/dev/pr_watch.py <n>`; on a merged PR it follows it
   from the deploy, and when main's run of the merge was already red with a newer run going on, it follows that newer run (df-i0zdw); every stopped report ends with that command. On a branch that has its PR, `pr_open.py`
-  pushes, adds the `--routes` to the PR body and turns auto-merge on again; a title or body given then is said to be left aside. Exit 2 always carries the report; 0 means nothing to watch, a PR of another repository,
+  pushes, adds the `--routes` the PR body does not ask yet, in a line of their own (df-dh77f), and turns auto-merge on again; a title or body given then is said to be left aside. Exit 2 always carries the report; 0 means nothing to watch, a PR of another repository,
   or another watcher of that PR already runs (a lock the kernel drops when it ends). A session that waits for
   another session's PR asks to be told, in the background: `python3 scripts/dev/pr_watch.py <n> --avisar` runs
   beside that PR's watcher, only reads, and ends once, with a report, at the merge or at what stops it (a red
