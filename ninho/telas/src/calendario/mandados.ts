@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { novoId } from './api'
+import { novoId } from '../guarda/fila'
 
 /** O id de cada mudança que uma folha manda. Cada conteúdo novo é outra mudança; o mesmo de novo, sem outro no meio, é a mesma:
  * uma que ficou sem resposta pode ter valido. */

@@ -53,20 +53,25 @@ status: pronto
     `recusadas`, `src/guarda/copia.ts::FILA`), with who made it, when, the sentence the person reads if it is
     refused (`descricao`) and an `op_id`: the `id` the body of a creation (a `POST`) carries, else a new
     `src/guarda/fila.ts::novoId`. The key the database gives each entry grows, and that is the order. The two stores came with
-    `VERSAO_DO_BANCO` 2: a database the older screens made keeps its copy, and the device's record gets none.
-  - `::enviar` sends the entries of who is in, oldest first, one at a time, each with a deadline of 15 s. The
+    `src/guarda/copia.ts::VERSAO_DO_BANCO` 2: a database the older screens made keeps its copy. The device's
+    record has no queue and stays at version 1 (`::VERSAO_DO_APARELHO`), so a page with the older screens goes
+    on writing who logged in.
+  - `src/guarda/fila.ts::enviar` sends the entries of who is in, oldest first, one at a time, each with a deadline of 15 s. The
     `op_id` goes as `/api/calendario` already takes it: in the JSON body of a `POST`, `PATCH` or `PUT`, and in
     the query (`?op_id=`) of a `DELETE`, which has no body. Sent again with the same `op_id` (the answer was
     lost), the server applies it once.
-  - Before sending it asks `GET /api/eu` and goes on only when the id is the person's: who the server sees is the
-    cookie, which belongs to the whole browser, and another tab may have changed person. With an empty queue it
-    asks nothing.
+  - Before each change it asks `GET /api/eu`, with its own deadline, and goes on only when the id is the
+    person's: who the server sees is the cookie, which belongs to the whole browser, and another tab may have
+    changed person, in the middle of a sending too. With an empty queue it asks nothing.
   - No answer (no network, the deadline, a 5xx) or a 401: the entry stays and the sending stops at it. Any other
     refusal (403, 404, 409, 422) takes the entry out of the queue into the refused ones, with the status and the
     server's message, in one transaction, and the sending goes on. A `DELETE` answered 404 counts as done.
   - One sending at a time in a page: a request that arrives while one runs waits for it and makes one more pass.
-    Two tabs may still send the same entry at once; the `op_id` is what makes that harmless.
-  - `::ligarEnvio` sends when the app opens, when the page comes back to the front (`visibilitychange`), when the
+    Two tabs may still send the same entry at once: the `op_id` makes the server apply it once, and one
+    refused to both goes to the refused ones once (`::tirar`).
+  - The first `enfileirar` of a page asks the browser to keep the storage, as the first write of the copy does
+    (`src/guarda/copia.ts::pedirParaManter`): the queue is what cannot be read again from the server.
+  - `src/guarda/fila.ts::ligarEnvio` sends when the app opens, when the page comes back to the front (`visibilitychange`), when the
     network comes back (`online`) and after each `enfileirar`; with the app closed nothing is sent. It returns how
     to turn it off (the person left).
   - `::pendentes` and `::recusadas` read the two lists, `::dispensar` takes a refused one out, and
@@ -163,12 +168,11 @@ from the service worker, and a request to `/api` fails; and a new version: the n
 
 | Arrow | Contract |
 | --- | --- |
-| Cópia local → Casca (TS import of the type `Eu`) | none |
-| Casca, App do calendário → Cópia local (each `main.tsx` mounts `Versao`, which registers the service worker) | none |
-| Cópia local → Comum às telas (TS import of the button's class, `src/listas.tsx::classeBotao`) | none |
+| Cópia local → Casca (the type `Eu`; the queue asks who is in the session, `src/eu.ts::lerEuOuNinguem`) | none |
+| Casca, App do calendário → Cópia local (each `main.tsx` mounts `Versao`, which registers the service worker; the shell keeps and reads who logged in last; the calendar makes the id of each change with the queue's `novoId`) | none |
+| Cópia local → Comum às telas (the button's class, `src/listas.tsx::classeBotao`; the queue sends through `src/pedido.ts::pedir`) | none |
 
 | Arrow (target) | Contract |
 | --- | --- |
 | Compras, Desejos → Cópia local (read it and queue changes); Finanças → Cópia local (only reads it) | [mobile-client](../architecture-v2/mobile-client.md), to build in df-4x4ht |
-| Cópia local → Comum às telas (`pedir`) | none |
 | Cópia local → [Lista de compras](casa.ninho.lista.md), [Desejos](casa.ninho.desejos.md) | [server-modules](../architecture-v2/server-modules.md); [mobile-client](../architecture-v2/mobile-client.md) |

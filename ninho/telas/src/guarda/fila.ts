@@ -7,7 +7,7 @@
 import type { IDBPDatabase } from 'idb'
 import { lerEuOuNinguem, type Eu } from '../eu'
 import { ErroPedido, pedir, semResposta } from '../pedido'
-import { abrirBancoDe, FILA, RECUSADAS } from './copia'
+import { abrirBancoDe, FILA, pedirParaManter, RECUSADAS } from './copia'
 
 /** O que uma tela põe na fila. A `rota` é a que o `pedir` recebe ("api/lista/itens/abc"), e a `descricao` é a frase
  * que a pessoa lê na lista das recusadas ("Marcar Leite como comprado"). */
@@ -51,6 +51,7 @@ export async function enfileirar(pessoaId: string, mudanca: Mudanca): Promise<vo
   const entrada: Pendente = {
     ...mudanca, op_id: typeof doCorpo === 'string' ? doCorpo : novoId(), pessoa: pessoaId, feitaEm: new Date().toISOString(),
   }
+  pedirParaManter()   // a fila é o que não dá para ler de novo do servidor
   const banco = await abrirBancoDe(pessoaId)
   await banco.add(FILA, entrada)
   avisar()
@@ -102,24 +103,28 @@ async function aMaisAntiga(banco: IDBPDatabase): Promise<{ chave: IDBValidKey; e
   return cursor ? { chave: cursor.key, entrada: cursor.value as Pendente } : null
 }
 
+// Tira a mudança da fila; a recusada vai para a lista das recusadas, uma vez só: outra aba pode ter mandado a mesma
+// e ouvido a mesma recusa.
+async function tirar(banco: IDBPDatabase, chave: IDBValidKey, recusada: Recusada | null): Promise<void> {
+  const troca = banco.transaction([FILA, RECUSADAS], 'readwrite')
+  const recusadas = troca.objectStore(RECUSADAS)
+  await troca.objectStore(FILA).delete(chave)
+  if (recusada && (await recusadas.index('op_id').getKey(recusada.op_id)) === undefined) await recusadas.add(recusada)
+  await troca.done
+}
+
 // Manda as mudanças de `eu`, da mais antiga à mais nova, e para na primeira que fica sem resposta.
 async function enviarAsDe(eu: Eu): Promise<void> {
   const banco = await abrirBancoDe(eu.id)
-  let proxima = await aMaisAntiga(banco)
-  if (!proxima) return
-  // Quem o servidor vê é o cookie, que é do navegador inteiro: outra aba pode ter trocado de pessoa, e a fila de
-  // uma pessoa só sai na sessão dela.
-  const naSessao = await lerEuOuNinguem().catch(() => null)
-  if (naSessao?.id !== eu.id) return
-  while (proxima) {
+  for (let proxima = await aMaisAntiga(banco); proxima; proxima = await aMaisAntiga(banco)) {
+    // Quem o servidor vê é o cookie, que é do navegador inteiro: outra aba pode ter trocado de pessoa, também no
+    // meio de um envio, e a fila de uma pessoa só sai na sessão dela. Por isso a pergunta vai antes de cada mudança.
+    const naSessao = await lerEuOuNinguem().catch(() => null)
+    if (naSessao?.id !== eu.id) return
     const fim = await mandar(proxima.entrada)
     if (fim === 'parar') return
-    const troca = banco.transaction([FILA, RECUSADAS], 'readwrite')
-    await troca.objectStore(FILA).delete(proxima.chave)
-    if (fim !== 'feita') await troca.objectStore(RECUSADAS).add({ ...proxima.entrada, ...fim } satisfies Recusada)
-    await troca.done
+    await tirar(banco, proxima.chave, fim === 'feita' ? null : { ...proxima.entrada, ...fim })
     avisar()
-    proxima = await aMaisAntiga(banco)
   }
 }
 
@@ -138,8 +143,8 @@ async function passadas(eu: Eu): Promise<void> {
 
 /** Manda ao servidor as mudanças de `eu` que esperam na fila, em ordem, uma de cada vez. Sem resposta, ou num 401,
  * para e a mudança fica; a que o servidor recusa (403, 404, 409, 422 ou outra recusa) vai para as recusadas e o
- * envio segue; apagar o que já não existe (um DELETE respondido 404) conta como feito. Não manda nada quando quem
- * está na sessão do servidor é outra pessoa. */
+ * envio segue; apagar o que já não existe (um DELETE respondido 404) conta como feito. Antes de cada mudança
+ * pergunta quem está na sessão do servidor, e não manda nada quando é outra pessoa. */
 export function enviar(eu: Eu): Promise<void> {
   if (emCurso) {
     maisUma = eu

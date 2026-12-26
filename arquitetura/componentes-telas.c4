@@ -153,7 +153,7 @@ model {
   }
   casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje 'Monta o aviso de versão nova, que registra o service worker; faz o id de cada mudança com o da fila' {
     metadata {
-      codigo ['ninho/telas/src/calendario/main.tsx', 'ninho/telas/src/calendario/api.ts']
+      codigo ['ninho/telas/src/calendario/main.tsx', 'ninho/telas/src/calendario/Criar.tsx', 'ninho/telas/src/calendario/levar.ts', 'ninho/telas/src/calendario/marcar.ts', 'ninho/telas/src/calendario/mandados.ts']
     }
   }
   casaHoje.telasNinhoHoje.copiaLocalHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Usa a classe do botão no aviso de versão nova; envia a fila pelo pedido ao servidor' {

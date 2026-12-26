@@ -101,7 +101,7 @@ describe('a fila', () => {
     expect(await fila.pendentes(ANA.id)).toEqual([])
   })
 
-  it('a mudança posta na fila enquanto um envio corre sai na passada seguinte, depois das que já estavam', async () => {
+  it('a mudança posta na fila enquanto um envio corre sai no mesmo envio, depois das que já estavam', async () => {
     await fila.enfileirar(ANA.id, marcar('leite'))
     let solta = () => {}
     servidor.responder = () => new Promise(pronto => { solta = () => pronto(new Response(null, { status: 204 })) })
@@ -109,7 +109,6 @@ describe('a fila', () => {
     await vi.waitFor(() => expect(servidor.mudancas).toHaveLength(1))
     await fila.enfileirar(ANA.id, marcar('pão'))
     servidor.responder = () => new Response(null, { status: 204 })
-    void fila.enviar(ANA)
     solta()
     await envio
     expect(urls()).toEqual(['/api/lista/itens/leite', '/api/lista/itens/pão'])
@@ -119,14 +118,12 @@ describe('a fila', () => {
     await fila.enfileirar(ANA.id, marcar('leite'))
     // A primeira passada pergunta quem entrou e ouve que é a Bia; antes de a resposta chegar, a Ana entra e pede outro envio.
     let responderBia = () => {}
-    const comRede = vi.mocked(fetch).getMockImplementation()!
     vi.mocked(fetch).mockImplementationOnce(() => new Promise<Response>(pronto => { responderBia = () => pronto(new Response(JSON.stringify(BIA))) }))
     const primeiro = fila.enviar(ANA)
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
     const segundo = fila.enviar(ANA)
     responderBia()
     await Promise.all([primeiro, segundo])
-    expect(vi.mocked(fetch).getMockImplementation()).toBe(comRede)
     expect(urls()).toEqual(['/api/lista/itens/leite'])
   })
 
@@ -155,6 +152,57 @@ describe('a fila', () => {
     await envio
     expect(await descricoes(ANA)).toEqual(['Marcar leite como comprado'])
     limite.mockRestore()
+  })
+
+  it('a pergunta de quem está na sessão também sai com prazo: um servidor mudo não prende a fila', async () => {
+    const prazo = new AbortController()
+    const limite = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(prazo.signal)
+    await fila.enfileirar(ANA.id, marcar('leite'))
+    // O /api/eu só acaba quando o prazo dele acaba: sem prazo, este teste não terminaria.
+    vi.mocked(fetch).mockImplementationOnce((_, opcoes) => new Promise<Response>((_, recusar) => {
+      opcoes?.signal?.addEventListener('abort', () => recusar(opcoes.signal!.reason))
+    }))
+    const envio = fila.enviar(ANA)
+    await vi.waitFor(() => expect(limite).toHaveBeenCalled())
+    prazo.abort()
+    await envio
+    expect(servidor.mudancas).toEqual([])
+    limite.mockRestore()
+    await fila.enviar(ANA)   // o envio seguinte não ficou esperando pelo primeiro
+    expect(urls()).toEqual(['/api/lista/itens/leite'])
+  })
+
+  it('a sessão que troca de pessoa no meio de um envio para a fila: o resto não sai como a outra', async () => {
+    for (const texto of ['leite', 'pão', 'café']) await fila.enfileirar(ANA.id, marcar(texto))
+    servidor.responder = () => {
+      servidor.sessao = BIA   // outra aba trocou de pessoa enquanto a primeira mudança ia
+      return new Response(null, { status: 204 })
+    }
+    await fila.enviar(ANA)
+    expect(urls()).toEqual(['/api/lista/itens/leite'])
+    expect(await descricoes(ANA)).toEqual(['Marcar pão como comprado', 'Marcar café como comprado'])
+  })
+
+  it('duas abas que mandam a mesma mudança e ouvem a mesma recusa deixam uma recusada só, sem falhar', async () => {
+    await fila.enfileirar(ANA.id, marcar('leite'))
+    const umaAba = fila
+    await abrirPagina()
+    servidor.responder = async () => {
+      await new Promise(pronto => setTimeout(pronto, 5))   // as duas leem a fila antes de qualquer uma tirar a entrada
+      return recusa(409, 'não pode')
+    }
+    await Promise.all([umaAba.enviar(ANA), fila.enviar(ANA)])
+    expect(servidor.mudancas).toHaveLength(2)
+    expect(await fila.pendentes(ANA.id)).toEqual([])
+    expect((await fila.recusadas(ANA.id)).map(r => r.descricao)).toEqual(['Marcar leite como comprado'])
+  })
+
+  it('a primeira mudança posta na fila pede ao navegador para manter o que o aparelho guarda', async () => {
+    const persist = vi.fn(async () => true)
+    vi.stubGlobal('navigator', { storage: { persist } })
+    await fila.enfileirar(ANA.id, marcar('leite'))
+    await fila.enfileirar(ANA.id, marcar('pão'))
+    expect(persist).toHaveBeenCalledTimes(1)
   })
 
   it.each([401, 500, 502])('num %i a entrada fica e o envio para nela', async status => {
@@ -270,6 +318,7 @@ describe('ligarEnvio', () => {
     servidor.rede = true
     const desligar = fila.ligarEnvio(ANA)
     await vazia()
+    expect(urls()).toEqual(['/api/lista/itens/leite'])
     desligar()
   })
 

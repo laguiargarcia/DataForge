@@ -114,10 +114,10 @@ describe('a cópia local', () => {
     expect([...banco.objectStoreNames]).toEqual(['copia', 'fila', 'recusadas'])
   })
 
-  it('o registro do aparelho não ganha fila', async () => {
+  it('o registro do aparelho não ganha fila nem muda de versão: a página com as telas de antes segue gravando nele', async () => {
     await copia.lembrarQuemEntrou(ANA)
-    await abrirPagina()   // a página de antes larga a conexão
     const aparelho = await openDB('ninho-aparelho')
+    expect(aparelho.version).toBe(1)
     expect([...aparelho.objectStoreNames]).toEqual(['copia'])
     aparelho.close()
   })

@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import type { Pessoa } from '../pessoas'
-import { criar, novoId, type Etiqueta, type Item } from './api'
+import { novoId } from '../guarda/fila'
+import { criar, type Etiqueta, type Item } from './api'
 import { comecar, Formulario } from './Formulario'
 
 // Criar um item pelo "+" ou numa hora vazia (df-8j22x.18).

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { mensagem } from '../dados'
-import { marcar, novoId, type ItemDoDia } from './api'
+import { novoId } from '../guarda/fila'
+import { marcar, type ItemDoDia } from './api'
 
 // Marcar e desmarcar um afazer (df-8j22x.20). O toque já se vê, antes de o servidor responder: a marca fica por cima do que se
 // leu até uma leitura que já a traga. Se o servidor não a guardou, ela sai, a tela volta ao que era e diz por quê.

@@ -59,8 +59,6 @@ export const LIMITE_DA_ETIQUETA = 24
 /** Quanto (ms) se espera a resposta de uma mudança: a folha não fecha enquanto ela não vem. */
 export const ESPERA = 15_000
 
-export { novoId } from '../guarda/fila'
-
 const pedir = <T>(metodo: string, caminho: string, corpo?: unknown, prazo?: number) =>
   pedirAoServidor<T>(metodo, `api/calendario/${caminho}`, corpo, prazo)
 

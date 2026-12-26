@@ -2591,7 +2591,10 @@
         "bead": "df-8j22x.29",
         "codigo": [
           "ninho/telas/src/calendario/main.tsx",
-          "ninho/telas/src/calendario/api.ts"
+          "ninho/telas/src/calendario/Criar.tsx",
+          "ninho/telas/src/calendario/levar.ts",
+          "ninho/telas/src/calendario/marcar.ts",
+          "ninho/telas/src/calendario/mandados.ts"
         ]
       },
       "source": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
@@ -7651,7 +7654,10 @@
       "metadata": {
         "codigo": [
           "ninho/telas/src/calendario/main.tsx",
-          "ninho/telas/src/calendario/api.ts"
+          "ninho/telas/src/calendario/Criar.tsx",
+          "ninho/telas/src/calendario/levar.ts",
+          "ninho/telas/src/calendario/marcar.ts",
+          "ninho/telas/src/calendario/mandados.ts"
         ]
       },
       "source": "casaHoje.telasNinhoHoje.calendarioTelasHoje",
