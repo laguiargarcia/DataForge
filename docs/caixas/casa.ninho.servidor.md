@@ -29,8 +29,8 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
   use, kept for `::GUARDADA`, 30 days), and the same `op_id` of the same person runs nothing the second time, or
   raises `::Conflito` when it comes with another change (the route answers 409). It runs inside the caller's write
   transaction (`BEGIN IMMEDIATE`) and refuses to run outside one. The calendar uses the id check and the error, and
-  keeps its own table, with what each change replaced, to undo it; the list and the wishes will use all of it
-  (df-4x4ht.9, df-4x4ht.10).
+  keeps its own table, with what each change replaced, to undo it; the list and the wishes use all of it
+  (`lista_operacoes`, df-4x4ht.9; `desejos_operacoes`, df-4x4ht.10).
 - A text (`ninho/servidor/campos.py::texto`: an item, a title, a note, a list's name and icon) loses the spaces at its ends, has at
   most the characters its field allows, no line break, tab, other control character or half a character (a lone surrogate,
   which SQLite cannot store), and something that can be seen: only zero-width spaces is empty. An emoji's joiner stays.
@@ -90,8 +90,8 @@ pytest tests/ninho/test_esqueleto.py   # the server end to end on a synthetic ru
 | --- | --- |
 | Screens → here: `/`, `/api/entrar`, `/api/sair`, `/api/eu`, `/api/pessoas` | `docs/architecture-v2/people-and-visibility.md` |
 | Here → [Lista](casa.ninho.lista.md), [Desejos](casa.ninho.desejos.md), [Finanças](casa.ninho.financasNinho.md), [calendar](../architecture-v2/calendar.md): mounts their routers | `docs/architecture-v2/server-modules.md` |
-| Lista → here: person of the session, connection (`dependencias`) | `docs/architecture-v2/server-modules.md` |
-| Desejos → here: person of the session, people of the house, who has the module, connection (`ninho/servidor/dependencias.py::com_modulo`) | `docs/architecture-v2/server-modules.md` |
+| Lista → here: person of the session, connection (`dependencias`), the id made on the phone, the conflict error and the change applied once (`operacoes`) | `docs/architecture-v2/server-modules.md` |
+| Desejos → here: person of the session, people of the house, who has the module, connection (`ninho/servidor/dependencias.py::com_modulo`), the id made on the phone, the conflict error and the change applied once (`operacoes`) | `docs/architecture-v2/server-modules.md` |
 | Calendar → here: person of the session, who has the module, connection (`dependencias`), the check of a text and its error (`campos`), the id made on the phone and the conflict error (`operacoes`) | `docs/architecture-v2/calendar.md` |
 | Finanças → here: person of the session, connection (`dependencias`), the people with finances (`pessoas`), the app database's folder (`banco`) | `docs/architecture-v2/server-modules.md` |
 | CLI de pessoas → here: the rules of `pessoas` and the opening of `banco` | `docs/architecture-v2/people-and-visibility.md` |

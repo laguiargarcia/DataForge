@@ -809,6 +809,12 @@ http or https address with a host (never `javascript:`, `ftp:` or text around it
 characters, note up to 2000, at most 50 notes per wish, no tab, line break or other control
 character (422). Marking fulfilled keeps the first time; unmarking clears it. Deleting a wish deletes
 its notes. Every route needs a person with the module `desejos`; 503 without `NINHO_BANCO`.
+For the phone that sends a change later, or again (df-4x4ht.10): the creations of a wish, a note and a list
+take an `id` made on the phone (a UUID in 32 hex digits; taken: 409; an `op_id` beside it has to be the same
+value) and every other write an `op_id`, in the body of a `PATCH` or of a `PUT` of the gift, or as `?op_id=`
+in a `DELETE`; sent again, a change is applied once and answers 2xx (204 with nothing when the person no
+longer sees what it changed, deleted or hidden from them); the same `op_id` with another request is 409, a bad
+one 422. The applied ones stay 30 days in the table `desejos_operacoes`.
 
 The surprise gift (df-8x0m.23.23.1): a person who is not the owner marks "vou dar" on a wish of one
 person's list (table `desejos_presentes`, at most one mark per wish). Every wish answered

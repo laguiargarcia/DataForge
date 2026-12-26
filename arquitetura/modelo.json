@@ -1215,7 +1215,7 @@
       "title": "Calendário"
     },
     {
-      "description": "Rotas /api/desejos e as regras dos desejos, das anotações (um endereço http ou https inteiro é link) e do presente surpresa, que o dono do desejo nunca vê, nas tabelas desejos_* do ninho.db, criadas no primeiro uso. Muda: aceita o id que o celular deu ao que nasceu sem rede e guarda o op_id de cada mudança aplicada, para a repetida valer uma vez (df-4x4ht)",
+      "description": "Rotas /api/desejos e as regras dos desejos, das anotações (um endereço http ou https inteiro é link) e do presente surpresa, que o dono do desejo nunca vê, nas tabelas desejos_* do ninho.db, criadas no primeiro uso. Aceita o id que o celular deu ao desejo, à anotação ou à lista que nasceu sem rede e guarda na tabela desejos_operacoes o op_id de cada mudança aplicada, para a repetida valer uma vez sem dizer a ninguém o que não vê",
       "id": "casaAlvo.servidorAlvo.desejosAlvo",
       "kind": "componente",
       "links": [
@@ -1225,11 +1225,9 @@
         }
       ],
       "metadata": {
-        "bead": "df-4x4ht",
         "codigo": "ninho/desejos"
       },
       "tags": [
-        "muda",
         "servidoPelaProd"
       ],
       "technology": "Python, FastAPI, SQLite",
@@ -1721,7 +1719,7 @@
       "title": "Calendário"
     },
     {
-      "description": "Rotas /api/desejos e as regras dos desejos, das anotações (um endereço http ou https inteiro é link) e do presente surpresa, que o dono do desejo nunca vê, nas tabelas desejos_* do ninho.db, criadas no primeiro uso",
+      "description": "Rotas /api/desejos e as regras dos desejos, das anotações (um endereço http ou https inteiro é link) e do presente surpresa, que o dono do desejo nunca vê, nas tabelas desejos_* do ninho.db, criadas no primeiro uso. Aceita o id que o celular deu ao desejo, à anotação ou à lista que nasceu sem rede e guarda na tabela desejos_operacoes o op_id de cada mudança aplicada, para a repetida valer uma vez sem dizer a ninguém o que não vê",
       "id": "casaHoje.ninhoHoje.desejosHoje",
       "kind": "componente",
       "links": [
@@ -5034,7 +5032,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.servidorAlvo.desejosAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve os desejos, as anotações e os presentes",
+      "id": "casaAlvo.servidorAlvo.desejosAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve as listas, os desejos, as anotações, os presentes e o op_id de cada mudança aplicada",
       "kind": null,
       "links": [],
       "metadata": {
@@ -5044,11 +5042,11 @@
       "tags": [],
       "target": "casaAlvo.bancoAppAlvo",
       "technology": null,
-      "title": "Lê e escreve os desejos, as anotações e os presentes"
+      "title": "Lê e escreve as listas, os desejos, as anotações, os presentes e o op_id de cada mudança aplicada"
     },
     {
       "description": null,
-      "id": "casaAlvo.servidorAlvo.desejosAlvo -> casaAlvo.servidorAlvo.nucleoAlvo: Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)",
+      "id": "casaAlvo.servidorAlvo.desejosAlvo -> casaAlvo.servidorAlvo.nucleoAlvo: Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos); usa o id feito no celular, o erro de conflito e a mudança aplicada uma vez (operacoes)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -5061,7 +5059,7 @@
       "tags": [],
       "target": "casaAlvo.servidorAlvo.nucleoAlvo",
       "technology": null,
-      "title": "Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)"
+      "title": "Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos); usa o id feito no celular, o erro de conflito e a mudança aplicada uma vez (operacoes)"
     },
     {
       "description": null,
@@ -6511,7 +6509,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje.desejosHoje -> casaHoje.bancoNinhoHoje: Lê e escreve os desejos, as anotações e os presentes",
+      "id": "casaHoje.ninhoHoje.desejosHoje -> casaHoje.bancoNinhoHoje: Lê e escreve as listas, os desejos, as anotações, os presentes e o op_id de cada mudança aplicada",
       "kind": null,
       "links": [],
       "metadata": {
@@ -6521,11 +6519,11 @@
       "tags": [],
       "target": "casaHoje.bancoNinhoHoje",
       "technology": null,
-      "title": "Lê e escreve os desejos, as anotações e os presentes"
+      "title": "Lê e escreve as listas, os desejos, as anotações, os presentes e o op_id de cada mudança aplicada"
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje.desejosHoje -> casaHoje.ninhoHoje.servidorHoje: Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)",
+      "id": "casaHoje.ninhoHoje.desejosHoje -> casaHoje.ninhoHoje.servidorHoje: Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos); usa o id feito no celular, o erro de conflito e a mudança aplicada uma vez (operacoes)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -6538,7 +6536,7 @@
       "tags": [],
       "target": "casaHoje.ninhoHoje.servidorHoje",
       "technology": null,
-      "title": "Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)"
+      "title": "Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos); usa o id feito no celular, o erro de conflito e a mudança aplicada uma vez (operacoes)"
     },
     {
       "description": null,

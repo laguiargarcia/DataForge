@@ -31,7 +31,13 @@ that person it is a list that does not exist, and so are its wishes, so that per
 of them is deleted when it is hidden or the wish moves onto it (df-q0f5n.8). Every read by id of a list, and
 of a wish through its list, goes through ``_VISIVEIS``, which takes the person asking as its first
 parameter; the other reads of the lists (the migration, ``_lista_de``, the end of the order) never
-depend on a hidden list."""
+depend on a hidden list.
+
+A phone without a network sends its changes later (df-4x4ht.10, docs/architecture-v2/mobile-client.md): every
+write takes an ``op_id``, which in a creation is also the id of what it creates, and is applied once for the
+person who sent it (``desejos_operacoes``). Sent again, a change answers what it changed as that person sees it
+now, or None when they no longer do: deleted and hidden from them are one answer."""
+import json
 import sqlite3
 import uuid
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
@@ -40,8 +46,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
-from ninho.servidor import campos
+from ninho.servidor import campos, operacoes
 from ninho.servidor.campos import Invalido
+from ninho.servidor.operacoes import Conflito
 
 LIMITE_TITULO = 200
 LIMITE_ANOTACAO = 2000
@@ -50,6 +57,7 @@ LIMITE_NOME = 60
 LIMITE_ICONE = 16       # an emoji joined by U+200D, with skin tones, is about a dozen characters
 PRIORIDADES = (1, 2, 3)   # "Baixa", "Média", "Alta"
 _QUEM_MARCOU = "SELECT quem FROM desejos_presentes WHERE desejo_id = ?"
+_OPERACOES = "desejos_operacoes"   # the changes applied, each with who sent it
 COR_DAS_MIGRADAS, ICONE_DAS_MIGRADAS = "#99b2d9", "\U0001F381"   # the brand blue and a gift
 
 _TABELAS = ("""
@@ -120,6 +128,25 @@ def _escrita(conn: sqlite3.Connection) -> Iterator[None]:
     with conn:
         conn.execute("BEGIN IMMEDIATE")
         yield
+
+
+def _aplicar(conn: sqlite3.Connection, eu: str, op_id: str | None, pedido: Mapping[str, object],
+             mudar: Callable[[], object]) -> None:
+    """Runs <mudar>, inside the write transaction of the caller. With <op_id>, once: sent again by <eu> with the
+    same <pedido> it runs nothing, and with another one it is Conflito."""
+    if op_id is None:
+        mudar()
+        return
+    operacoes.uma_vez(conn, _OPERACOES, eu, op_id, json.dumps(pedido, sort_keys=True), mudar)
+
+
+def _ainda(ler: Callable[[], dict]) -> dict | None:
+    """What <ler> gives, or None: a change sent again finds what it changed gone since, deleted or hidden from
+    who sent it."""
+    try:
+        return ler()
+    except Ausente:
+        return None
 
 
 def _agora() -> str:
@@ -214,9 +241,9 @@ def _migrar(conn: sqlite3.Connection, casa: Casa) -> None:
         conn.execute("ALTER TABLE desejos_desejos DROP COLUMN de_quem")
 
 
-def _inserir_lista(conn: sqlite3.Connection, lista: Mapping[str, object]) -> str:
-    """A new list with the columns of <lista>, at the end of the order; its id."""
-    id_ = uuid.uuid4().hex
+def _inserir_lista(conn: sqlite3.Connection, lista: Mapping[str, object], id_: str | None = None) -> str:
+    """A new list with the columns of <lista>, at the end of the order; its id, <id_> or a new one."""
+    id_ = id_ or uuid.uuid4().hex
     conn.execute(f"INSERT INTO desejos_listas (id, {', '.join(lista)}, ordem, criada_em) "  # noqa: S608 -- the keys are the rules' own column names
                  f"SELECT ?, {', '.join('?' * len(lista))}, COALESCE(MAX(ordem) + 1, 0), ? FROM desejos_listas",
                  (id_, *lista.values(), _agora()))
@@ -321,10 +348,11 @@ def _destino(conn: sqlite3.Connection, lista_id: object, eu: str) -> tuple[str, 
     return linha
 
 
-def adicionar(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, casa: Casa) -> dict:
+def adicionar(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, casa: Casa,
+              op_id: str | None = None) -> dict | None:
     """A new wish, not fulfilled, added by <eu>, from <pedido>: ``titulo``, ``lista_id`` and,
     optionally, ``anotacoes`` (texts, kept in that order). Titles and notes lose the spaces at their
-    ends."""
+    ends. With <op_id> its id is that one, made on the phone: Conflito when another wish has it."""
     desconhecidos = sorted(set(pedido) - {"titulo", "lista_id", "anotacoes"})
     if desconhecidos:
         raise Invalido(f"campo desconhecido: {', '.join(desconhecidos)}")
@@ -337,20 +365,28 @@ def adicionar(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, c
     if len(anotacoes) > LIMITE_ANOTACOES:
         raise Invalido(f"um item tem no máximo {LIMITE_ANOTACOES} anotações")
     textos = [_anotacao(texto) for texto in anotacoes]
-    id_ = uuid.uuid4().hex
+    id_ = op_id or uuid.uuid4().hex
     _tabelas(conn, casa)
-    with _escrita(conn):
+
+    def inserir() -> None:
+        if conn.execute("SELECT 1 FROM desejos_desejos WHERE id = ?", (id_,)).fetchone() is not None:
+            raise Conflito("já há outro item com esse id")
         lista_id = _destino(conn, pedido["lista_id"], eu)[0]
         conn.execute("INSERT INTO desejos_desejos (id, titulo, lista_id, adicionado_por, criado_em) VALUES (?, ?, ?, ?, ?)",
                      (id_, titulo, lista_id, casa.nomes.get(eu, ""), _agora()))
         _inserir_anotacoes(conn, id_, textos)
-    return _um(conn, id_, eu, casa)
+
+    with _escrita(conn):
+        _aplicar(conn, eu, op_id, {"mudanca": "adicionar", "titulo": titulo, "lista_id": pedido["lista_id"],
+                                   "anotacoes": textos}, inserir)
+    return _ainda(lambda: _um(conn, id_, eu, casa))
 
 
-def editar(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, object], eu: str,
-           casa: Casa) -> dict:
+def editar(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, object], eu: str,  # noqa: PLR0913 -- the op_id adds to the five of the change
+           casa: Casa, op_id: str | None = None) -> dict | None:
     """Change what <mudancas> gives of a wish: ``titulo``, ``lista_id`` (moving it to that list),
-    ``realizado`` or ``prioridade`` (one of PRIORIDADES, or None). Fulfilling keeps the time (the first one, when it already was); undoing clears it."""
+    ``realizado`` or ``prioridade`` (one of PRIORIDADES, or None), and only those, so what another person changed
+    of it stays. Fulfilling keeps the time (the first one, when it already was); undoing clears it."""
     desconhecidos = sorted(set(mudancas) - {"titulo", "lista_id", "realizado", "prioridade"})
     if desconhecidos:
         raise Invalido(f"campo desconhecido: {', '.join(desconhecidos)}")
@@ -364,7 +400,8 @@ def editar(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, object], e
     if "prioridade" in mudancas:
         validos["prioridade"] = _prioridade(mudancas["prioridade"])
     _tabelas(conn, casa)
-    with _escrita(conn):
+
+    def mudar() -> None:
         dono = _da_lista(conn, id_, eu)
         if "lista_id" in mudancas:
             _mover(conn, id_, dono, _destino(conn, mudancas["lista_id"], eu))
@@ -373,7 +410,10 @@ def editar(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, object], e
         if "realizado" in validos:
             conn.execute("UPDATE desejos_desejos SET realizado_em = CASE WHEN realizado "
                          "THEN COALESCE(realizado_em, ?) END WHERE id = ?", (_agora(), id_))
-    return _um(conn, id_, eu, casa)
+
+    with _escrita(conn):
+        _aplicar(conn, eu, op_id, {"mudanca": "editar", "id": id_, **mudancas, **validos}, mudar)
+    return _ainda(lambda: _um(conn, id_, eu, casa))
 
 
 def _prioridade(prioridade: object) -> int | None:
@@ -403,38 +443,57 @@ def _mover(conn: sqlite3.Connection, id_: str, dono: str | None, destino: tuple[
     conn.execute("UPDATE desejos_desejos SET lista_id = ? WHERE id = ?", (lista_id, id_))
 
 
-def apagar(conn: sqlite3.Connection, id_: str, eu: str, casa: Casa) -> None:
+def apagar(conn: sqlite3.Connection, id_: str, eu: str, casa: Casa, op_id: str | None = None) -> None:
     """Delete a wish, its notes and its mark."""
     _tabelas(conn, casa)
-    with _escrita(conn):
+
+    def tirar() -> None:
         _da_lista(conn, id_, eu)
         conn.execute("DELETE FROM desejos_desejos WHERE id = ?", (id_,))
         conn.execute("DELETE FROM desejos_anotacoes WHERE desejo_id = ?", (id_,))
         conn.execute("DELETE FROM desejos_presentes WHERE desejo_id = ?", (id_,))
 
-
-def anotar(conn: sqlite3.Connection, id_: str, texto: str, eu: str, casa: Casa) -> dict:
-    """Add a note at the end of a wish; answers the wish. The count and the insert are one write
-    transaction, so two notes at once cannot pass the limit together."""
-    texto = _anotacao(texto)
-    _tabelas(conn, casa)
     with _escrita(conn):
+        _aplicar(conn, eu, op_id, {"mudanca": "apagar", "id": id_}, tirar)
+
+
+def anotar(conn: sqlite3.Connection, id_: str, texto: str, eu: str, casa: Casa,  # noqa: PLR0913 -- the op_id adds to the five of the change
+           op_id: str | None = None) -> dict | None:
+    """Add a note at the end of a wish; answers the wish. The count and the insert are one write
+    transaction, so two notes at once cannot pass the limit together. With <op_id> the id of the note is that
+    one, made on the phone: Conflito when another note has it."""
+    texto = _anotacao(texto)
+    anotacao_id = op_id or uuid.uuid4().hex
+    _tabelas(conn, casa)
+
+    def inserir() -> None:
         _da_lista(conn, id_, eu)
+        if conn.execute("SELECT 1 FROM desejos_anotacoes WHERE id = ?", (anotacao_id,)).fetchone() is not None:
+            raise Conflito("já há outra anotação com esse id")
         (quantas,) = conn.execute("SELECT COUNT(*) FROM desejos_anotacoes WHERE desejo_id = ?", (id_,)).fetchone()
         if quantas >= LIMITE_ANOTACOES:
             raise Invalido(f"um item tem no máximo {LIMITE_ANOTACOES} anotações")
-        _inserir_anotacoes(conn, id_, [texto])
-    return _um(conn, id_, eu, casa)
+        conn.execute("INSERT INTO desejos_anotacoes (id, desejo_id, texto, criada_em) VALUES (?, ?, ?, ?)",
+                     (anotacao_id, id_, texto, _agora()))
+
+    with _escrita(conn):
+        _aplicar(conn, eu, op_id, {"mudanca": "anotar", "id": id_, "texto": texto}, inserir)
+    return _ainda(lambda: _um(conn, id_, eu, casa))
 
 
-def desanotar(conn: sqlite3.Connection, id_: str, anotacao_id: str, eu: str, casa: Casa) -> None:
+def desanotar(conn: sqlite3.Connection, id_: str, anotacao_id: str, eu: str, casa: Casa,  # noqa: PLR0913 -- the op_id adds to the five of the change
+              op_id: str | None = None) -> None:
     """Delete one note of a wish; Ausente when <eu> sees no such wish or it has no such note."""
     _tabelas(conn, casa)
-    with _escrita(conn):
+
+    def tirar() -> None:
         _da_lista(conn, id_, eu)
         cursor = conn.execute("DELETE FROM desejos_anotacoes WHERE id = ? AND desejo_id = ?", (anotacao_id, id_))
-    if cursor.rowcount == 0:
-        raise Ausente(anotacao_id)
+        if cursor.rowcount == 0:
+            raise Ausente(anotacao_id)
+
+    with _escrita(conn):
+        _aplicar(conn, eu, op_id, {"mudanca": "desanotar", "id": id_, "anotacao": anotacao_id}, tirar)
 
 
 def _marcavel(conn: sqlite3.Connection, id_: str, eu: str) -> None:
@@ -447,12 +506,13 @@ def _marcavel(conn: sqlite3.Connection, id_: str, eu: str) -> None:
         raise Invalido("o item é seu: o presente-surpresa é de quem vai dar")
 
 
-def marcar(conn: sqlite3.Connection, id_: str, eu: str, casa: Casa) -> dict:
+def marcar(conn: sqlite3.Connection, id_: str, eu: str, casa: Casa, op_id: str | None = None) -> dict | None:
     """<eu> will give the wish of another person; answers the wish. Marking again is no change;
     DeOutraPessoa when someone else who still has the module already marked it; the mark of someone
     who lost the module is replaced."""
     _tabelas(conn, casa)
-    with _escrita(conn):
+
+    def por() -> None:
         _marcavel(conn, id_, eu)
         marca = conn.execute(_QUEM_MARCOU, (id_,)).fetchone()
         if marca is None or marca[0] not in casa.com_modulo:
@@ -460,16 +520,21 @@ def marcar(conn: sqlite3.Connection, id_: str, eu: str, casa: Casa) -> dict:
                          (id_, eu, _agora()))
         elif marca[0] != eu:
             raise DeOutraPessoa("outra pessoa já vai dar este item")
-    return _um(conn, id_, eu, casa)
+
+    with _escrita(conn):
+        _aplicar(conn, eu, op_id, {"mudanca": "marcar", "id": id_}, por)
+    return _ainda(lambda: _um(conn, id_, eu, casa))
 
 
-def dar(conn: sqlite3.Connection, id_: str, dado: bool, eu: str, casa: Casa) -> dict:
+def dar(conn: sqlite3.Connection, id_: str, dado: bool, eu: str, casa: Casa,  # noqa: PLR0913 -- the op_id adds to the five of the change
+        op_id: str | None = None) -> dict | None:
     """The second step of <eu>'s mark: "dei" (<dado> true) or back to "vou dar" (false); answers the
     wish. "Dei" on a wish nobody marked marks it already given; "dei" again keeps the first time.
     Going back with no mark is no change. DeOutraPessoa when the mark is of someone else who still has
     the module; the mark of someone who lost it is replaced, as when marking."""
     _tabelas(conn, casa)
-    with _escrita(conn):
+
+    def passar() -> None:
         _marcavel(conn, id_, eu)
         marca = conn.execute(_QUEM_MARCOU, (id_,)).fetchone()
         if marca is not None and marca[0] != eu and marca[0] in casa.com_modulo:
@@ -481,19 +546,26 @@ def dar(conn: sqlite3.Connection, id_: str, dado: bool, eu: str, casa: Casa) -> 
         else:
             conn.execute("UPDATE desejos_presentes SET dado_em = CASE WHEN ? THEN COALESCE(dado_em, ?) END "
                          "WHERE desejo_id = ?", (dado, _agora(), id_))
-    return _um(conn, id_, eu, casa)
+
+    with _escrita(conn):
+        _aplicar(conn, eu, op_id, {"mudanca": "dar", "id": id_, "dado": dado}, passar)
+    return _ainda(lambda: _um(conn, id_, eu, casa))
 
 
-def desmarcar(conn: sqlite3.Connection, id_: str, eu: str, casa: Casa) -> None:
+def desmarcar(conn: sqlite3.Connection, id_: str, eu: str, casa: Casa, op_id: str | None = None) -> None:
     """<eu> will not give it after all. Unmarking a wish with no mark, or with the mark of someone who
     lost the module, is no change; DeOutraPessoa when the mark is of someone else who still has it."""
     _tabelas(conn, casa)
-    with _escrita(conn):
+
+    def tirar() -> None:
         _marcavel(conn, id_, eu)
         cursor = conn.execute("DELETE FROM desejos_presentes WHERE desejo_id = ? AND quem = ?", (id_, eu))
         marca = conn.execute(_QUEM_MARCOU, (id_,)).fetchone()
         if cursor.rowcount == 0 and marca is not None and marca[0] in casa.com_modulo:
             raise DeOutraPessoa("só quem marcou desmarca")
+
+    with _escrita(conn):
+        _aplicar(conn, eu, op_id, {"mudanca": "desmarcar", "id": id_}, tirar)
 
 
 # What a list may change, each with its check; the owner is fixed at creation.
@@ -541,11 +613,12 @@ def listar_listas(conn: sqlite3.Connection, eu: str, casa: Casa) -> list[dict]:
     return [_vista_lista(linha) for linha in conn.execute(f"{_LEITURA_LISTAS} ORDER BY ordem, criada_em, rowid", (eu,))]
 
 
-def criar_lista(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, casa: Casa) -> dict:
+def criar_lista(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, casa: Casa,
+                op_id: str | None = None) -> dict | None:
     """A new list at the end of the order, from <pedido>: ``nome``, ``icone``, ``cor`` (#rrggbb),
     ``dono`` (an id of <casa.nomes>, or None for both) and,
     optionally, ``escondida_de`` (on a list of a person, another person than the owner and <eu>), ``fixada`` and
-    ``arquivada``."""
+    ``arquivada``. With <op_id> its id is that one, made on the phone: Conflito when another list has it."""
     desconhecidos = sorted(set(pedido) - {*_NA_CRIACAO, "dono", "escondida_de"})
     if desconhecidos:
         raise Invalido(f"campo desconhecido: {', '.join(desconhecidos)}")
@@ -553,13 +626,21 @@ def criar_lista(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str,
     dono = _dono(pedido.get("dono"), casa.nomes, "dono")
     lista = {campo: _EDITAVEIS[campo](pedido.get(campo)) for campo in _NA_CRIACAO}
     lista |= {"dono": dono, "escondida_de": _escondida(pedido.get("escondida_de"), dono, eu, casa)}
+    id_ = op_id or uuid.uuid4().hex
     _tabelas(conn, casa)
+
+    def inserir() -> None:
+        if conn.execute("SELECT 1 FROM desejos_listas WHERE id = ?", (id_,)).fetchone() is not None:
+            raise Conflito("já há outra lista com esse id")
+        _inserir_lista(conn, lista, id_)
+
     with _escrita(conn):
-        id_ = _inserir_lista(conn, lista)
-    return _uma_lista(conn, id_, eu)
+        _aplicar(conn, eu, op_id, {"mudanca": "criar_lista", **lista}, inserir)
+    return _ainda(lambda: _uma_lista(conn, id_, eu))
 
 
-def editar_lista(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, object], eu: str, casa: Casa) -> dict:
+def editar_lista(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, object], eu: str, casa: Casa,  # noqa: PLR0913 -- the op_id adds to the five of the change
+                 op_id: str | None = None) -> dict | None:
     """Change what <mudancas> gives of a list <eu> sees: ``escondida_de`` (so only who is not hidden
     from it changes who is) or any of ``_EDITAVEIS``. In the same transaction, hiding it from a person
     deletes that person's marks on its wishes: they do not come back when it stops being hidden."""
@@ -568,7 +649,8 @@ def editar_lista(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, obje
         raise Invalido(f"campo desconhecido ou que não muda: {', '.join(desconhecidos)}")
     validos = {campo: valida(mudancas[campo]) for campo, valida in _EDITAVEIS.items() if campo in mudancas}
     _tabelas(conn, casa)
-    with _escrita(conn):
+
+    def mudar() -> None:
         dono = _uma_lista(conn, id_, eu)["dono"]
         if "escondida_de" in mudancas:
             validos["escondida_de"] = _escondida(mudancas["escondida_de"], dono, eu, casa)
@@ -577,14 +659,21 @@ def editar_lista(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, obje
         if validos.get("escondida_de") is not None:
             conn.execute("DELETE FROM desejos_presentes WHERE quem = ? "
                          "AND desejo_id IN (SELECT id FROM desejos_desejos WHERE lista_id = ?)", (validos["escondida_de"], id_))
-    return _uma_lista(conn, id_, eu)
+
+    with _escrita(conn):
+        _aplicar(conn, eu, op_id, {"mudanca": "editar_lista", "id": id_, **mudancas, **validos}, mudar)
+    return _ainda(lambda: _uma_lista(conn, id_, eu))
 
 
-def apagar_lista(conn: sqlite3.Connection, id_: str, eu: str, casa: Casa) -> None:
+def apagar_lista(conn: sqlite3.Connection, id_: str, eu: str, casa: Casa, op_id: str | None = None) -> None:
     """Delete an empty list <eu> sees; Invalido while a wish is in it, fulfilled or not."""
     _tabelas(conn, casa)
-    with _escrita(conn):
+
+    def tirar() -> None:
         _uma_lista(conn, id_, eu)
         if conn.execute("SELECT 1 FROM desejos_desejos WHERE lista_id = ?", (id_,)).fetchone() is not None:
             raise Invalido("a lista tem itens: só uma lista vazia se apaga")
         conn.execute("DELETE FROM desejos_listas WHERE id = ?", (id_,))
+
+    with _escrita(conn):
+        _aplicar(conn, eu, op_id, {"mudanca": "apagar_lista", "id": id_}, tirar)
