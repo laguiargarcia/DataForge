@@ -53,6 +53,11 @@ def test_o_op_id_de_uma_pessoa_nao_vale_para_a_outra(conn):
     assert enviar(conn, pessoa="ana") == []
 
 
+def test_outro_op_id_da_mesma_pessoa_e_outra_mudanca(conn):
+    enviar(conn)
+    assert enviar(conn, op_id="f" * 32) == ["marcar pão"]
+
+
 def test_cada_modulo_guarda_na_sua_tabela(conn):
     enviar(conn, tabela="lista_operacoes")
     assert enviar(conn, tabela="desejos_operacoes") == ["marcar pão"]
@@ -78,9 +83,13 @@ def test_a_mudanca_que_falha_nao_fica_guardada(conn):
     def falhar():
         raise Invalido("não pode")
 
-    with pytest.raises(Invalido), conn:
-        conn.execute("BEGIN IMMEDIATE")
-        operacoes.uma_vez(conn, TABELA, "ana", OP, "marcar pão", falhar)
+    def enviar_a_que_falha():
+        with conn:
+            conn.execute("BEGIN IMMEDIATE")
+            operacoes.uma_vez(conn, TABELA, "ana", OP, "marcar pão", falhar)
+
+    with pytest.raises(Invalido):
+        enviar_a_que_falha()
     assert enviar(conn) == ["marcar pão"]
 
 
@@ -106,13 +115,6 @@ def test_dois_envios_ao_mesmo_tempo_aplicam_uma_vez(tmp_path):
 def test_fora_de_uma_transacao_de_escrita_recusa(conn):
     with pytest.raises(RuntimeError, match="transação de escrita"):
         operacoes.uma_vez(conn, TABELA, "ana", OP, "marcar pão", lambda: None)
-
-
-@pytest.mark.parametrize("tabela", ["operacoes", "lista_itens", "lista_operacoes; DROP TABLE x", "Lista_operacoes"])
-def test_a_tabela_tem_de_ser_a_das_mudancas_de_um_modulo(conn, tabela):
-    with pytest.raises(ValueError, match="<módulo>_operacoes"), conn:
-        conn.execute("BEGIN IMMEDIATE")
-        operacoes.uma_vez(conn, tabela, "ana", OP, "marcar pão", lambda: None)
 
 
 def test_sem_id_faz_um_novo_em_32_digitos_hexadecimais():

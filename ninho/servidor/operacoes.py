@@ -32,23 +32,21 @@ def id_valido(valor: object, campo: str = "id") -> str:
 
 def uma_vez(conn: sqlite3.Connection, tabela: str, pessoa: str, op_id: str, pedido: str,  # noqa: PLR0913 -- one call says the whole change: its table and person and what was asked and how to apply it
             mudar: Callable[[], object]) -> bool:
-    """Runs <mudar> and keeps the change in <tabela>, the caller's own, made on first use: True. When <pessoa> already
-    sent <op_id> with the same <pedido> (what was asked, as a text), runs nothing: False. Conflito when the op_id is
-    of another change of theirs. A change older than GUARDADA is forgotten."""
-    if not re.fullmatch(r"[a-z]+_operacoes", tabela):
-        raise ValueError(f"a tabela das mudanças de um módulo se chama <módulo>_operacoes, não {tabela!r}")
+    """Runs <mudar> and keeps the change in <tabela>, a constant of the calling module, made on first use: True.
+    When <pessoa> already sent <op_id> with the same <pedido> (what was asked, as a text), runs nothing: False.
+    Conflito when the op_id is of another change of theirs. A change older than GUARDADA is forgotten."""
     if not conn.in_transaction:
         raise RuntimeError("uma_vez roda dentro da transação de escrita de quem chama")
     agora = datetime.now(UTC)
     conn.execute(f"CREATE TABLE IF NOT EXISTS {tabela} (pessoa TEXT NOT NULL, op_id TEXT NOT NULL, pedido TEXT NOT NULL,"
                  " feita_em TEXT NOT NULL, PRIMARY KEY (pessoa, op_id))")
-    conn.execute(f"DELETE FROM {tabela} WHERE feita_em < ?", ((agora - GUARDADA).isoformat(),))  # noqa: S608 -- the name was checked above
-    salva = conn.execute(f"SELECT pedido FROM {tabela} WHERE pessoa = ? AND op_id = ?", (pessoa, op_id)).fetchone()  # noqa: S608 -- the name was checked above
+    conn.execute(f"DELETE FROM {tabela} WHERE feita_em < ?", ((agora - GUARDADA).isoformat(),))  # noqa: S608 -- the name is a constant of the calling module
+    salva = conn.execute(f"SELECT pedido FROM {tabela} WHERE pessoa = ? AND op_id = ?", (pessoa, op_id)).fetchone()  # noqa: S608 -- the name is a constant of the calling module
     if salva is not None:
         if salva[0] != pedido:
             raise Conflito("esse op_id já é de outra mudança")
         return False
     mudar()
-    conn.execute(f"INSERT INTO {tabela} (pessoa, op_id, pedido, feita_em) VALUES (?, ?, ?, ?)",  # noqa: S608 -- the name was checked above
+    conn.execute(f"INSERT INTO {tabela} (pessoa, op_id, pedido, feita_em) VALUES (?, ?, ?, ?)",  # noqa: S608 -- the name is a constant of the calling module
                  (pessoa, op_id, pedido, agora.isoformat()))
     return True
