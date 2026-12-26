@@ -20,9 +20,10 @@ from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from ninho.calendario import etiquetas, operacoes, repeticao
-from ninho.calendario.operacoes import Conflito, NaoExiste, Operacao
+from ninho.calendario.operacoes import NaoExiste, Operacao
 from ninho.servidor import campos
 from ninho.servidor.campos import Invalido
+from ninho.servidor.operacoes import Conflito, id_valido
 
 TIPOS = ("compromisso", "afazer", "lembrete")
 LIMITE = 200        # characters of a title
@@ -312,7 +313,7 @@ def criar(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, com_m
     """A new item from <pedido>: ``tipo``, ``titulo`` and, optionally, ``id`` (made on the phone), ``de``, ``ate``,
     ``inicio``, ``fim``, ``dono``, ``etiqueta_id``, ``escondido`` and ``repete`` (the rule) or ``depois_de_feito`` (days). Its id is also the ``op_id`` of the creation: sent again, the same item
     is the one already saved, as it is now; an id another item has is Conflito."""
-    item = {"id": operacoes.id_valido(pedido.get("id"))} | _valido(pedido, eu, com_modulo)
+    item = {"id": id_valido(pedido.get("id"))} | _valido(pedido, eu, com_modulo)
     op = Operacao(eu, item["id"], item["id"], f"criar {json.dumps(item)}")
     _tabelas(conn)
     with operacoes.escrita(conn):
@@ -423,7 +424,7 @@ def mudar(conn: sqlite3.Connection, item_id: str, pedido: Mapping[str, object], 
     if not novos:
         raise Invalido("falta dizer o que muda")
     pedidos = novos | {campo: pedido[campo] for campo in _DO_ALCANCE if pedido.get(campo) is not None}
-    op = Operacao(eu, operacoes.id_valido(pedido.get("op_id"), "op_id"), item_id, f"mudar {json.dumps(pedidos, sort_keys=True)}")
+    op = Operacao(eu, id_valido(pedido.get("op_id"), "op_id"), item_id, f"mudar {json.dumps(pedidos, sort_keys=True)}")
     _tabelas(conn)
     with operacoes.escrita(conn):
         if not operacoes.ja_aplicada(conn, op):
@@ -440,7 +441,7 @@ def apagar(conn: sqlite3.Connection, item_id: str, pedido: Mapping[str, object],
     """The item is gone, with its done marks; on a series, what the ``alcance`` takes from the ``ocorrencia``. ``op_id`` is optional. Sent
     again, it answers the same."""
     pedidos = " ".join(["apagar", *(str(pedido[campo]) for campo in _DO_ALCANCE if pedido.get(campo) is not None)])
-    op = Operacao(eu, operacoes.id_valido(pedido.get("op_id"), "op_id"), item_id, pedidos)
+    op = Operacao(eu, id_valido(pedido.get("op_id"), "op_id"), item_id, pedidos)
     _tabelas(conn)
     with operacoes.escrita(conn):
         if not operacoes.ja_aplicada(conn, op):
@@ -499,7 +500,7 @@ def marcar(conn: sqlite3.Connection, item_id: str, pedido: Mapping[str, object],
     already as asked stays as it is, with who marked it first, and ``mudou`` is false: there is nothing to undo."""
     ocorrencia = pedido.get("ocorrencia")
     dia = _SEM_DATA if ocorrencia is None else _dia(ocorrencia, "ocorrencia").isoformat()
-    op_id = operacoes.id_valido(pedido.get("op_id"), "op_id")
+    op_id = id_valido(pedido.get("op_id"), "op_id")
     _tabelas(conn)
     with operacoes.escrita(conn):
         item = _achar(conn, item_id, eu)
@@ -522,7 +523,7 @@ def marcar(conn: sqlite3.Connection, item_id: str, pedido: Mapping[str, object],
 def desfazer(conn: sqlite3.Connection, op_id: str, eu: str) -> dict:
     """What the change <op_id> of <eu> replaced is back as it was, once however many times it is asked. Conflito when
     someone changed the same rows since, and nothing is touched; NaoExiste when <eu> no longer sees the item."""
-    op_id = operacoes.id_valido(op_id, "op_id")
+    op_id = id_valido(op_id, "op_id")
     _tabelas(conn)
     with operacoes.escrita(conn):
         op = operacoes.por_desfazer(conn, eu, op_id)

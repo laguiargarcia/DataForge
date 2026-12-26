@@ -11,9 +11,10 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 
 from ninho.calendario import operacoes
-from ninho.calendario.operacoes import Conflito, NaoExiste, Operacao
+from ninho.calendario.operacoes import NaoExiste, Operacao
 from ninho.servidor import campos
 from ninho.servidor.campos import Invalido
+from ninho.servidor.operacoes import Conflito, id_valido
 
 CORES = ("#99b2d9", "#addcaa", "#f2c6c2", "#f3dc9b", "#cfc3e8", "#bfe0e3")   # those of ninho/telas/src/listas.tsx::CORES
 LIMITE = 24   # characters of a name
@@ -56,7 +57,7 @@ def todas(conn: sqlite3.Connection) -> list[dict[str, str]]:
 def criar(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str) -> dict:
     """A new tag from ``nome``, ``cor`` and, optionally, ``id`` (made on the phone), which is also the ``op_id`` of the
     creation: sent again, the same tag is the one already saved, as it is now; an id another tag has is Conflito."""
-    etiqueta = {"id": operacoes.id_valido(pedido.get("id"))} | _valida(pedido)
+    etiqueta = {"id": id_valido(pedido.get("id"))} | _valida(pedido)
     op = Operacao(eu, etiqueta["id"], etiqueta["id"], f"{operacoes.DE_ETIQUETA}criar {json.dumps(etiqueta)}")
     _tabelas(conn)
     with operacoes.escrita(conn):
@@ -74,7 +75,7 @@ def mudar(conn: sqlite3.Connection, etiqueta_id: str, pedido: Mapping[str, objec
     novos = {campo: valor for campo, valor in pedido.items() if campo != "op_id"}
     if not novos:
         raise Invalido("falta dizer o que muda")
-    op = Operacao(eu, operacoes.id_valido(pedido.get("op_id"), "op_id"), etiqueta_id,
+    op = Operacao(eu, id_valido(pedido.get("op_id"), "op_id"), etiqueta_id,
                   f"{operacoes.DE_ETIQUETA}mudar {json.dumps(novos, sort_keys=True)}")
     _tabelas(conn)
     with operacoes.escrita(conn):
@@ -88,7 +89,7 @@ def mudar(conn: sqlite3.Connection, etiqueta_id: str, pedido: Mapping[str, objec
 
 def apagar(conn: sqlite3.Connection, etiqueta_id: str, pedido: Mapping[str, object], eu: str) -> dict:
     """The tag is gone, and its items have none; ``op_id`` is optional. Sent again, it finds no tag and answers the same."""
-    op = Operacao(eu, operacoes.id_valido(pedido.get("op_id"), "op_id"), etiqueta_id, f"{operacoes.DE_ETIQUETA}apagar")
+    op = Operacao(eu, id_valido(pedido.get("op_id"), "op_id"), etiqueta_id, f"{operacoes.DE_ETIQUETA}apagar")
     _tabelas(conn)
     with operacoes.escrita(conn):
         if not operacoes.ja_aplicada(conn, op):

@@ -9,8 +9,9 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from ninho.calendario import etiquetas, itens, repeticao
-from ninho.calendario.operacoes import Conflito, NaoExiste
+from ninho.calendario.operacoes import NaoExiste
 from ninho.servidor.campos import Invalido
+from ninho.servidor.operacoes import Conflito
 from tests.ninho.conftest import ANA, Cliente
 
 SEMANA = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")

@@ -31,7 +31,10 @@ A module is one folder, `ninho/<modulo>/`, and gives the server three things:
 
 A module whose screen queues changes without a network (`mobile-client.md`) also accepts an item id
 made on the phone, writes only the fields a change names, and keeps the `op_id`s it applied so a
-change sent twice is applied once.
+change sent twice is applied once. The server has this once for all of them
+(`ninho/servidor/operacoes.py`: `::id_valido`, `::uma_vez`, `::Conflito`); each module calls it inside its own
+write transaction and names its own table, `<modulo>_operacoes`
+([Núcleo do servidor](../caixas/casa.ninho.servidor.md)).
 
 What the server gives every module: the session and the check that the person has the module, the
 person who is calling (the name is shown as "who added it"), the connection to the app

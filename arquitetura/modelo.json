@@ -4950,7 +4950,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.servidorAlvo.calendarioAlvo -> casaAlvo.servidorAlvo.nucleoAlvo: Pede a pessoa da sessão, quem tem o módulo e a conexão do ninho.db (dependencias); usa o erro comum dos campos (campos)",
+      "id": "casaAlvo.servidorAlvo.calendarioAlvo -> casaAlvo.servidorAlvo.nucleoAlvo: Pede a pessoa da sessão, quem tem o módulo e a conexão do ninho.db (dependencias); usa o erro comum dos campos (campos), o id feito no celular e o erro de conflito (operacoes)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -4966,7 +4966,7 @@
       "tags": [],
       "target": "casaAlvo.servidorAlvo.nucleoAlvo",
       "technology": null,
-      "title": "Pede a pessoa da sessão, quem tem o módulo e a conexão do ninho.db (dependencias); usa o erro comum dos campos (campos)"
+      "title": "Pede a pessoa da sessão, quem tem o módulo e a conexão do ninho.db (dependencias); usa o erro comum dos campos (campos), o id feito no celular e o erro de conflito (operacoes)"
     },
     {
       "description": null,
@@ -6443,7 +6443,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje.calendarioHoje -> casaHoje.ninhoHoje.servidorHoje: Pede a pessoa da sessão, quem tem o módulo e a conexão do ninho.db (dependencias); usa o erro comum dos campos (campos)",
+      "id": "casaHoje.ninhoHoje.calendarioHoje -> casaHoje.ninhoHoje.servidorHoje: Pede a pessoa da sessão, quem tem o módulo e a conexão do ninho.db (dependencias); usa o erro comum dos campos (campos), o id feito no celular e o erro de conflito (operacoes)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -6459,7 +6459,7 @@
       "tags": [],
       "target": "casaHoje.ninhoHoje.servidorHoje",
       "technology": null,
-      "title": "Pede a pessoa da sessão, quem tem o módulo e a conexão do ninho.db (dependencias); usa o erro comum dos campos (campos)"
+      "title": "Pede a pessoa da sessão, quem tem o módulo e a conexão do ninho.db (dependencias); usa o erro comum dos campos (campos), o id feito no celular e o erro de conflito (operacoes)"
     },
     {
       "description": null,
