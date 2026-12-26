@@ -48,8 +48,9 @@ status: pronto
   (df-4x4ht.5; how, the new-version notice and the traps: [local copy](casa.appCelular.copiaLocal.md)). It keeps
   no data.
 - No screen reads a local copy of the data yet: the screens read the server and need the network (Lista and
-  Desejos: `src/dados.ts:3-6`; offline is the target, below, and the [local copy](casa.appCelular.copiaLocal.md)
-  it will read is built, df-4x4ht.1). What stays on the device: who logged in last and a leave that did not reach
+  Desejos pass no `copia` to `useDados`, `src/dados.ts:5-9`; offline is the target, below, and the
+  [local copy](casa.appCelular.copiaLocal.md) they will read, with the `useDados` that reads it, is built,
+  df-4x4ht.1 and df-4x4ht.3). What stays on the device: who logged in last and a leave that did not reach
   the server ([the shell](casa.telasNinho.casca.md), "Who is in, without a network"), and the run id of an apply,
   in `localStorage` (`src/financas/Transacoes.tsx::Transacoes`).
 

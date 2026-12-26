@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { aoMudarAFila, enfileirar, pendentes as naFilaDe, type Mudanca } from './guarda/fila'
+import { gravarPartes, lerPartes, podeGuardar, type Copia, type Lida } from './guarda/leitura'
 
 // O que uma tela de módulo lê do servidor e como ela muda (df-8x0m.23.22.3): comum à Lista e aos
 // Desejos. Os dados são dos dois: lidos ao abrir a tela e de novo cada vez que ela ou a página volta
-// a aparecer, porque a outra pessoa pode ter mexido. Precisa de rede: sem guarda local nem fila
-// (df-8x0m.23.8).
+// a aparecer, porque a outra pessoa pode ter mexido. A tela que dá `copia` segue sem rede: mostra a
+// cópia local do que leu, e a mudança que ela marca com `naFila` espera a rede na fila (df-4x4ht.3;
+// src/guarda/leitura.ts e fila.ts). Sem `copia`, precisa de rede.
 
 export type Carga<T> = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; valor: T }
 
@@ -14,17 +17,34 @@ export const INTERVALO = 10_000
 
 /** Lê com `ler` (uma função estável, do módulo) enquanto a tela está `aberta`; `oQue` entra no aviso
  * de uma releitura que falha ("Não foi possível reler <oQue>: ..."). Com `carimbo` (estável também),
- * a cada INTERVALO com a página visível pergunta o carimbo e relê quando ele mudou. */
-export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string, carimbo?: () => Promise<string>) {
+ * a cada INTERVALO com a página visível pergunta o carimbo e relê quando ele mudou. Com `copia` (estável
+ * também: de quem é e o recurso de cada parte do valor), o que é lido fica na cópia local; sem resposta
+ * do servidor, e enquanto a pessoa tem mudança na fila, a tela mostra a cópia (`daCopia`), lida do
+ * servidor em `lidaEm`. Num navegador que não guarda (podeGuardar), `copia` não muda nada. */
+export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string, carimbo?: () => Promise<string>, copia?: Copia<T>) {
+  const guardada = copia && podeGuardar() ? copia : undefined
   const [carga, setCarga] = useState<Carga<T>>({ fase: 'carregando' })
+  const [origem, setOrigem] = useState<{ daCopia: boolean; lidaEm: string | null }>({ daCopia: false, lidaEm: null })
   // Quantas mudanças ainda estão no caminho: a tela fica ocupada até a última voltar, não só a primeira.
   const [pendentes, setPendentes] = useState(0)
   const [falha, setFalha] = useState<string | null>(null)
   // Só a leitura mais recente vale: uma resposta atrasada não apaga outra mais nova nem uma mudança
   // feita depois que ela foi pedida (alterar também conta).
   const ultima = useRef(0)
-  const carregou = useRef(false)
+  // O que a tela mostra, fora do estado: a mudança parte dele no toque, sem esperar o React desenhar.
+  const naTela = useRef<Lida<T> | null>(null)
   const emCurso = useRef(0)   // as mudanças no caminho, para o carimbo não ler no meio delas
+
+  const mostrar = useCallback((lida: Lida<T>) => {
+    naTela.current = lida
+    setCarga({ fase: 'ok', valor: lida.valor })
+    setOrigem({ daCopia: lida.daCopia, lidaEm: lida.lidaEm })
+  }, [])
+
+  const lerTudo = useCallback((): Promise<Lida<T>> => {
+    if (guardada) return lerPartes(guardada, ler)
+    return ler().then(valor => ({ valor, daCopia: false, lidaEm: new Date().toISOString() }))
+  }, [guardada, ler])
 
   // Com os dados já na tela, uma releitura que falha (o iPhone desbloqueado com a rede ainda voltando)
   // mantém o que está lá e mostra o aviso; o estado de erro com "Tentar de novo" é só para a primeira
@@ -33,21 +53,20 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
   const reler = useCallback((manterFalha = false): Promise<boolean> => {
     const esta = ++ultima.current
     let falhou = false
-    return ler().then(
-      valor => {
+    return lerTudo().then(
+      lida => {
         if (ultima.current !== esta) return
-        carregou.current = true
-        setCarga({ fase: 'ok', valor })
+        mostrar(lida)
         if (!manterFalha) setFalha(null)
       },
       e => {
         if (ultima.current !== esta) return
         falhou = true
-        if (!carregou.current) setCarga({ fase: 'erro', mensagem: mensagem(e) })
+        if (!naTela.current) setCarga({ fase: 'erro', mensagem: mensagem(e) })
         else if (!manterFalha) setFalha(`Não foi possível reler ${oQue}: ${mensagem(e)}`)
       },
     ).then(() => falhou)
-  }, [ler, oQue])
+  }, [lerTudo, mostrar, oQue])
 
   // A casca mantém a tela montada e escondida: ler só quando ela está aberta, e reler quando a
   // página volta a ficar visível (outra aba, o iPhone desbloqueado).
@@ -68,7 +87,7 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
     let visto: string | null = null
     let vale = true   // um carimbo que chega depois de `ler` mudar pediria a leitura de antes, por cima da nova
     const olhar = () => {
-      if (document.visibilityState !== 'visible' || emCurso.current > 0 || !carregou.current) return
+      if (document.visibilityState !== 'visible' || emCurso.current > 0 || !naTela.current) return
       carimbo().then(async atual => {
         if (!vale || atual === visto || emCurso.current > 0) return
         if (!await reler(true)) visto = atual   // uma leitura que falhou fica para a próxima volta
@@ -81,37 +100,57 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
     }
   }, [aberta, carimbo, reler])
 
+  // A fila da pessoa esvaziou (a última mudança foi enviada, ou recusada): o servidor tem tudo o que a
+  // tela mostrava da cópia, e ela relê dele. Com mudança ainda na fila, a tela fica com a cópia.
+  useEffect(() => {
+    if (!aberta || !guardada) return
+    return aoMudarAFila(() => {
+      void naFilaDe(guardada.pessoa).then(fila => { if (fila.length === 0) void reler() }, () => {})
+    })
+  }, [aberta, guardada, reler])
+
   // Cada mudança vai ao servidor e depois relê tudo, com a ordem do servidor e o que a outra pessoa
   // tenha mudado; se falhar, relê também (o que se mudou pode ter sido apagado do outro lado).
   // Uma mudança com `antes` já aparece no toque; a releitura confirma ou desfaz. Sem rede, a mudança
   // falha e a releitura também: aí a tela volta ao que mostrava antes do toque, em vez de ficar com
   // uma mudança que não aconteceu (df-8x0m.23.22.7).
-  const alterar = useCallback((acao: () => Promise<unknown>, antes?: (valor: T) => T) => {
-    setPendentes(n => n + 1)
-    emCurso.current += 1
+  // Numa tela com cópia, a mudança com `antes` e `naFila` não espera o servidor nem chama `acao`: fica
+  // na tela, vai para a fila (que a envia quando há rede; a tela relê quando a fila esvazia) e o
+  // resultado dela é gravado na cópia, para a página recarregada e a outra tela do recurso o verem.
+  const alterar = useCallback((acao: () => Promise<unknown>, antes?: (valor: T) => T, naFila?: Mudanca) => {
     setFalha(null)
     ++ultima.current   // uma leitura pedida antes do toque e respondida depois não desfaz a mudança
-    let anterior: Carga<T> | null = null
-    if (antes) {
-      setCarga(c => {
-        if (c.fase !== 'ok') return c
-        anterior = c
-        return { fase: 'ok', valor: antes(c.valor) }
-      })
+    const anterior = antes ? naTela.current : null
+    const mudada = anterior && antes ? { ...anterior, valor: antes(anterior.valor) } : null
+    if (mudada) mostrar(mudada)
+    const pelaRede = () => {
+      setPendentes(n => n + 1)
+      emCurso.current += 1
+      acao()
+        .then(() => reler(), async (e: unknown) => {
+          setFalha(mensagem(e))
+          if (await reler(true) && anterior) mostrar(anterior)
+        })
+        .finally(() => {
+          emCurso.current -= 1
+          setPendentes(n => n - 1)
+        })
     }
-    acao()
-      .then(() => reler(), async (e: unknown) => {
-        setFalha(mensagem(e))
-        if (await reler(true) && anterior) setCarga(anterior)
-      })
-      .finally(() => {
-        emCurso.current -= 1
-        setPendentes(n => n - 1)
-      })
-  }, [reler])
+    if (!naFila || !guardada || !anterior || !mudada) {
+      pelaRede()
+      return
+    }
+    // A fila antes da cópia: se a página morrer entre as duas, a mudança que a cópia não mostra ainda é
+    // enviada; ao contrário, a cópia mostraria uma mudança que nunca sairia. A cópia que não grava não
+    // segura a mudança, que já está na fila; a fila que não guarda manda a mudança como numa tela sem cópia.
+    enfileirar(guardada.pessoa, naFila).then(
+      () => gravarPartes(guardada, anterior.valor, mudada.valor, anterior.lidaEm).catch(() => undefined),
+      pelaRede,
+    )
+  }, [reler, mostrar, guardada])
 
   /** A primeira carga falhou: volta ao esqueleto e lê de novo. */
   const tentar = useCallback(() => { setCarga({ fase: 'carregando' }); reler() }, [reler])
 
-  return { carga, ocupado: pendentes > 0, falha, reler, alterar, tentar }
+  return { carga, ocupado: pendentes > 0, falha, reler, alterar, tentar, daCopia: origem.daCopia, lidaEm: origem.lidaEm }
 }

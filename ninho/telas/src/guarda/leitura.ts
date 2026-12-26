@@ -1,0 +1,112 @@
+// A leitura com cópia: o que uma tela lê do servidor fica na cópia local da pessoa (src/guarda/copia.ts), e é a
+// cópia que ela mostra quando o servidor não responde e enquanto uma mudança dela espera na fila
+// (src/guarda/fila.ts; docs/architecture-v2/mobile-client.md, "What each screen does without a network").
+
+import { SemResposta, semResposta } from '../pedido'
+import { guardaDe, type Guarda } from './copia'
+import { pendentes } from './fila'
+
+/** Verdade quando este navegador guarda a cópia e a fila; falso, a tela só funciona com rede, como antes delas. */
+export const podeGuardar = (): boolean => true
+
+/** O que foi lido, de onde (`daCopia`: do aparelho, e não do servidor) e quando saiu do servidor (um instante ISO,
+ * pelo relógio do aparelho). */
+export type Lida<T> = { valor: T; daCopia: boolean; lidaEm: string }
+
+/** Quanto (ms) a leitura que tem cópia espera o servidor: um servidor mudo (a Tailscale desligada) cai na cópia em
+ * segundos, e não quando o navegador desistir. */
+export const PRAZO = 4000
+
+function noPrazo<T>(resposta: Promise<T>): Promise<T> {
+  let relogio: ReturnType<typeof setTimeout> | undefined
+  const estouro = new Promise<never>((_, recusar) => {
+    relogio = setTimeout(() => recusar(new SemResposta('o servidor não respondeu a tempo')), PRAZO)
+  })
+  return Promise.race([resposta, estouro]).finally(() => clearTimeout(relogio))
+}
+
+/** Lê do servidor com `ler` e grava o que veio na cópia, sob `chave`, com a `versao` da forma. Sem resposta do
+ * servidor (sem rede, um 5xx, ou o PRAZO, que só vale para quem tem cópia), devolve a cópia; sem cópia, ou numa
+ * recusa do servidor, lança o erro de `ler`. Um aparelho que não lê ou não grava a cópia é um aparelho sem cópia. */
+export async function lerComCopia<T>(guarda: Guarda, chave: string, versao: number, ler: () => Promise<T>): Promise<Lida<T>> {
+  // O pedido sai já, e a cópia é lida enquanto ele viaja; o erro dele é tratado abaixo.
+  const doServidor = ler()
+  void doServidor.catch(() => undefined)
+  const guardada = await guarda.ler<T>(chave, versao).catch(() => undefined)
+  let valor: T
+  try {
+    valor = await (guardada ? noPrazo(doServidor) : doServidor)
+  } catch (e) {
+    if (!guardada || !semResposta(e)) throw e
+    return { valor: guardada.valor, daCopia: true, lidaEm: guardada.lidaEm }
+  }
+  const lidaEm = new Date().toISOString()
+  await guarda.gravar(chave, versao, valor, lidaEm).catch(() => undefined)
+  return { valor, daCopia: false, lidaEm }
+}
+
+/** Onde uma parte do que a tela lê fica na cópia: a chave do recurso do servidor ('lista/itens') e a versão da forma
+ * dele. A chave é do recurso, não da tela: duas telas que leem o mesmo recurso dão a mesma chave e a mesma versão,
+ * e uma vê o que a outra guardou. */
+export type Parte = { chave: string; versao: number }
+
+/** O que uma tela diz para ter cópia: de quem é (o id da pessoa) e, para cada parte do valor que ela lê, o recurso
+ * do servidor. Cada parte é um recurso inteiro (todos os itens, e a tela filtra os da sua lista), nunca um pedaço. */
+export type Copia<T> = { pessoa: string; partes: { readonly [P in keyof T]: Parte } }
+
+const nomes = <T>(copia: Copia<T>) => Object.keys(copia.partes) as (keyof T & string)[]
+
+// O valor da tela, das suas partes; ele é tão velho quanto a parte mais velha.
+function juntar<T>(copia: Copia<T>, partes: readonly Lida<unknown>[]): Lida<T> {
+  return {
+    valor: Object.fromEntries(nomes(copia).map((nome, i) => [nome, partes[i].valor])) as T,
+    daCopia: partes.some(parte => parte.daCopia),
+    lidaEm: partes.reduce((maisVelha, parte) => (parte.lidaEm < maisVelha ? parte.lidaEm : maisVelha), partes[0].lidaEm),
+  }
+}
+
+// O valor da tela só da cópia; undefined quando falta alguma parte.
+async function soDaCopia<T>(copia: Copia<T>): Promise<Lida<T> | undefined> {
+  const guarda = guardaDe(copia.pessoa)
+  const partes = await Promise.all(nomes(copia).map(nome =>
+    guarda.ler<unknown>(copia.partes[nome].chave, copia.partes[nome].versao).catch(() => undefined)))
+  const guardadas = partes.filter(parte => parte !== undefined)
+  if (guardadas.length < partes.length) return undefined
+  return juntar(copia, guardadas.map(parte => ({ ...parte, daCopia: true })))
+}
+
+// Uma fila que não se lê é uma fila vazia: a tela segue com o servidor.
+const temPendente = (pessoa: string) => pendentes(pessoa).then(fila => fila.length > 0, () => false)
+
+// A resposta do servidor chegou com uma mudança da pessoa na fila: ela não tem essa mudança.
+const VELHA = new Error('a leitura chegou com uma mudança na fila')
+
+/** Lê o valor de uma tela com cópia: do servidor, com `ler`, gravando cada parte na cópia (lerComCopia). Enquanto
+ * a pessoa tem uma mudança na fila, devolve a cópia e não grava nela o que vem do servidor: a cópia tem o resultado
+ * da mudança, o servidor ainda não, e depois de a página recarregar não há como refazer a mudança por cima. */
+export async function lerPartes<T>(copia: Copia<T>, ler: () => Promise<T>): Promise<Lida<T>> {
+  // Com mudança na fila e sem a cópia inteira para mostrar: o que o servidor tem, sem gravar.
+  const semGravar = async (): Promise<Lida<T>> => ({ valor: await ler(), daCopia: false, lidaEm: new Date().toISOString() })
+  if (await temPendente(copia.pessoa)) return (await soDaCopia(copia)) ?? semGravar()
+  const guarda = guardaDe(copia.pessoa)
+  // Um pedido só para todas as partes. A mudança pode ter entrado na fila com ele no caminho.
+  const tudo = ler().then(async valor => {
+    if (await temPendente(copia.pessoa)) throw VELHA
+    return valor
+  })
+  try {
+    return juntar(copia, await Promise.all(nomes(copia).map(nome =>
+      lerComCopia(guarda, copia.partes[nome].chave, copia.partes[nome].versao, () => tudo.then(valor => valor[nome])))))
+  } catch (e) {
+    if (e !== VELHA) throw e
+    return (await soDaCopia(copia)) ?? semGravar()
+  }
+}
+
+/** Grava na cópia o resultado de uma mudança que foi para a fila: cada parte que ela trocou (`depois` diferente de
+ * `antes`), com a hora de leitura que a tela tinha, porque o dado não é mais novo que aquela leitura. */
+export async function gravarPartes<T>(copia: Copia<T>, antes: T, depois: T, lidaEm: string): Promise<void> {
+  const guarda = guardaDe(copia.pessoa)
+  await Promise.all(nomes(copia).filter(nome => depois[nome] !== antes[nome]).map(nome =>
+    guarda.gravar(copia.partes[nome].chave, copia.partes[nome].versao, depois[nome], lidaEm)))
+}

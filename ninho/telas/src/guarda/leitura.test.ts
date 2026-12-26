@@ -1,0 +1,263 @@
+// @vitest-environment jsdom
+import 'fake-indexeddb/auto'
+import { IDBFactory } from 'fake-indexeddb'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Guarda } from './copia'
+import type { Copia } from './leitura'
+
+let copia: typeof import('./copia')
+let fila: typeof import('./fila')
+let leitura: typeof import('./leitura')
+let pedido: typeof import('../pedido')
+
+// Uma página recém-aberta: os módulos começam do zero, e o que está no IndexedDB do aparelho fica.
+async function abrirPagina() {
+  vi.resetModules()
+  copia = await import('./copia')
+  fila = await import('./fila')
+  leitura = await import('./leitura')
+  pedido = await import('../pedido')
+}
+
+beforeEach(async () => {
+  vi.stubGlobal('indexedDB', new IDBFactory())   // cada teste num aparelho vazio
+  await abrirPagina()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+const ANA = 'a1'
+const BIA = 'b2'
+const semRede = () => Promise.reject(new pedido.SemResposta('Failed to fetch'))
+const mudo = <T>() => new Promise<T>(() => {})
+const MARCAR = { metodo: 'PATCH', rota: 'api/lista/itens/leite', corpo: { comprado: true }, descricao: 'Marcar Leite como comprado' }
+// Só o relógio do prazo é de mentira: o IndexedDB de mentira anda por setImmediate.
+const relogioDeMentira = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+// Espera a leitura ler a cópia e armar o prazo (um relógio por parte), sem andar o relógio de mentira.
+async function ateArmar(relogios: number) {
+  await new Promise<void>(feito => {
+    const olhar = setInterval(() => {
+      if (vi.getTimerCount() < relogios) return
+      clearInterval(olhar)
+      feito()
+    }, 1)
+  })
+}
+
+it('este navegador guarda a cópia e a fila', () => {
+  expect(leitura.podeGuardar()).toBe(true)
+})
+
+describe('lerComCopia', () => {
+  const ler = (guarda: Guarda, doServidor: () => Promise<string[]>) => leitura.lerComCopia(guarda, 'lista/itens', 1, doServidor)
+
+  it('com resposta, devolve o que o servidor mandou e o grava na cópia', async () => {
+    const guarda = copia.guardaDe(ANA)
+    const lida = await ler(guarda, async () => ['leite'])
+    expect(lida).toEqual({ valor: ['leite'], daCopia: false, lidaEm: expect.any(String) })
+    expect(await guarda.ler('lista/itens', 1)).toEqual({ valor: ['leite'], lidaEm: lida.lidaEm })
+  })
+
+  it.each([
+    ['sem rede', () => new pedido.SemResposta('Failed to fetch')],
+    ['num 502 do deploy', () => new pedido.ErroPedido('Falha no pedido: HTTP 502', 502)],
+  ])('%s e com cópia, devolve a cópia e a hora em que ela foi lida do servidor', async (_, erro) => {
+    const guarda = copia.guardaDe(ANA)
+    await guarda.gravar('lista/itens', 1, ['leite'], '2026-01-02T03:04:05.000Z')
+    await abrirPagina()
+    const lida = await ler(copia.guardaDe(ANA), () => Promise.reject(erro()))
+    expect(lida).toEqual({ valor: ['leite'], daCopia: true, lidaEm: '2026-01-02T03:04:05.000Z' })
+  })
+
+  it('sem rede e sem cópia, lança o erro da leitura', async () => {
+    await expect(ler(copia.guardaDe(ANA), semRede)).rejects.toThrow('Failed to fetch')
+  })
+
+  it('a cópia de outra pessoa não serve', async () => {
+    await copia.guardaDe(BIA).gravar('lista/itens', 1, ['pão'])
+    await expect(ler(copia.guardaDe(ANA), semRede)).rejects.toThrow('Failed to fetch')
+  })
+
+  it('a cópia de outra versão da forma não serve', async () => {
+    const guarda = copia.guardaDe(ANA)
+    await guarda.gravar('lista/itens', 2, [{ texto: 'leite' }])
+    await expect(ler(guarda, semRede)).rejects.toThrow('Failed to fetch')
+  })
+
+  it.each([
+    ['uma recusa do servidor', () => new pedido.ErroPedido('lista não encontrada', 404)],
+    ['um defeito de quem leu', () => new TypeError('c.itens is undefined')],
+  ])('%s não é falta de rede: lança o erro, mesmo com cópia, e a cópia fica', async (_, erro) => {
+    const guarda = copia.guardaDe(ANA)
+    await guarda.gravar('lista/itens', 1, ['leite'], '2026-01-02T03:04:05.000Z')
+    const lancado = erro()
+    await expect(ler(guarda, () => Promise.reject(lancado))).rejects.toBe(lancado)
+    expect(await guarda.ler('lista/itens', 1)).toEqual({ valor: ['leite'], lidaEm: '2026-01-02T03:04:05.000Z' })
+  })
+
+  it('o servidor mudo: com cópia, a leitura cai nela quando o prazo acaba, e não antes', async () => {
+    const guarda = copia.guardaDe(ANA)
+    await guarda.gravar('lista/itens', 1, ['leite'], '2026-01-02T03:04:05.000Z')
+    relogioDeMentira()
+    let lida: unknown = null
+    void ler(guarda, mudo).then(l => { lida = l })
+    await ateArmar(1)
+    await vi.advanceTimersByTimeAsync(leitura.PRAZO - 1)
+    expect(lida).toBeNull()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(lida).toEqual({ valor: ['leite'], daCopia: true, lidaEm: '2026-01-02T03:04:05.000Z' })
+  })
+
+  it('o servidor mudo: sem cópia não há prazo, e a leitura espera como antes', async () => {
+    relogioDeMentira()
+    const fim = vi.fn()
+    ler(copia.guardaDe(ANA), mudo).then(fim, fim)
+    await vi.advanceTimersByTimeAsync(10 * leitura.PRAZO)
+    expect(vi.getTimerCount()).toBe(0)
+    expect(fim).not.toHaveBeenCalled()
+  })
+
+  it('a resposta que chega dentro do prazo desliga o relógio', async () => {
+    const guarda = copia.guardaDe(ANA)
+    await guarda.gravar('lista/itens', 1, ['leite'])
+    relogioDeMentira()
+    expect((await ler(guarda, async () => ['leite', 'pão'])).valor).toEqual(['leite', 'pão'])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('num aparelho que não lê nem grava a cópia, a leitura com rede segue e a sem rede lança', async () => {
+    const recusa = () => Promise.reject(new DOMException('o navegador recusou', 'SecurityError'))
+    const semGuarda: Guarda = { ler: recusa, gravar: recusa }
+    expect(await ler(semGuarda, async () => ['leite'])).toMatchObject({ valor: ['leite'], daCopia: false })
+    await expect(ler(semGuarda, semRede)).rejects.toThrow('Failed to fetch')
+  })
+})
+
+// Duas telas de formas diferentes sobre os mesmos recursos, como o índice das listas e a tela de uma lista.
+type Indice = { listas: string[]; itens: string[] }
+type Lista = { itens: string[]; listas: string[]; historico: string[] }
+const ITENS = { chave: 'lista/itens', versao: 1 }
+const LISTAS = { chave: 'lista/listas', versao: 1 }
+const doIndice = (pessoa: string): Copia<Indice> => ({ pessoa, partes: { listas: LISTAS, itens: ITENS } })
+const daLista = (pessoa: string): Copia<Lista> => ({ pessoa, partes: { itens: ITENS, listas: LISTAS, historico: { chave: 'lista/historico', versao: 1 } } })
+const INDICE: Indice = { listas: ['mercado'], itens: ['leite'] }
+const LISTA: Lista = { itens: ['leite'], listas: ['mercado'], historico: ['café'] }
+
+describe('lerPartes', () => {
+  it('lê uma vez do servidor e grava cada parte no seu recurso', async () => {
+    const ler = vi.fn(async () => LISTA)
+    const lida = await leitura.lerPartes(daLista(ANA), ler)
+    expect(lida).toEqual({ valor: LISTA, daCopia: false, lidaEm: expect.any(String) })
+    expect(ler).toHaveBeenCalledTimes(1)
+    const guarda = copia.guardaDe(ANA)
+    expect((await guarda.ler('lista/itens', 1))?.valor).toEqual(['leite'])
+    expect((await guarda.ler('lista/listas', 1))?.valor).toEqual(['mercado'])
+    expect((await guarda.ler('lista/historico', 1))?.valor).toEqual(['café'])
+  })
+
+  it('sem rede, a tela de outra forma mostra o que a primeira guardou dos mesmos recursos', async () => {
+    await leitura.lerPartes(daLista(ANA), async () => LISTA)
+    await abrirPagina()
+    const lida = await leitura.lerPartes(doIndice(ANA), semRede)
+    expect(lida).toMatchObject({ valor: INDICE, daCopia: true })
+  })
+
+  it('sem rede, a hora é a da parte lida há mais tempo', async () => {
+    const guarda = copia.guardaDe(ANA)
+    await guarda.gravar('lista/listas', 1, ['mercado'], '2026-01-05T00:00:00.000Z')
+    await guarda.gravar('lista/itens', 1, ['leite'], '2026-01-02T00:00:00.000Z')
+    expect(await leitura.lerPartes(doIndice(ANA), semRede)).toEqual({ valor: INDICE, daCopia: true, lidaEm: '2026-01-02T00:00:00.000Z' })
+  })
+
+  it('sem rede e com uma parte sem cópia, lança o erro da leitura', async () => {
+    await leitura.lerPartes(doIndice(ANA), async () => INDICE)   // o histórico nunca foi lido
+    await expect(leitura.lerPartes(daLista(ANA), semRede)).rejects.toThrow('Failed to fetch')
+  })
+
+  it('o servidor mudo: com cópia de todas as partes, cai nela quando o prazo acaba', async () => {
+    await leitura.lerPartes(doIndice(ANA), async () => INDICE)
+    relogioDeMentira()
+    let lida: unknown = null
+    void leitura.lerPartes(doIndice(ANA), mudo).then(l => { lida = l })
+    await ateArmar(2)
+    await vi.advanceTimersByTimeAsync(leitura.PRAZO - 1)
+    expect(lida).toBeNull()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(lida).toMatchObject({ valor: INDICE, daCopia: true })
+  })
+
+  it('o servidor lento: a parte com cópia sai dela no prazo, a sem cópia espera a resposta, e o todo é cópia', async () => {
+    await leitura.lerPartes(doIndice(ANA), async () => INDICE)
+    relogioDeMentira()
+    let responder = (_: Lista) => {}
+    const lendo = leitura.lerPartes(daLista(ANA), () => new Promise<Lista>(r => { responder = r }))
+    await ateArmar(2)   // o histórico não tem cópia, nem prazo
+    await vi.advanceTimersByTimeAsync(leitura.PRAZO)
+    responder({ itens: [], listas: [], historico: ['café'] })
+    expect(await lendo).toMatchObject({ valor: LISTA, daCopia: true })
+    expect((await copia.guardaDe(ANA).ler('lista/historico', 1))?.valor).toEqual(['café'])
+  })
+
+  it('com uma mudança da pessoa na fila, devolve a cópia e não lê do servidor', async () => {
+    await leitura.lerPartes(doIndice(ANA), async () => INDICE)
+    await fila.enfileirar(ANA, MARCAR)
+    const ler = vi.fn(async () => ({ listas: ['mercado'], itens: [] }))
+    expect(await leitura.lerPartes(doIndice(ANA), ler)).toMatchObject({ valor: INDICE, daCopia: true })
+    expect(ler).not.toHaveBeenCalled()
+  })
+
+  it('a mudança na fila de outra pessoa não segura a leitura', async () => {
+    await leitura.lerPartes(doIndice(ANA), async () => INDICE)
+    await fila.enfileirar(BIA, MARCAR)
+    const novo = { listas: ['mercado'], itens: [] }
+    expect(await leitura.lerPartes(doIndice(ANA), async () => novo)).toMatchObject({ valor: novo, daCopia: false })
+  })
+
+  it('com mudança na fila e sem a cópia inteira, mostra o que o servidor tem e não grava por cima da cópia', async () => {
+    await leitura.lerPartes(doIndice(ANA), async () => INDICE)
+    await fila.enfileirar(ANA, MARCAR)
+    const doServidor = { ...LISTA, itens: [] }
+    expect(await leitura.lerPartes(daLista(ANA), async () => doServidor)).toMatchObject({ valor: doServidor, daCopia: false })
+    const guarda = copia.guardaDe(ANA)
+    expect((await guarda.ler('lista/itens', 1))?.valor).toEqual(['leite'])
+    expect(await guarda.ler('lista/historico', 1)).toBeUndefined()
+  })
+
+  it('a resposta que chega com uma mudança já na fila não vai para a cópia: sai a cópia, com a mudança', async () => {
+    await leitura.lerPartes(doIndice(ANA), async () => INDICE)
+    let responder = (_: Indice) => {}
+    const lendo = leitura.lerPartes(doIndice(ANA), () => new Promise<Indice>(r => { responder = r }))
+    // Com o pedido no caminho, outra tela põe a mudança na fila e grava o resultado dela na cópia.
+    await fila.enfileirar(ANA, MARCAR)
+    const mudado = { ...INDICE, itens: ['leite ✓'] }
+    await leitura.gravarPartes(doIndice(ANA), INDICE, mudado, '2026-01-02T00:00:00.000Z')
+    responder(INDICE)
+    expect(await lendo).toMatchObject({ valor: mudado, daCopia: true })
+    expect((await copia.guardaDe(ANA).ler('lista/itens', 1))?.valor).toEqual(['leite ✓'])
+  })
+
+  it('a resposta que chega com uma mudança já na fila e sem a cópia inteira: mostra o que o servidor tem e não grava', async () => {
+    let responder = (_: Indice) => {}
+    const ler = vi.fn(() => new Promise<Indice>(r => { responder = r }))
+    const lendo = leitura.lerPartes(doIndice(ANA), ler)
+    await fila.enfileirar(ANA, MARCAR)
+    responder(INDICE)
+    ler.mockResolvedValueOnce({ ...INDICE, itens: [] })
+    expect(await lendo).toMatchObject({ valor: { ...INDICE, itens: [] }, daCopia: false })
+    expect(await copia.guardaDe(ANA).ler('lista/itens', 1)).toBeUndefined()
+  })
+})
+
+describe('gravarPartes', () => {
+  it('grava só a parte que a mudança trocou, com a hora de leitura que a tela tinha', async () => {
+    const guarda = copia.guardaDe(ANA)
+    await guarda.gravar('lista/listas', 1, ['mercado'], '2026-01-05T00:00:00.000Z')
+    await guarda.gravar('lista/itens', 1, ['leite'], '2026-01-05T00:00:00.000Z')
+    await leitura.gravarPartes(doIndice(ANA), INDICE, { ...INDICE, itens: ['leite', 'pão'] }, '2026-01-02T00:00:00.000Z')
+    expect(await guarda.ler('lista/itens', 1)).toEqual({ valor: ['leite', 'pão'], lidaEm: '2026-01-02T00:00:00.000Z' })
+    expect(await guarda.ler('lista/listas', 1)).toEqual({ valor: ['mercado'], lidaEm: '2026-01-05T00:00:00.000Z' })
+  })
+})
