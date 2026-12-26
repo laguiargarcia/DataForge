@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Aviso } from './Aviso'
 import { COM_DEFEITO, Entrar } from './Entrar'
 import { Esqueleto } from './Esqueleto'
-import { lerEuOuNinguem, sair, type Eu } from './eu'
+import { haSaidaPendente, lerEuOuNinguem, sair, type Eu } from './eu'
 import { lembrarQuemEntrou, quemEntrouPorUltimo } from './guarda/copia'
 import { aoFicarSemSessao, ErroPedido, semResposta, sessaoMudou } from './pedido'
 
@@ -13,8 +13,16 @@ import { aoFicarSemSessao, ErroPedido, semResposta, sessaoMudou } from './pedido
 // `semRede`: o servidor não respondeu e o aparelho não lembra ninguém; `defeito`: o que veio foi um erro dele (5xx).
 type Carga = { fase: 'carregando' } | { fase: 'fora' } | { fase: 'semRede'; defeito: boolean } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; eu: Eu }
 
+/** Quanto a casca espera o aparelho guardar quem entrou: um IndexedDB que não responde não a segura. */
+export const PRAZO_DE_LEMBRAR = 1000
+
 // Onde o navegador recusa o IndexedDB a casca segue igual; só não abre sem rede.
 const lembrar = (eu: Eu | null): Promise<void> => lembrarQuemEntrou(eu).catch(() => undefined)
+const lembrarNoPrazo = (eu: Eu | null): Promise<void> =>
+  Promise.race([lembrar(eu), new Promise<void>(pronto => { setTimeout(pronto, PRAZO_DE_LEMBRAR) })])
+// Quem saiu e a saída ainda não chegou ao servidor não está mais dentro, mesmo que o aparelho ainda o lembre: a
+// página fechada logo depois de sair pode não ter apagado o lembrado.
+const lembrado = (): Promise<Eu | null> => (haSaidaPendente() ? Promise.resolve(null) : quemEntrouPorUltimo().catch(() => null))
 
 /** Pergunta quem entrou ao montar e ouve o 401 de qualquer pedido, que devolve a casca à pergunta. Quando o
  * servidor não responde, quem entrou por último neste aparelho segue dentro, e sem ninguém lembrado a casca diz
@@ -51,7 +59,7 @@ export function useSessao() {
       semRede.current = false
       // O aparelho guarda quem entrou antes de a casca mostrar as telas dessa pessoa: a página fechada logo depois
       // e aberta sem rede entraria como quem o aparelho lembrava, com as telas e as cópias de quem estava antes.
-      void lembrar(eu).then(seAindaVale(() => {
+      void lembrarNoPrazo(eu).then(seAindaVale(() => {
         const antes = mostrada.current
         if (calada && eu && antes.fase === 'ok' && antes.eu.id !== eu.id) {
           // Outra pessoa entrou neste navegador (o cookie é de todas as páginas): a casca passa pela espera, como
@@ -70,9 +78,9 @@ export function useSessao() {
         setCarga({ fase: 'erro', mensagem: e instanceof Error ? e.message : String(e) })
         return
       }
-      void quemEntrouPorUltimo().catch(() => null).then(seAindaVale(lembrado => {
+      void lembrado().then(seAindaVale(quem => {
         semRede.current = true
-        setCarga(lembrado ? { fase: 'ok', eu: lembrado } : { fase: 'semRede', defeito: e instanceof ErroPedido })
+        setCarga(quem ? { fase: 'ok', eu: quem } : { fase: 'semRede', defeito: e instanceof ErroPedido })
         if (voltouNaEspera.current) perguntar(true)
       }))
     }))
