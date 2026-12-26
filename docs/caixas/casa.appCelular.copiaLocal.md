@@ -186,8 +186,8 @@ status: pronto
 - **Built: Finanças reads its copy** (df-4x4ht.15, [Tela de finanças](casa.telasNinho.financasTelas.md)): every read
   that fills a part goes through `ninho/telas/src/financas/leitura.ts::lerGuardando`, which calls `lerComCopia` with the
   store of who logged in, one key for each route with what the read asks for (`src/financas/api.ts::COPIA`), and
-  writes to the copy the answer that came after the deadline, which `lerComCopia` drops. The re-read that closes a
-  write does not show the copy: with no answer it is a failed re-read. It does
+  writes to an older copy the answer that came after the deadline, which `lerComCopia` drops. After a write the part
+  does not show the copy until the server answers a read: with no answer it is a failed re-read. It does
   not use `useDados` nor the queue: a change of another module waiting in the queue does not hold a Finanças read on
   the copy, and an edit or an apply without a network fails.
 - Still to build (df-4x4ht): Finanças turning its edits and the apply off without a network.

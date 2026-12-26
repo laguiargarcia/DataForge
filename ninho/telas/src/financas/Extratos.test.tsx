@@ -30,4 +30,12 @@ it('o PDF guardado cuja releitura fica sem resposta mostra o erro, e não a list
   fireEvent.change(screen.getByLabelText('Arquivo PDF do extrato'), { target: { files: [pdf] } })
   expect(await screen.findByText(/^Não foi possível carregar os extratos/)).toBeTruthy()
   expect(screen.queryAllByRole('listitem')).toHaveLength(0)
+
+  // O "Tentar de novo" sem o servidor de volta também não troca o erro pela cópia; com ele, a lista é a do servidor.
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+  expect(await screen.findByText(/^Não foi possível carregar os extratos/)).toBeTruthy()
+  expect(screen.queryAllByRole('listitem')).toHaveLength(0)
+  rede = true
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+  expect(await screen.findAllByRole('listitem')).toHaveLength(1)
 })

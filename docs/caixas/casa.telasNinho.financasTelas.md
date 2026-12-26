@@ -300,8 +300,8 @@ status: pronto
   agora", in `src/financas/AtualizarBanco.tsx`, asks the server alone): what the server answers is kept on the
   device, in the store of who logged in (`src/financas/leitura.ts::DonoDaCopia`, given by `src/financas/Financas.tsx::Financas`), and when the
   server does not answer (no network, a 5xx, or 4 s of silence once there is a copy) the read returns the copy. An
-  answer that comes after the 4 s is not shown, and still goes to the copy when the copy is the one that was returned:
-  on a slow network the next opening shows it. The
+  answer that comes after the 4 s is not shown, and still goes to the copy, dated when its request left, unless the
+  copy is newer than that or the screen changed it meanwhile: on a slow network the next opening shows it. The
   parts that read with `src/financas/leitura.ts::useLeitura` say where the read is kept (`src/financas/api.ts::COPIA`) and get back `daCopia`
   and `lidaEm`: that the value on screen is the device's, and when it left the server. The pipeline notices
   (`src/financas/Avisos.tsx::Avisos`), the list of statements (`src/financas/Extratos.tsx::Extratos`) and the months
@@ -314,10 +314,11 @@ status: pronto
 
 ## Rules and invariants
 
-- The re-read that closes a write never shows the copy, which is from before the write: with no answer from the
-  server it is a failed re-read, and the part shows the error it showed before the copy existed (`useLeitura`'s
-  `carregar(true)`, and the list of `src/financas/Extratos.tsx::Extratos` after a send or a job). The background
-  re-read, after an apply or a collect, shows the copy.
+- After a write, the part does not show the copy, which is from before the write, until the server answers a read:
+  with no answer the re-read is a failed one, and the part shows the error it showed before the copy existed, on
+  "Tentar de novo" too (`useLeitura`'s `carregar(true)`, and the list of `src/financas/Extratos.tsx::Extratos`
+  after a send or a job). A background re-read with no write pending, after an apply or a collect, shows the copy;
+  so does the part opened again.
 - The key of a copy is the route with what the read asks for, whose data and which period
   (`src/financas/api.ts::COPIA`): what the admin read looking at another person's data stays under another key, in
   the admin's own store, and never shows as his; each period of the Resumo is its own copy.
@@ -351,8 +352,8 @@ status: pronto
 `npm test` runs `src/financas/{api,aplicar,avisos,coleta,conferencia,deQuem,efeito,extratos,filtro,formato}.test.ts` and the
 component tests `src/financas/{Linha,Transacoes,Resumo,Conferencia,leitura}.test.tsx` (`leitura.test.tsx` has the local copy, over a
 fake IndexedDB: the read with no answer shows the copy and says from when, another person's or another period's
-copy never shows, no copy is the old error, a read answered in time rewrites the copy and a late one only the copy
-it was returned in place of, the re-read after a write that gets no answer shows the error; `Bancos.test.tsx` and
+copy never shows, no copy is the old error, a read answered in time rewrites the copy and a late one only an older
+copy the screen did not change, the re-read after a write that gets no answer shows the error; `Bancos.test.tsx` and
 `Extratos.test.tsx` have that last case on the screen; save, refused save and undo of a row; the three exclusive
 apply notices, the failed run, the apply that never started, resuming the kept run id, the read-only person; the day
 headers and their sums, the held finger, the finger that scrolls, Android's context menu, the batch,
@@ -378,6 +379,12 @@ from the copy too. Commands: [commands.md, "The ninho screen"](../commands.md).
 - A read that was on its way when the person marked rows "Revisado" writes the server's older answer to the local
   copy; the read is asked again (df-1xv0d) and its answer corrects the copy. When the network drops between the two,
   the copy, and the screen that then shows it, lack the mark until the next answered read; the server has it.
+- The copy of the Bancos part is what its three reads answered last, and the Bancos dot rewrites it at every
+  opening of Finanças: when the owners' read fails there (`/api/admin/contas`, a 503 while the table is not
+  published), the copy loses the owners it had, and without a network the admin sees "Não foi possível carregar de
+  quem é cada conta", as the part with a network would show at that moment.
+- The part opened again after a write whose re-read got no answer shows the copy from before the write, with no
+  error: only the notice that it is a copy (df-4x4ht, to build) says so.
 - Nothing removes a copy: each period of the Resumo ever opened, and each person the admin looked at, stays in the
   store of who logged in.
 

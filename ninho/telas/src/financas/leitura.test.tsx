@@ -108,6 +108,31 @@ const outraPessoa = () => `pessoa-${++aparelhos}`
 const semRede = () => Promise.reject(new SemResposta('Failed to fetch'))
 const ONDE = COPIA.transacoes(null)
 const guardado = (dono: string, onde = ONDE) => guardaDe(dono).ler<string>(onde.chave, onde.versao)
+const pausa = (ms: number) => new Promise(pronto => { setTimeout(pronto, ms) })
+const soOPrazo = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })   // o IndexedDB de mentira segue andando
+/** Espera a leitura ler a cópia e armar o prazo, sem andar o relógio de mentira (o waitFor espera por setTimeout). */
+const prazoArmado = () => new Promise<void>(armado => {
+  const olhar = setInterval(() => {
+    if (vi.getTimerCount() === 0) return
+    clearInterval(olhar)
+    armado()
+  }, 1)
+})
+
+/** Uma leitura de `dono` que passou do prazo e devolveu a cópia; o que volta responde por ela, atrasada. A pausa
+ * de antes: a hora da cópia e a do pedido só se comparam em milissegundos, e no teste o prazo não gasta tempo. */
+async function atrasada(dono: string, mudou?: () => boolean) {
+  await pausa(5)
+  soOPrazo()
+  let responder: (valor: string) => void = () => undefined
+  const lenta = lerGuardando(dono, COPIA.avisos, () => new Promise<string>(r => { responder = r }), mudou)
+  await prazoArmado()
+  await vi.advanceTimersByTimeAsync(PRAZO)
+  const lida = await lenta
+  vi.useRealTimers()
+  expect(lida.daCopia).toBe(true)
+  return responder
+}
 
 /** A parte aberta por `dono`, lendo com `ler` e guardando em `onde`. */
 function parte(dono: string | null, ler: () => Promise<string>, onde: typeof ONDE | null = ONDE) {
@@ -180,10 +205,59 @@ describe('useLeitura com cópia', () => {
     await act(() => result.current.carregar(true))
     expect(result.current.carga).toEqual({ fase: 'erro', mensagem: 'Failed to fetch' })
 
-    // A de segundo plano seguinte não fecha gravação nenhuma: sem resposta, mostra a cópia no lugar do erro.
+    // Até o servidor responder, nem o "Tentar de novo" nem a de segundo plano trocam o erro pela cópia.
+    await act(() => result.current.carregar(false))
+    expect(result.current.carga).toEqual({ fase: 'erro', mensagem: 'Failed to fetch' })
     rerender({ lendo, aplicados: 1 })
+    await act(() => pausa(30))
+    expect(result.current.carga).toEqual({ fase: 'erro', mensagem: 'Failed to fetch' })
+
+    rede = true
+    await act(() => result.current.carregar(false))
+    expect(result.current.carga).toEqual({ fase: 'ok', valor: 'do servidor' })
+    expect(result.current.daCopia).toBe(false)
+    // Fechada a gravação, a de segundo plano que fica sem resposta volta a mostrar a cópia.
+    rede = false
+    rerender({ lendo, aplicados: 2 })
+    await waitFor(() => expect(result.current.daCopia).toBe(true))
+    expect(result.current.carga).toEqual({ fase: 'ok', valor: 'do servidor' })
+  })
+
+  it('outro dado (outra pessoa, outro período) não herda a gravação por fechar: sem resposta, mostra a cópia dele', async () => {
+    const dono = outraPessoa()
+    const outroPeriodo = COPIA.resumo('2026-05', '2026-05', null)
+    await jaAberta(dono, outroPeriodo)
+    let rede = true
+    const lendo = () => (rede ? Promise.resolve('do servidor') : semRede())
+    const quemEntrou = ({ children }: { children: ReactNode }) => <DonoDaCopia value={dono}>{children}</DonoDaCopia>
+    const { result, rerender } = renderHook(({ ler, onde }) => useLeitura(ler, 0, onde), { initialProps: { ler: lendo, onde: ONDE }, wrapper: quemEntrou })
+    await waitFor(() => expect(result.current.carga.fase).toBe('ok'))
+    rede = false
+    await act(() => result.current.carregar(true))
+    expect(result.current.carga.fase).toBe('erro')
+
+    rerender({ ler: () => semRede(), onde: outroPeriodo })
     await waitFor(() => expect(result.current.carga).toEqual({ fase: 'ok', valor: 'do servidor' }))
     expect(result.current.daCopia).toBe(true)
+  })
+
+  it('a resposta atrasada de uma leitura não desfaz na cópia o que a tela mudou depois dela', async () => {
+    const dono = outraPessoa()
+    await jaAberta(dono)
+    await pausa(5)
+    soOPrazo()
+    let responder: (valor: string) => void = () => undefined
+    const { result } = parte(dono, () => new Promise<string>(r => { responder = r }))
+    await prazoArmado()
+    await act(() => vi.advanceTimersByTimeAsync(PRAZO))
+    vi.useRealTimers()
+    await waitFor(() => expect(result.current.daCopia).toBe(true))
+
+    act(() => result.current.alterar(valor => `${valor}, revisado`))
+    await waitFor(async () => expect((await guardado(dono))?.valor).toBe('do servidor, revisado'))
+    responder('do servidor')   // de antes da marca
+    await pausa(30)
+    expect((await guardado(dono))?.valor).toBe('do servidor, revisado')
   })
 
   it('a de segundo plano que toma o lugar da de uma gravação ainda no ar e fica sem resposta também mostra o erro', async () => {
@@ -285,34 +359,49 @@ describe('lerGuardando', () => {
   it('a resposta que chega depois do prazo não muda o que foi devolvido, mas fica na cópia para a leitura seguinte', async () => {
     const dono = outraPessoa()
     await lerGuardando(dono, COPIA.avisos, async () => 'de antes')
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })   // só o relógio do prazo
-    let responder: (valor: string) => void = () => undefined
-    const lenta = lerGuardando(dono, COPIA.avisos, () => new Promise<string>(r => { responder = r }))
-    await vi.advanceTimersByTimeAsync(PRAZO)
-    expect(await lenta).toMatchObject({ valor: 'de antes', daCopia: true })
-    vi.useRealTimers()
-
+    const responder = await atrasada(dono)
     responder('atrasada')
     await waitFor(async () => expect((await guardado(dono, COPIA.avisos))?.valor).toBe('atrasada'))
     expect(await lerGuardando(dono, COPIA.avisos, semRede)).toMatchObject({ valor: 'atrasada', daCopia: true })
   })
 
-  it('a resposta atrasada não passa por cima de uma leitura mais nova que já está na cópia', async () => {
+  it('a resposta atrasada não passa por cima do que um pedido que saiu depois dela deixou na cópia', async () => {
     const dono = outraPessoa()
     await lerGuardando(dono, COPIA.avisos, async () => 'de antes')
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    let responder: (valor: string) => void = () => undefined
-    const lenta = lerGuardando(dono, COPIA.avisos, () => new Promise<string>(r => { responder = r }))
-    await vi.advanceTimersByTimeAsync(PRAZO)
-    await lenta
-    vi.useRealTimers()
-
-    // A cópia é reconhecida pela hora em que foi lida, em milissegundos: no teste o prazo não gasta tempo nenhum.
-    await new Promise(pronto => { setTimeout(pronto, 5) })
+    const responder = await atrasada(dono)
+    await pausa(5)
     await lerGuardando(dono, COPIA.avisos, async () => 'mais nova')
     responder('atrasada')
-    await new Promise(pronto => { setTimeout(pronto, 30) })
+    await pausa(30)
     expect((await guardado(dono, COPIA.avisos))?.valor).toBe('mais nova')
+  })
+
+  it('de duas respostas atrasadas, a do pedido que saiu por último é a que fica, em qualquer ordem de chegada', async () => {
+    const dono = outraPessoa()
+    await lerGuardando(dono, COPIA.avisos, async () => 'de antes')
+    const primeira = await atrasada(dono)
+    const segunda = await atrasada(dono)
+    primeira('do primeiro pedido')
+    await waitFor(async () => expect((await guardado(dono, COPIA.avisos))?.valor).toBe('do primeiro pedido'))
+    segunda('do segundo pedido')
+    await waitFor(async () => expect((await guardado(dono, COPIA.avisos))?.valor).toBe('do segundo pedido'))
+
+    const terceira = await atrasada(dono)
+    const quarta = await atrasada(dono)
+    quarta('do quarto pedido')
+    await waitFor(async () => expect((await guardado(dono, COPIA.avisos))?.valor).toBe('do quarto pedido'))
+    terceira('do terceiro pedido')
+    await pausa(30)
+    expect((await guardado(dono, COPIA.avisos))?.valor).toBe('do quarto pedido')
+  })
+
+  it('a resposta atrasada não entra na cópia que a tela mudou depois de o pedido sair', async () => {
+    const dono = outraPessoa()
+    await lerGuardando(dono, COPIA.avisos, async () => 'de antes')
+    const responder = await atrasada(dono, () => true)
+    responder('atrasada')
+    await pausa(30)
+    expect((await guardado(dono, COPIA.avisos))?.valor).toBe('de antes')
   })
 })
 

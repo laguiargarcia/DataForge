@@ -35,16 +35,23 @@ export function Extratos({ aoTerminar }: Props) {
       aoPerderContato: e => setSemContato(textoSemContato(e).replace('O aplicar segue', 'O job segue')),
     }))
 
-  // Sem resposta do servidor, a lista é a da cópia de quem entrou (src/financas/leitura.ts). `aposMudar`: a leitura
-  // fecha um envio ou um job, que a cópia não tem; cair nela é a releitura que falhou.
+  // Sem resposta do servidor, a lista é a da cópia de quem entrou (src/financas/leitura.ts). `mudou`: a leitura
+  // fecha um envio ou um job, que a cópia não tem. Daí em diante, nesta tela aberta, cair na cópia é a releitura que
+  // falhou (no "Tentar de novo" também): toda leitura seguinte fecha um envio ou repete uma que falhou.
   const dono = useContext(DonoDaCopia)
-  const carregar = useCallback((aposMudar: boolean) => {
+  const aposMudar = useRef(false)
+  const carregar = useCallback((mudou: boolean) => {
     const minha = ++leitura.current
+    if (mudou) aposMudar.current = true
     const falhou = (e: unknown) => { if (minha === leitura.current) setLista({ fase: 'erro', mensagem: mensagem(e) }) }
     return lerGuardando(dono, COPIA.extratos, lerExtratos).then(
       lida => {
-        if (lida.daCopia && aposMudar) falhou(lida.erro)
-        else if (minha === leitura.current) setLista({ fase: 'ok', valor: lida.valor })
+        if (minha !== leitura.current) return
+        if (lida.daCopia && aposMudar.current) {
+          falhou(lida.erro)
+          return
+        }
+        setLista({ fase: 'ok', valor: lida.valor })
       },
       falhou,
     )
