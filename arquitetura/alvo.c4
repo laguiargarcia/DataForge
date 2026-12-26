@@ -46,13 +46,11 @@ model {
     description 'Quatro peças com contratos estreitos; o servidor e o DataForge rodam no PC da casa, em prod nativa no Windows, e o app no celular; a rede privada é a Tailscale'
 
     appCelularAlvo = conteiner 'App no celular' {
-      #muda
       link ../docs/caixas/casa.telasNinho.md 'doc'
       link ../docs/architecture-v2/mobile-client.md 'doc extra'
       technology 'React, TypeScript; web app no navegador do celular, e no Android dentro de uma casca Capacitor'
-      description 'As telas do ninho: Quem é você?, lista de compras, desejos e finanças, com a identidade visual do ninho; no celular, abertas como app na tela de início. Muda: cópia local do que mostra e fila de mudanças enviada ao servidor quando a rede volta'
+      description 'As telas do ninho: Quem é você?, lista de compras, desejos e finanças, com a identidade visual do ninho; no celular, abertas como app na tela de início; guardam no aparelho uma cópia local do que mostram e uma fila das mudanças feitas sem rede, que vai ao servidor quando a rede volta'
       metadata {
-        bead ['df-4x4ht']
         codigo ['ninho/telas', 'ninho/identidade', 'ninho/celular']
       }
     }
@@ -123,12 +121,7 @@ model {
 
   donoAlvo -> casaAlvo.appCelularAlvo 'Usa a lista, os desejos, as finanças e o calendário pelo celular'
   outraAlvo -> casaAlvo.appCelularAlvo 'Usa a lista, os desejos, as finanças e o calendário dela pelo celular'
-  casaAlvo.appCelularAlvo -> casaAlvo.servidorAlvo 'Baixa o build (ninho/telas/dist) e chama /api (HTTPS pela Tailscale); passa a enviar a fila de mudanças' {
-    #muda
-    metadata {
-      bead 'df-4x4ht'
-    }
-  }
+  casaAlvo.appCelularAlvo -> casaAlvo.servidorAlvo 'Baixa o build (ninho/telas/dist), chama /api (HTTPS pela Tailscale) e envia a fila de mudanças'
   donoAlvo -> casaAlvo.dataforgeAlvo 'Administra pela tela de admin e pela CLI'
   donoAlvo -> casaAlvo.servidorAlvo 'Cria pessoas e troca módulos pela CLI no PC (python -m ninho pessoas)'
   agendadorAlvo -> casaAlvo.dataforgeAlvo 'dataforge scheduled-run'

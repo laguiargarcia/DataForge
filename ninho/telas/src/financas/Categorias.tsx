@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { apagarCategoria, apagarRegra, COPIA, lerEdicoes, salvarCategoria, salvarRegra, type Categoria, type DeQuem, type Regra } from './api'
 import { Esqueleto } from '../Esqueleto'
+import { AvisoDaCopia } from './AvisoDaCopia'
 import { mensagem } from './aplicar'
 import { SEM_DONO } from './deQuem'
 import { textoEfeito } from './efeito'
@@ -16,7 +17,8 @@ import { useDesfazer } from '../desfazer'
 // só vai ao servidor quando o aviso termina, df-d0b9v). Cada gravação vale na hora no servidor; os
 // números só mudam no próximo aplicar, e o aviso "Há edições não aplicadas" (em Transações.tsx)
 // aparece por `aoGravar`. Lista vazia é o estado normal da pessoa nova. Com os dados de outra pessoa as listas
-// só mostram: nenhuma linha abre e nada se adiciona; as contas sem dono não têm categorias nem regras.
+// só mostram: nenhuma linha abre e nada se adiciona; as contas sem dono não têm categorias nem regras. Sem resposta
+// do servidor também só mostram, com o aviso de quando é a cópia (df-4x4ht.16).
 
 type Campo<T> = { campo: keyof T & string; rotulo: string; opcoes?: string[] }
 type Aviso = { resumo: string; aviso: string | null }
@@ -38,7 +40,8 @@ type SecaoProps<T extends Record<string, string>> = Readonly<{
   linha: (item: T) => [string, string]
   salvar: (antiga: string | null, item: T) => Promise<Aviso | null>
   apagando: Apagando
-  /** Os dados de outra pessoa: só a lista, sem formulário. */
+  /** Os dados de outra pessoa, ou a cópia do aparelho: só a lista, e nenhum formulário abre (o que já estava aberto
+   * fica, e a gravação que não chega diz ali por quê). */
   soLeitura: boolean
 }>
 
@@ -103,7 +106,7 @@ function Secao<T extends Record<string, string>>(p: SecaoProps<T>) {
 
   return (
     <section className="rounded-[20px] bg-cartao py-3 flex flex-col" aria-label={p.titulo}>
-      {!p.soLeitura && (
+      {(!p.soLeitura || aberta === NOVO) && (
         <div className="px-4 pb-3">
           <button type="button" aria-expanded={aberta === NOVO} onClick={() => abrir(NOVO, p.novo)} className={botao}>{p.adicionar}</button>
         </div>
@@ -129,7 +132,7 @@ function Secao<T extends Record<string, string>>(p: SecaoProps<T>) {
           )
           return (
             <li key={chave} className="border-t border-linha">
-              {p.soLeitura ? <div className={classeLinha}>{texto}</div> : (
+              {p.soLeitura && aberta !== chave ? <div className={classeLinha}>{texto}</div> : (
                 <button type="button" aria-expanded={aberta === chave} onClick={() => abrir(chave, item)} className={classeLinha}>
                   {texto}
                 </button>
@@ -184,8 +187,8 @@ function DaPessoa({ pessoa, aplicados, aoGravar }: Props) {
   const [aba, setAba] = useState<Aba>('categorias')
   const { aviso, oferecer } = useDesfazer()
   const ler = useCallback(() => lerEdicoes(pessoa), [pessoa])
-  const { carga, carregar } = useLeitura(ler, aplicados, COPIA.edicoes(pessoa))
-  const soLeitura = pessoa !== null
+  const { carga, carregar, reler, soCopia, lidaEm } = useLeitura(ler, aplicados, COPIA.edicoes(pessoa))
+  const soLeitura = pessoa !== null || soCopia
   // Gravou: a faixa de pendência relê e a lista também, sem voltar ao esqueleto.
   const gravou = async <R,>(pedido: Promise<R>) => {
     const resultado = await pedido
@@ -215,6 +218,7 @@ function DaPessoa({ pessoa, aplicados, aoGravar }: Props) {
 
   return (
     <div className="flex flex-col gap-3">
+      {soCopia && <AvisoDaCopia lidaEm={lidaEm} aoTentar={reler} />}
       <fieldset aria-label="Listas das categorias" className="m-0 p-0 border-0 min-w-0 flex gap-1">
         {ABAS.map(({ id, rotulo }) => (
           <button key={id} type="button" aria-pressed={id === aba} onClick={() => setAba(id)}

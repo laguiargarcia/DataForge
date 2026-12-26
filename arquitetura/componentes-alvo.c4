@@ -217,12 +217,11 @@ model {
       }
     }
     financasTelasAlvo = componente 'Tela de finanças' {
-      #muda #servidoPelaProd
+      #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.financasTelas.md 'doc'
-      description 'As seis partes das finanças: as transações de um mês, com a troca de mês, corrigir e desfazer a subcategoria; o resumo por categoria; os investimentos, com o apelido de cada holding; as categorias e as regras; a conferência de saldo com as explicações; e o envio de extratos em PDF. Mais o aviso de que há correções ainda não aplicadas e o aplicar, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar). Sem rede, cada parte mostra a cópia local do que já leu neste aparelho. Muda: sem rede, editar e aplicar ficam desligados, com o porquê na tela (df-4x4ht)'
+      description 'As seis partes das finanças: as transações de um mês, com a troca de mês, corrigir e desfazer a subcategoria; o resumo por categoria; os investimentos, com o apelido de cada holding; as categorias e as regras; a conferência de saldo com as explicações; e o envio de extratos em PDF. Mais o aviso de que há correções ainda não aplicadas e o aplicar, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar). Sem rede, cada parte mostra a cópia local do que já leu neste aparelho, com o aviso de quando ela foi lida, e o que muda, envia ou aplica fica desligado até a rede voltar'
       technology 'React, TypeScript'
       metadata {
-        bead 'df-4x4ht'
         codigo ['ninho/telas/src/financas']
       }
     }
@@ -245,13 +244,12 @@ model {
         codigo ['ninho/telas/calendario', 'ninho/telas/public/calendario', 'ninho/telas/src/calendario']
       }
     }
-    copiaLocalAlvo = componente 'Cópia local' {
-      #muda #servidoPelaProd
+    copiaLocalAlvo = componente 'Cópia local e fila' {
+      #servidoPelaProd
       link ../docs/caixas/casa.appCelular.copiaLocal.md 'doc'
-      description 'A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). E a fila: cada mudança feita sem rede fica no banco da pessoa, com um op_id, e vai ao servidor em ordem, uma de cada vez, só na sessão de quem a fez; a que o servidor recusa vai para a lista das recusadas. E a leitura com cópia, que a leitura dos dados de uma tela usa quando a tela dá a sua cópia: lê do servidor e guarda, e sem resposta, ou com mudança da pessoa na fila, devolve a cópia. Compras dá a sua cópia e enfileira as mudanças nas listas e nos itens de uma lista; Desejos dá a sua e enfileira as mudanças nos desejos de uma lista; Finanças ainda não. E o que a pessoa vê: o aviso de sem rede, no canto do cabeçalho de cada tela, com quantas mudanças esperam o envio, e as mudanças que o servidor recusou, uma de cada vez, até ela dispensar; sabe que não há rede pelos pedidos sem resposta, nunca só pelo navegador. E registra o service worker, que guarda os arquivos do build das duas páginas, nunca uma resposta de /api, para o ninho e o calendário abrirem sem rede; avisa quando há uma versão nova, que só entra no toque da pessoa. Muda: passa a se chamar Cópia local e fila e a fazer o ninho funcionar sem rede: as telas passam a usá-la, e vence a última mudança a chegar ao servidor, por campo: Desejos passa a enfileirar também as mudanças nas listas e o presente; Finanças só lê a cópia, e editar e aplicar exigem rede (df-8x0m.23.8.5). Contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht'
+      description 'A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). E a fila: cada mudança feita sem rede fica no banco da pessoa, com um op_id, e vai ao servidor em ordem, uma de cada vez, só na sessão de quem a fez; a que o servidor recusa vai para a lista das recusadas. E a leitura com cópia, que a leitura dos dados de uma tela usa quando a tela dá a sua cópia: lê do servidor e guarda, e sem resposta, ou com mudança da pessoa na fila, devolve a cópia. Compras dá a sua cópia e enfileira as mudanças nas listas e nos itens de uma lista; Desejos dá a sua e enfileira as mudanças nas listas, nos desejos de uma lista e o presente; Finanças guarda o que cada parte leu e, sem resposta, mostra essa cópia, sem enfileirar nada: sem rede só lê. E o que a pessoa vê: o aviso de sem rede, no canto do cabeçalho de cada tela, com quantas mudanças esperam o envio, e as mudanças que o servidor recusou, uma de cada vez, até ela dispensar; sabe que não há rede pelos pedidos sem resposta, nunca só pelo navegador. E registra o service worker, que guarda os arquivos do build das duas páginas, nunca uma resposta de /api, para o ninho e o calendário abrirem sem rede; avisa quando há uma versão nova, que só entra no toque da pessoa'
       technology 'TypeScript, IndexedDB (idb), service worker (Workbox, pelo vite-plugin-pwa)'
       metadata {
-        bead 'df-4x4ht'
         codigo ['ninho/telas/src/guarda']
       }
     }
@@ -985,7 +983,7 @@ model {
       codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx']
     }
   }
-  casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Cada leitura das finanças guarda na cópia local de quem entrou o que o servidor respondeu e, sem resposta, mostra o que a cópia tem' {
+  casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Cada leitura das finanças guarda na cópia local de quem entrou o que o servidor respondeu e, sem resposta, mostra o que a cópia tem; e pergunta se há rede, para desligar o que muda, envia ou aplica' {
     metadata {
       codigo ['ninho/telas/src/financas/leitura.ts', 'ninho/telas/src/financas/api.ts']
     }

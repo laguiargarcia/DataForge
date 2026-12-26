@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { andamento, COPIA, corrigir, desfazer, lerEdicoes, lerTransacoes, pedirAplicar, type DeQuem, type Execucao } from './api'
+import { AvisoDaCopia } from './AvisoDaCopia'
 import { Aplicador, guardaLocal, mensagem, textoAndamento, textoFim, textoSemContato, type Fim } from './aplicar'
 import { SEM_DONO } from './deQuem'
 import { bancosDe, categoriasDe, contasDe, escolhidosEm, filtrar, haFiltro, maisDeUmAno, SEM_FILTRO, type Filtro } from './filtro'
@@ -18,7 +19,9 @@ import { useVoltar } from '../voltar'
 // segurar o dedo numa linha liga a seleção, e só isso a liga; a barra embaixo muda a categoria das marcadas ou as marca
 // como revisadas, e o aviso que fica oferece desfazer), o aviso de edições não aplicadas e o aplicar com o andamento. Com os dados de
 // outra pessoa (o admin escolheu em "De quem") só lê: nenhuma linha abre, o Aplicar não é oferecido e o aplicar
-// dele não é seguido nem mostrado. As
+// dele não é seguido nem mostrado. Sem resposta do servidor também só lê, com o aviso de quando é a cópia
+// (src/financas/AvisoDaCopia.tsx; df-4x4ht.16): só a linha que já estava aberta e a seleção já ligada ficam, e o
+// aplicar que já estava em curso segue sendo acompanhado. As
 // linhas sem dono não têm edições nem marca de revisado: nem as lê, nem oferece o filtro. Quando a lista junta mais de um ano, cada dia leva o ano.
 
 const classeBotao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold shrink-0 disabled:opacity-40'
@@ -59,12 +62,18 @@ function BotaoFiltros({ escolhidos, aberto, aoTocar }: Readonly<{ escolhidos: nu
 }
 
 export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, coletas }: Props) {
-  const soLeitura = pessoa !== null
+  const deOutraPessoa = pessoa !== null
   const lerAsTransacoes = useCallback(() => lerTransacoes(pessoa), [pessoa])
-  const { carga: transacoes, carregar: carregarTransacoes, alterar: alterarTransacoes } = useLeitura(lerAsTransacoes, coletas, COPIA.transacoes(pessoa))
+  const lidas = useLeitura(lerAsTransacoes, coletas, COPIA.transacoes(pessoa))
+  const { carga: transacoes, carregar: carregarTransacoes, alterar: alterarTransacoes } = lidas
   // null: as linhas sem dono, que não têm edições.
   const lerAsEdicoes = useCallback(() => (pessoa === SEM_DONO ? Promise.resolve(null) : lerEdicoes(pessoa)), [pessoa])
-  const { carga: edicoes, carregar: carregarEdicoes } = useLeitura(lerAsEdicoes, coletas, pessoa === SEM_DONO ? undefined : COPIA.edicoes(pessoa))
+  const lidasAsEdicoes = useLeitura(lerAsEdicoes, coletas, pessoa === SEM_DONO ? undefined : COPIA.edicoes(pessoa))
+  const { carga: edicoes, carregar: carregarEdicoes } = lidasAsEdicoes
+  // Sem resposta do servidor a uma das duas leituras, nada se grava; a cópia na tela é tão velha quanto a mais velha.
+  const soCopia = lidas.soCopia || lidasAsEdicoes.soCopia
+  const copiaDe = lidasAsEdicoes.lidaEm !== null && lidas.lidaEm !== null && lidasAsEdicoes.lidaEm < lidas.lidaEm ? lidasAsEdicoes.lidaEm : lidas.lidaEm
+  const soLeitura = deOutraPessoa || soCopia
   const gravacoesLidas = useRef(gravacoes)
   useEffect(() => {
     if (gravacoesLidas.current === gravacoes) return
@@ -87,6 +96,9 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, coletas }: P
   useVoltar(visivel && aberta !== null, () => setAberta(null))
   // A seleção ligada é um passo do voltar, como o "Cancelar" dela.
   useVoltar(visivel && marcadas !== null, () => setMarcadas(null))
+  // Na cópia nenhuma linha abre nem se marca. A que já estava aberta, e a seleção já ligada, ficam: a gravação que
+  // não chega diz por quê na linha, com o que a pessoa escolheu, e a do lote no aviso dele, com a seleção desfeita.
+  const parada = (id: string) => deOutraPessoa || (soCopia && aberta !== id && marcadas === null)
   // Do toque em "Aplicar" (ou da página aberta com um aplicar em curso) até as leituras voltarem.
   const [aplicando, setAplicando] = useState(false)
   const [execucao, setExecucao] = useState<Execucao | null>(null)
@@ -121,10 +133,10 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, coletas }: P
   // Quando a tela sai (a pessoa saiu, a sessão acabou), ninguém fica acompanhando por trás. O aplicar é de quem
   // entrou: na tela de outra pessoa ele não aparece, e volta a ser seguido quando o admin volta aos dados dele.
   useEffect(() => {
-    if (soLeitura) return
+    if (deOutraPessoa) return
     acompanhar(aplicador.retomar())
     return () => aplicador.parar()
-  }, [aplicador, acompanhar, soLeitura])
+  }, [aplicador, acompanhar, deOutraPessoa])
 
   const valorEdicoes = edicoes.fase === 'ok' ? edicoes.valor : null
   const lista = transacoes.fase === 'ok' ? transacoes.valor : []
@@ -208,16 +220,19 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, coletas }: P
         {!aplicando && falhaAplicar && (
           <div role="alert" className="rounded-[20px] bg-alerta-fundo px-4 py-3 flex items-center gap-3">
             <p className="m-0 flex-1 text-alerta break-words min-w-0">{falhaAplicar}</p>
-            <button type="button" className={classeBotao} onClick={iniciarAplicar}>Tentar de novo</button>
+            {!soLeitura && <button type="button" className={classeBotao} onClick={iniciarAplicar}>Tentar de novo</button>}
           </div>
         )}
         {!aplicando && !falhaAplicar && valorEdicoes?.pendente && (
           <div className="rounded-[20px] bg-cartao px-4 py-3 flex items-center gap-3">
-            <p className="m-0 flex-1">Há edições não aplicadas</p>
+            <p className="m-0 flex-1">Há edições não aplicadas{soCopia && !deOutraPessoa && '. Aplicar pede rede.'}</p>
             {!soLeitura && <button type="button" className={classeBotao} onClick={iniciarAplicar}>Aplicar</button>}
           </div>
         )}
         <div className={visivel ? 'contents' : 'hidden'}>
+        {soCopia && transacoes.fase === 'ok' && (
+          <AvisoDaCopia lidaEm={copiaDe} aoTentar={() => Promise.all([lidas.reler(), lidasAsEdicoes.reler()])} />
+        )}
         {edicoes.fase === 'erro' && (
           <p role="alert" className="m-0 text-[14px] text-alerta">Não foi possível ler as edições: {edicoes.mensagem}</p>
         )}
@@ -300,7 +315,7 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, coletas }: P
               </h2>
               <ul className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden" aria-labelledby={`dia-${dia}`}>
                 {doDia.map(t => (
-                  <Linha key={t.id} transacao={t} correcao={correcao(t.id)} categorias={valorEdicoes?.categorias ?? []} soLeitura={soLeitura}
+                  <Linha key={t.id} transacao={t} correcao={correcao(t.id)} categorias={valorEdicoes?.categorias ?? []} soLeitura={parada(t.id)}
                     aberta={aberta === t.id} marcada={marcadas?.has(t.id)}
                     alternar={() => tocar(t.id)}
                     segurar={soLeitura || marcadas || ocupado ? undefined : () => ligarSelecao([t.id])}
@@ -349,7 +364,7 @@ export function Transacoes({ pessoa, visivel, aoAplicar, gravacoes, coletas }: P
             <section ref={regiaoLote} tabIndex={-1} aria-label="Lote" className={`${classeCartaoFlutuante} flex items-center gap-1`}>
               <p className={`m-0 flex-1 min-w-0 break-words ${lote.falhou ? 'text-alerta' : ''}`}>{lote.texto}</p>
               {lote.desfazer && (
-                <button type="button" className={classeLigacao} disabled={ocupado} onClick={lote.desfazer}>Desfazer</button>
+                <button type="button" className={classeLigacao} disabled={ocupado || soLeitura} onClick={lote.desfazer}>Desfazer</button>
               )}
               <button type="button" className={classeLigacao} disabled={ocupado} onClick={() => setLote(null)}>Fechar</button>
             </section>

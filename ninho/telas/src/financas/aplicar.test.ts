@@ -196,6 +196,19 @@ describe('Aplicador.iniciar', () => {
     expect(guarda.id).toBeNull()
   })
 
+  it('parar com o pedido do aplicar a caminho não segue a execução, e guarda o id para a tela seguinte', async () => {
+    const pedido = adiado<Execucao>()
+    const motor = { pedirAplicar: vi.fn(() => pedido.promessa), andamento: vi.fn(async () => exec('running')) }
+    const { aplicador, guarda, vistos } = montar(motor)
+    const seguindo = aplicador.iniciar()!
+    aplicador.parar()
+    pedido.responder(exec('pending'))
+    expect(await seguindo).toEqual({ tipo: 'parada' })
+    expect(motor.andamento).not.toHaveBeenCalled()
+    expect(vistos).toEqual([])
+    expect(guarda.id).toBe('r1')
+  })
+
   it('parar durante a pausa de um erro não volta a pedir', async () => {
     const pausa = adiado<void>()
     const motor = { pedirAplicar: vi.fn(async () => exec('pending')),

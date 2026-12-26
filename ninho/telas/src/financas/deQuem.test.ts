@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Eu } from '../eu'
-import { avisoSoLeitura, deQuemInicial, deQuemValido, extratosSoLeitura, opcoesDeQuem, SEM_DONO } from './deQuem'
+import { avisoDaCopia, avisoSoLeitura, deQuemInicial, deQuemValido, extratosSoLeitura, opcoesDeQuem, SEM_DONO } from './deQuem'
 
 const admin: Eu = { id: 'id-ana', nome: 'ana', modulos: ['financas'], admin: true }
 const outra: Eu = { id: 'id-beto', nome: 'beto', modulos: ['financas'], admin: false }
@@ -66,6 +66,13 @@ describe('avisoSoLeitura', () => {
   it('as linhas sem dono dizem onde se marca o dono', () => {
     expect(avisoSoLeitura(SEM_DONO, pessoas)).toBe(
       'Você está vendo as contas sem dono, só para ler.')
+  })
+})
+
+describe('avisoDaCopia', () => {
+  it('diz de quando é o que o aparelho leu, na hora do aparelho, e o que pede rede', () => {
+    expect(avisoDaCopia(new Date(2026, 11, 25, 14, 32).toISOString())).toBe(
+      'O ninho não respondeu: você vê o que este aparelho leu em 25/12 às 14:32. Mudar, enviar e aplicar pedem rede.')
   })
 })
 

@@ -154,7 +154,7 @@ tests of `e2e/tela.spec.ts` "sem rede, na Lista e nos Desejos o apagar espera na
 | Arrow | Contract |
 | --- | --- |
 | Casca (with the admin's panel), Compras, Desejos, Finanças, the calendar → Comum (TS import) | none |
-| Comum → [Cópia local](casa.appCelular.copiaLocal.md) (`src/dados.ts::useDados` reads through the copy and queues the change a screen marks; `src/listas.tsx::mudarListas` takes the `Mudanca` of a list to it; `src/Canto.tsx::Canto` shows its "no network" notice) | none |
+| Comum → [Cópia local e fila](casa.appCelular.copiaLocal.md) (`src/dados.ts::useDados` reads through the copy and queues the change a screen marks; `src/listas.tsx::mudarListas` takes the `Mudanca` of a list to it; `src/Canto.tsx::Canto` shows its "no network" notice) | none |
 
 The model draws no HTTP arrow from this box: `pedido.ts` carries the HTTP calls of the other boxes,
 whose arrows leave the file that writes the route (`arquitetura/componentes-telas.c4:9`, and the arrows `::cascaHoje->servidorHoje`, `::listaTelasHoje->listaHoje`, `::calendarioTelasHoje->calendarioHoje`, `::desejosTelasHoje->desejosHoje`, `::desejosTelasHoje->servidorHoje`, `::financasTelasHoje->financasNinhoHoje`).

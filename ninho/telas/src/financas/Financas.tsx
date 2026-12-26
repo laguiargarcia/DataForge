@@ -10,7 +10,7 @@ import { avisoSoLeitura, extratosSoLeitura, VistaDaCasca } from './deQuem'
 import { Extratos } from './Extratos'
 import { Historico } from './Historico'
 import { Investimentos } from './Investimentos'
-import { DonoDaCopia, lerGuardando } from './leitura'
+import { DonoDaCopia, lerGuardando, useRede } from './leitura'
 import { umMes } from './filtro'
 import { mesDe } from './formato'
 import { SeletorDeMes } from './Mes'
@@ -37,7 +37,9 @@ import { LinhaDePartes, useTrocaDePartes } from '../partes'
 // df-hncv6). Com outra pessoa (ou as contas sem dono) a tela só lê, diz por quê e oferece voltar às dele; o conteúdo
 // se monta de novo a cada troca, para nada de uma pessoa ficar na tela da outra.
 // O que cada parte lê fica na cópia local de quem entrou, e é ela que a tela mostra quando o servidor não responde
-// (src/financas/leitura.ts; df-4x4ht.15): as partes sabem de quem é a cópia por DonoDaCopia.
+// (src/financas/leitura.ts; df-4x4ht.15): as partes sabem de quem é a cópia por DonoDaCopia. Sem rede cada parte só
+// lê e diz de quando é a cópia, e a checagem da coleta não é pedida; quando a rede volta, a checagem, os meses, as
+// bolinhas e as partes são pedidos de novo (df-4x4ht.16).
 
 const PARTES = [
   { id: 'resumo', rotulo: 'Resumo' },
@@ -92,11 +94,17 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
   const [coleta, setColeta] = useState<EstadoDaColeta>('nada')
   const [checagem] = useState(() => new Checagem({ pedirColeta: pedirColetaDaTela, andamento }, setColeta))
   useEffect(() => () => checagem.parar(), [checagem])
-  // Trocar de módulo não para a rodada seguida: a tela segue montada, e os dados relidos esperam a volta.
+  const { semRede, voltas: redeVoltou } = useRede()
+  const semRedeAgora = useRef(semRede)
+  semRedeAgora.current = semRede
+  // Trocar de módulo não para a rodada seguida: a tela segue montada, e os dados relidos esperam a volta. Sem rede a
+  // checagem não é pedida, nem ao abrir nem quando o app volta à frente: ela não teria como chegar, e o pedido
+  // pendurado seguraria a seguinte. É pedida quando a rede volta (`redeVoltou`, que não conta a volta que a
+  // própria releitura provoca: src/financas/leitura.ts::ENTRE_VOLTAS) e, depois disso, quando o app volta à frente.
   useEffect(() => {
     if (!escolhida) return undefined
     const checar = () => {
-      if (document.visibilityState !== 'visible') return
+      if (document.visibilityState !== 'visible' || semRedeAgora.current) return
       void checagem.checar().then(haNovo => {
         if (!haNovo) return
         setColetas(n => n + 1)
@@ -106,7 +114,7 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
     checar()
     document.addEventListener('visibilitychange', checar)
     return () => document.removeEventListener('visibilitychange', checar)
-  }, [escolhida, checagem])
+  }, [escolhida, checagem, redeVoltou])
   const [gravacoes, setGravacoes] = useState(0)   // quantas gravações das Categorias mudaram a versão das edições
   const aoGravar = useCallback(() => setGravacoes(n => n + 1), [])
   const [meses, setMeses] = useState<string[] | null>(null)   // null: ainda não veio, ou não veio (a troca anda um mês por vez)
@@ -134,7 +142,7 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
     lerGuardando(eu.id, COPIA.conferencia(null), () => lerConferencia(null))
       .then(lida => { if (atual) alertar('conferencia', temDiferenca(lida.valor.intervalos)) }, () => undefined)
     return () => { atual = false }
-  }, [alertar, aplicados, naConferencia, eu.id])
+  }, [alertar, aplicados, redeVoltou, naConferencia, eu.id])
   const aoLerConferencia = useCallback((linhas: LinhaConferencia[] | null) => alertar?.('conferencia', temDiferenca(linhas)), [alertar])
   // A bolinha dos Bancos (df-qrc49.9), do mesmo jeito: o servidor diz se uma conexão de quem entrou pede atenção. Lê
   // o mesmo que a parte Bancos, para as duas terem uma cópia só: sem rede, a bolinha e a parte dizem o mesmo.
@@ -145,7 +153,7 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
     lerGuardando(eu.id, COPIA.bancos, eu.admin ? lerDoAdmin : lerDeQuemEntrou)
       .then(lida => { if (atual) alertar('bancos', lida.valor.atencao) }, () => undefined)
     return () => { atual = false }
-  }, [alertar, aplicados, nosBancos, eu.id, eu.admin])
+  }, [alertar, aplicados, redeVoltou, nosBancos, eu.id, eu.admin])
   const aoLerBancos = useCallback((atencao: boolean) => alertar?.('bancos', atencao), [alertar])
   const titulo = PARTES.find(p => p.id === parte)?.rotulo ?? ''
 
@@ -165,7 +173,7 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
     lerGuardando(eu.id, COPIA.meses(deQuem), () => lerMeses(deQuem))
       .then(lida => { if (atual) setMeses(lida.valor) }, () => { if (atual) setMeses(null) })
     return () => { atual = false }
-  }, [deQuem, esperando, eu.id])
+  }, [deQuem, esperando, redeVoltou, eu.id])
   // A altura do cartão que diz de quem são os dados (só com os de outra pessoa), acima do conteúdo: o detalhe fixo da
   // Conferência a desconta (--de-quem), para caber acima da barra com a página no topo.
   const soLeitura = deQuem !== null

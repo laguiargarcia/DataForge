@@ -2,16 +2,19 @@ import { type ChangeEvent, useCallback, useContext, useEffect, useRef, useState 
 import { Esqueleto } from '../Esqueleto'
 import { andamentoExtrato, COPIA, enviarPdf, lerExtratos, pedirJobExtrato, type ExtratoGuardado } from './api'
 import { Aplicador, guardaLocal, mensagem, textoSemContato, type Fim } from './aplicar'
-import { DonoDaCopia, lerGuardando } from './leitura'
+import { AvisoDaCopia } from './AvisoDaCopia'
+import { DonoDaCopia, lerGuardando, useRede, type Lida } from './leitura'
 import { enviarExtrato, jobDe, rotuloGuardado, textoEnvio, textoJob, type Envio, type Job } from './extratosLogica'
 
 // A parte Extratos do módulo finanças (df-8x0m.23.19.9): a pessoa envia o PDF do extrato da conta
 // corrente, vê os que já enviou e o andamento do job `refazer` (o do Aplicar), que refaz o veredito da Conferência. O
 // andamento do job é o do Aplicar
 // (`aplicar.ts::Aplicador`): o id da execução fica guardado, e a página recarregada volta a segui-la.
-// Para a Conferência: um job que termina chama `aoTerminar`, e ela relê.
+// Para a Conferência: um job que termina chama `aoTerminar`, e ela relê. Sem resposta do servidor a parte só mostra a
+// lista, com o aviso de quando é a cópia: o envio e o pedido do job ficam desligados (df-4x4ht.16).
 
-type Carga = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; valor: ExtratoGuardado[] }
+type Carga = { fase: 'carregando' } | { fase: 'erro'; mensagem: string }
+  | { fase: 'ok'; valor: ExtratoGuardado[]; daCopia: boolean; lidaEm: string }
 
 const botao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold shrink-0 disabled:opacity-40'
 
@@ -37,26 +40,42 @@ export function Extratos({ aoTerminar }: Props) {
 
   // Sem resposta do servidor, a lista é a da cópia de quem entrou (src/financas/leitura.ts). `mudou`: a leitura
   // fecha um envio ou um job, que a cópia não tem. Daí em diante, nesta tela aberta, cair na cópia é a releitura que
-  // falhou (no "Tentar de novo" também): toda leitura seguinte fecha um envio ou repete uma que falhou.
+  // falhou (no "Tentar de novo" também), até o servidor responder uma: daí a cópia tem o envio, e uma releitura
+  // pode mostrá-la. `deFundo`: a releitura que ninguém pediu (a rede voltou) ou a do aviso da cópia, que falha
+  // calada e deixa a lista que estava na tela, a não ser que tome o lugar da que fecharia um envio: essa falha
+  // aparece. A resposta que chega depois de a cópia ir para a tela toma o lugar dela.
   const dono = useContext(DonoDaCopia)
   const aposMudar = useRef(false)
-  const carregar = useCallback((mudou: boolean) => {
+  const carregar = useCallback((mudou: boolean, deFundo = false) => {
     const minha = ++leitura.current
     if (mudou) aposMudar.current = true
-    const falhou = (e: unknown) => { if (minha === leitura.current) setLista({ fase: 'erro', mensagem: mensagem(e) }) }
-    return lerGuardando(dono, COPIA.extratos, lerExtratos).then(
+    const falhou = (e: unknown) => {
+      if (minha !== leitura.current) return
+      const calada = deFundo && !aposMudar.current
+      setLista(atual => (calada && atual.fase === 'ok' ? atual : { fase: 'erro', mensagem: mensagem(e) }))
+    }
+    const mostrar = (lida: Lida<ExtratoGuardado[]>) => {
+      if (minha !== leitura.current) return
+      if (!lida.daCopia) aposMudar.current = false
+      setLista({ fase: 'ok', valor: lida.valor, daCopia: lida.daCopia, lidaEm: lida.lidaEm })
+    }
+    return lerGuardando(dono, COPIA.extratos, lerExtratos, undefined, mostrar).then(
       lida => {
-        if (minha !== leitura.current) return
-        if (lida.daCopia && aposMudar.current) {
-          falhou(lida.erro)
-          return
-        }
-        setLista({ fase: 'ok', valor: lida.valor })
+        if (lida.daCopia && aposMudar.current) falhou(lida.erro)
+        else mostrar(lida)
       },
       falhou,
     )
   }, [dono])
-  useEffect(() => { void carregar(false) }, [carregar])
+  // Ao abrir, e de novo, em segundo plano, quando a rede volta.
+  const { semRede, voltas } = useRede()
+  const voltasLidas = useRef(voltas)
+  useEffect(() => {
+    void carregar(false, voltasLidas.current !== voltas)
+    voltasLidas.current = voltas
+  }, [carregar, voltas])
+  const soCopia = semRede || (lista.fase === 'ok' && lista.daCopia)
+  const tentar = () => { setLista({ fase: 'carregando' }); void carregar(false) }
 
   const acompanhar = useCallback((seguindo: Promise<Fim> | null) => {
     if (!seguindo) return   // um job já está sendo seguido: o toque não pede outro
@@ -100,9 +119,10 @@ export function Extratos({ aoTerminar }: Props) {
 
   return (
     <div className="contents">
+      {soCopia && lista.fase === 'ok' && <AvisoDaCopia lidaEm={lista.lidaEm} aoTentar={() => carregar(false, true)} />}
       <section className="rounded-[20px] bg-cartao px-4 py-4 flex flex-col gap-3" aria-label="Enviar extrato">
         <input ref={seletor} type="file" accept="application/pdf" hidden tabIndex={-1} onChange={escolher} aria-label="Arquivo PDF do extrato" />
-        <button type="button" className={`${botao} self-start`} disabled={enviando} onClick={() => seletor.current?.click()}>
+        <button type="button" className={`${botao} self-start`} disabled={enviando || soCopia} onClick={() => seletor.current?.click()}>
           {enviando ? 'Enviando…' : 'Escolher PDF'}
         </button>
       </section>
@@ -122,7 +142,7 @@ export function Extratos({ aoTerminar }: Props) {
       {(semJob || aviso) && (
         <div role={aviso ? 'alert' : undefined} className="rounded-[20px] bg-cartao px-4 py-3 flex items-center justify-end gap-3">
           {aviso && <p className="m-0 flex-1 min-w-0 break-words">{aviso}</p>}
-          <button type="button" className={botao} onClick={() => acompanhar(aplicador.iniciar())}>Pedir o job</button>
+          <button type="button" className={botao} disabled={soCopia} onClick={() => acompanhar(aplicador.iniciar())}>Pedir o job</button>
         </div>
       )}
 
@@ -131,7 +151,7 @@ export function Extratos({ aoTerminar }: Props) {
         {lista.fase === 'erro' && (
           <div className="px-4 py-6 flex flex-col gap-3 items-start">
             <p className="m-0 break-words">Não foi possível carregar os extratos: {lista.mensagem}</p>
-            <button type="button" className={botao} onClick={() => { setLista({ fase: 'carregando' }); void carregar(false) }}>Tentar de novo</button>
+            <button type="button" className={botao} onClick={tentar}>Tentar de novo</button>
           </div>
         )}
         {lista.fase === 'ok' && lista.valor.length === 0 && <p className="m-0 px-4 py-6 text-secundario">Nenhum extrato enviado ainda.</p>}

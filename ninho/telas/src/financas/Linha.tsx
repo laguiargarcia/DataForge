@@ -7,7 +7,7 @@ type Props = Readonly<{
   transacao: Transacao
   correcao: Correcao | undefined
   categorias: Categoria[]
-  /** Os dados de outra pessoa: a linha só mostra, não abre para corrigir. */
+  /** Os dados de outra pessoa, ou a parte na cópia do aparelho: a linha só mostra, não abre para corrigir. */
   soLeitura: boolean
   aberta: boolean
   /** O toque na linha: abre ou fecha a correção; com a seleção ligada, marca ou desmarca. */

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Correcao, Edicoes, Execucao, Transacao } from './api'
 import { Transacoes } from './Transacoes'
+import { redeDoNinho } from '../test/rede'
 
 // A parte Transações renderizada contra um servidor falso: os três avisos do aplicar (andamento, falha,
 // edições pendentes), que nunca aparecem juntos, a execução que falha e a retomada do id guardado; a lista em
@@ -69,6 +70,8 @@ const pendencia = () => screen.queryByText('Há edições não aplicadas')
 const andamento = () => screen.queryAllByRole('status').find(s => s.textContent !== 'Carregando…') ?? null
 
 beforeEach(() => localStorage.clear())
+// O teste que deixa a rede caída não a deixa caída para o seguinte, que releria ao vê-la voltar.
+beforeEach(() => redeDoNinho(true))
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('Transacoes: o aplicar', () => {
@@ -718,5 +721,77 @@ describe('Transacoes: revisar (df-8ghce.6, df-uyqru)', () => {
     soNaoRevisadas()
     expect(contagem()).toBe('1 transação')
     expect(screen.queryByRole('button', { name: 'Revisado' })).toBeNull()
+  })
+})
+
+describe('Transacoes: sem rede (df-4x4ht.16)', () => {
+  const linha = (nome = 'Mercado Central') => within(screen.getByText(nome).closest('li')!)
+
+  it('a lista só se lê, com o aviso e sem o Aplicar; a rede que volta relê as duas leituras e liga tudo de novo', async () => {
+    const pedidos = servidor({
+      [LER]: () => Response.json({ transacoes: [transacao] }),
+      [EDICOES]: () => Response.json(edicoes(true)),
+    })
+    mostrar()
+    await screen.findByRole('button', { name: 'Aplicar' })
+    expect(linha().getAllByRole('button')).toHaveLength(1)
+
+    await act(() => redeDoNinho(false))
+    expect(screen.getByRole('region', { name: 'Cópia do aparelho' }).textContent).toContain('Mudar, enviar e aplicar pedem rede')
+    expect(linha().queryByRole('button')).toBeNull()   // a linha não abre
+    expect(screen.getByText('Há edições não aplicadas. Aplicar pede rede.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Aplicar' })).toBeNull()
+    expect(pedidos).toHaveBeenCalledTimes(2)
+
+    await act(() => redeDoNinho(true))
+    expect(await screen.findByRole('button', { name: 'Aplicar' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Cópia do aparelho' })).toBeNull()
+    expect(screen.getByText('Há edições não aplicadas')).toBeTruthy()
+    expect(linha().getAllByRole('button')).toHaveLength(1)
+    expect(pedidos.mock.calls.map(([url]) => url)).toEqual([LER, EDICOES, LER, EDICOES].map(rota => rota.replace('GET ', '')))
+  })
+
+  // O pedido que fica sem resposta é o que acende o "Sem rede": a linha em que a pessoa mexia não pode sumir com ele.
+  it('a gravação que cai junto com a rede diz o erro na linha aberta, que fica com o que a pessoa escolheu; as outras não abrem', async () => {
+    const outra = { ...transacao, id: 'b', description_normalized: 'Padaria' }
+    servidor({
+      [LER]: () => Response.json({ transacoes: [transacao, outra] }),
+      [EDICOES]: () => Response.json({ ...edicoes(false), categorias: [{ subcategoria: 'Saúde', categoria: 'Essencial', tipo: 'saida' }] }),
+      'PUT /api/financas/correcoes': () => Promise.reject(new TypeError('Failed to fetch')),
+    })
+    mostrar()
+    await screen.findByText('Padaria')
+    fireEvent.click(linha().getAllByRole('button')[0])
+    fireEvent.change(linha().getByRole('combobox'), { target: { value: 'Saúde' } })
+    fireEvent.click(linha().getByRole('button', { name: 'Salvar' }))
+
+    expect((await linha().findByRole('alert')).textContent).toContain('Failed to fetch')
+    expect(screen.getByRole('region', { name: 'Cópia do aparelho' })).toBeTruthy()
+    expect((linha().getByRole('combobox') as HTMLSelectElement).value).toBe('Saúde')
+    expect((linha().getByRole('button', { name: 'Salvar' }) as HTMLButtonElement).disabled).toBe(false)
+    expect(linha('Padaria').queryByRole('button')).toBeNull()
+
+    // O "Tentar de novo" do aviso relê sem levar a linha aberta: as leituras respondem, e a escolha segue lá.
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Cópia do aparelho' })).toBeNull())
+    expect((linha().getByRole('combobox') as HTMLSelectElement).value).toBe('Saúde')
+    expect(linha('Padaria').getAllByRole('button')).toHaveLength(1)
+  })
+
+  it('o "Desfazer" do aviso de um lote fica desligado enquanto a rede não volta', async () => {
+    servidor({
+      [LER]: () => Response.json({ transacoes: [{ ...transacao, revisado: false }] }),
+      [EDICOES]: () => Response.json(edicoes(false)),
+      'PUT /api/financas/revisoes': () => new Response(null, { status: 204 }),
+    })
+    mostrar()
+    await screen.findByText('Mercado Central')
+    fireEvent.click(linha().getAllByRole('button')[0])
+    fireEvent.click(linha().getByRole('button', { name: 'Revisado' }))
+    const desfazer = await screen.findByRole('button', { name: 'Desfazer' }) as HTMLButtonElement
+    expect(desfazer.disabled).toBe(false)
+
+    await act(() => redeDoNinho(false))
+    expect(desfazer.disabled).toBe(true)
   })
 })

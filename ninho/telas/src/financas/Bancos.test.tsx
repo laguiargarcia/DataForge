@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PAUSA } from './atualizar'
 import type { Banco, Bancos as Dados, ContaDaCasa, Donos } from './api'
 import { Bancos } from './Bancos'
 import { DonoDaCopia } from './leitura'
+import { redeDoNinho } from '../test/rede'
 
 // A parte Bancos contra um servidor falso: o que cada conexão mostra, de quem é o interruptor e o Desconectar, a
 // casa vazia, o erro e a recusa de uma mudança; de quem é cada conta, que só o admin troca (df-qrc49.11); e o
@@ -121,6 +122,33 @@ describe('Bancos', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('Não foi possível carregar os bancos')
     expect(pedidos).toEqual(['DELETE /api/financas/bancos/1'])
     expect(screen.queryByRole('heading', { name: 'Banco Falso' })).toBeNull()
+  })
+
+  it('sem rede a parte só mostra: o aviso, e nada do que muda um banco se oferece; com a rede de volta, tudo liga (df-4x4ht.16)', async () => {
+    await redeDoNinho(true)
+    servidor(() => dados(banco({ estado: 'sem_atualizar', link: true })))
+    render(<Bancos eu={ANA} />)
+    await screen.findByRole('heading', { name: 'Banco Falso' })
+    const controles = () => [
+      screen.getByRole('switch', { name: 'Sei que está parado' }),
+      screen.getByRole('combobox', { name: 'De quem é Conta Falsa' }),
+      screen.getByRole('button', { name: 'Trocar o link do Meu Pluggy' }),
+      screen.getByRole('button', { name: 'Desconectar' }),
+      screen.getByRole('button', { name: 'Conectar um banco' }),
+    ] as HTMLButtonElement[]
+    expect(controles().map(c => c.disabled)).toEqual([false, false, false, false, false])
+
+    await act(() => redeDoNinho(false))
+    expect(screen.getByRole('region', { name: 'Cópia do aparelho' }).textContent).toContain('Mudar, enviar e aplicar pedem rede')
+    expect(controles().map(c => c.disabled)).toEqual([true, true, true, true, true])
+    // O Atualizar agora é uma ligação para o Meu Pluggy, que não se desliga: um botão desligado fica no lugar dela.
+    expect(screen.queryByRole('link', { name: 'Atualizar agora' })).toBeNull()
+    expect((screen.getByRole('button', { name: 'Atualizar agora' }) as HTMLButtonElement).disabled).toBe(true)
+
+    await act(() => redeDoNinho(true))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Cópia do aparelho' })).toBeNull())
+    expect(controles().map(c => c.disabled)).toEqual([false, false, false, false, false])
+    expect(screen.getByRole('link', { name: 'Atualizar agora' })).toBeTruthy()
   })
 
   it('a recusa do servidor fica no cartão do banco, que continua na lista', async () => {

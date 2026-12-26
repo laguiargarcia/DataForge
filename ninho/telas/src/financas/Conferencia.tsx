@@ -1,6 +1,7 @@
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { COPIA, desfazerExplicacao, explicar, lerConferencia, type DeQuem, type LinhaConferencia } from './api'
 import { Esqueleto } from '../Esqueleto'
+import { AvisoDaCopia } from './AvisoDaCopia'
 import { mensagem } from './aplicar'
 import { useLeitura } from './leitura'
 import { montarConferencia, type Conferencia as Montada, type Intervalo, type Suspeito } from './conferenciaLogica'
@@ -13,7 +14,8 @@ import { useVoltar } from '../voltar'
 // o desenho parte da tela grande: o resumo (ou o intervalo aberto) ao lado da lista de intervalos. No
 // celular uma coluna só: a lista e o resumo; ao abrir um intervalo ele toma o lugar da lista.
 // Gravar ou apagar uma explicação muda a versão das edições (`aoGravar`): a faixa de pendência aparece.
-// Com os dados de outra pessoa a explicação só se lê: nada se marca nem se desfaz.
+// Com os dados de outra pessoa a explicação só se lê: nada se marca nem se desfaz. Sem resposta do servidor
+// também, com o aviso de quando é a cópia (df-4x4ht.16).
 
 const botao = 'min-h-11 px-4 rounded-[999px] font-semibold flex items-center disabled:opacity-40'
 const cartao = 'rounded-[20px] bg-cartao px-4 py-4 flex flex-col gap-4 min-w-0'
@@ -43,9 +45,9 @@ function Suspeitos({ itens, vazio }: Readonly<{ itens: Suspeito[]; vazio: string
   )
 }
 
-function Resumo({ c }: Readonly<{ c: Montada }>) {
+function Resumo({ c, className }: Readonly<{ c: Montada; className: string }>) {
   return (
-    <section className={cartao} aria-label="Resumo da conferência">
+    <section className={`${cartao} ${className}`} aria-label="Resumo da conferência">
       {c.avisos.map(a => <p key={a} className="m-0 rounded-[16px] bg-faixa px-3 py-2 text-secundario">{a}</p>)}
       {c.contas.map(x => (
         <div key={x.conta} className="flex flex-col gap-1">
@@ -100,7 +102,8 @@ function Explicacao({ i, aoMudar, soLeitura }: Readonly<{ i: Intervalo; aoMudar:
     )
   } else if (podeExplicar && motivo === null) {
     corpo = <button type="button" className={`${botao} self-start bg-marca text-texto`} onClick={() => { setErro(null); setMotivo('') }}>Marcar como explicado</button>
-  } else if (podeExplicar) {
+  } else if (i.podeExplicar && motivo !== null) {
+    // O formulário já aberto fica aberto quando a parte passa a só ler: a gravação que caiu com a rede diz o erro nele.
     corpo = (
       <form className="flex flex-col gap-3" onSubmit={e => { e.preventDefault(); if (motivo?.trim() && !gravando) executar(salvar()) }}>
         <label className="flex flex-col gap-1 text-[14px] text-secundario">
@@ -125,7 +128,7 @@ function Explicacao({ i, aoMudar, soLeitura }: Readonly<{ i: Intervalo; aoMudar:
   )
 }
 
-function Detalhe({ i, voltar, aoMudar, soLeitura }: Readonly<{ i: Intervalo; voltar: () => void; aoMudar: () => Promise<void>; soLeitura: boolean }>) {
+function Detalhe({ i, voltar, aoMudar, soLeitura, className }: Readonly<{ i: Intervalo; voltar: () => void; aoMudar: () => Promise<void>; soLeitura: boolean; className: string }>) {
   // O botão tocado na lista some: o detalhe começa do topo, com o foco no caminho de volta.
   const botaoVoltar = useRef<HTMLButtonElement>(null)
   // Lado a lado (PC) a lista fica à vista e o detalhe acompanha: a página não anda nem o foco sai da lista.
@@ -135,7 +138,7 @@ function Detalhe({ i, voltar, aoMudar, soLeitura }: Readonly<{ i: Intervalo; vol
     botaoVoltar.current?.focus({ preventScroll: true })
   }, [i.id])
   return (
-    <section className={`${cartao} lg:sticky lg:top-[calc(var(--cabecalho,180px)+12px)] lg:max-h-[calc(100dvh-var(--cabecalho,180px)-12px-var(--de-quem,0px)-72px-env(safe-area-inset-bottom))] lg:overflow-y-auto`} aria-label="Intervalo">
+    <section className={`${cartao} ${className} lg:sticky lg:top-[calc(var(--cabecalho,180px)+12px)] lg:max-h-[calc(100dvh-var(--cabecalho,180px)-12px-var(--de-quem,0px)-72px-env(safe-area-inset-bottom))] lg:overflow-y-auto`} aria-label="Intervalo">
       <button type="button" ref={botaoVoltar} onClick={voltar}
         className={`${botao} self-start pl-3 bg-faixa text-acento gap-1.5`}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
@@ -202,7 +205,7 @@ export function Conferencia({ pessoa, aplicados, aoGravar, aoLer }: Readonly<{
 }>) {
   // A leitura é a resposta do servidor como veio: é ela que fica na cópia, a mesma que a bolinha dos Ajustes lê.
   const ler = useCallback(() => lerConferencia(pessoa), [pessoa])
-  const { carga, carregar } = useLeitura(ler, aplicados, COPIA.conferencia(pessoa))
+  const { carga, carregar, reler, soCopia, lidaEm } = useLeitura(ler, aplicados, COPIA.conferencia(pessoa))
   const lida = carga.fase === 'ok' ? carga.valor : null
   useEffect(() => { if (lida) aoLer?.(lida.intervalos) }, [lida, aoLer])
   const montada = useMemo(() => lida && montarConferencia(lida.intervalos, lida.suspeitos, lida.explicacoes), [lida])
@@ -236,11 +239,16 @@ export function Conferencia({ pessoa, aplicados, aoGravar, aoLer }: Readonly<{
   if (!montada) return <Esqueleto destaque />
   const c = montada
   const intervalo = c.intervalos.find(i => i.id === ativo) ?? null
+  // O aviso vem antes de tudo, na tela e para quem ouve a página. Lado a lado (PC) ele fica em cima da lista, e o
+  // resumo (ou o intervalo, que acompanha a rolagem) toma a coluna da esquerda desde o alto, para caber acima da barra.
+  // A linha do aviso tem a altura dele: um resumo mais alto que o aviso e a lista juntos não abre um vão entre os dois.
+  const esquerda = soCopia ? 'lg:col-start-1 lg:row-start-1 lg:row-span-2' : ''
   return (
-    <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5">
+    <div className={`flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 ${soCopia ? 'lg:grid-rows-[auto_1fr]' : ''}`}>
+      {soCopia && <AvisoDaCopia lidaEm={lidaEm} aoTentar={reler} className="lg:col-start-2 lg:row-start-1" />}
       {intervalo
-        ? <Detalhe i={intervalo} voltar={voltar} aoMudar={aoMudar} soLeitura={pessoa !== null} />
-        : <Resumo c={c} />}
+        ? <Detalhe i={intervalo} voltar={voltar} aoMudar={aoMudar} soLeitura={pessoa !== null || soCopia} className={esquerda} />
+        : <Resumo c={c} className={esquerda} />}
       <Lista c={c} ativo={intervalo?.id ?? null} escolher={id => setAtivo(id === ativo ? null : id)} escondida={intervalo !== null} secao={lista} />
     </div>
   )

@@ -6,7 +6,8 @@ import { abrirConnect, enderecoDeRetorno, registrar, tomarItemDaVolta, type Widg
 
 // O botão Conectar um banco e o que acontece depois dele (src/financas/conectar.ts): o Connect aberto, o banco sendo
 // guardado, a coleta andando e o fim, cada um em poucas palavras. A lista dos bancos é relida quando o banco é
-// guardado e de novo quando a coleta acaba.
+// guardado e de novo quando a coleta acaba. `desligado` (o servidor não responde; df-4x4ht.16): o botão não começa
+// nada, e o que já estava em curso segue.
 
 type Passo =
   | { fase: 'parado' }
@@ -28,10 +29,12 @@ type Props = Readonly<{
   aoMudar: () => void
   /** A coleta acabou: as outras partes de Finanças têm dados novos. */
   aoColetar?: () => void
+  /** O servidor não responde: conectar e tentar de novo não são oferecidos. */
+  desligado?: boolean
   widget?: Widget
 }>
 
-export function ConectarBanco({ aoMudar, aoColetar, widget = abrirConnect }: Props) {
+export function ConectarBanco({ aoMudar, aoColetar, desligado = false, widget = abrirConnect }: Props) {
   const [passo, setPasso] = useState<Passo>({ fase: 'parado' })
   const seguidor = useMemo(() => new Aplicador({ pedirAplicar, andamento }, SEM_GUARDA, { aoMudar: () => undefined, aoPerderContato: () => undefined }), [])
   useEffect(() => () => seguidor.parar(), [seguidor])
@@ -94,8 +97,8 @@ export function ConectarBanco({ aoMudar, aoColetar, widget = abrirConnect }: Pro
       {passo.fase === 'feito' && <output className="block w-full rounded-[14px] bg-cartao px-4 py-3 break-words">{passo.texto}</output>}
       {passo.fase === 'falha' && <p role="alert" className="m-0 w-full rounded-[14px] bg-alerta-fundo text-alerta px-4 py-3 break-words">{passo.mensagem}</p>}
       {passo.fase === 'falha' && passo.itemId !== undefined
-        ? <button type="button" className={BOTAO} onClick={() => void guardar(passo.itemId!)}>Tentar de novo</button>
-        : <button type="button" disabled={ocupado} className={BOTAO} onClick={() => void conectar()}>Conectar um banco</button>}
+        ? <button type="button" disabled={desligado} className={BOTAO} onClick={() => void guardar(passo.itemId!)}>Tentar de novo</button>
+        : <button type="button" disabled={ocupado || desligado} className={BOTAO} onClick={() => void conectar()}>Conectar um banco</button>}
     </div>
   )
 }
