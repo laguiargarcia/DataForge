@@ -233,5 +233,8 @@ views {
     include casaHoje.telasNinhoHoje -> casaHoje.ninhoHoje.listaHoje with {
       title 'Lê e muda as listas e os itens; a fila manda o que se fez sem rede (/api/lista)'
     }
+    include casaHoje.telasNinhoHoje -> casaHoje.ninhoHoje.desejosHoje with {
+      title 'Lê e muda as listas e os desejos, e marca o presente; a fila manda o que se fez num desejo sem rede (/api/desejos)'
+    }
   }
 }

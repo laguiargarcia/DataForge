@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  adicionar, anotar, apagar, apagarLista, comoLink, contagem, criarLista, darPresente, desanotar, desfazerDado, desmarcarPresente,
-  destinos, donoDaLista, editar, editarLista, escondivelDe, indice, lerDesejos, lerListas, marcarPresente, meusPresentes,
-  LIMITE_LINK_VISTO, linkCurto, passoDoPresente, resumoDosPresentes, type Desejo, type Lista,
+  adicionar, anotar, apagar, apagarLista, comAnotacao, comDesejo, comoLink, contagem, criarLista, darPresente, desanotar, desfazerDado,
+  desmarcarPresente, destinos, donoDaLista, editar, editarLista, eLink, escondivelDe, indice, lerDesejos, lerListas, lerTudo, mandar,
+  marcarPresente, meusPresentes, LIMITE_ANOTACAO_NA_FRASE, LIMITE_LINK_VISTO, linkCurto, movido, mudado, ordenar, PARTES, passoDoPresente, resumoDosPresentes, semAnotacao,
+  semDesejo, type Desejo, type Lista,
 } from './api'
 
 const resposta = (status: number, corpo?: unknown) =>
@@ -30,46 +31,75 @@ const PESSOAS = [{ id: 'id-ana', nome: 'ana' }, { id: 'id-beto', nome: 'beto' }]
 afterEach(() => vi.unstubAllGlobals())
 
 describe('api dos desejos', () => {
-  it('lê os desejos de uma lista, relativo à página, com o id da lista escapado na query', async () => {
+  it('lê os desejos de todas as listas que quem entrou vê, relativo à página', async () => {
     const f = falso(resposta(200, { desejos: [desejo('bicicleta')] }))
-    expect(await lerDesejos('a&b=c d')).toEqual([desejo('bicicleta')])
-    expect(f.mock.calls[0]).toEqual(['/api/desejos?lista=a%26b%3Dc+d', { method: 'GET' }])
-  })
-
-  it('sem lista, lê os desejos de todas as listas que quem entrou vê', async () => {
-    const f = falso(resposta(200, { desejos: [] }))
-    expect(await lerDesejos()).toEqual([])
+    expect(await lerDesejos()).toEqual([desejo('bicicleta')])
     expect(f.mock.calls[0]).toEqual(['/api/desejos', { method: 'GET' }])
   })
 
-  it('adiciona com título e lista em JSON, sem anotações', async () => {
+  it('lê tudo o que as telas mostram, cada parte um recurso: os desejos, as listas e as pessoas', async () => {
+    const f = falso(resposta(200, { desejos: [desejo('bicicleta')] }), resposta(200, { listas: [lista('l1')] }), resposta(200, { pessoas: PESSOAS }))
+    expect(await lerTudo()).toEqual({ desejos: [desejo('bicicleta')], listas: [lista('l1')], pessoas: PESSOAS })
+    expect(f.mock.calls.map(c => c[0])).toEqual(['/api/desejos', '/api/desejos/listas', '/api/pessoas'])
+    // Na cópia, cada parte tem a sua chave: duas com a mesma guardariam uma por cima da outra.
+    expect(Object.keys(PARTES)).toEqual(['desejos', 'listas', 'pessoas'])
+    expect(new Set(Object.values(PARTES).map(p => p.chave)).size).toBe(3)
+  })
+
+  it('adicionar é a mudança que a fila guarda: o id feito no aparelho, o título e a lista, e a frase para a pessoa', () => {
+    expect(adicionar(desejo('livro'))).toEqual({
+      metodo: 'POST', rota: 'api/desejos', corpo: { id: 'livro', titulo: 'livro', lista_id: 'l1' }, descricao: 'Acrescentar livro',
+    })
+  })
+
+  it('mandar leva a mudança já ao servidor, em JSON, e devolve o que ele respondeu', async () => {
     const f = falso(resposta(201, desejo('livro')))
-    expect(await adicionar('livro', 'l1')).toEqual(desejo('livro'))
+    expect(await mandar(adicionar(desejo('livro')))).toEqual(desejo('livro'))
     const [url, opcoes] = f.mock.calls[0]
     expect(url).toBe('/api/desejos')
-    expect(opcoes).toMatchObject({ method: 'POST', body: JSON.stringify({ titulo: 'livro', lista_id: 'l1' }) })
+    expect(opcoes).toMatchObject({ method: 'POST', body: JSON.stringify({ id: 'livro', titulo: 'livro', lista_id: 'l1' }) })
     expect(new Headers(opcoes!.headers).get('content-type')).toBe('application/json')
   })
 
-  it('move trocando de lista: edita só os campos dados, com o id num segmento só', async () => {
-    const f = falso(resposta(200, desejo('livro', 'l2')))
-    expect((await editar('a/..', { lista_id: 'l2' })).lista_id).toBe('l2')
-    const [url, opcoes] = f.mock.calls[0]
-    expect(url).toBe('/api/desejos/a%2F%2E%2E')
-    expect(opcoes).toMatchObject({ method: 'PATCH', body: JSON.stringify({ lista_id: 'l2' }) })
+  it('cada edição leva só o campo mudado, com o id num segmento só, e diz à pessoa o que era', () => {
+    const livro = { ...desejo('livro'), id: 'a/..' }
+    expect(editar(livro, { lista_id: 'l2' })).toEqual({
+      metodo: 'PATCH', rota: 'api/desejos/a%2F%2E%2E', corpo: { lista_id: 'l2' }, descricao: 'Mover livro para outra lista',
+    })
+    expect(editar(livro, { titulo: 'gibi' })).toMatchObject({ corpo: { titulo: 'gibi' }, descricao: 'Chamar livro de gibi' })
+    expect(editar(livro, { realizado: true })).toMatchObject({ corpo: { realizado: true }, descricao: 'Marcar livro como realizado' })
+    expect(editar(livro, { realizado: false })).toMatchObject({ corpo: { realizado: false }, descricao: 'Desmarcar livro' })
+    expect(editar(livro, { prioridade: 3 })).toMatchObject({ corpo: { prioridade: 3 }, descricao: 'Dar a livro a prioridade alta' })
+    expect(editar(livro, { prioridade: null })).toMatchObject({ corpo: { prioridade: null }, descricao: 'Tirar a prioridade de livro' })
   })
 
-  it('apagar responde 204, sem corpo', async () => {
+  it('apagar não leva corpo, e o servidor responde 204', async () => {
+    expect(apagar(desejo('d1'))).toEqual({ metodo: 'DELETE', rota: 'api/desejos/d1', corpo: undefined, descricao: 'Apagar d1' })
     const f = falso(resposta(204))
-    await expect(apagar('d1')).resolves.toBeUndefined()
+    await expect(mandar(apagar(desejo('d1')))).resolves.toBeUndefined()
     expect(f.mock.calls[0]).toEqual(['/api/desejos/d1', { method: 'DELETE' }])
   })
 
-  it('anota no fim do desejo e devolve o desejo', async () => {
-    const f = falso(resposta(201, desejo('livro')))
-    expect(await anotar('d1', 'capa dura')).toEqual(desejo('livro'))
-    expect(f.mock.calls[0][0]).toBe('/api/desejos/d1/anotacoes')
-    expect(f.mock.calls[0][1]).toMatchObject({ method: 'POST', body: JSON.stringify({ texto: 'capa dura' }) })
+  it('anotar leva o id feito no aparelho e o texto, para o fim do desejo', () => {
+    expect(anotar(desejo('d1'), { id: 'n9', texto: 'capa dura', link: false })).toEqual({
+      metodo: 'POST', rota: 'api/desejos/d1/anotacoes', corpo: { id: 'n9', texto: 'capa dura' }, descricao: 'Anotar em d1: capa dura',
+    })
+    // A frase, que a pessoa lê se o servidor recusar, leva só o começo de um texto comprido; o corpo leva-o inteiro.
+    const comprido = 'a'.repeat(LIMITE_ANOTACAO_NA_FRASE + 1)
+    const longa = anotar(desejo('d1'), { id: 'n9', texto: comprido, link: false })
+    expect(longa.descricao).toBe(`Anotar em d1: ${'a'.repeat(LIMITE_ANOTACAO_NA_FRASE - 1)}…`)
+    expect(longa.corpo).toEqual({ id: 'n9', texto: comprido })
+    expect(anotar(desejo('d1'), { id: 'n9', texto: 'a'.repeat(LIMITE_ANOTACAO_NA_FRASE), link: false }).descricao).toBe(`Anotar em d1: ${'a'.repeat(LIMITE_ANOTACAO_NA_FRASE)}`)
+    // O corte não parte um emoji ao meio.
+    const comEmoji = `${'a'.repeat(LIMITE_ANOTACAO_NA_FRASE - 2)}🎁${'b'.repeat(5)}`
+    expect(anotar(desejo('d1'), { id: 'n9', texto: comEmoji, link: false }).descricao).toBe(`Anotar em d1: ${'a'.repeat(LIMITE_ANOTACAO_NA_FRASE - 2)}🎁…`)
+  })
+
+  it('até o servidor dizer, uma anotação é um link quando o texto inteiro parece um endereço http ou https', () => {
+    for (const texto of ['https://exemplo.invalid/a', 'http://exemplo.invalid', 'HTTPS://exemplo.invalid?x=1']) expect(eLink(texto)).toBe(true)
+    for (const texto of ['exemplo.invalid', 'veja https://exemplo.invalid', 'https://exemplo.invalid/a b', 'https://', 'https:///a', 'ftp://exemplo.invalid', '']) {
+      expect(eLink(texto)).toBe(false)
+    }
   })
 
   it('o campo do link põe "https://" no endereço que veio sem, e recusa o que tem espaço', () => {
@@ -91,8 +121,10 @@ describe('api dos desejos', () => {
   })
 
   it('apaga uma anotação com os dois ids em segmentos', async () => {
+    const mudanca = desanotar({ ...desejo('livro'), id: 'd/1' }, { id: 'n.1', texto: 'capa dura', link: false })
+    expect(mudanca).toEqual({ metodo: 'DELETE', rota: 'api/desejos/d%2F1/anotacoes/n%2E1', corpo: undefined, descricao: 'Apagar uma anotação de livro' })
     const f = falso(resposta(204))
-    await expect(desanotar('d/1', 'n.1')).resolves.toBeUndefined()
+    await expect(mandar(mudanca)).resolves.toBeUndefined()
     expect(f.mock.calls[0]).toEqual(['/api/desejos/d%2F1/anotacoes/n%2E1', { method: 'DELETE' }])
   })
 
@@ -127,12 +159,64 @@ describe('api dos desejos', () => {
 
   it('a recusa traz a mensagem do servidor', async () => {
     falso(resposta(404, { detail: 'item não encontrado' }))
-    await expect(editar('x', { realizado: true })).rejects.toThrow('item não encontrado')
+    await expect(mandar(editar(desejo('x'), { realizado: true }))).rejects.toThrow('item não encontrado')
   })
 
   it('sem mensagem do servidor, diz o status', async () => {
     falso(new Response('<html>', { status: 503 }))
-    await expect(lerDesejos('l1')).rejects.toThrow('HTTP 503')
+    await expect(lerDesejos()).rejects.toThrow('HTTP 503')
+  })
+})
+
+describe('os desejos com a mudança já feita, para a tela e para a cópia', () => {
+  const em = (titulo: string, criado_em: string, mudancas: Partial<Desejo> = {}): Desejo => ({ ...desejo(titulo), criado_em, ...mudancas })
+  const titulos = (desejos: readonly Desejo[]) => desejos.map(d => d.titulo)
+
+  it('a ordem é a do servidor: os que faltam por prioridade (sem prioridade conta como média) e do mais novo ao mais velho, depois os realizados, do último ao primeiro', () => {
+    const desejos = [
+      em('velho', '2026-11-01T10:00:00+00:00'),
+      em('baixa', '2026-11-05T10:00:00+00:00', { prioridade: 1 }),
+      em('feito antes', '2026-11-06T10:00:00+00:00', { realizado: true, realizado_em: '2026-11-07T10:00:00+00:00', prioridade: 3 }),
+      em('média', '2026-11-02T10:00:00+00:00', { prioridade: 2 }),
+      em('alta', '2026-10-01T10:00:00+00:00', { prioridade: 3 }),
+      em('feito depois', '2026-10-02T10:00:00+00:00', { realizado: true, realizado_em: '2026-11-08T10:00:00.000Z' }),
+      em('novo', '2026-11-03T10:00:00.000Z'),
+    ]
+    expect(titulos(ordenar(desejos))).toEqual(['alta', 'novo', 'média', 'velho', 'baixa', 'feito depois', 'feito antes'])
+    expect(titulos(desejos)[0]).toBe('velho')   // não reordena o que recebeu
+  })
+
+  it('o desejo novo entra no lugar dele, e o apagado sai', () => {
+    const desejos = [em('alta', '2026-11-01T10:00:00+00:00', { prioridade: 3 }), em('velho', '2026-11-01T10:00:00+00:00')]
+    const novo = em('novo', '2026-11-09T10:00:00.000Z')
+    expect(titulos(comDesejo(novo)(desejos))).toEqual(['alta', 'novo', 'velho'])
+    expect(titulos(semDesejo('alta')(desejos))).toEqual(['velho'])
+  })
+
+  it('mudado troca só o que a mudança traz, só no desejo dela, e o põe no lugar novo', () => {
+    const desejos = [em('a', '2026-11-02T10:00:00+00:00'), em('b', '2026-11-01T10:00:00+00:00')]
+    const feito = mudado('a', { realizado: true, realizado_em: '2026-11-09T10:00:00.000Z' })(desejos)
+    expect(feito.map(d => [d.titulo, d.realizado])).toEqual([['b', false], ['a', true]])
+    expect(feito[0]).toBe(desejos[1])
+    expect(titulos(mudado('b', { prioridade: 3 })(desejos))).toEqual(['b', 'a'])
+    expect(mudado('b', { titulo: 'bê' })(desejos)[1]).toEqual({ ...desejos[1], titulo: 'bê' })
+  })
+
+  it('a anotação nova vai para o fim das do desejo dela, e a apagada sai só dele', () => {
+    const desejos = [desejo('a'), desejo('b')]
+    const nota = { id: 'n2', texto: 'capa dura', link: false }
+    const anotado = comAnotacao('a', nota)(desejos)
+    expect(anotado.map(d => d.anotacoes.map(a => a.id))).toEqual([['n1', 'n2'], ['n1']])
+    expect(semAnotacao('a', 'n1')(anotado).map(d => d.anotacoes.map(a => a.id))).toEqual([['n2'], ['n1']])
+  })
+
+  it('movido para a lista de outro dono, o desejo não leva a marca de presente, como no servidor; para outra do mesmo dono, leva a que tinha', () => {
+    const deBeto = lista('l1', { dono: 'id-beto' })
+    expect(movido(deBeto, lista('l2', { dono: 'id-beto' }))).toEqual({ lista_id: 'l2' })
+    expect(movido(deBeto, lista('l2', { dono: 'id-caio' }))).toEqual({ lista_id: 'l2', presente: null })
+    expect(movido(deBeto, lista('l2', { dono: null }))).toEqual({ lista_id: 'l2', presente: null })
+    expect(movido(lista('l1', { dono: null }), lista('l2', { dono: null }))).toEqual({ lista_id: 'l2' })
+    expect(movido(lista('l1', { dono: null }), deBeto)).toEqual({ lista_id: 'l1', presente: null })
   })
 })
 

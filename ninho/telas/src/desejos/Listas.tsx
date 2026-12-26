@@ -1,12 +1,12 @@
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import {
-  apagarLista, contagem, criarLista, donoDaLista, editarLista, escondivelDe, ICONES, indice, lerDesejos, lerListas,
-  meusPresentes, type Desejo, type Lista,
+  apagarLista, contagem, criarLista, donoDaLista, editarLista, escondivelDe, ICONES, indice, lerTudo, meusPresentes, PARTES,
+  type Dados, type Lista,
 } from './api'
 import { Desejos } from './Desejos'
 import { MeusPresentes } from './MeusPresentes'
 import type { Eu } from '../eu'
-import { lerPessoas, type Pessoa } from '../pessoas'
+import type { Pessoa } from '../pessoas'
 import { useDados } from '../dados'
 import { useVoltar } from '../voltar'
 import { comMarcas, FormularioNovaLista, IconeDaLista, IndiceDeListas, type AcoesDaLista, type Aparencia } from '../listas'
@@ -20,11 +20,9 @@ import { comMarcas, FormularioNovaLista, IconeDaLista, IndiceDeListas, type Acoe
 // voltar (src/dados.ts). A página do índice, a linha, a edição e o formulário são de src/listas.tsx.
 // No alto, a entrada fixa "Meus presentes" (df-pgm5t) diz quantos presentes que marquei faltam dar e
 // abre a tela deles (MeusPresentes.tsx), com os mesmos dados do índice.
+// Sem rede (df-4x4ht.13) o índice mostra a cópia local do que leu, a mesma da tela de uma lista (src/desejos/api.ts::PARTES),
+// e é por ele que se chega a uma lista com a página reaberta sem rede; as mudanças dele ainda pedem rede.
 
-type Dados = { listas: Lista[]; pessoas: Pessoa[]; desejos: Desejo[] }
-// Uma função do módulo, estável: a releitura da tela depende dela.
-const lerDados = (): Promise<Dados> =>
-  Promise.all([lerListas(), lerPessoas(), lerDesejos()]).then(([listas, pessoas, desejos]) => ({ listas, pessoas, desejos }))
 type Props = Readonly<{ aberta: boolean; eu: Eu; partes?: ReactNode }>
 type Alterar = (acao: () => Promise<unknown>, antes?: (valor: Dados) => Dados) => void
 
@@ -87,7 +85,8 @@ export function Listas({ aberta, eu, partes }: Props) {
   const [listaAberta, setListaAberta] = useState<Lista | null>(null)
   const [criando, setCriando] = useState(false)
   const [vendoPresentes, setVendoPresentes] = useState(false)
-  const { carga, ocupado, falha, reler, alterar, tentar } = useDados(aberta && listaAberta === null, lerDados, 'as listas')
+  const copia = useMemo(() => ({ pessoa: eu.id, partes: PARTES }), [eu.id])
+  const { carga, ocupado, falha, reler, alterar, tentar } = useDados<Dados>(aberta && listaAberta === null, lerTudo, 'as listas', undefined, copia)
 
   const dados = carga.fase === 'ok' ? carga.valor : null
   const pessoas = dados?.pessoas ?? []

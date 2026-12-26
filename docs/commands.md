@@ -963,8 +963,11 @@ owner and, on a person's list, whom it is hidden from. The pencil of a row
 edits name, icon and colour, "Fixar no alto"/"Desafixar", "Arquivar"/"Desarquivar" and, on an empty
 list, "Apagar lista". A tap on a list opens it:
 The Desejos screen of one list (`src/desejos/Desejos.tsx`, df-8x0m.23.22.3, df-q0f5n.4), in the
-Lista's mould (same loading, empty, error and re-read states, the same change-then-re-read): it reads
-`GET /api/desejos?lista=<id>`, `/api/desejos/listas` and `/api/pessoas`. On top, a back button to the
+Lista's mould (same loading, empty, error and re-read states): it reads what the index reads
+(`GET /api/desejos`, `/api/desejos/listas` and `/api/pessoas`) and shows the wishes of its list. Without a
+network it shows the local copy of that, and a change to a wish shows at the touch and waits in the queue
+(df-4x4ht.13, `docs/caixas/casa.telasNinho.desejosTelas.md`); the gift and the changes to a list still ask
+for the network. On top, a back button to the
 index, the list's icon on its colour, its name and its owner (a person's name or "Nós dois"). At the
 bottom, above the bar, a field adds to this list ("Novo item"); each
 item shows its title and its notes, and a note the server marks `link: true` is an
@@ -972,7 +975,7 @@ item shows its title and its notes, and a note the server marks `link: true` is 
 text). A tap on the title opens the item: add a note (one field, text or address), ✕ deletes a note,
 change the title, "Mover para" another list not archived (each named "<list> · <owner>", since the
 three migrated lists are all called "Desejos"), "Realizado" and "Apagar" (does not ask: the item hides and the notice offers "Desfazer" for 8 s; the
-delete reaches the server only when the notice ends, so undoing keeps the other person's notes and gift mark).
+delete is made only when the notice ends, so undoing keeps the other person's notes and gift mark).
 Fulfilled items sit in a collapsed "Realizados (n)" at the end, where they can be unmarked or deleted.
 An open item's "Editar" has a "Prioridade" select (★★★ Alta, ★★ Média, ★ Baixa, or "Sem prioridade");
 the item shows the stars and "Prioridade alta" (média, baixa) under its title, and the open items come

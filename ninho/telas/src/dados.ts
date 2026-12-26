@@ -170,10 +170,17 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
     // A fila antes da cópia: se a página morrer entre as duas, a mudança que a cópia não mostra ainda é
     // enviada; ao contrário, a cópia mostraria uma mudança que nunca sairia. A cópia que não grava não
     // segura a mudança, que já está na fila; a fila que não guarda manda a mudança como numa tela sem cópia.
-    enfileirar(guardada.pessoa, naFila).then(
-      () => mudarPartes(guardada, antes).catch(() => undefined).then(depois),
-      pelaRede,
-    )
+    const pelaFila = async () => {
+      try {
+        await enfileirar(guardada.pessoa, naFila)
+      } catch {
+        pelaRede()
+        return
+      }
+      await mudarPartes(guardada, antes).catch(() => undefined)
+      depois?.()
+    }
+    void pelaFila()
   }, [lerDeNovo, mostrar, guardada])
 
   /** A primeira carga falhou: volta ao esqueleto e lê de novo. */

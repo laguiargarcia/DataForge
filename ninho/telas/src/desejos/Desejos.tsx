@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
-  adicionar, anotar, apagar, apagarLista, comoLink, darPresente, desanotar, desfazerDado, desmarcarPresente, destinos, donoDaLista, editar,
-  editarLista, ICONES, lerDesejos, lerListas, LIMITE_ANOTACAO, LIMITE_ANOTACOES, LIMITE_TITULO, linkCurto, marcarPresente, passoDoPresente,
-  PRIORIDADES, type Anotacao, type Desejo, type Lista, type Prioridade,
+  adicionar, anotar, apagar, apagarLista, comAnotacao, comDesejo, comoLink, darPresente, desanotar, desfazerDado, desmarcarPresente, destinos,
+  donoDaLista, editar, editarLista, eLink, ICONES, lerTudo, LIMITE_ANOTACAO, LIMITE_ANOTACOES, LIMITE_TITULO, linkCurto, mandar, marcarPresente,
+  movido, mudado, PARTES, passoDoPresente, PRIORIDADES, semAnotacao, semDesejo, type Anotacao, type Dados, type Desejo, type Lista, type Prioridade,
 } from './api'
 import type { Eu } from '../eu'
-import { lerPessoas, type Pessoa } from '../pessoas'
 import { useDados } from '../dados'
+import { enviar as enviarAFila, novoId, type Mudanca } from '../guarda/fila'
 import { useDesfazer } from '../desfazer'
 import { Esqueleto } from '../Esqueleto'
 import { Canto } from '../Canto'
@@ -23,15 +23,22 @@ import { useVoltar } from '../voltar'
 // realizado e, numa lista de outra pessoa, "Vou dar este" e depois "Dei" (o presente-surpresa em dois passos,
 // df-8x0m.23.23.2, df-yataq). O Editar do item aberto mostra o resto: anotar, apagar uma anotação, mudar o título,
 // mover para outra lista, dar a prioridade (df-j8t5v), e apagar (sem perguntar: o aviso
-// oferece Desfazer, e o apagar só vai ao servidor quando ele termina, df-d0b9v). A lista é lida ao abrir a tela e de novo cada vez que a tela ou a página
+// oferece Desfazer, e o apagar só é feito quando ele termina, df-d0b9v). A lista é lida ao abrir a tela e de novo cada vez que a tela ou a página
 // volta a aparecer (src/dados.ts). Quem a monta dá `key` com o id da lista: a tela de outra lista
 // começa do zero.
+// Sem rede (df-4x4ht.13) ela mostra a cópia local do que leu (os desejos de todas as listas, as listas e as pessoas),
+// e cada mudança num desejo aparece no toque e espera na fila, que a manda quando há rede (src/guarda): a que o
+// servidor recusar aparece na lista das recusadas da casca. O presente e a edição da lista no alto ainda pedem rede.
 
-type Dados = { desejos: Desejo[]; listas: Lista[]; pessoas: Pessoa[] }
-/** aoApagar: um item foi apagado no servidor, talvez já fora desta tela (o apagar espera o aviso de
- * Desfazer): o índice relê as suas contagens. */
+/** aoApagar: um item foi apagado, talvez já fora desta tela (o apagar espera o aviso de Desfazer): o índice relê
+ * as suas contagens. */
 type Props = Readonly<{ aberta: boolean; eu: Eu; lista: Lista; aoVoltar: () => void; aoApagar: () => void }>
-type Alterar = (acao: () => Promise<unknown>, antes?: (desejos: Desejo[]) => Desejo[]) => void
+// Uma mudança nos desejos: `antes` a mostra no toque e a refaz na cópia, e ela vai para a fila. `direto` é como ela
+// vai ao servidor no navegador que não guarda (src/guarda/leitura.ts::podeGuardar): se não vier, com `mandar`.
+// `depois` é o que a tela faz quando ela está feita (src/dados.ts, `alterar`).
+type Mudar = (mudanca: Mudanca, antes: (desejos: Desejo[]) => Desejo[], direto?: () => Promise<unknown>, depois?: () => void) => void
+// A marca do presente vai direto ao servidor, depois do que espera na fila, e a tela só a mostra quando ele responde.
+type Marcar = (acao: () => Promise<unknown>) => void
 
 const classeCampo = 'flex-1 min-w-0 h-11 px-4 rounded-[999px] font-sans text-[16px] text-texto placeholder:text-secundario'
 const classeDesmarcar = `${classeDiscreto} bg-fundo text-texto`
@@ -52,11 +59,6 @@ function TextoDaAnotacao({ anotacao }: Readonly<{ anotacao: Anotacao }>) {
       className="block py-2.5 min-h-11 break-all text-acento underline">{linkCurto(anotacao.texto)}</a>
     : <span className="block py-2.5 break-words">{anotacao.texto}</span>
 }
-
-const semAnotacao = (desejo: Desejo, anotacao: string) =>
-  (d: Desejo): Desejo => (d.id === desejo.id ? { ...d, anotacoes: d.anotacoes.filter(a => a.id !== anotacao) } : d)
-const mudado = (desejo: Desejo, mudancas: Partial<Desejo>) =>
-  (desejos: Desejo[]) => desejos.map(d => (d.id === desejo.id ? { ...d, ...mudancas } : d))
 
 // A marca e o botão do presente seguem só o que o servidor manda: para o dono `presente` vem sempre
 // null, e a tela nunca adivinha (sem mudança otimista: uma suposição poderia piscar a marca errada).
@@ -82,13 +84,14 @@ function MarcaDoPresente({ desejo }: Readonly<{ desejo: Desejo }>) {
 
 type ParteProps = Readonly<{
   rotulo: string; lista: string; campo: string; botao: string; itens: Anotacao[]; desejo: Desejo; cheio: boolean
-  ocupado: boolean; alterar: Alterar; editando: boolean; link?: boolean
+  ocupado: boolean; mudar: Mudar; editando: boolean; link?: boolean
 }>
 
 // Uma parte do item aberto (df-haihx): a descrição ou os links. Só para ver, a parte vazia nem aparece; ao
 // editar, cada anotação ganha o seu apagar e a parte o seu campo. No campo do link o endereço vai sem espaço e ganha "https://" quando vem sem (api.ts::comoLink); quem diz
-// em que parte a anotação fica é o servidor.
-function Parte({ rotulo, lista, campo, botao, itens, desejo, cheio, ocupado, alterar, editando, link = false }: ParteProps) {
+// em que parte a anotação fica é o servidor (até ele responder, api.ts::eLink). A anotação nova leva o id feito aqui
+// e aparece no toque; se foi direto ao servidor e ele recusou, o texto volta ao campo.
+function Parte({ rotulo, lista, campo, botao, itens, desejo, cheio, ocupado, mudar, editando, link = false }: ParteProps) {
   const [nota, setNota] = useState('')
   const entrada = useRef<HTMLInputElement>(null)
   const texto = link ? comoLink(nota) : nota.trim()
@@ -97,7 +100,9 @@ function Parte({ rotulo, lista, campo, botao, itens, desejo, cheio, ocupado, alt
     if (!texto) return
     entrada.current?.focus()
     setNota('')
-    alterar(() => anotar(desejo.id, texto).catch((e: unknown) => {
+    const anotacao: Anotacao = { id: novoId(), texto, link: eLink(texto) }
+    const mudanca = anotar(desejo, anotacao)
+    mudar(mudanca, comAnotacao(desejo.id, anotacao), () => mandar(mudanca).catch((e: unknown) => {
       setNota(atual => atual || texto)
       throw e
     }))
@@ -112,7 +117,7 @@ function Parte({ rotulo, lista, campo, botao, itens, desejo, cheio, ocupado, alt
             <li key={a.id} className="flex items-center gap-1 min-w-0">
               <div className="flex-1 min-w-0"><TextoDaAnotacao anotacao={a} /></div>
               {editando && <button type="button" aria-label={`Apagar a anotação ${a.texto}`} disabled={ocupado}
-                onClick={() => alterar(() => desanotar(desejo.id, a.id), ds => ds.map(semAnotacao(desejo, a.id)))}
+                onClick={() => mudar(desanotar(desejo, a), semAnotacao(desejo.id, a.id))}
                 className="w-11 h-11 shrink-0 rounded-[999px] flex items-center justify-center text-secundario disabled:opacity-40">
                 <Xis />
               </button>}
@@ -133,7 +138,8 @@ function Parte({ rotulo, lista, campo, botao, itens, desejo, cheio, ocupado, alt
 
 type CartaoProps = Readonly<{
   desejo: Desejo; lista: Lista; eu: string; aberto: boolean; alternar: () => void; fechar: () => void
-  opcoes: readonly { id: string; rotulo: string }[]; ocupado: boolean; alterar: Alterar; apagar: () => void
+  opcoes: readonly { id: string; rotulo: string }[]; ocupado: boolean; mudar: Mudar; marcar: Marcar; moverPara: (lista_id: string) => void
+  apagar: () => void
 }>
 
 // Os botões de cada passo da marca: o que leva adiante, cheio; o que volta, discreto.
@@ -144,7 +150,7 @@ const BOTOES_DO_PRESENTE = {
   dei: [{ rotulo: 'Ainda não dei', acao: desfazerDado, classe: classeDesmarcar }],
 } as const
 
-function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, ocupado, alterar, apagar }: CartaoProps) {
+function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, ocupado, mudar, marcar, moverPara, apagar }: CartaoProps) {
   // Aberto, o item só mostra; o Editar traz os campos, e fechar o item ou o voltar do celular os recolhe.
   const [editando, setEditando] = useState(false)
   useVoltar(editando, () => setEditando(false))
@@ -163,22 +169,30 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, ocupado, 
   const salvarTitulo = (evento: FormEvent) => {
     evento.preventDefault()
     if (!novoTitulo || novoTitulo === desejo.titulo) return
-    // Sem mostrar antes da resposta: recusado, o título do cartão não muda e o campo guarda o texto.
-    alterar(() => editar(desejo.id, { titulo: novoTitulo }))
+    // O título novo aparece no toque. Se foi direto ao servidor e ele recusou, o cartão volta ao título de antes e
+    // o campo guarda o texto: ele deixa de seguir o título novo, que não ficou.
+    const deAntes = desejo.titulo
+    const mudanca = editar(desejo, { titulo: novoTitulo })
+    mudar(mudanca, mudado(desejo.id, { titulo: novoTitulo }), () => mandar(mudanca).catch((e: unknown) => {
+      tituloVisto.current = deAntes
+      throw e
+    }))
   }
   // Movido, o item sai desta lista já no toque.
   const mover = (lista_id: string) => {
     fechar()
-    alterar(() => editar(desejo.id, { lista_id }), ds => ds.filter(d => d.id !== desejo.id))
+    moverPara(lista_id)
   }
+  // A hora da marca é tirada no toque, uma vez: a mudança é refeita na cópia e tem de dar o mesmo lá.
   const realizar = () => {
     fechar()
-    alterar(() => editar(desejo.id, { realizado: !desejo.realizado }), mudado(desejo, { realizado: !desejo.realizado }))
+    const realizado = !desejo.realizado
+    mudar(editar(desejo, { realizado }), mudado(desejo.id, { realizado, realizado_em: realizado ? new Date().toISOString() : null }))
   }
-  // Sobe ou desce na lista: a ordem vem do servidor, na releitura.
+  // Sobe ou desce na lista já no toque (api.ts::ordenar).
   const priorizar = (valor: string) => {
     const prioridade = valor === '' ? null : Number(valor) as Prioridade
-    alterar(() => editar(desejo.id, { prioridade }), mudado(desejo, { prioridade }))
+    mudar(editar(desejo, { prioridade }), mudado(desejo.id, { prioridade }))
   }
   const cheio = desejo.anotacoes.length >= LIMITE_ANOTACOES
   const passo = passoDoPresente(desejo, lista, eu)
@@ -197,9 +211,9 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, ocupado, 
       {aberto && (
         <div className="px-4 pb-4 pt-1 flex flex-col gap-3">
           <Parte rotulo="Descrição" lista="Descrição" campo="Nova descrição" botao="Anotar" itens={desejo.anotacoes.filter(a => !a.link)}
-            desejo={desejo} cheio={cheio} ocupado={ocupado} alterar={alterar} editando={editando} />
+            desejo={desejo} cheio={cheio} ocupado={ocupado} mudar={mudar} editando={editando} />
           <Parte rotulo="Link" lista="Links" campo="Novo link" botao="Incluir" itens={desejo.anotacoes.filter(a => a.link)}
-            desejo={desejo} cheio={cheio} ocupado={ocupado} alterar={alterar} editando={editando} link />
+            desejo={desejo} cheio={cheio} ocupado={ocupado} mudar={mudar} editando={editando} link />
           {editando && <form className="flex gap-2" onSubmit={salvarTitulo}>
             <input type="text" aria-label="Título" value={titulo} maxLength={LIMITE_TITULO} enterKeyHint="done"
               autoComplete="off" onChange={e => setTitulo(e.target.value)} className={`${classeCampo} bg-fundo`} />
@@ -227,7 +241,7 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, ocupado, 
           {passo && (
             <div className="flex flex-wrap items-center gap-2">
               {BOTOES_DO_PRESENTE[passo].map(b => (
-                <button key={b.rotulo} type="button" disabled={ocupado} onClick={() => alterar(() => b.acao(desejo.id))}
+                <button key={b.rotulo} type="button" disabled={ocupado} onClick={() => marcar(() => b.acao(desejo.id))}
                   className={b.classe}>
                   {b.rotulo}
                 </button>
@@ -256,20 +270,21 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, ocupado, 
 }
 
 export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Props) {
-  // Estável por lista: a releitura da tela depende dela.
-  const lerDados = useCallback((): Promise<Dados> =>
-    Promise.all([lerDesejos(doIndice.id), lerListas(), lerPessoas()])
-      .then(([desejos, listas, pessoas]) => ({ desejos, listas, pessoas })), [doIndice.id])
-  const { carga, ocupado, falha, alterar: alterarDados, tentar } = useDados(aberta, lerDados, 'a lista')
+  const copia = useMemo(() => ({ pessoa: eu.id, partes: PARTES }), [eu.id])
+  const { carga, ocupado, falha, alterar, tentar } = useDados<Dados>(aberta, lerTudo, 'a lista', undefined, copia)
   const [aberto, setAberto] = useState<string | null>(null)
   useVoltar(aberto !== null, () => setAberto(null))
   const [editando, setEditando] = useState(false)
   useVoltar(editando, () => setEditando(false))
   const [texto, setTexto] = useState('')
   const campo = useRef<HTMLInputElement>(null)
-  // As mudanças otimistas dos cartões mexem só nos desejos.
-  const alterar = useCallback<Alterar>((acao, antes) =>
-    alterarDados(acao, antes && (v => ({ ...v, desejos: antes(v.desejos) }))), [alterarDados])
+  // As mudanças dos cartões mexem só nos desejos.
+  const mudar = useCallback<Mudar>((mudanca, antes, direto = () => mandar(mudanca), depois) =>
+    alterar(direto, v => ({ ...v, desejos: antes(v.desejos) }), mudanca, depois), [alterar])
+
+  // O desejo criado agora há pouco pode ainda estar na fila: a marca do presente espera a fila sair, ou o servidor
+  // responderia que o desejo não existe. Sem rede a fila não sai, e a marca falha como sempre falhou.
+  const marcar = useCallback<Marcar>(acao => alterar(() => enviarAFila(eu).catch(() => undefined).then(acao)), [alterar, eu])
 
   const dados = carga.fase === 'ok' ? carga.valor : null
   // A lista como o servidor a manda agora (a outra pessoa pode tê-la renomeado); até lá, a que o índice deu (doIndice).
@@ -277,9 +292,9 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Pro
   // A edição no alto: salva, ela fecha; apagada a lista, a tela volta ao índice.
   const fecharEdicao = () => setEditando(false)
   const acoesDaLista: AcoesDaLista<Lista> = {
-    salvar: (l, mudancas) => alterarDados(() => editarLista(l.id, mudancas).then(fecharEdicao)),
-    marcar: (l, marcas) => alterarDados(() => editarLista(l.id, marcas), comMarcas<Lista, Dados>(l.id, marcas)),
-    apagar: l => alterarDados(() => apagarLista(l.id).then(aoVoltar)),
+    salvar: (l, mudancas) => alterar(() => editarLista(l.id, mudancas).then(fecharEdicao)),
+    marcar: (l, marcas) => alterar(() => editarLista(l.id, marcas), comMarcas<Lista, Dados>(l.id, marcas)),
+    apagar: l => alterar(() => apagarLista(l.id).then(aoVoltar)),
   }
   const pessoas = dados?.pessoas ?? []
   const dono = donoDaLista(lista, pessoas)
@@ -287,28 +302,51 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Pro
     const de = donoDaLista(l, pessoas)
     return { id: l.id, rotulo: de ? `${l.nome} · ${de}` : l.nome }
   })
-  // Apagar some na hora e só vai ao servidor quando o aviso termina sem Desfazer (df-d0b9v): o servidor
-  // apaga de vez, com as anotações e a marca de presente da outra pessoa, e o Desfazer devolve tudo.
+  // Apagar some na hora e só é feito quando o aviso termina sem Desfazer (df-d0b9v): o servidor apaga de vez, com
+  // as anotações e a marca de presente da outra pessoa, e o Desfazer devolve tudo. Feito (guardado na fila e na
+  // cópia, ou aceito pelo servidor) ou recusado, o item deixa de estar escondido à parte e o índice relê.
   const { aviso, oferecer } = useDesfazer()
   const [apagados, setApagados] = useState<ReadonlySet<string>>(new Set())
   const voltar = (id: string) => setApagados(s => new Set([...s].filter(x => x !== id)))
   const apagarDesejo = (d: Desejo) => {
     setApagados(s => new Set(s).add(d.id))
-    oferecer(`“${d.titulo}” foi apagado`, () => voltar(d.id),
-      () => alterar(() => apagar(d.id).finally(() => { voltar(d.id); aoApagar() }), ds => ds.filter(x => x.id !== d.id)))
+    const acabou = () => {
+      voltar(d.id)
+      aoApagar()
+    }
+    oferecer(`“${d.titulo}” foi apagado`, () => voltar(d.id), () => {
+      const mudanca = apagar(d)
+      mudar(mudanca, semDesejo(d.id), () => mandar(mudanca).catch((e: unknown) => {
+        acabou()
+        throw e
+      }), acabou)
+    })
   }
-  const visiveis = dados?.desejos.filter(d => !apagados.has(d.id)) ?? []
+  // Movido para a lista de outro dono, o item não leva a marca de presente que mostrava.
+  const moverDesejo = (d: Desejo, lista_id: string) => {
+    const destino = dados?.listas.find(l => l.id === lista_id)
+    if (destino) mudar(editar(d, { lista_id }), mudado(d.id, movido(lista, destino)))
+  }
+  const daLista = dados?.desejos.filter(d => d.lista_id === lista.id) ?? []
+  const visiveis = daLista.filter(d => !apagados.has(d.id))
   const abertos = visiveis.filter(d => !d.realizado)
   const realizados = visiveis.filter(d => d.realizado)
 
-  // O item vai para esta lista mesmo antes de ela chegar; recusado, o texto volta ao campo.
+  // O item novo leva o id feito aqui e aparece no toque; se foi direto ao servidor e ele recusou, o texto volta ao
+  // campo. Como em Compras, o campo espera a lista chegar: sem ela na tela a mudança não teria como ir para a fila
+  // e iria direto ao servidor, sem prazo.
   const enviar = (evento: FormEvent) => {
     evento.preventDefault()
     const novo = texto.trim()
-    if (!novo) return
+    if (!dados || !novo) return
     campo.current?.focus()
     setTexto('')
-    alterar(() => adicionar(novo, lista.id).catch((e: unknown) => {
+    const desejo: Desejo = {
+      id: novoId(), titulo: novo, lista_id: lista.id, adicionado_por: eu.nome, realizado: false, realizado_em: null,
+      criado_em: new Date().toISOString(), anotacoes: [], presente: null, prioridade: null,
+    }
+    const mudanca = adicionar(desejo)
+    mudar(mudanca, comDesejo(desejo), () => mandar(mudanca).catch((e: unknown) => {
       setTexto(atual => atual || novo)
       throw e
     }))
@@ -319,7 +357,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Pro
   const chave = (d: Desejo) => `${d.id}:${d.realizado}`
   const cartao = (d: Desejo) => (
     <Cartao key={d.id} desejo={d} lista={lista} eu={eu.id} aberto={aberto === chave(d)} opcoes={opcoes}
-      ocupado={ocupado} alterar={alterar} apagar={() => apagarDesejo(d)}
+      ocupado={ocupado} mudar={mudar} marcar={marcar} moverPara={lista_id => moverDesejo(d, lista_id)} apagar={() => apagarDesejo(d)}
       alternar={() => setAberto(a => (a === chave(d) ? null : chave(d)))} fechar={() => setAberto(null)} />
   )
 
@@ -342,8 +380,8 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Pro
       <PertoDoPolegar>
         <form className="flex gap-2" onSubmit={enviar}>
           <input ref={campo} type="text" aria-label="Novo item" placeholder="Novo item" value={texto}
-            maxLength={LIMITE_TITULO} enterKeyHint="done" autoComplete="off" onChange={e => setTexto(e.target.value)}
-            className={`${classeCampo} bg-cartao`} />
+            maxLength={LIMITE_TITULO} enterKeyHint="done" autoComplete="off" disabled={!dados} onChange={e => setTexto(e.target.value)}
+            className={`${classeCampo} bg-cartao disabled:opacity-40`} />
           <button type="submit" className={classeBotao} disabled={!texto.trim()}>Adicionar</button>
         </form>
       </PertoDoPolegar>
@@ -351,7 +389,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Pro
       <main className={`max-w-[480px] mx-auto px-4 ${classeFolgaDoPolegar} flex flex-col gap-3`}>
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
         {editando && (
-          <EdicaoNaTela lista={lista} vazia={dados !== null && dados.desejos.length === 0} ocupado={ocupado} icones={ICONES}
+          <EdicaoNaTela lista={lista} vazia={dados !== null && daLista.length === 0} ocupado={ocupado} icones={ICONES}
             acoes={acoesDaLista} fechar={fecharEdicao} />
         )}
 

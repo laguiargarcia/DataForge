@@ -118,8 +118,9 @@ status: pronto
   in the device's zone, never "há N dias". Used by
   [Finanças](casa.telasNinho.financasTelas.md) (the last good run) and the admin's panel of the
   [shell](casa.telasNinho.casca.md) (backup and deploy).
-- A screen that passes no `copia` to `useDados` needs the network; only Compras passes one
-  (`src/lista/Lista.tsx::Lista`, `src/lista/Indice.tsx::Indice`).
+- A screen that passes no `copia` to `useDados` needs the network; Compras passes one
+  (`src/lista/Lista.tsx::Lista`, `src/lista/Indice.tsx::Indice`) and so does Desejos
+  (`src/desejos/Desejos.tsx::Desejos`, `src/desejos/Listas.tsx::Listas`).
 
 ## Rules and invariants
 
@@ -134,7 +135,7 @@ status: pronto
 ## How to run and test
 
 `npm test` in `ninho/telas` runs `src/pedido.test.ts`, `src/pessoas.test.ts`, `src/desfazer.test.tsx` and `src/dados.test.tsx` (`useDados`: the stamp, the copy and the queue); `useDados` is also covered through the browser
-tests of `e2e/tela.spec.ts` "sem rede, na Lista o apagar espera na fila…" (offline: the queued change stays, the one sent straight is undone when the re-read fails too) and
+tests of `e2e/tela.spec.ts` "sem rede, na Lista e nos Desejos o apagar espera na fila…" (offline: the queued change stays), "no Safari do iPhone fora da tela de início…" (a change sent straight and refused is undone) and
 "na Lista, uma releitura sem resposta mantém os itens, da cópia…" (stale read); the `Logo` by "a página servida mostra o logo do ninho e tem os ícones da identidade"; the `Esqueleto` by "enquanto o Resumo não chega, a tela mostra o esqueleto…". Commands:
 [commands.md, "The ninho screen"](../commands.md).
 
