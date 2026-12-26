@@ -418,7 +418,7 @@ codes are `dataforge run`'s: 0 success, 1 failed, 2 invalid request (or no prod 
 
 - A second `finance_daily` fetch in a UTC day is a new file of that day's raw partition
   (df-8x0m.23.78): nothing is lost or overwritten.
-- `backup` keeps the 8 newest zips, so each manual run pushes the oldest weekly one out.
+- `backup` by hand pushes out no zip of another week: which ones stay is in `docs/caixas/casa.backup.md` (df-x6b87).
 - Any other write to the Windows path still asks Lucas first.
 
 **Checking what prod serves** (df-p0pu; the rule is in `CLAUDE.md`, the hook in

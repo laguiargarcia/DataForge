@@ -1,6 +1,6 @@
 # tests/test_backup.py — scripts/backup/backup_dados.py (df-sgyf): zips what cannot be
 # rebuilt (raw + the house app database, which holds the finance edits + the bank statement PDFs, df-z4fh.5 + cleansed.holding_identities,
-# df-jppv.9 + curated.fact_investment_position, df-rd0i0) into a dated file outside the repo and keeps the newest N.
+# df-jppv.9 + curated.fact_investment_position, df-rd0i0) into a dated file outside the repo and keeps one per week.
 # Runs the real script in this process (so coverage counts it, df-qwta) against a throwaway workspace
 # under tmp_path: _workspace_root is that workspace, so connections.yaml and --destino resolve there
 # (a __file__ pointing there would do the same, but coverage then drops the script). Never touches
@@ -10,6 +10,7 @@ import shutil
 import sqlite3
 import sys
 import zipfile
+from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 
 import polars as pl
@@ -196,13 +197,41 @@ def test_with_a_state_folder_the_data_and_the_destination_are_found_there(tmp_pa
         "connections", "connections/connections.yaml"]
 
 
-def test_keeps_only_the_newest_n(tmp_path):
+def test_runs_by_hand_push_out_no_zip_of_another_week(tmp_path, capsys):
+    """df-x6b87: of each closed week the last zip stays, for the newest `--manter` weeks that have one; the
+    week of the run keeps all of its zips. A renamed copy is not touched."""
+    backups = tmp_path / "backups"
+    backups.mkdir()
+    now = datetime.now(timezone.utc)
+
+    def zipped(weeks_ago: int, hour: int) -> str:
+        monday = now - timedelta(days=now.weekday(), weeks=weeks_ago)
+        name = f"getfinance-{monday:%Y-%m-%d}T{hour:02}0000-000000Z.zip"
+        (backups / name).write_bytes(b"zip")
+        return name
+
+    zipped(5, 9)                                          # older than the 3 newest weeks with a zip
+    zipped(3, 8)                                          # not the last of its week
+    kept = {zipped(3, 9), zipped(1, 9)}                   # a week without a zip in between takes no place
+    copies = {"getfinance-antes-da-mudanca.zip", zipped(3, 7).replace("Z.zip", "Z - Copia.zip")}
+    for copy in copies:
+        (backups / copy).write_bytes(b"by hand")
     ws = _workspace(tmp_path)
     for _ in range(4):
-        assert _run(ws, "../backups", 2) == 0
-    zips = sorted((tmp_path / "backups").glob("getfinance-*.zip"))
-    assert len(zips) == 2
-    assert not list((tmp_path / "backups").glob("*.parcial"))
+        assert _run(ws, "../backups", 3) == 0
+    assert "ficam 6 de até 3 semana(s)" in capsys.readouterr().out
+    names = {p.name for p in backups.iterdir()}
+    assert kept | copies < names
+    assert len(names) == len(kept) + len(copies) + 4
+
+
+def test_a_zip_dated_ahead_by_a_wrong_clock_does_not_close_the_week_of_the_run(tmp_path):
+    ws = _workspace(tmp_path)
+    (tmp_path / "backups").mkdir()
+    (tmp_path / "backups" / "getfinance-9998-03-01T090000-000000Z.zip").write_bytes(b"zip")
+    for _ in range(3):
+        assert _run(ws, "../backups", 1) == 0
+    assert len(list((tmp_path / "backups").iterdir())) == 4
 
 
 def test_a_missing_app_database_fails_and_creates_nothing(tmp_path):

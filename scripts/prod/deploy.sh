@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Deploy the main checkout's HEAD to prod (df-n8ac.11). The post-merge hook runs it after
 # `git pull --ff-only` in the main checkout (.pre-commit-config.yaml), so prod follows main; run it
-# by hand to retry a deploy that prod refused. Main is what its PRs' CI tested (the ruleset requires
-# a PR to be up to date), so the deploy does not wait for main's own CI.
+# by hand to retry a deploy that prod refused. This script does not look at main's CI:
+# what brings the commit in does (deploy.yml, and auto-deploy.sh when it picks the commit itself).
 #
 #   scripts/prod/deploy.sh
 #

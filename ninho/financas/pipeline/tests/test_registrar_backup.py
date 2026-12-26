@@ -28,6 +28,7 @@ def _zip(tmp_path, nome, tamanho):
 def test_a_good_run_records_the_newest_zip_and_a_failure_keeps_it(tmp_path, registrar):
     _zip(tmp_path, "getfinance-2026-12-06T130000-000000Z.zip", 5)
     _zip(tmp_path, "getfinance-2026-12-13T130000-000000Z.zip", 9)
+    _zip(tmp_path, "getfinance-antes-da-mudanca.zip", 7)   # a renamed copy is not the run's zip (df-x6b87)
     fim, gravado = registrar()
     assert fim is None
     assert (gravado["ultimo_sucesso"]["bytes"], gravado["falha"]) == (9, None)

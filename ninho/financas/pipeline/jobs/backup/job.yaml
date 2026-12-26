@@ -11,7 +11,7 @@ tasks:
     script: backup/backup_dados.py
     params:
       destino: ../../../_backups/GetFinance
-      manter: 8
+      manter: 8   # semanas: um zip de cada, e todos os da semana da rodada (df-x6b87)
 
   # Trip-wire (df-fghwr): a rodada fica `failed` quando o zip não foi feito. Sem ele, o registrar abaixo,
   # que aceita a falha do backup, deixaria a rodada `success` (a regra do motor: docs/architecture-v2/engine-interface.md).
