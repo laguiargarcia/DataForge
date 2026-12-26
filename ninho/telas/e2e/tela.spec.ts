@@ -989,8 +989,8 @@ test('nas Listas, "Meus presentes" no alto junta o que eu marquei, por pessoa, e
   await expect(entrada).toBeVisible()
   const antes = await aDar()
   await abrirLista(page, 'De beto')
-  // O desejo ainda espera na fila quando ela toca em "Vou dar este" (df-4x4ht.13): a marca só vai depois dele, e o
-  // servidor não responde que o desejo não existe.
+  // O desejo ainda espera na fila quando ela toca em "Vou dar este": a marca entra na fila atrás dele (df-4x4ht.18),
+  // e o servidor não responde que o desejo não existe.
   let soltarCriacao = () => {}
   const criacaoPresa = new Promise<void>(soltar => { soltarCriacao = soltar })
   await page.route('**/api/desejos', async r => {

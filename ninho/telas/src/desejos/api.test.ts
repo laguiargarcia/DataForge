@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  adicionar, anotar, apagar, apagarLista, comAnotacao, comDesejo, comoLink, contagem, criarLista, darPresente, desanotar, desfazerDado,
-  desmarcarPresente, destinos, donoDaLista, editar, editarLista, eLink, escondivelDe, indice, lerDesejos, lerListas, lerTudo,
-  marcarPresente, meusPresentes, LIMITE_ANOTACAO_NA_FRASE, LIMITE_LINK_VISTO, linkCurto, movido, mudado, ordenar, PARTES, passoDoPresente, resumoDosPresentes, semAnotacao,
-  semDesejo, type Desejo, type Lista,
+  adicionar, anotar, apagar, apagarLista, comAnotacao, comDesejo, comoLink, contagem, criarLista, DEI, desanotar, AINDA_NAO_DEI,
+  NAO_VOU_MAIS_DAR, destinos, donoDaLista, editar, editarLista, eLink, escondivelDe, indice, lerDesejos, lerListas, lerTudo,
+  meusPresentes, LIMITE_ANOTACAO_NA_FRASE, LIMITE_LINK_VISTO, linkCurto, movido, mudado, ordenar, PARTES, passoDoPresente, pedidoDoPresente, resumoDosPresentes, semAnotacao,
+  semDesejo, VOU_DAR, type Desejo, type Lista,
 } from './api'
 import { mandar } from '../dados'
 
@@ -120,33 +120,31 @@ describe('api dos desejos', () => {
     expect(f.mock.calls[0]).toEqual(['/api/desejos/d%2F1/anotacoes/n%2E1', { method: 'DELETE' }])
   })
 
-  it('marca "vou dar" com PUT, sem corpo, e devolve o desejo com a marca', async () => {
-    const marcado = { ...desejo('livro', 'id-beto'), presente: { de: 'ana', meu: true, dado: false } }
-    const f = falso(resposta(200, marcado))
-    expect(await marcarPresente('d/1')).toEqual(marcado)
-    expect(f.mock.calls[0]).toEqual(['/api/desejos/d%2F1/presente', { method: 'PUT' }])
+  it('os quatro pedidos do presente: o rótulo do botão, o método, a rota com o id em segmento, sem corpo, e a frase com o título', () => {
+    const livro = { ...desejo('livro', 'id-beto'), id: 'd/1' }
+    expect([VOU_DAR, NAO_VOU_MAIS_DAR, DEI, AINDA_NAO_DEI].map(p => [p.rotulo, p.feita(livro)])).toEqual([
+      ['Vou dar este', { metodo: 'PUT', rota: 'api/desejos/d%2F1/presente', corpo: undefined, descricao: 'Marcar que vou dar livro' }],
+      ['Não vou mais dar', { metodo: 'DELETE', rota: 'api/desejos/d%2F1/presente', corpo: undefined, descricao: 'Desmarcar que vou dar livro' }],
+      ['Dei', { metodo: 'PUT', rota: 'api/desejos/d%2F1/presente/dado', corpo: undefined, descricao: 'Marcar que dei livro' }],
+      ['Ainda não dei', { metodo: 'DELETE', rota: 'api/desejos/d%2F1/presente/dado', corpo: undefined, descricao: 'Desmarcar que dei livro' }],
+    ])
   })
 
-  it('"dei" com PUT em presente/dado e a volta a "vou dar" com DELETE, cada um devolve o desejo', async () => {
-    const dado = { ...desejo('livro', 'id-beto'), presente: { de: 'ana', meu: true, dado: true } }
-    const vouDar = { ...dado, presente: { de: 'ana', meu: true, dado: false } }
-    const f = falso(resposta(200, dado), resposta(200, vouDar))
-    expect(await darPresente('d/1')).toEqual(dado)
-    expect(await desfazerDado('d/1')).toEqual(vouDar)
-    expect(f.mock.calls).toEqual([['/api/desejos/d%2F1/presente/dado', { method: 'PUT' }],
-      ['/api/desejos/d%2F1/presente/dado', { method: 'DELETE' }]])
+  it('mandado direto, o pedido do presente vai sem corpo; recusado (de outra pessoa), traz a mensagem do servidor', async () => {
+    const livro = { ...desejo('livro', 'id-beto'), id: 'd/1' }
+    const f = falso(resposta(200, livro), resposta(204), resposta(409, { detail: 'outra pessoa já vai dar' }))
+    await mandar(DEI.feita(livro))
+    await mandar(NAO_VOU_MAIS_DAR.feita(livro))
+    expect(f.mock.calls).toEqual([['/api/desejos/d%2F1/presente/dado', { method: 'PUT' }], ['/api/desejos/d%2F1/presente', { method: 'DELETE' }]])
+    await expect(mandar(VOU_DAR.feita(livro))).rejects.toThrow('outra pessoa já vai dar')
   })
 
-  it('desmarca com DELETE, 204 sem corpo', async () => {
-    const f = falso(resposta(204))
-    await expect(desmarcarPresente('d1')).resolves.toBeUndefined()
-    expect(f.mock.calls[0]).toEqual(['/api/desejos/d1/presente', { method: 'DELETE' }])
-  })
-
-  it('a marca recusada (de outra pessoa, ou o item é seu) traz a mensagem do servidor', async () => {
-    falso(resposta(409, { detail: 'outra pessoa já vai dar' }), resposta(422, { detail: 'o item é seu' }))
-    await expect(marcarPresente('d1')).rejects.toThrow('outra pessoa já vai dar')
-    await expect(desmarcarPresente('d1')).rejects.toThrow('o item é seu')
+  it('o pedido feito fica escrito no desejo dele, com o rótulo do botão, e a marca que o servidor mandou não muda', () => {
+    const livro: Desejo = { ...desejo('livro', 'id-beto'), presente: { de: 'ana', meu: true, dado: false } }
+    const caneta = desejo('caneta', 'id-beto')
+    const feito = pedidoDoPresente(livro, DEI)([caneta, livro])
+    expect(feito.find(d => d.id === 'livro')).toEqual({ ...livro, pedido: 'Dei' })
+    expect(feito.find(d => d.id === 'caneta')).toBe(caneta)
   })
 
   it('a recusa traz a mensagem do servidor', async () => {

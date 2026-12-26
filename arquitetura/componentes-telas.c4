@@ -65,7 +65,7 @@ model {
     desejosTelasHoje = componente 'Tela dos desejos' {
       #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.desejosTelas.md 'doc'
-      description 'O índice das listas de desejos, por dono (criar, editar, fixar, arquivar e apagar a vazia), os Meus presentes e a tela de uma lista: criar um desejo, mudar o título, mover de lista, marcar realizado, dar prioridade, apagar, anotar e marcar presente nos desejos dos outros. Sem rede, o índice e a lista aberta mostram a cópia local do que leram, e as mudanças numa lista (criar, editar, fixar, arquivar e apagar, pelo índice e pelo alto da tela dela) e num desejo (criar, o título, mover, realizar, a prioridade, apagar, anotar e tirar a anotação) aparecem no toque e esperam na fila; o presente ainda pede rede'
+      description 'O índice das listas de desejos, por dono (criar, editar, fixar, arquivar e apagar a vazia), os Meus presentes e a tela de uma lista: criar um desejo, mudar o título, mover de lista, marcar realizado, dar prioridade, apagar, anotar e marcar presente nos desejos dos outros. Sem rede, o índice e a lista aberta mostram a cópia local do que leram, e as mudanças numa lista (criar, editar, fixar, arquivar e apagar, pelo índice e pelo alto da tela dela) e num desejo (criar, o título, mover, realizar, a prioridade, apagar, anotar e tirar a anotação) aparecem no toque e esperam na fila; o presente (vou dar, não vou mais dar, dei, ainda não dei) também espera na fila, e a tela diz o que foi pedido sem mostrar a marca, que só o servidor decide'
       technology 'React, TypeScript'
       metadata {
         codigo ['ninho/telas/src/desejos']
@@ -177,7 +177,7 @@ model {
       codigo ['ninho/telas/src/guarda/fila.ts', 'ninho/telas/src/pedido.ts']
     }
   }
-  casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje 'O índice e a tela de uma lista dão a sua cópia à leitura dos dados, descrevem cada mudança nas listas e nos desejos para a fila e fazem o id da lista, do desejo e da anotação novos com o da fila' {
+  casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje 'O índice e a tela de uma lista dão a sua cópia à leitura dos dados, descrevem cada mudança nas listas, nos desejos e no presente para a fila e fazem o id da lista, do desejo e da anotação novos com o da fila' {
     metadata {
       codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx']
     }

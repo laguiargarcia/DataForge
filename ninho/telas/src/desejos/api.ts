@@ -25,6 +25,9 @@ export type Desejo = {
   criado_em: string
   anotacoes: Anotacao[]
   presente: Presente | null
+  /** Só neste aparelho, nunca do servidor nem para ele: o que a pessoa pediu para o presente (o rótulo do botão) e
+   * nenhuma leitura do servidor respondeu ainda (`pedidoDoPresente`). */
+  pedido?: string
   /** null sem prioridade. */
   prioridade: Prioridade | null
 }
@@ -177,13 +180,25 @@ export const semAnotacao = (id: string, anotacao: string) => (desejos: readonly 
  * dono, como no servidor (`_mover` de ninho/desejos/desejos.py), e a tela não fica com a que mostrava. */
 export const movido = (origem: Lista, destino: Lista): Partial<Desejo> =>
   ({ lista_id: destino.id, ...(destino.dono === origem.dono ? {} : { presente: null }) })
-/** "Vou dar este": responde o desejo com a marca de quem pediu. */
-export const marcarPresente = (id: string) => pedir<Desejo>('PUT', `/${segmento(id)}/presente`)
+/** Um pedido sobre o presente: o rótulo do botão e a mudança que a fila guarda, sem corpo. A frase é o que a pessoa
+ * lê se o servidor o recusar (a outra pessoa marcou antes, o desejo foi apagado). */
+export type PedidoDoPresente = { rotulo: string; feita: (desejo: Desejo) => Mudanca }
+const doPresente = (rotulo: string, metodo: string, fim: string, frase: string): PedidoDoPresente => ({
+  rotulo, feita: desejo => mudanca(metodo, `/${segmento(desejo.id)}/presente${fim}`, `${frase} ${desejo.titulo}`),
+})
+/** "Vou dar este": a marca de quem pediu. */
+export const VOU_DAR = doPresente('Vou dar este', 'PUT', '', 'Marcar que vou dar')
 /** "Não vou mais dar": só quem marcou desmarca. */
-export const desmarcarPresente = (id: string) => pedir<void>('DELETE', `/${segmento(id)}/presente`)
-/** "Dei" (o segundo passo da marca de quem pediu) e o caminho de volta a "vou dar": respondem o desejo. */
-export const darPresente = (id: string) => pedir<Desejo>('PUT', `/${segmento(id)}/presente/dado`)
-export const desfazerDado = (id: string) => pedir<Desejo>('DELETE', `/${segmento(id)}/presente/dado`)
+export const NAO_VOU_MAIS_DAR = doPresente('Não vou mais dar', 'DELETE', '', 'Desmarcar que vou dar')
+/** "Dei" (o segundo passo da marca de quem pediu) e o caminho de volta a "vou dar". */
+export const DEI = doPresente('Dei', 'PUT', '/dado', 'Marcar que dei')
+export const AINDA_NAO_DEI = doPresente('Ainda não dei', 'DELETE', '/dado', 'Desmarcar que dei')
+
+/** O desejo <desejo> com o <pedido> que a pessoa acabou de fazer para o presente: é o que a tela mostra no toque e a
+ * cópia guarda (src/dados.ts, `antes`). A marca fica a que o servidor mandou: quem a decide é ele, que pode recusar
+ * (a outra pessoa marcou antes), e uma suposição mostraria a marca errada. O pedido sai com a leitura seguinte do
+ * servidor, que só vem com a fila da pessoa vazia: até lá a tela diz o que foi pedido, sem os botões do presente. */
+export const pedidoDoPresente = (desejo: Desejo, pedido: PedidoDoPresente) => mudado(desejo.id, { pedido: pedido.rotulo })
 
 /** Em que passo a marca está para <eu> num desejo da <lista>, onde o servidor aceitaria mexer nela:
  * 'livre' (a lista é de outra pessoa e ninguém marcou), 'vou-dar' ou 'dei' (a marca é de <eu>), ou

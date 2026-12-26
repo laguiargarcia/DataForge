@@ -1,7 +1,7 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
-import { login, soDesejos } from '../playwright.config'
+import { login, soDesejos, soLista } from '../playwright.config'
 
-// Desejos sem rede (df-4x4ht.13, df-4x4ht.14): o teste de navegador do contrato (docs/architecture-v2/mobile-client.md, "Check").
+// Desejos sem rede (df-4x4ht.13, df-4x4ht.14, df-4x4ht.18): o teste de navegador do contrato (docs/architecture-v2/mobile-client.md, "Check").
 // Roda no projeto que deixa o service worker ligado (playwright.config.ts), e a rede é cortada de verdade, só a da
 // página: os pedidos do teste ao servidor (`request`) seguem. Sem rede o Chromium escreve cada pedido que falha no
 // console, então aqui só um erro da página reprova o teste.
@@ -18,7 +18,7 @@ test.afterEach(() => {
 
 type Desejo = {
   id: string; titulo: string; lista_id: string; realizado: boolean; prioridade: number | null; adicionado_por: string
-  anotacoes: { texto: string; link: boolean }[]
+  anotacoes: { texto: string; link: boolean }[]; presente: { de: string; meu: boolean; dado: boolean } | null
 }
 
 async function entrar(sessao: APIRequestContext, quem: { nome: string }) {
@@ -238,4 +238,90 @@ test('sem rede, o índice de Desejos cria uma lista escondida de uma pessoa, que
   await expect(page.getByText(/^Não foi feito: /)).toHaveCount(0)
 
   await semAsListas(ana, ['Viagens', 'Filmes'])
+})
+
+test('sem rede, "Vou dar este" num desejo de outra pessoa e "Dei" em Meus presentes esperam na fila, e a tela diz o que foi pedido sem mostrar a marca; a página reaberta diz o mesmo; com a rede o servidor recebe, e o que a outra pessoa marcou antes fica entre as recusadas', async ({ page, context, browser, baseURL }) => {
+  const ana = context.request
+  await entrar(ana, login)
+  const { pessoas } = (await (await ana.get('api/pessoas')).json()) as { pessoas: { id: string; nome: string }[] }
+  const lista = await listaDe(ana, pessoas.find(p => p.nome === soLista.nome)!.id)
+  const outra = await browser.newContext({ baseURL })
+  const caio = outra.request
+  await entrar(caio, soDesejos)
+  // Os desejos do teste na lista do beto: os outros specs usam a mesma lista, e o CI repete um caso no mesmo banco.
+  const titulos = ['pião', 'gaita', 'bússola']
+  const doTeste = async (sessao: APIRequestContext) => (await desejosDa(sessao, lista)).filter(d => titulos.includes(d.titulo))
+  const limpar = async () => {
+    for (const { id } of await doTeste(ana)) expect((await ana.delete(`api/desejos/${id}`)).status()).toBe(204)
+  }
+  await limpar()
+  const ids: Record<string, string> = {}
+  for (const titulo of titulos) {
+    const criado = await ana.post('api/desejos', { data: { titulo, lista_id: lista } })
+    expect(criado.status()).toBe(201)
+    ids[titulo] = ((await criado.json()) as { id: string }).id
+  }
+  // A bússola a ana já disse que vai dar: é o presente que ela dá sem rede.
+  expect((await ana.put(`api/desejos/${ids['bússola']}/presente`)).status()).toBe(200)
+  const marcas = async () => Object.fromEntries((await doTeste(ana)).map(d => [d.titulo, d.presente && [d.presente.de, d.presente.dado]]))
+
+  await page.goto('./?tela=listas&tipo=desejos')
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  await linhaDaLista(page, 'De beto').click()
+  const cartao = (titulo: string) =>
+    abertosDe(page).getByRole('listitem').filter({ has: page.getByRole('button', { name: titulo, exact: true }) })
+  await expect(cartao('bússola').getByText('Você vai dar', { exact: true })).toBeVisible()
+
+  await context.setOffline(true)
+  for (const titulo of ['pião', 'gaita']) {
+    await cartao(titulo).getByRole('button', { name: titulo, exact: true }).click()
+    await cartao(titulo).getByRole('button', { name: 'Vou dar este' }).click()
+    // O cartão diz o que foi pedido; a marca, que só o servidor decide, não aparece, nem os botões do presente.
+    await expect(cartao(titulo).getByText('Vou dar este: a enviar', { exact: true })).toBeVisible()
+    await expect(cartao(titulo).getByText(/vai dar$/)).toHaveCount(0)
+    await expect(cartao(titulo).getByRole('button', { name: 'Vou dar este' })).toHaveCount(0)
+  }
+  await page.getByRole('button', { name: 'Voltar para as listas' }).click()
+  const entrada = page.getByRole('button', { name: 'Meus presentes', exact: true })
+  await entrada.click()
+  const bussola = page.getByRole('list', { name: 'Para beto' }).getByRole('listitem').filter({ hasText: 'bússola' })
+  await bussola.getByRole('button', { name: 'Dei bússola' }).click()
+  // A linha segue "Falta dar": o pedido espera, e o botão dá lugar ao que foi pedido.
+  await expect(bussola).toContainText('Dei: a enviar')
+  await expect(bussola).toContainText('Falta dar')
+  await expect(bussola.getByRole('button')).toHaveCount(0)
+  // Só o pião e a gaita ficariam por dar se o servidor aceitasse tudo: a tela não conta com isso.
+  await expect(page.getByRole('list', { name: 'Para beto' }).getByRole('listitem')).toHaveCount(1)
+  const cabecalho = page.locator('header').filter({ visible: true })
+  await expect(cabecalho.getByText('3 a enviar', { exact: true })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+
+  // A página reaberta com a rede ainda cortada diz o mesmo, e o servidor não sabe de nada.
+  await page.reload()
+  await entrada.click()
+  await expect(bussola).toContainText('Dei: a enviar')
+  await expect(bussola).toContainText('Falta dar')
+  await page.getByRole('button', { name: 'Voltar para as listas' }).click()
+  await linhaDaLista(page, 'De beto').click()
+  for (const titulo of ['pião', 'gaita']) {
+    await expect(cartao(titulo).getByText('Vou dar este: a enviar', { exact: true })).toBeVisible()
+    await expect(cartao(titulo).getByText(/vai dar$/)).toHaveCount(0)
+  }
+  expect(await marcas()).toEqual({ 'pião': null, gaita: null, 'bússola': [login.nome, false] })
+
+  // O caio marca a gaita antes de a rede da ana voltar: o servidor recusa o pedido dela, e aceita os outros dois.
+  expect((await caio.put(`api/desejos/${ids.gaita}/presente`)).status()).toBe(200)
+  await context.setOffline(false)
+  await expect.poll(marcas).toEqual({ 'pião': [login.nome, false], gaita: [soDesejos.nome, false], 'bússola': [login.nome, true] })
+  await expect(page.getByText('Marcar que vou dar gaita', { exact: true })).toBeVisible()
+  await expect(page.getByText(/^Não foi feito: outra pessoa já vai dar/)).toBeVisible()
+  // A tela relê do servidor: a marca de cada um, e nada mais a enviar.
+  await expect(cartao('pião').getByText('Você vai dar', { exact: true })).toBeVisible()
+  await expect(cartao('gaita').getByText(`${soDesejos.nome} vai dar`, { exact: true })).toBeVisible()
+  await expect(cartao('bússola').getByText('Você deu', { exact: true })).toBeVisible()
+  await expect(page.getByText(/: a enviar$/)).toHaveCount(0)
+  await expect(cabecalho.getByText(/a enviar$/)).toHaveCount(0)
+
+  await outra.close()
+  await limpar()
 })

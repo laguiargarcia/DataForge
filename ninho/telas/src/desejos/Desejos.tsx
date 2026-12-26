@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
-  adicionar, anotar, apagar, apagarLista, comAnotacao, comDesejo, comoLink, darPresente, desanotar, desfazerDado, desmarcarPresente, destinos,
-  donoDaLista, editar, editarLista, eLink, ICONES, lerTudo, LIMITE_ANOTACAO, LIMITE_ANOTACOES, LIMITE_TITULO, linkCurto, marcarPresente,
-  movido, mudado, PARTES, passoDoPresente, PRIORIDADES, semAnotacao, semDesejo, type Anotacao, type Dados, type Desejo, type Lista, type Prioridade,
+  adicionar, anotar, apagar, apagarLista, comAnotacao, comDesejo, comoLink, DEI, desanotar, AINDA_NAO_DEI, NAO_VOU_MAIS_DAR, destinos,
+  donoDaLista, editar, editarLista, eLink, ICONES, lerTudo, LIMITE_ANOTACAO, LIMITE_ANOTACOES, LIMITE_TITULO, linkCurto,
+  movido, mudado, PARTES, passoDoPresente, pedidoDoPresente, PRIORIDADES, semAnotacao, semDesejo,
+  type Anotacao, type Dados, type Desejo, type Lista, type PedidoDoPresente, type Prioridade, VOU_DAR,
 } from './api'
 import type { Eu } from '../eu'
 import { mandar, useDados } from '../dados'
-import { enviar as enviarAFila, novoId, type Mudanca } from '../guarda/fila'
+import { novoId, type Mudanca } from '../guarda/fila'
 import { useDesfazer } from '../desfazer'
 import { Esqueleto } from '../Esqueleto'
 import { Canto } from '../Canto'
@@ -30,7 +31,8 @@ import { useVoltar } from '../voltar'
 // Sem rede (df-4x4ht.13, df-4x4ht.14) ela mostra a cópia local do que leu (os desejos de todas as listas, as listas e
 // as pessoas), e cada mudança num desejo, e na lista pela edição no alto, aparece no toque e espera na fila, que a
 // manda quando há rede (src/guarda): a que o servidor recusar aparece na lista das recusadas da casca. O presente
-// ainda pede rede.
+// também espera na fila (df-4x4ht.18), mas a tela não o mostra feito: diz o que a pessoa pediu e que está a enviar,
+// até o servidor responder a uma leitura.
 
 /** aoApagar: um item foi apagado, talvez já fora desta tela (o apagar espera o aviso de Desfazer): o índice relê
  * as suas contagens. */
@@ -39,8 +41,8 @@ type Props = Readonly<{ aberta: boolean; eu: Eu; lista: Lista; aoVoltar: () => v
 // vai ao servidor no navegador que não guarda (src/guarda/leitura.ts::podeGuardar): se não vier, com `mandar`.
 // `depois` é o que a tela faz quando ela está feita (src/dados.ts, `alterar`).
 type Mudar = (mudanca: Mudanca, antes: (desejos: Desejo[]) => Desejo[], direto?: () => Promise<unknown>, depois?: () => void) => void
-// A marca do presente vai direto ao servidor, depois do que espera na fila, e a tela só a mostra quando ele responde.
-type Marcar = (acao: () => Promise<unknown>) => void
+// Um pedido sobre o presente (api.ts::PedidoDoPresente): vai para a fila e fica escrito no desejo, sem mexer na marca.
+type Marcar = (desejo: Desejo, pedido: PedidoDoPresente) => void
 
 const classeCampo = 'flex-1 min-w-0 h-11 px-4 rounded-[999px] font-sans text-[16px] text-texto placeholder:text-secundario'
 const classeDesmarcar = `${classeDiscreto} bg-fundo text-texto`
@@ -64,6 +66,8 @@ function TextoDaAnotacao({ anotacao }: Readonly<{ anotacao: Anotacao }>) {
 
 // A marca e o botão do presente seguem só o que o servidor manda: para o dono `presente` vem sempre
 // null, e a tela nunca adivinha (sem mudança otimista: uma suposição poderia piscar a marca errada).
+// Depois de um pedido da pessoa, o cartão diz qual foi e que está a enviar, no lugar dos botões, até uma leitura
+// do servidor (api.ts::pedidoDoPresente): o pedido que já saiu da fila não devolve o botão de antes.
 // A prioridade, com ícone e rótulo em texto.
 function MarcaDaPrioridade({ desejo }: Readonly<{ desejo: Desejo }>) {
   const prioridade = PRIORIDADES.find(p => p.valor === desejo.prioridade)
@@ -146,10 +150,9 @@ type CartaoProps = Readonly<{
 
 // Os botões de cada passo da marca: o que leva adiante, cheio; o que volta, discreto.
 const BOTOES_DO_PRESENTE = {
-  livre: [{ rotulo: 'Vou dar este', acao: marcarPresente, classe: classeBotao }],
-  'vou-dar': [{ rotulo: 'Dei', acao: darPresente, classe: classeBotao },
-    { rotulo: 'Não vou mais dar', acao: desmarcarPresente, classe: classeDesmarcar }],
-  dei: [{ rotulo: 'Ainda não dei', acao: desfazerDado, classe: classeDesmarcar }],
+  livre: [{ pedido: VOU_DAR, classe: classeBotao }],
+  'vou-dar': [{ pedido: DEI, classe: classeBotao }, { pedido: NAO_VOU_MAIS_DAR, classe: classeDesmarcar }],
+  dei: [{ pedido: AINDA_NAO_DEI, classe: classeDesmarcar }],
 } as const
 
 function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, ocupado, mudar, marcar, moverPara, apagar }: CartaoProps) {
@@ -210,6 +213,7 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, ocupado, 
       </button>
       <MarcaDaPrioridade desejo={desejo} />
       <MarcaDoPresente desejo={desejo} />
+      {desejo.pedido && <p className="m-0 px-4 pb-2 break-words text-[14px] text-secundario">{desejo.pedido}: a&nbsp;enviar</p>}
       {aberto && (
         <div className="px-4 pb-4 pt-1 flex flex-col gap-3">
           <Parte rotulo="Descrição" lista="Descrição" campo="Nova descrição" botao="Anotar" itens={desejo.anotacoes.filter(a => !a.link)}
@@ -240,12 +244,12 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, ocupado, 
               </select>
             </label>
           )}
-          {passo && (
+          {passo && !desejo.pedido && (
             <div className="flex flex-wrap items-center gap-2">
               {BOTOES_DO_PRESENTE[passo].map(b => (
-                <button key={b.rotulo} type="button" disabled={ocupado} onClick={() => marcar(() => b.acao(desejo.id))}
+                <button key={b.pedido.rotulo} type="button" disabled={ocupado} onClick={() => marcar(desejo, b.pedido)}
                   className={b.classe}>
-                  {b.rotulo}
+                  {b.pedido.rotulo}
                 </button>
               ))}
             </div>
@@ -284,9 +288,10 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Pro
   const mudar = useCallback<Mudar>((mudanca, antes, direto, depois) =>
     alterar(direto ?? (() => mandar(mudanca)), v => ({ ...v, desejos: antes(v.desejos) }), mudanca, depois), [alterar])
 
-  // O desejo criado agora há pouco pode ainda estar na fila: a marca do presente espera a fila sair, ou o servidor
-  // responderia que o desejo não existe. Sem rede a fila não sai, e a marca falha como sempre falhou.
-  const marcar = useCallback<Marcar>(acao => alterar(() => enviarAFila(eu).catch(() => undefined).then(acao)), [alterar, eu])
+  // O presente vai para a fila como as outras mudanças, atrás do desejo criado agora há pouco, e sai na sessão de
+  // quem o pediu. A tela e a cópia ficam com o pedido escrito no desejo, sem mexer na marca, e quando a fila esvazia
+  // a tela relê a marca que o servidor decidiu.
+  const marcar = useCallback<Marcar>((desejo, pedido) => mudar(pedido.feita(desejo), pedidoDoPresente(desejo, pedido)), [mudar])
 
   const dados = carga.fase === 'ok' ? carga.valor : null
   // A lista como o servidor a manda agora (a outra pessoa pode tê-la renomeado); até lá, a que o índice deu (doIndice).
