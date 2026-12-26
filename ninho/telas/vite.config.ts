@@ -17,14 +17,11 @@ export default defineConfig({
     injectRegister: false,
     manifest: false,
     base: '/',
-    buildBase: '/',
-    scope: '/',
     workbox: {
       globPatterns: ['**/*.{html,js,css,woff2,png,svg,webmanifest}'],
       // Sem página reserva: cada endereço recebe a sua página (/ ou /calendario/), com o ?tela= e o resto que tiver.
       navigateFallback: null,
       ignoreURLParametersMatching: [/.*/],
-      cleanupOutdatedCaches: true,
     },
   })],
   build: { rolldownOptions: { input: ['index.html', 'calendario/index.html'] } },

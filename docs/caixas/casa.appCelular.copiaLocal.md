@@ -37,9 +37,14 @@ status: pronto
   `/api` always goes to the network, and no answer of the server is ever kept by it. There is one service worker,
   at the root (`/sw.js`, scope `/`), registered by both pages through `src/guarda/Versao.tsx::Versao`, which
   `src/main.tsx` and `src/calendario/main.tsx` mount beside the app. A new build is downloaded in the background and
-  waits: `src/guarda/Versao.tsx::Versao` then shows "Há uma versão nova." with "Atualizar", where the Desfazer notice goes and behind it,
-  and only that touch swaps the version and reloads the page, so an open form is not lost. Without the touch, the
-  new version comes in the next time the app is opened with no page of the old one left.
+  waits: `src/guarda/Versao.tsx::Versao` then shows "Há uma versão nova." with "Depois" and "Atualizar" at the top
+  of the page, over the header, away from the field and the buttons each screen keeps at the bottom. Only the
+  touch on "Atualizar" swaps the version and reloads the page, so an open form is not lost. "Depois" takes the
+  notice away until the page opens again; without the touch, the new version comes in the next time the app is
+  opened with no page of the old one left. The service worker is one for every open page (ninho, the calendar,
+  another tab), so the swap asked in one reaches all of them: only the page that got the touch reloads, and the
+  others keep the notice, where the touch then only reloads. A page the service worker does not control yet (the
+  first opening on a device) is not told of the swap: there the touch asks for it and reloads at once.
 - **No screen uses the copy yet.** Every screen still needs the network: Lista and Desejos read through
   `ninho/telas/src/dados.ts::useDados`, Finanças through `ninho/telas/src/financas/api.ts::pedir`, all by `fetch`
   (`ninho/telas/src/pedido.ts::pedir`); offline, a change fails and the screen goes back to what it showed
@@ -79,7 +84,9 @@ reopened does.
 
 The service worker: `npx vitest run src/guarda/Versao.test.tsx` (the notice, over a fake registration), and in a
 browser `npm run build && npx playwright test e2e/semrede.spec.ts` (open, cut the network, reload: the page mounts
-from the service worker, and a request to `/api` fails). That the server hands out `sw.js` with `no-cache`:
+from the service worker, and a request to `/api` fails; and a new version: the notice covers nothing at the bottom,
+"Depois" takes it away, "Atualizar" reloads only the page that got the touch. To play a deploy the test changes
+`dist/sw.js` and puts it back, since the browser's own request for it does not pass through `page.route`). That the server hands out `sw.js` with `no-cache`:
 `tests/ninho/test_telas.py`.
 
 ## Known traps
@@ -93,7 +100,7 @@ from the service worker, and a request to `/api` fails). That the server hands o
   their own with it on (`ninho/telas/playwright.config.ts`). A browser test of a screen without a network is a new
   `e2e/semrede-<screen>.spec.ts`.
 - The screens are built with `base: './'`, and the plugin would register `./sw.js`, which from `/calendario/` is
-  another file with a narrower scope: `vite.config.ts` gives the plugin `base`, `buildBase` and `scope` of `/`.
+  another file with a narrower scope: `vite.config.ts` gives the plugin a `base` of `/`.
 - With the service worker on, a deploy reaches an open phone only after the touch on "Atualizar" or a reopen: until
   then the old screens talk to the new server. `sw.js` is served with `no-cache`
   (`ninho/servidor/app.py::tela`), so the browser sees the new one at the next load.
