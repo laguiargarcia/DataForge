@@ -424,7 +424,7 @@
       "title": "Comum às telas"
     },
     {
-      "description": "A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). Nenhuma tela usa a cópia ainda. E registra o service worker, que guarda os arquivos do build das duas páginas, nunca uma resposta de /api, para o ninho e o calendário abrirem sem rede; avisa quando há uma versão nova, que só entra no toque da pessoa. Muda: passa a se chamar Cópia local e fila e a fazer o ninho funcionar sem rede: ganha a fila das mudanças feitas sem rede, que envia ao servidor quando a rede volta (vence a última a chegar ao servidor, por campo), e a lista das mudanças recusadas, que mostra à pessoa; e as telas passam a usá-la: Compras e Desejos enfileiram; Finanças só lê a cópia, e editar e aplicar exigem rede (df-8x0m.23.8.5). Contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht",
+      "description": "A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). E a fila: cada mudança feita sem rede fica no banco da pessoa, com um op_id, e vai ao servidor em ordem, uma de cada vez, só na sessão de quem a fez; a que o servidor recusa vai para a lista das recusadas. Nenhuma tela usa a cópia nem a fila ainda. E registra o service worker, que guarda os arquivos do build das duas páginas, nunca uma resposta de /api, para o ninho e o calendário abrirem sem rede; avisa quando há uma versão nova, que só entra no toque da pessoa. Muda: passa a se chamar Cópia local e fila e a fazer o ninho funcionar sem rede: mostra à pessoa o aviso de sem rede e a lista das mudanças recusadas; e as telas passam a usá-la, e vence a última mudança a chegar ao servidor, por campo: Compras e Desejos enfileiram; Finanças só lê a cópia, e editar e aplicar exigem rede (df-8x0m.23.8.5). Contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht",
       "id": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
       "kind": "componente",
       "links": [
@@ -2242,7 +2242,7 @@
       "title": "Comum às telas"
     },
     {
-      "description": "A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). Nenhuma tela usa a cópia ainda. E registra o service worker, que guarda os arquivos do build das duas páginas, nunca uma resposta de /api, para o ninho e o calendário abrirem sem rede; avisa quando há uma versão nova, que só entra no toque da pessoa",
+      "description": "A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). E a fila: cada mudança feita sem rede fica no banco da pessoa, com um op_id, e vai ao servidor em ordem, uma de cada vez, só na sessão de quem a fez; a que o servidor recusa vai para a lista das recusadas. Nenhuma tela usa a cópia nem a fila ainda. E registra o service worker, que guarda os arquivos do build das duas páginas, nunca uma resposta de /api, para o ninho e o calendário abrirem sem rede; avisa quando há uma versão nova, que só entra no toque da pessoa",
       "id": "casaHoje.telasNinhoHoje.copiaLocalHoje",
       "kind": "componente",
       "links": [
@@ -2584,12 +2584,15 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo: Monta o aviso de versão nova, que registra o service worker; passa a ler a cópia local quando não há rede",
+      "id": "casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo: Monta o aviso de versão nova, que registra o service worker; faz o id de cada mudança com o da fila; passa a ler a cópia local quando não há rede",
       "kind": null,
       "links": [],
       "metadata": {
         "bead": "df-8j22x.29",
-        "codigo": "ninho/telas/src/calendario/main.tsx"
+        "codigo": [
+          "ninho/telas/src/calendario/main.tsx",
+          "ninho/telas/src/calendario/api.ts"
+        ]
       },
       "source": "casaAlvo.appCelularAlvo.calendarioTelasAlvo",
       "tags": [
@@ -2597,7 +2600,7 @@
       ],
       "target": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
       "technology": null,
-      "title": "Monta o aviso de versão nova, que registra o service worker; passa a ler a cópia local quando não há rede"
+      "title": "Monta o aviso de versão nova, que registra o service worker; faz o id de cada mudança com o da fila; passa a ler a cópia local quando não há rede"
     },
     {
       "description": null,
@@ -2752,34 +2755,37 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.appCelularAlvo.cascaAlvo: Usa o tipo de quem entrou, que o registro do aparelho guarda",
+      "id": "casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.appCelularAlvo.cascaAlvo: Usa o tipo de quem entrou, que o registro do aparelho guarda; a fila pergunta quem está na sessão antes de enviar",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/telas/src/guarda/copia.ts"
+        "codigo": [
+          "ninho/telas/src/guarda/copia.ts",
+          "ninho/telas/src/guarda/fila.ts"
+        ]
       },
       "source": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
       "tags": [],
       "target": "casaAlvo.appCelularAlvo.cascaAlvo",
       "technology": null,
-      "title": "Usa o tipo de quem entrou, que o registro do aparelho guarda"
+      "title": "Usa o tipo de quem entrou, que o registro do aparelho guarda; a fila pergunta quem está na sessão antes de enviar"
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Usa a classe do botão no aviso de versão nova; passa a enviar a fila pelo pedido ao servidor quando a rede volta",
+      "id": "casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Usa a classe do botão no aviso de versão nova; envia a fila pelo pedido ao servidor",
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-4x4ht",
-        "codigo": "ninho/telas/src/guarda/Versao.tsx"
+        "codigo": [
+          "ninho/telas/src/guarda/Versao.tsx",
+          "ninho/telas/src/guarda/fila.ts"
+        ]
       },
       "source": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.appCelularAlvo.comumTelasAlvo",
       "technology": null,
-      "title": "Usa a classe do botão no aviso de versão nova; passa a enviar a fila pelo pedido ao servidor quando a rede volta"
+      "title": "Usa a classe do botão no aviso de versão nova; envia a fila pelo pedido ao servidor"
     },
     {
       "description": null,
@@ -7639,17 +7645,20 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje: Monta o aviso de versão nova, que registra o service worker",
+      "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje: Monta o aviso de versão nova, que registra o service worker; faz o id de cada mudança com o da fila",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/telas/src/calendario/main.tsx"
+        "codigo": [
+          "ninho/telas/src/calendario/main.tsx",
+          "ninho/telas/src/calendario/api.ts"
+        ]
       },
       "source": "casaHoje.telasNinhoHoje.calendarioTelasHoje",
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.copiaLocalHoje",
       "technology": null,
-      "title": "Monta o aviso de versão nova, que registra o service worker"
+      "title": "Monta o aviso de versão nova, que registra o service worker; faz o id de cada mudança com o da fila"
     },
     {
       "description": null,
@@ -7771,31 +7780,37 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.copiaLocalHoje -> casaHoje.telasNinhoHoje.cascaHoje: Usa o tipo de quem entrou, que o registro do aparelho guarda",
+      "id": "casaHoje.telasNinhoHoje.copiaLocalHoje -> casaHoje.telasNinhoHoje.cascaHoje: Usa o tipo de quem entrou, que o registro do aparelho guarda; a fila pergunta quem está na sessão antes de enviar",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/telas/src/guarda/copia.ts"
+        "codigo": [
+          "ninho/telas/src/guarda/copia.ts",
+          "ninho/telas/src/guarda/fila.ts"
+        ]
       },
       "source": "casaHoje.telasNinhoHoje.copiaLocalHoje",
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.cascaHoje",
       "technology": null,
-      "title": "Usa o tipo de quem entrou, que o registro do aparelho guarda"
+      "title": "Usa o tipo de quem entrou, que o registro do aparelho guarda; a fila pergunta quem está na sessão antes de enviar"
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.copiaLocalHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Usa a classe do botão no aviso de versão nova",
+      "id": "casaHoje.telasNinhoHoje.copiaLocalHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Usa a classe do botão no aviso de versão nova; envia a fila pelo pedido ao servidor",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/telas/src/guarda/Versao.tsx"
+        "codigo": [
+          "ninho/telas/src/guarda/Versao.tsx",
+          "ninho/telas/src/guarda/fila.ts"
+        ]
       },
       "source": "casaHoje.telasNinhoHoje.copiaLocalHoje",
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.comumTelasHoje",
       "technology": null,
-      "title": "Usa a classe do botão no aviso de versão nova"
+      "title": "Usa a classe do botão no aviso de versão nova; envia a fila pelo pedido ao servidor"
     },
     {
       "description": null,

@@ -105,12 +105,29 @@ describe('a cópia local', () => {
     }
   })
 
+  it('o banco que as telas de antes criaram, só com a cópia, ganha a fila e as recusadas sem perder o que guardava', async () => {
+    const antigo = await openDB('ninho-pessoa-a1', 1, { upgrade: db => { db.createObjectStore('copia') } })
+    await antigo.put('copia', { versao: 1, valor: ['pão'], lidaEm: '2026-12-25T12:00:00.000Z' }, 'lista/itens')
+    antigo.close()
+    expect(await copia.guardaDe('a1').ler('lista/itens', 1)).toEqual({ valor: ['pão'], lidaEm: '2026-12-25T12:00:00.000Z' })
+    const banco = await copia.abrirBancoDe('a1')
+    expect([...banco.objectStoreNames]).toEqual(['copia', 'fila', 'recusadas'])
+  })
+
+  it('o registro do aparelho não ganha fila', async () => {
+    await copia.lembrarQuemEntrou(ANA)
+    await abrirPagina()   // a página de antes larga a conexão
+    const aparelho = await openDB('ninho-aparelho')
+    expect([...aparelho.objectStoreNames]).toEqual(['copia'])
+    aparelho.close()
+  })
+
   it('outra aba, com telas mais novas, muda o banco sem esperar por esta, que passa a falhar', async () => {
     const ana = copia.guardaDe('a1')
     await ana.gravar('lista/itens', 1, ['pão'])
     const [{ name }] = await indexedDB.databases()
-    const nova = await openDB(name!, 2)   // sem esta aba largar a conexão, ficaria esperando
-    expect(nova.version).toBe(2)
+    const nova = await openDB(name!, 3)   // sem esta aba largar a conexão, ficaria esperando
+    expect(nova.version).toBe(3)
     await expect(ana.ler('lista/itens', 1)).rejects.toThrow()
     nova.close()
   })

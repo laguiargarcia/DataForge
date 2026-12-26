@@ -251,7 +251,7 @@ model {
     copiaLocalAlvo = componente 'Cópia local' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.appCelular.copiaLocal.md 'doc'
-      description 'A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). Nenhuma tela usa a cópia ainda. E registra o service worker, que guarda os arquivos do build das duas páginas, nunca uma resposta de /api, para o ninho e o calendário abrirem sem rede; avisa quando há uma versão nova, que só entra no toque da pessoa. Muda: passa a se chamar Cópia local e fila e a fazer o ninho funcionar sem rede: ganha a fila das mudanças feitas sem rede, que envia ao servidor quando a rede volta (vence a última a chegar ao servidor, por campo), e a lista das mudanças recusadas, que mostra à pessoa; e as telas passam a usá-la: Compras e Desejos enfileiram; Finanças só lê a cópia, e editar e aplicar exigem rede (df-8x0m.23.8.5). Contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht'
+      description 'A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). E a fila: cada mudança feita sem rede fica no banco da pessoa, com um op_id, e vai ao servidor em ordem, uma de cada vez, só na sessão de quem a fez; a que o servidor recusa vai para a lista das recusadas. Nenhuma tela usa a cópia nem a fila ainda. E registra o service worker, que guarda os arquivos do build das duas páginas, nunca uma resposta de /api, para o ninho e o calendário abrirem sem rede; avisa quando há uma versão nova, que só entra no toque da pessoa. Muda: passa a se chamar Cópia local e fila e a fazer o ninho funcionar sem rede: mostra à pessoa o aviso de sem rede e a lista das mudanças recusadas; e as telas passam a usá-la, e vence a última mudança a chegar ao servidor, por campo: Compras e Desejos enfileiram; Finanças só lê a cópia, e editar e aplicar exigem rede (df-8x0m.23.8.5). Contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht'
       technology 'TypeScript, IndexedDB (idb), service worker (Workbox, pelo vite-plugin-pwa)'
       metadata {
         bead 'df-4x4ht'
@@ -866,11 +866,11 @@ model {
       codigo ['ninho/telas/src/calendario/api.ts', 'ninho/telas/src/calendario/Casca.tsx', 'ninho/telas/src/calendario/TelasComData.tsx', 'ninho/telas/src/calendario/SemData.tsx', 'ninho/telas/src/calendario/levar.ts', 'ninho/telas/src/calendario/mudancas.tsx', 'ninho/telas/src/calendario/pecas.tsx', 'ninho/telas/src/calendario/Dia.tsx', 'ninho/telas/src/calendario/Horas.tsx', 'ninho/telas/src/calendario/Linha.tsx', 'ninho/telas/src/calendario/Folha.tsx', 'ninho/telas/src/calendario/Formulario.tsx', 'ninho/telas/src/calendario/Criar.tsx', 'ninho/telas/src/calendario/Editar.tsx', 'ninho/telas/src/calendario/Etiquetas.tsx', 'ninho/telas/src/calendario/Ver.tsx', 'ninho/telas/src/calendario/Filtro.tsx', 'ninho/telas/src/calendario/Remarcar.tsx', 'ninho/telas/src/calendario/marcar.ts', 'ninho/telas/src/calendario/foco.ts']
     }
   }
-  casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Monta o aviso de versão nova, que registra o service worker; passa a ler a cópia local quando não há rede' {
+  casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Monta o aviso de versão nova, que registra o service worker; faz o id de cada mudança com o da fila; passa a ler a cópia local quando não há rede' {
     #muda
     metadata {
       bead 'df-8j22x.29'
-      codigo ['ninho/telas/src/calendario/main.tsx']
+      codigo ['ninho/telas/src/calendario/main.tsx', 'ninho/telas/src/calendario/api.ts']
     }
   }
   casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Baixa a página e os arquivos dela (/); lê as pessoas da casa, entra, sai e lê quem entrou (/api/pessoas, /api/entrar, /api/sair, /api/eu)' {
@@ -959,9 +959,9 @@ model {
       bead 'df-4x4ht'
     }
   }
-  casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.appCelularAlvo.cascaAlvo 'Usa o tipo de quem entrou, que o registro do aparelho guarda' {
+  casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.appCelularAlvo.cascaAlvo 'Usa o tipo de quem entrou, que o registro do aparelho guarda; a fila pergunta quem está na sessão antes de enviar' {
     metadata {
-      codigo ['ninho/telas/src/guarda/copia.ts']
+      codigo ['ninho/telas/src/guarda/copia.ts', 'ninho/telas/src/guarda/fila.ts']
     }
   }
   casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Monta o aviso de versão nova, que registra o service worker; guarda e lê no registro do aparelho quem entrou por último' {
@@ -969,11 +969,9 @@ model {
       codigo ['ninho/telas/src/main.tsx', 'ninho/telas/src/sessao.tsx']
     }
   }
-  casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Usa a classe do botão no aviso de versão nova; passa a enviar a fila pelo pedido ao servidor quando a rede volta' {
-    #muda
+  casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Usa a classe do botão no aviso de versão nova; envia a fila pelo pedido ao servidor' {
     metadata {
-      bead 'df-4x4ht'
-      codigo ['ninho/telas/src/guarda/Versao.tsx']
+      codigo ['ninho/telas/src/guarda/Versao.tsx', 'ninho/telas/src/guarda/fila.ts']
     }
   }
   casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.servidorAlvo.listaAlvo 'Envia a fila quando a rede volta (/api/lista)' {

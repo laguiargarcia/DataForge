@@ -59,8 +59,7 @@ export const LIMITE_DA_ETIQUETA = 24
 /** Quanto (ms) se espera a resposta de uma mudança: a folha não fecha enquanto ela não vem. */
 export const ESPERA = 15_000
 
-/** Um UUID sem os traços. Não por randomUUID, que o navegador só dá a uma página https: por http nada se mudaria. */
-export const novoId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')
+export { novoId } from '../guarda/fila'
 
 const pedir = <T>(metodo: string, caminho: string, corpo?: unknown, prazo?: number) =>
   pedirAoServidor<T>(metodo, `api/calendario/${caminho}`, corpo, prazo)

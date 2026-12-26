@@ -24,8 +24,12 @@ export type Guarda = {
 
 type Guardado = { versao: number; valor: unknown; lidaEm: string }
 
-const VERSAO_DO_BANCO = 1
+const VERSAO_DO_BANCO = 2
 const COPIA = 'copia'
+/** As mudanças que esperam a rede, na ordem em que foram feitas, e as que o servidor recusou (src/guarda/fila.ts):
+ * no banco da pessoa, ao lado da cópia. */
+export const FILA = 'fila'
+export const RECUSADAS = 'recusadas'
 const APARELHO = 'ninho-aparelho'
 const QUEM_ENTROU = 'quem-entrou'
 // A forma de Eu (src/eu.ts) que o registro do aparelho guarda.
@@ -41,8 +45,13 @@ function abrir(nome: string): Promise<IDBPDatabase> {
     abertos.delete(nome)
   }
   const banco = openDB(nome, VERSAO_DO_BANCO, {
-    upgrade(db) {
-      db.createObjectStore(COPIA)
+    upgrade(db, antes) {
+      if (antes < 1) db.createObjectStore(COPIA)
+      // A chave que o banco dá a cada entrada cresce: é ela que guarda a ordem.
+      if (antes < 2 && nome !== APARELHO) {
+        db.createObjectStore(FILA, { autoIncrement: true })
+        db.createObjectStore(RECUSADAS, { autoIncrement: true }).createIndex('op_id', 'op_id', { unique: true })
+      }
     },
     // Outra aba, com telas mais novas, quer mudar o banco: esta larga a conexão, ou a mudança esperaria por ela
     // até a aba fechar.
@@ -90,8 +99,13 @@ function guardaEm(nome: string): Guarda {
   }
 }
 
+const bancoDaPessoa = (pessoaId: string) => `ninho-pessoa-${pessoaId}`
+
 /** A guarda de uma pessoa neste aparelho: um banco IndexedDB só dela. */
-export const guardaDe = (pessoaId: string): Guarda => guardaEm(`ninho-pessoa-${pessoaId}`)
+export const guardaDe = (pessoaId: string): Guarda => guardaEm(bancoDaPessoa(pessoaId))
+
+/** O banco de uma pessoa, para a fila dela (src/guarda/fila.ts), que mora nele. */
+export const abrirBancoDe = (pessoaId: string): Promise<IDBPDatabase> => abrir(bancoDaPessoa(pessoaId))
 
 /** Quem entrou por último neste aparelho, ou null: ninguém entrou ainda, ou quem entrou saiu. */
 export async function quemEntrouPorUltimo(): Promise<Eu | null> {
