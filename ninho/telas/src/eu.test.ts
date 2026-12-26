@@ -1,10 +1,28 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { entrar, lerEuOuNinguem, permitidos, sair, telaAberta, trocarNome } from './eu'
-import { aoFicarSemSessao } from './pedido'
+import { aoFicarSemSessao, SemResposta } from './pedido'
 
 const CASCA = [{ id: 'financas' }, { id: 'lista' }]
+const ANA = { id: 'p1', nome: 'ana', modulos: ['lista'], admin: false }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  localStorage.clear()
+})
+
+/** Um servidor de mentira: guarda os pedidos, na ordem, e responde a cada um o que `responder` disser. */
+function servidor(responder: (pedido: string) => Response | Promise<Response>) {
+  const pedidos: string[] = []
+  vi.stubGlobal('fetch', vi.fn(async (url: string, opcoes?: RequestInit) => {
+    const pedido = `${opcoes?.method} ${url}`
+    pedidos.push(pedido)
+    return responder(pedido)
+  }))
+  return pedidos
+}
+const semRede = () => Promise.reject(new TypeError('Failed to fetch'))
 
 describe('permitidos', () => {
   it('fica só com os módulos da pessoa, na ordem da casca', () => {
@@ -48,7 +66,18 @@ describe('lerEuOuNinguem', () => {
     const fetchFalso = vi.fn(async () => new Response(JSON.stringify({ id: 'p1', nome: 'ana', modulos: ['lista'], admin: false })))
     vi.stubGlobal('fetch', fetchFalso)
     expect(await lerEuOuNinguem()).toEqual({ id: 'p1', nome: 'ana', modulos: ['lista'], admin: false })
-    expect(fetchFalso).toHaveBeenCalledWith('/api/eu', { method: 'GET' })
+    expect(fetchFalso).toHaveBeenCalledWith('/api/eu', expect.objectContaining({ method: 'GET' }))
+  })
+  it('sai com prazo, e o servidor que não responde nele é SemResposta', async () => {
+    const prazo = new AbortController()
+    const limite = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(prazo.signal)
+    vi.stubGlobal('fetch', vi.fn((_: string, opcoes: RequestInit) => new Promise((_, recusar) => {
+      opcoes.signal?.addEventListener('abort', () => recusar(opcoes.signal!.reason))
+    })))
+    const leitura = lerEuOuNinguem()
+    prazo.abort()
+    await expect(leitura).rejects.toBeInstanceOf(SemResposta)
+    expect(limite).toHaveBeenCalledExactlyOnceWith(4000)
   })
   it('sem sessão (401) não é erro: é ninguém', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ detail: 'sem sessão' }), { status: 401 })))
@@ -101,10 +130,54 @@ describe('trocarNome', () => {
 })
 
 describe('sair', () => {
-  it('pede POST api/sair', async () => {
-    const fetchFalso = vi.fn(async () => new Response(null, { status: 204 }))
-    vi.stubGlobal('fetch', fetchFalso)
+  it('pede POST api/sair, e respondido não deixa nada pendente', async () => {
+    const pedidos = servidor(pedido => (pedido === 'POST /api/sair' ? new Response(null, { status: 204 }) : new Response('{}', { status: 401 })))
     await sair()
-    expect(fetchFalso).toHaveBeenCalledWith('/api/sair', { method: 'POST' })
+    expect(await lerEuOuNinguem()).toBeNull()
+    expect(pedidos).toEqual(['POST /api/sair', 'GET /api/eu'])
+  })
+
+  it('sem rede a saída fica pendente e vai antes da próxima pergunta de quem entrou: quem saiu não entra de novo', async () => {
+    servidor(semRede)
+    await expect(sair()).rejects.toBeInstanceOf(SemResposta)
+    // A rede volta. O cookie de quem saiu segue valendo até a saída chegar ao servidor.
+    let sessao = true
+    const pedidos = servidor(pedido => {
+      if (pedido === 'POST /api/sair') {
+        sessao = false
+        return new Response(null, { status: 204 })
+      }
+      return sessao ? new Response(JSON.stringify(ANA)) : new Response('{}', { status: 401 })
+    })
+    expect(await lerEuOuNinguem()).toBeNull()
+    expect(pedidos).toEqual(['POST /api/sair', 'GET /api/eu'])
+    // Entregue, a saída não vai de novo.
+    expect(await lerEuOuNinguem()).toBeNull()
+    expect(pedidos).toEqual(['POST /api/sair', 'GET /api/eu', 'GET /api/eu'])
+  })
+
+  it('enquanto a saída pendente não chega, a pergunta de quem entrou nem sai: fica sem resposta', async () => {
+    servidor(semRede)
+    await sair().catch(() => undefined)
+    const pedidos = servidor(pedido => (pedido === 'POST /api/sair' ? new Response('', { status: 502 }) : new Response(JSON.stringify(ANA))))
+    await expect(lerEuOuNinguem()).rejects.toMatchObject({ status: 502 })
+    expect(pedidos).toEqual(['POST /api/sair'])
+  })
+
+  it('quem entra depois de sair sem rede não é derrubado pela saída pendente', async () => {
+    servidor(semRede)
+    await sair().catch(() => undefined)
+    const pedidos = servidor(pedido => (pedido === 'POST /api/entrar' ? new Response(null, { status: 204 }) : new Response(JSON.stringify(ANA))))
+    expect(await entrar('ana')).toBe(true)
+    expect(await lerEuOuNinguem()).toEqual(ANA)
+    expect(pedidos).toEqual(['POST /api/entrar', 'GET /api/eu'])
+  })
+
+  it('num navegador que recusa o localStorage, sair ainda pede a saída ao servidor', async () => {
+    const recusa = () => { throw new DOMException('recusado', 'SecurityError') }
+    vi.stubGlobal('localStorage', { getItem: recusa, setItem: recusa, removeItem: recusa })
+    const pedidos = servidor(() => new Response(null, { status: 204 }))
+    await sair()
+    expect(pedidos).toEqual(['POST /api/sair'])
   })
 })

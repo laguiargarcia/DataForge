@@ -49,8 +49,9 @@ status: pronto
   no data.
 - No screen reads a local copy of the data yet: the screens read the server and need the network (Lista and
   Desejos: `src/dados.ts:3-6`; offline is the target, below, and the [local copy](casa.appCelular.copiaLocal.md)
-  it will read is built, df-4x4ht.1). Only the run id of an apply stays on the
-  device, in `localStorage` (`src/financas/Transacoes.tsx::Transacoes`).
+  it will read is built, df-4x4ht.1). What stays on the device: who logged in last and a leave that did not reach
+  the server ([the shell](casa.telasNinho.casca.md), "Who is in, without a network"), and the run id of an apply,
+  in `localStorage` (`src/financas/Transacoes.tsx::Transacoes`).
 
 ## Rules and invariants
 

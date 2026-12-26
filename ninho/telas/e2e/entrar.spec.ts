@@ -488,6 +488,11 @@ test('uma sessão encerrada no servidor leva a tela aberta de volta à pergunta 
   await escolher(page, login.nome)
   await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Mercado', exact: true }).click()
+  // A lista aberta lê os seus itens ao abrir: a sessão só acaba depois dessa leitura, ou é o 401 dela, e não o do
+  // pedido seguinte, que leva à pergunta.
+  const itens = page.getByRole('region', { name: 'Itens da lista' })
+  await expect(itens).toBeVisible()
+  await expect(itens.getByRole('status')).toHaveCount(0)
 
   // Como um 'pessoas sair' faria: a sessão acaba sem a tela saber.
   expect((await context.request.post('api/sair')).status()).toBe(204)

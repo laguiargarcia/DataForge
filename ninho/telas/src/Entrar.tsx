@@ -13,7 +13,7 @@ type Props = Readonly<{ aoEntrar: () => void }>
 type Carga = { fase: 'carregando' } | { fase: 'erro'; aviso: string } | { fase: 'ok'; pessoas: Pessoa[] }
 
 const SEM_REDE = 'Não foi possível falar com o ninho. Confira a rede e tente de novo.'
-const COM_DEFEITO = 'O ninho respondeu com um erro. Tente de novo daqui a pouco.'
+export const COM_DEFEITO = 'O ninho respondeu com um erro. Tente de novo daqui a pouco.'
 /** O ninho respondeu e recusou (um 503, um 500): a rede está boa, o defeito é do servidor. */
 const aviso = (erro: unknown) => (erro instanceof ErroPedido ? COM_DEFEITO : SEM_REDE)
 

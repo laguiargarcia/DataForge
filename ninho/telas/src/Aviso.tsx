@@ -1,4 +1,5 @@
-// Um recado que ocupa a tela, no lugar das telas: quem entrou não tem o módulo, ou não deu para saber quem entrou.
+// Um recado que ocupa a tela, no lugar das telas: quem entrou não tem o módulo, não deu para saber quem entrou, ou
+// não há rede nem alguém lembrado neste aparelho.
 
 export function Aviso({ texto, botao }: Readonly<{ texto: string; botao?: { rotulo: string; aoTocar: () => void } }>) {
   return (

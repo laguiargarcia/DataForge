@@ -181,12 +181,11 @@ model {
 
   extend casaAlvo.appCelularAlvo {
     cascaAlvo = componente 'Casca' {
-      #muda #servidoPelaProd
+      #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.casca.md 'doc'
-      description 'A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta "Quem é você?" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, a escolha de quem são as finanças que a tela mostra e o painel de controle (src/admin), com o último backup e o último deploy. Muda: sem rede, saber quem entrou (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)'
+      description 'A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, sem sessão pergunta "Quem é você?" com um botão por pessoa da casa (sem senha), monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Trocar de pessoa e, para quem tem a marca de admin, a escolha de quem são as finanças que a tela mostra e o painel de controle (src/admin), com o último backup e o último deploy; sem resposta do servidor, abre com quem entrou por último neste aparelho, que o registro do aparelho guarda, e pergunta de novo quando a rede volta, e sem ninguém guardado diz que entrar pede rede; o Trocar de pessoa feito sem rede fica pendente e vai ao servidor antes da próxima pergunta de quem entrou'
       technology 'React, TypeScript'
       metadata {
-        bead 'df-4x4ht'
         codigo ['ninho/telas/index.html', 'ninho/telas/public', 'ninho/telas/src/main.tsx', 'ninho/telas/src/index.css', 'ninho/telas/src/App.tsx', 'ninho/telas/src/TelaDeListas.tsx', 'ninho/telas/src/Aviso.tsx', 'ninho/telas/src/sessao.tsx', 'ninho/telas/src/Entrar.tsx', 'ninho/telas/src/eu.ts', 'ninho/telas/src/admin', 'ninho/telas/src/Ajustes.tsx']
       }
     }
@@ -965,9 +964,9 @@ model {
       codigo ['ninho/telas/src/guarda/copia.ts']
     }
   }
-  casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Monta o aviso de versão nova, que registra o service worker' {
+  casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Monta o aviso de versão nova, que registra o service worker; guarda e lê no registro do aparelho quem entrou por último' {
     metadata {
-      codigo ['ninho/telas/src/main.tsx']
+      codigo ['ninho/telas/src/main.tsx', 'ninho/telas/src/sessao.tsx']
     }
   }
   casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Usa a classe do botão no aviso de versão nova; passa a enviar a fila pelo pedido ao servidor quando a rede volta' {
