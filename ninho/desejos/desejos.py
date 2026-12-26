@@ -347,7 +347,7 @@ def _destino(conn: sqlite3.Connection, lista_id: object, eu: str) -> tuple[str, 
     linha = conn.execute(f"SELECT id, dono FROM {_VISIVEIS} WHERE id = ?",  # noqa: S608 -- a fixed subquery
                          (eu, lista_id)).fetchone() if isinstance(lista_id, str) else None
     if linha is None:
-        raise Invalido("lista_id não é uma lista")
+        raise Invalido("essa lista não existe")
     return linha
 
 

@@ -817,6 +817,8 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   await expect(regiao).toContainText('Nenhum item em aberto.')
   const realizados = page.getByRole('list', { name: 'Realizados' })
   await expect(realizados).toBeHidden()
+  // A tela mostra a mudança no toque, antes de a fila a guardar e mandar: recarregar espera o servidor a ter.
+  await expect.poll(async () => ((await (await page.request.get('api/desejos')).json()) as { desejos: { realizado: boolean }[] }).desejos.map(d => d.realizado)).toEqual([true])
   await page.reload()
   await abrirLista(page, 'De ana')
   await expect(regiao).toContainText('Nenhum item em aberto.')
@@ -981,12 +983,27 @@ test('nas Listas, "Meus presentes" no alto junta o que eu marquei, por pessoa, e
   await expect(entrada).toBeVisible()
   const antes = await aDar()
   await abrirLista(page, 'De beto')
+  // O desejo ainda espera na fila quando ela toca em "Vou dar este" (df-4x4ht.13): a marca só vai depois dele, e o
+  // servidor não responde que o desejo não existe.
+  let soltarCriacao = () => {}
+  const criacaoPresa = new Promise<void>(soltar => { soltarCriacao = soltar })
+  await page.route('**/api/desejos', async r => {
+    if (r.request().method() === 'POST') await criacaoPresa
+    await r.fallback()
+  })
+  const marca = page.waitForRequest(r => r.method() === 'PUT' && r.url().endsWith('/presente'))
   await page.getByRole('textbox', { name: 'Novo item' }).fill(relogio)
   await page.getByRole('textbox', { name: 'Novo item' }).press('Enter')
   await abertosDe(page).getByRole('button', { name: relogio, exact: true }).click()
   const cartao = abertosDe(page).getByRole('listitem').filter({ has: page.getByRole('button', { name: relogio, exact: true }) })
   await cartao.getByRole('button', { name: 'Vou dar este' }).click()
+  const noServidor = ((await (await page.request.get('api/desejos')).json()) as { desejos: { titulo: string }[] }).desejos
+  expect(noServidor.map(d => d.titulo)).not.toContain(relogio)   // o desejo ainda não chegou
+  soltarCriacao()
+  await marca
   await expect(cartao.getByText('Você vai dar')).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await page.unroute('**/api/desejos')
   await page.getByRole('button', { name: 'Voltar para as listas' }).click()
 
   // A entrada fica no alto, antes das seções, e conta um a mais.
@@ -1016,6 +1033,29 @@ test('nas Listas, "Meus presentes" no alto junta o que eu marquei, por pessoa, e
   await expect(item).toContainText('Falta dar')
   await page.getByRole('button', { name: 'Voltar para as listas' }).click()
   await expect.poll(aDar).toBe(antes + 1)
+
+  // Movido para a lista de outro dono, o desejo perde a marca no servidor: a tela não a mostra nem enquanto a
+  // mudança espera na fila (df-4x4ht.13), e a conta desce.
+  let soltarMudanca = () => {}
+  const mudancaPresa = new Promise<void>(soltar => { soltarMudanca = soltar })
+  await page.route('**/api/desejos/*', async r => {
+    if (r.request().method() === 'PATCH') await mudancaPresa
+    await r.fallback()
+  })
+  await abrirLista(page, 'De beto')
+  await abertosDe(page).getByRole('button', { name: relogio, exact: true }).click()
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
+  await page.getByRole('combobox', { name: /^Mover para/ }).selectOption({ label: 'Desejos · caio' })
+  await abrirLista(page, 'De caio')
+  await abertosDe(page).getByRole('button', { name: relogio, exact: true }).click()
+  await expect(cartao.getByRole('button', { name: 'Vou dar este' })).toBeVisible()
+  await expect(cartao.getByText('Você vai dar')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Voltar para as listas' }).click()
+  await expect.poll(aDar).toBe(antes)
+  const mudancaFeita = page.waitForResponse(r => r.request().method() === 'PATCH')   // antes de o teste apagar o desejo
+  soltarMudanca()
+  await mudancaFeita
+  await page.unroute('**/api/desejos/*')
 
   // Some da conta quando o desejo é apagado (limpa a rodada).
   const desejos = (await (await page.request.get('api/desejos')).json()).desejos as { id: string; titulo: string }[]
@@ -1288,8 +1328,9 @@ test('nas Listas, um título recusado aparece nas recusadas e o cartão volta ao
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 422'))
 })
 
-test('no Safari do iPhone fora da tela de início, que não guarda a fila, um título e uma descrição recusados nos Desejos ficam no campo, com o aviso (df-4x4ht.13)', async ({ page }) => {
+test('no Safari do iPhone fora da tela de início, que não guarda a fila, um título e uma descrição recusados nos Desejos ficam no campo e o desejo que não se apagou volta, com o aviso (df-4x4ht.13)', async ({ page }) => {
   // Só lá o navigator.standalone é false (src/guarda/leitura.ts::podeGuardar): a mudança vai direto ao servidor.
+  await page.clock.install()   // o apagar de um desejo espera o fim do aviso de Desfazer: o teste o adianta
   await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: false }))
   await esvaziarDesejos(page)
   await page.goto('?tela=listas&tipo=desejos')
@@ -1329,7 +1370,18 @@ test('no Safari do iPhone fora da tela de início, que não guarda a fila, um t�
   await expect(descricao.getByRole('listitem')).toHaveText('de cordas novas')
   await expect(nota).toHaveValue('')
   await expect(page.getByText(/a enviar/)).toHaveCount(0)
-  problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 422'))
+
+  // O apagar: acabado o aviso de Desfazer sem o servidor aceitar, o desejo volta à lista, com o aviso.
+  const violao = abertos.getByRole('button', { name: 'violão de nylon', exact: true })
+  await page.route('**/api/desejos/*', r => (r.request().method() === 'DELETE' ? r.fulfill(recusa(503, 'sem rede')) : r.fallback()))
+  await page.mouse.move(0, 0)   // o ponteiro em cima do aviso de Desfazer pararia o prazo dele (df-nqbkm)
+  await page.getByRole('button', { name: 'Apagar item' }).press('Enter')
+  await expect(violao).toHaveCount(0)
+  await page.clock.fastForward(AVISO_DE_DESFAZER)
+  await expect(page.getByRole('alert')).toContainText('sem rede')
+  await expect(violao).toBeVisible()
+  await page.unrouteAll()
+  problemas = problemas.filter(p => !/^console: Failed to load resource: the server responded with a status of (422|503)/.test(p))
 })
 
 test('sem rede, na Lista e nos Desejos o apagar espera na fila e sai quando a rede volta', async ({ page }) => {

@@ -18,7 +18,7 @@ status: pronto
   ([calendar.md](../architecture-v2/calendar.md), "The shell").
 - Its parts are the boxes below: [Casca](casa.telasNinho.casca.md) (page, "Quem é você?", bar, Ajustes),
   [Comum às telas](casa.telasNinho.comumTelas.md) (request, read/re-read, Logo and the gear of the header),
-  [Cópia local](casa.appCelular.copiaLocal.md) (what a screen read, kept on the device per person, and the queue of changes made without a network; Compras uses them) and one screen per
+  [Cópia local](casa.appCelular.copiaLocal.md) (what a screen read, kept on the device per person, and the queue of changes made without a network; Compras and Desejos use them) and one screen per
   module: [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md) (both parts of "Listas" in the bar),
   [Finanças](casa.telasNinho.financasTelas.md). The admin's control panel, with the last backup and the last deploy, is part
   of the shell; whose each account is belongs to the Bancos part of Finanças. The calendar's folder,

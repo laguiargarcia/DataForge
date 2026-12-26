@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   adicionar, anotar, apagar, apagarLista, comAnotacao, comDesejo, comoLink, contagem, criarLista, darPresente, desanotar, desfazerDado,
   desmarcarPresente, destinos, donoDaLista, editar, editarLista, eLink, escondivelDe, indice, lerDesejos, lerListas, lerTudo, mandar,
-  marcarPresente, meusPresentes, LIMITE_LINK_VISTO, linkCurto, movido, mudado, ordenar, PARTES, passoDoPresente, resumoDosPresentes, semAnotacao,
+  marcarPresente, meusPresentes, LIMITE_ANOTACAO_NA_FRASE, LIMITE_LINK_VISTO, linkCurto, movido, mudado, ordenar, PARTES, passoDoPresente, resumoDosPresentes, semAnotacao,
   semDesejo, type Desejo, type Lista,
 } from './api'
 
@@ -82,11 +82,20 @@ describe('api dos desejos', () => {
 
   it('anotar leva o id feito no aparelho e o texto, para o fim do desejo', () => {
     expect(anotar(desejo('d1'), { id: 'n9', texto: 'capa dura', link: false })).toEqual({
-      metodo: 'POST', rota: 'api/desejos/d1/anotacoes', corpo: { id: 'n9', texto: 'capa dura' }, descricao: 'Anotar em d1',
+      metodo: 'POST', rota: 'api/desejos/d1/anotacoes', corpo: { id: 'n9', texto: 'capa dura' }, descricao: 'Anotar em d1: capa dura',
     })
+    // A frase, que a pessoa lê se o servidor recusar, leva só o começo de um texto comprido; o corpo leva-o inteiro.
+    const comprido = 'a'.repeat(LIMITE_ANOTACAO_NA_FRASE + 1)
+    const longa = anotar(desejo('d1'), { id: 'n9', texto: comprido, link: false })
+    expect(longa.descricao).toBe(`Anotar em d1: ${'a'.repeat(LIMITE_ANOTACAO_NA_FRASE - 1)}…`)
+    expect(longa.corpo).toEqual({ id: 'n9', texto: comprido })
+    expect(anotar(desejo('d1'), { id: 'n9', texto: 'a'.repeat(LIMITE_ANOTACAO_NA_FRASE), link: false }).descricao).toBe(`Anotar em d1: ${'a'.repeat(LIMITE_ANOTACAO_NA_FRASE)}`)
+    // O corte não parte um emoji ao meio.
+    const comEmoji = `${'a'.repeat(LIMITE_ANOTACAO_NA_FRASE - 2)}🎁${'b'.repeat(5)}`
+    expect(anotar(desejo('d1'), { id: 'n9', texto: comEmoji, link: false }).descricao).toBe(`Anotar em d1: ${'a'.repeat(LIMITE_ANOTACAO_NA_FRASE - 2)}🎁…`)
   })
 
-  it('uma anotação é um link quando o texto inteiro é um endereço http ou https, como no servidor', () => {
+  it('até o servidor dizer, uma anotação é um link quando o texto inteiro parece um endereço http ou https', () => {
     for (const texto of ['https://exemplo.invalid/a', 'http://exemplo.invalid', 'HTTPS://exemplo.invalid?x=1']) expect(eLink(texto)).toBe(true)
     for (const texto of ['exemplo.invalid', 'veja https://exemplo.invalid', 'https://exemplo.invalid/a b', 'https://', 'https:///a', 'ftp://exemplo.invalid', '']) {
       expect(eLink(texto)).toBe(false)
@@ -201,10 +210,13 @@ describe('os desejos com a mudança já feita, para a tela e para a cópia', () 
     expect(semAnotacao('a', 'n1')(anotado).map(d => d.anotacoes.map(a => a.id))).toEqual([['n2'], ['n1']])
   })
 
-  it('movido para uma lista dos dois ou de quem vê, o desejo não leva a marca de presente; para a de outra pessoa, leva a que tinha', () => {
-    expect(movido(lista('l2', { dono: null }), 'id-ana')).toEqual({ lista_id: 'l2', presente: null })
-    expect(movido(lista('l2', { dono: 'id-ana' }), 'id-ana')).toEqual({ lista_id: 'l2', presente: null })
-    expect(movido(lista('l2', { dono: 'id-beto' }), 'id-ana')).toEqual({ lista_id: 'l2' })
+  it('movido para a lista de outro dono, o desejo não leva a marca de presente, como no servidor; para outra do mesmo dono, leva a que tinha', () => {
+    const deBeto = lista('l1', { dono: 'id-beto' })
+    expect(movido(deBeto, lista('l2', { dono: 'id-beto' }))).toEqual({ lista_id: 'l2' })
+    expect(movido(deBeto, lista('l2', { dono: 'id-caio' }))).toEqual({ lista_id: 'l2', presente: null })
+    expect(movido(deBeto, lista('l2', { dono: null }))).toEqual({ lista_id: 'l2', presente: null })
+    expect(movido(lista('l1', { dono: null }), lista('l2', { dono: null }))).toEqual({ lista_id: 'l2' })
+    expect(movido(lista('l1', { dono: null }), deBeto)).toEqual({ lista_id: 'l1', presente: null })
   })
 })
 

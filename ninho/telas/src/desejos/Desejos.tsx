@@ -6,7 +6,7 @@ import {
 } from './api'
 import type { Eu } from '../eu'
 import { useDados } from '../dados'
-import { novoId, type Mudanca } from '../guarda/fila'
+import { enviar as enviarAFila, novoId, type Mudanca } from '../guarda/fila'
 import { useDesfazer } from '../desfazer'
 import { Esqueleto } from '../Esqueleto'
 import { Canto } from '../Canto'
@@ -37,7 +37,7 @@ type Props = Readonly<{ aberta: boolean; eu: Eu; lista: Lista; aoVoltar: () => v
 // vai ao servidor no navegador que não guarda (src/guarda/leitura.ts::podeGuardar): se não vier, com `mandar`.
 // `depois` é o que a tela faz quando ela está feita (src/dados.ts, `alterar`).
 type Mudar = (mudanca: Mudanca, antes: (desejos: Desejo[]) => Desejo[], direto?: () => Promise<unknown>, depois?: () => void) => void
-// A marca do presente vai direto ao servidor, e a tela só a mostra quando ele responde.
+// A marca do presente vai direto ao servidor, depois do que espera na fila, e a tela só a mostra quando ele responde.
 type Marcar = (acao: () => Promise<unknown>) => void
 
 const classeCampo = 'flex-1 min-w-0 h-11 px-4 rounded-[999px] font-sans text-[16px] text-texto placeholder:text-secundario'
@@ -282,6 +282,10 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Pro
   const mudar = useCallback<Mudar>((mudanca, antes, direto = () => mandar(mudanca), depois) =>
     alterar(direto, v => ({ ...v, desejos: antes(v.desejos) }), mudanca, depois), [alterar])
 
+  // O desejo criado agora há pouco pode ainda estar na fila: a marca do presente espera a fila sair, ou o servidor
+  // responderia que o desejo não existe. Sem rede a fila não sai, e a marca falha como sempre falhou.
+  const marcar = useCallback<Marcar>(acao => alterar(() => enviarAFila(eu).catch(() => undefined).then(acao)), [alterar, eu])
+
   const dados = carga.fase === 'ok' ? carga.valor : null
   // A lista como o servidor a manda agora (a outra pessoa pode tê-la renomeado); até lá, a que o índice deu (doIndice).
   const lista = dados?.listas.find(l => l.id === doIndice.id) ?? doIndice
@@ -318,10 +322,10 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Pro
       }), acabou)
     })
   }
-  // Movido para uma lista sem presente (dos dois, ou de quem vê), o item não leva a marca que mostrava.
+  // Movido para a lista de outro dono, o item não leva a marca de presente que mostrava.
   const moverDesejo = (d: Desejo, lista_id: string) => {
     const destino = dados?.listas.find(l => l.id === lista_id)
-    if (destino) mudar(editar(d, { lista_id }), mudado(d.id, movido(destino, eu.id)))
+    if (destino) mudar(editar(d, { lista_id }), mudado(d.id, movido(lista, destino)))
   }
   const daLista = dados?.desejos.filter(d => d.lista_id === lista.id) ?? []
   const visiveis = daLista.filter(d => !apagados.has(d.id))
@@ -353,7 +357,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Pro
   const chave = (d: Desejo) => `${d.id}:${d.realizado}`
   const cartao = (d: Desejo) => (
     <Cartao key={d.id} desejo={d} lista={lista} eu={eu.id} aberto={aberto === chave(d)} opcoes={opcoes}
-      ocupado={ocupado} mudar={mudar} marcar={alterar} moverPara={lista_id => moverDesejo(d, lista_id)} apagar={() => apagarDesejo(d)}
+      ocupado={ocupado} mudar={mudar} marcar={marcar} moverPara={lista_id => moverDesejo(d, lista_id)} apagar={() => apagarDesejo(d)}
       alternar={() => setAberto(a => (a === chave(d) ? null : chave(d)))} fechar={() => setAberto(null)} />
   )
 

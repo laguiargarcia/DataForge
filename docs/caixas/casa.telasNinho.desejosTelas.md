@@ -58,8 +58,11 @@ status: pronto
 - A change shown at the touch leaves the wish where the next read will leave it: `src/desejos/api.ts::ordenar` is
   the order of `ninho/desejos/desejos.py::listar`.
 - The copy is what the server answered to that person, kept in that person's database: a gift mark the person does
-  not see is never in it, and a wish moved to a list with no gift (of both, or the person's own) loses the mark the
-  screen showed (`src/desejos/api.ts::movido`).
+  not see is never in it, and a wish moved to a list of another owner loses the mark the screen showed, as on the
+  server (`src/desejos/api.ts::movido`, `ninho/desejos/desejos.py::_mover`). The server also drops the mark of a
+  wish moved to a list hidden from who marked it; the screen learns that at the next read.
+- The gift goes straight to the server, after what waits in the queue (`src/desejos/Desejos.tsx::Desejos`,
+  `marcar`): a wish created a moment ago is there when its mark arrives.
 - The new-item field takes no text until the list is on the screen: without it the change could not go into the
   queue and would go straight to the server, with no deadline (as in Compras).
 - A closed wish shows its title and its marks (priority, gift), never its notes (df-haihx, asked by Lucas on

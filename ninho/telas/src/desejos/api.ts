@@ -134,14 +134,23 @@ export function linkCurto(link: string): string {
   return sem.length > LIMITE_LINK_VISTO ? `${sem.slice(0, LIMITE_LINK_VISTO - 1)}…` : sem
 }
 
-/** A anotação nova no fim do desejo, com o id feito no aparelho: mandada de novo, o servidor não a põe duas vezes. */
-export const anotar = (desejo: Desejo, anotacao: Anotacao) =>
-  mudanca('POST', `/${segmento(desejo.id)}/anotacoes`, `Anotar em ${desejo.titulo}`, { id: anotacao.id, texto: anotacao.texto })
+/** Quantos caracteres de uma anotação vão na frase de uma mudança recusada: o bastante para a pessoa a reconhecer. */
+export const LIMITE_ANOTACAO_NA_FRASE = 80
+
+/** A anotação nova no fim do desejo, com o id feito no aparelho: mandada de novo, o servidor não a põe duas vezes.
+ * A frase leva o começo do texto: recusada a mudança, é só ali que a pessoa ainda o lê. */
+export function anotar(desejo: Desejo, anotacao: Anotacao) {
+  const { texto } = anotacao
+  const letras = [...texto]   // por caractere, e não por metade de um emoji
+  const comeco = letras.length > LIMITE_ANOTACAO_NA_FRASE ? `${letras.slice(0, LIMITE_ANOTACAO_NA_FRASE - 1).join('')}…` : texto
+  return mudanca('POST', `/${segmento(desejo.id)}/anotacoes`, `Anotar em ${desejo.titulo}: ${comeco}`, { id: anotacao.id, texto })
+}
 export const desanotar = (desejo: Desejo, anotacao: Anotacao) =>
   mudanca('DELETE', `/${segmento(desejo.id)}/anotacoes/${segmento(anotacao.id)}`, `Apagar uma anotação de ${desejo.titulo}`)
 
-/** Se o texto inteiro é um endereço http ou https, como o servidor decide (`e_link` de ninho/desejos/desejos.py):
- * é o que a tela mostra de uma anotação até o servidor a devolver, e quem decide é ele. */
+/** Se o texto inteiro parece um endereço http ou https: é em que parte a tela mostra uma anotação até o servidor a
+ * devolver. Quem decide é ele (`e_link` de ninho/desejos/desejos.py), que recusa ainda alguns endereços malformados
+ * que isto aceita ("https://:80"): a leitura seguinte põe a anotação na parte certa. */
 export const eLink = (texto: string) => !/\s/.test(texto) && /^https?:\/\/[^/?#]/i.test(texto)
 
 /** Os desejos na ordem em que o servidor os dá (ninho/desejos/desejos.py, `listar`): os que faltam, da prioridade
@@ -164,10 +173,10 @@ export const comAnotacao = (id: string, anotacao: Anotacao) => (desejos: readonl
 export const semAnotacao = (id: string, anotacao: string) => (desejos: readonly Desejo[]): Desejo[] =>
   desejos.map(d => (d.id === id ? { ...d, anotacoes: d.anotacoes.filter(a => a.id !== anotacao) } : d))
 
-/** O que muda num desejo movido para a lista <destino>, como <eu> o verá: numa lista dos dois ou de <eu> o servidor
- * não manda marca de presente, e a tela não fica com a que mostrava. */
-export const movido = (destino: Lista, eu: string): Partial<Desejo> =>
-  ({ lista_id: destino.id, ...(destino.dono === null || destino.dono === eu ? { presente: null } : {}) })
+/** O que muda num desejo movido da lista <origem> para a <destino>: a marca de presente só fica numa lista do mesmo
+ * dono, como no servidor (`_mover` de ninho/desejos/desejos.py), e a tela não fica com a que mostrava. */
+export const movido = (origem: Lista, destino: Lista): Partial<Desejo> =>
+  ({ lista_id: destino.id, ...(destino.dono === origem.dono ? {} : { presente: null }) })
 /** "Vou dar este": responde o desejo com a marca de quem pediu. */
 export const marcarPresente = (id: string) => pedir<Desejo>('PUT', `/${segmento(id)}/presente`)
 /** "Não vou mais dar": só quem marcou desmarca. */
