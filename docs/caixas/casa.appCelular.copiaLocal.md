@@ -48,7 +48,7 @@ status: pronto
   others keep the notice, where the touch then only reloads. A page the service worker does not control yet (the
   first opening on a device) is not told of the swap: there the touch asks for it and reloads at once.
 - **Built: the queue** (`src/guarda/fila.ts`, df-4x4ht.2), with the signatures below. No screen queues anything
-  yet, and nothing calls `::ligarEnvio` yet (df-4x4ht.3 and df-4x4ht.4).
+  yet, and nothing calls `::ligarEnvio` yet (the shell will, df-4x4ht.4).
   - `::enfileirar` keeps a change in the person's database, beside the copy (the object stores `fila` and
     `recusadas`, `src/guarda/copia.ts::FILA`), with who made it, when, the sentence the person reads if it is
     refused (`descricao`) and an `op_id`: the `id` the body of a creation (a `POST`) carries, else a new
@@ -76,14 +76,76 @@ status: pronto
     to turn it off (the person left).
   - `::pendentes` and `::recusadas` read the two lists, `::dispensar` takes a refused one out, and
     `::aoMudarAFila` tells a listener of each change made in this page.
-- **No screen uses the copy yet.** Every screen still needs the network: Lista and Desejos read through
-  `ninho/telas/src/dados.ts::useDados`, Finanças through `ninho/telas/src/financas/api.ts::pedir`, all by `fetch`
-  (`ninho/telas/src/pedido.ts::pedir`); offline, a change fails and the screen goes back to what it showed
-  (`ninho/telas/src/dados.ts::useDados`, df-8x0m.23.22.7).
-- Still to build (df-4x4ht): showing the person the list of refused changes, the "no network" notice, and
-  each screen reading the copy and queuing its changes.
+- **Built: a screen that reads the copy and queues its changes** (`src/guarda/leitura.ts` and
+  `ninho/telas/src/dados.ts::useDados`, df-4x4ht.3).
+  - `src/guarda/leitura.ts::lerComCopia` reads from the server and writes the answer in the copy. With no answer
+    (`src/pedido.ts::semResposta`) it gives the copy, with `daCopia` true and the time the copy left the server;
+    with no copy, or on a refusal, it throws the error of the read. A read that has a copy waits the server for
+    `src/guarda/leitura.ts::PRAZO` (4 s), so a mute server (Tailscale off) falls to the copy in seconds; a read
+    with no copy has no deadline, as before. A device that cannot read or write the copy is a device without one.
+  - `ninho/telas/src/dados.ts::useDados` takes a fifth argument, `copia` (`src/guarda/leitura.ts::Copia`): whose
+    the data is and, for each part of the value its `ler` gives, the resource of the server that part is. It is
+    stable, as `ler` is (a `useMemo` on the person's id). The screen of one shopping list, whose `ler` gives
+    `{ itens, listas, historico }`, would pass:
 
-The signatures other code builds on (`src/guarda/copia.ts`, `src/guarda/fila.ts`, `src/pedido.ts`):
+    ```ts
+    { pessoa: eu.id, partes: {
+      itens: { chave: 'lista/itens', versao: 1 },
+      listas: { chave: 'lista/listas', versao: 1 },
+      historico: { chave: 'lista/historico', versao: 1 },
+    } }
+    ```
+
+  - The copy is by resource of the server, not by screen: the index of the lists and the screen of one list are
+    two `useDados` of different shapes that give the same `chave` and `versao` for the items, and each shows what
+    the other stored. A part is a whole resource, never a piece of it: the screen reads all the wishes and filters
+    the ones of its list, so a list created without a network opens with no error.
+  - `src/guarda/leitura.ts::lerPartes` makes one `ler` for the whole value and keeps each part under its key.
+    With no answer every part comes from the copy, and one part with no copy is the error of today. The value is a
+    copy when any part is, and as old as its oldest part.
+  - **Send before reading again.** While the person has a change in the queue, the screen shows the copy and does
+    not read the server: the copy holds the result of the change, the server does not yet, and after a reload
+    nothing can apply the change again over a fresh read (the `antes` is a function, and the queue does not keep
+    it). An answer of the server that crossed a change of the person is not written in the copy: the server may
+    have read before it applied the change. Crossed with the queue (it arrives with a change in the queue, or its
+    request left before the queue of this page changed), the copy is what comes back, since it has the result of
+    the change. Crossed only with a change that went straight to the server (one still on its way, or one that
+    came back after the request left), the answer itself comes back, as a screen with no copy would show it: the
+    copy may not have that change. With a change in the queue and no whole copy to show, the screen shows what
+    the server has and writes nothing.
+  - `alterar(acao, antes?, naFila?)`: with `naFila` (a `src/guarda/fila.ts::Mudanca`) and `antes`, on a screen
+    with `copia`, the change shows at the touch, goes into the queue and is done again over the copy
+    (`src/guarda/leitura.ts::mudarPartes` runs `antes` on what the copy holds and writes each part it changed,
+    with the `lidaEm` that part had), without waiting for the server; `acao` is not called, and the screen is not
+    `ocupado`. With a part of the screen missing from the copy there is nothing to run `antes` over, and nothing
+    is written: another screen of the same resource sees the change after the queue leaves. So `antes` runs twice, on the screen's value and on the copy's, and must depend only on the value
+    it is given. The queue is written before the copy: a
+    page that dies between the two still sends a change the copy does not show, never the other way round. A queue
+    that cannot keep the change (IndexedDB refused) sends it as a screen with no copy does, through `acao`. With
+    no `naFila`, no `antes` or no `copia`, the change goes straight to the server, as it always did.
+  - A change that goes straight to the server on a screen with `copia` is done again over the copy, with its
+    `antes`, when the server accepts it (`src/guarda/leitura.ts::mudarDireto`): a later read that falls to the
+    copy (the phone unlocked with no network, the stamp with a change still in the queue) still shows it. One with
+    no `antes` cannot be done again: the copy has it only after the next read of the server. The read that closes
+    such a change does not swap the screen for the copy: with no answer the screen keeps what it shows and says
+    the re-read failed, as a screen with no copy does (`src/guarda/leitura.ts::Lida` carries the `erro` of the
+    read that fell to the copy); with another change of the person still in the queue, the screen stays as it is
+    and reads when the queue empties. One that fails shows the copy, which does not have it.
+  - With a `carimbo`, a read that fell to the copy does not count the stamp as seen: the next round reads again.
+  - When the queue of the person empties (the last change was sent, or refused), the screen reads the server
+    again (`src/guarda/fila.ts::aoMudarAFila`). A change refused while others still wait stays on the screen until
+    they leave too.
+  - `src/guarda/leitura.ts::podeGuardar` says whether this browser keeps the copy and the queue: always true
+    today (df-4x4ht.7 makes it false in the iPhone's plain Safari). False, `copia` and `naFila` change nothing.
+- **No screen passes `copia` or `naFila` yet.** Every screen still needs the network: Lista and Desejos read
+  through `ninho/telas/src/dados.ts::useDados`, Finanças through `ninho/telas/src/financas/api.ts::pedir`, all by
+  `fetch` (`ninho/telas/src/pedido.ts::pedir`); offline, a change fails and the screen goes back to what it showed
+  (`ninho/telas/src/dados.ts::useDados`, df-8x0m.23.22.7).
+- Still to build (df-4x4ht): showing the person the list of refused changes, the "no network" notice and the
+  shell turning the sending on, and each screen passing its `copia` and queuing its changes.
+
+The signatures other code builds on (`src/guarda/copia.ts`, `src/guarda/fila.ts`, `src/guarda/leitura.ts`,
+`src/dados.ts`, `src/pedido.ts`):
 
 ```ts
 guardaDe(pessoaId: string): Guarda
@@ -108,6 +170,21 @@ pendentes(pessoaId: string): Promise<Pendente[]>
 recusadas(pessoaId: string): Promise<Recusada[]>
 dispensar(pessoaId: string, op_id: string): Promise<void>
 aoMudarAFila(ouvinte: () => void): () => void
+
+// src/guarda/leitura.ts
+type Lida<T> = { valor: T; daCopia: boolean; lidaEm: string; erro?: unknown }   // erro: of the read with no answer, when that is why the copy came
+type Parte = { chave: string; versao: number }            // the server's resource ('lista/itens') and the version of its shape
+type Copia<T> = { pessoa: string; partes: { [P in keyof T]: Parte } }
+podeGuardar(): boolean
+lerComCopia<T>(guarda: Guarda, chave: string, versao: number, ler: () => Promise<T>): Promise<Lida<T>>
+lerPartes<T>(copia: Copia<T>, ler: () => Promise<T>): Promise<Lida<T>>
+mudarPartes<T>(copia: Copia<T>, mudar: (valor: T) => T): Promise<void>   // does a change of the person again over the copy
+mudarDireto<T>(copia: Copia<T>, acao: () => Promise<unknown>, mudar?: (valor: T) => T): Promise<void>   // acao, then mudarPartes
+
+// src/dados.ts
+useDados<T>(aberta, ler, oQue, carimbo?, copia?: Copia<T>)
+  // gives, besides what it gave: daCopia: boolean, lidaEm: string | null (null until the first read)
+  // alterar(acao: () => Promise<unknown>, antes?: (valor: T) => T, naFila?: Mudanca): void
 ```
 
 ## Rules and invariants
@@ -124,6 +201,14 @@ The contract's "What crosses": [mobile-client](../architecture-v2/mobile-client.
 - No queued change disappears in silence: it is applied, it waits, or it is in the refused list until the person
   dismisses it (`src/guarda/fila.ts::dispensar`).
 - A route a screen queues must take the `op_id` and apply it once (`ninho/servidor/operacoes.py::uma_vez`).
+- An answer of the server never goes over the copy while the person has a change in the queue
+  (`src/guarda/leitura.ts::lerPartes`), and the queue is written before the copy
+  (`ninho/telas/src/dados.ts::useDados`).
+- The copy holds what the server last said plus the changes of the person that are in the queue or that the server
+  accepted since, each done again over it, one at a time (`src/guarda/leitura.ts::mudarPartes`); never a change
+  still on its way straight to the server, which may fail.
+- A change that goes into the queue does not run its `acao`: what a screen did after the server answered (closing
+  a form, offering Desfazer with the ids the server gave) it does itself when it queues.
 
 ## How to run and test
 
@@ -133,6 +218,13 @@ reopened does.
 
 The queue: `npx vitest run src/guarda/fila.test.ts`, over a fake server (who the cookie says is in, whether the
 network is there, the answer to each change) and the same fake IndexedDB.
+
+The reading with the copy and the screen that queues: `npx vitest run src/guarda/leitura.test.ts src/dados.test.tsx`.
+The deadline tests fake only `setTimeout` (the fake IndexedDB runs on `setImmediate`) and do not wait with Testing
+Library's `waitFor`, which itself waits on `setTimeout`. A test that loads the modules again (`abrirPagina`) makes
+its errors from the `../pedido` it loaded then: the `SemResposta` of a static import is another class, and
+`semResposta` does not know it. `dados.test.tsx` cannot load modules again (React would be loaded twice): each
+test has a new person, whose database is an empty device.
 
 The service worker: `npx vitest run src/guarda/Versao.test.tsx` (the notice, over a fake registration), and in a
 browser `npm run build && npx playwright test e2e/semrede.spec.ts` (open, cut the network, reload: the page mounts
@@ -170,7 +262,8 @@ from the service worker, and a request to `/api` fails; and a new version: the n
 | --- | --- |
 | Cópia local → Casca (the type `Eu`; the queue asks who is in the session, `src/eu.ts::lerEuOuNinguem`) | none |
 | Casca, App do calendário → Cópia local (each `main.tsx` mounts `Versao`, which registers the service worker; the shell keeps and reads who logged in last; the calendar makes the id of each change with the queue's `novoId`) | none |
-| Cópia local → Comum às telas (the button's class, `src/listas.tsx::classeBotao`; the queue sends through `src/pedido.ts::pedir`) | none |
+| Cópia local → Comum às telas (the button's class, `src/listas.tsx::classeBotao`; the queue sends through `src/pedido.ts::pedir`; the reading knows there is no network by `src/pedido.ts::semResposta`) | none |
+| Comum às telas → Cópia local (`src/dados.ts::useDados` reads through `src/guarda/leitura.ts::lerPartes` and queues with `src/guarda/fila.ts::enfileirar`) | none |
 
 | Arrow (target) | Contract |
 | --- | --- |

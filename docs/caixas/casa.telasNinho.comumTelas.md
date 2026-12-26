@@ -26,15 +26,19 @@ status: pronto
   address (`api/...`) counted from the server's root (`::naRaiz`), so a page in another folder, the calendar's `/calendario/`, asks the same; JSON body (a `Blob` goes raw, with its own type: the PDF of a statement); a refusal throws `ErroPedido` with the server's `detail` or the HTTP status. With `prazo` (ms) it gives up on a server that does not answer; only the calendar's
   changes pass one, because there the same request can be sent again. With no network, or when the `prazo` runs out, it throws
   `::SemResposta`; `::semResposta` is true for that error and for a 5xx (a deploy stops the server and `tailscale
-  serve` answers 502), and false for a refusal or any other error. Nothing calls it yet: the queue, the shell and the
-  reads of the [local copy](casa.appCelular.copiaLocal.md) will (df-4x4ht).
+  serve` answers 502), and false for a refusal or any other error. The queue, the shell and the
+  reads of the [local copy](casa.appCelular.copiaLocal.md) go by it (df-4x4ht).
 - **401.** Besides refusing, it calls the shell's listener so the screens give way to "Quem é você?"
   (`src/pedido.ts::aoFicarSemSessao`, `::pedir`).
 - **`segmento`** encodes an id as one path segment, `.` included (`src/pedido.ts::segmento`).
 - **`useDados`** (`src/dados.ts::useDados`): read while the screen is `aberta`, re-read when the page
   becomes visible again and, with a `carimbo` (the Lista's and the calendar's), every `INTERVALO` (10 s) while visible when the
   stamp changed: not while a change is on its way, and a failure there shows nothing (df-7xeyb);
-  `alterar` = change then re-read, `tentar` after a failed first load. Used by
+  `alterar` = change then re-read, `tentar` after a failed first load. With a fifth argument, `copia`, the screen
+  goes on without a network: what it reads stays in the [local copy](casa.appCelular.copiaLocal.md), which it shows
+  (`daCopia`, `lidaEm`) when the server gives no answer and while a change of the person waits in the queue; and
+  `alterar` with `antes` and `naFila` shows the change, queues it and does not wait for the server (df-4x4ht.3;
+  the shape of `copia` and the rules are in that doc). No screen passes `copia` or `naFila` yet. Used by
   [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md), the
   [calendar](../architecture-v2/calendar.md) and the admin's panel of the [shell](casa.telasNinho.casca.md);
   [Finanças](casa.telasNinho.financasTelas.md) has its own loading.
@@ -107,7 +111,7 @@ status: pronto
   in the device's zone, never "há N dias". Used by
   [Finanças](casa.telasNinho.financasTelas.md) (the last good run) and the admin's panel of the
   [shell](casa.telasNinho.casca.md) (backup and deploy).
-- No local store, no queue: needs the network (`src/dados.ts:3-6`).
+- A screen that passes no `copia` to `useDados` needs the network, and none passes one yet (`src/dados.ts:5-9`).
 
 ## Rules and invariants
 
@@ -115,12 +119,13 @@ status: pronto
 - Only the latest read counts; a change also invalidates reads in flight (`src/dados.ts::useDados`).
 - A failed re-read keeps what is on screen and shows a notice; the error state with "Tentar de novo"
   is for the first load only (`src/dados.ts::useDados`).
-- An optimistic change (`antes`) is undone when both the change and the re-read fail, e.g. offline
-  (`src/dados.ts::useDados`, df-8x0m.23.22.7).
+- An optimistic change (`antes`) sent straight to the server is undone when both the change and the re-read
+  fail, e.g. offline (`src/dados.ts::useDados`, df-8x0m.23.22.7). One that went into the queue (`naFila`, on a
+  screen with `copia`) stays: the queue sends it later.
 
 ## How to run and test
 
-`npm test` in `ninho/telas` runs `src/pedido.test.ts`, `src/pessoas.test.ts` and `src/desfazer.test.tsx`; `useDados` is covered through the browser
+`npm test` in `ninho/telas` runs `src/pedido.test.ts`, `src/pessoas.test.ts`, `src/desfazer.test.tsx` and `src/dados.test.tsx` (`useDados`: the stamp, the copy and the queue); `useDados` is also covered through the browser
 tests of `e2e/tela.spec.ts` "sem rede, apagar falha e a releitura também…" (offline, failed re-read) and
 "na Lista, uma releitura que falha mantém os itens…" (stale read); the `Logo` by "a página servida mostra o logo do ninho e tem os ícones da identidade"; the `Esqueleto` by "enquanto o Resumo não chega, a tela mostra o esqueleto…". Commands:
 [commands.md, "The ninho screen"](../commands.md).
@@ -135,9 +140,9 @@ tests of `e2e/tela.spec.ts` "sem rede, apagar falha e a releitura também…" (o
 | Arrow | Contract |
 | --- | --- |
 | Casca (with the admin's panel), Compras, Desejos, Finanças, the calendar → Comum (TS import) | none |
+| Comum → [Cópia local](casa.appCelular.copiaLocal.md) (`src/dados.ts::useDados` reads through the copy and queues the change a screen marks) | none |
 
 The model draws no HTTP arrow from this box: `pedido.ts` carries the HTTP calls of the other boxes,
 whose arrows leave the file that writes the route (`arquitetura/componentes-telas.c4:9`, and the arrows `::cascaHoje->servidorHoje`, `::listaTelasHoje->listaHoje`, `::calendarioTelasHoje->calendarioHoje`, `::desejosTelasHoje->desejosHoje`, `::desejosTelasHoje->servidorHoje`, `::financasTelasHoje->financasNinhoHoje`).
 
-Target (`comumTelasAlvo`): the same; the [local copy](casa.appCelular.copiaLocal.md) sends its
-queue through `pedir` (df-4x4ht).
+Target (`comumTelasAlvo`): the same.

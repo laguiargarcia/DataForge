@@ -38,7 +38,7 @@ status: pronto
   changed (another person's change shows up without leaving the screen, df-7xeyb), and the optimistic mark/delete come from
   `useDados` ([Comum às telas](casa.telasNinho.comumTelas.md)). The behaviour in full:
   [commands.md, "The ninho screen"](../commands.md).
-- Does not work offline today: no local copy, no queue (`src/dados.ts:3-6`).
+- Does not work offline today: it passes no `copia` to `useDados` (`src/dados.ts:5-9`; df-4x4ht.11).
 
 ## Rules and invariants
 
