@@ -140,7 +140,7 @@ back is never "restore `ninho.db`": it is to carry the edits tables back.
    value), in the bead.
 4. Run the migration (`python -m ninho financas migrar-edicoes`, with prod's `.venv-prod`, `NINHO_BANCO`
    and `NINHO_WORKSPACE`), compare the counts and the versions, start the server, run `refazer`,
-   and ask prod the finance routes (`CLAUDE.md`, "Served by prod").
+   and ask prod the finance routes (`docs/commands.md`, "Checking what prod serves").
 
 **Going back** was, until df-mqlg5.1, the command's return direction (`migrar-edicoes --volta`):
 it carried the edits tables, with what was edited after the move, back into `edicao.db` and took

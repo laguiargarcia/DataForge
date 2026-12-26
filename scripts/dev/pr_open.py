@@ -32,7 +32,7 @@ EDITED = "edited:"  # affected.py's reason for a target whose own module or test
 REASON = re.compile(r"affected: (\S+): (.+)")  # affected.py's stderr line of one target: its module, its reason
 AFFECTED_SECONDS = 60
 COVER_SECONDS = 120  # past diff-cover --changed's own limit (90 s), which it says itself
-# The lines CLAUDE.md forbids, as the harness writes them; a text that only names them passes.
+# The lines no commit or PR here carries, as the harness writes them; a text that only names them passes.
 FORBIDDEN = re.compile(r"^\s*co-authored-by:|^\W*generated with \[?claude code", re.IGNORECASE | re.MULTILINE)
 
 
@@ -144,12 +144,12 @@ def feature_branch() -> str:
 
 
 def refuse(title: str, text: str, routes: list[str]) -> None:
-    """Stops before the push on a route the watcher could not ask prod for, or a line CLAUDE.md forbids."""
+    """Stops before the push on a route the watcher could not ask prod for, or a line no commit or PR here carries."""
     if refused := prod_routes.refusal(routes):
         sys.exit(f"Refused before the push: the watcher could not ask prod for it after the deploy. {refused}")
     if FORBIDDEN.search(f"{title}\n{text}\n{run('git', 'log', f'origin/{BASE}..HEAD', '--format=%B')}"):
         sys.exit("Refused: the title, body or a commit carries a Co-Authored-By or 'Generated with Claude Code' line "
-                 "(CLAUDE.md forbids them).")
+                 "(none goes in here): take it out and run this again.")
 
 
 def main(argv: list[str]) -> int:
