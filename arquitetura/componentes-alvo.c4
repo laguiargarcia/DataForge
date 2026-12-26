@@ -980,9 +980,9 @@ model {
       codigo ['ninho/telas/src/guarda/fila.ts', 'ninho/telas/src/pedido.ts']
     }
   }
-  casaAlvo.appCelularAlvo.desejosTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'O índice e a tela de uma lista dão a sua cópia à leitura dos dados, descrevem cada mudança nas listas, nos desejos e no presente para a fila, fazem o id da lista, do desejo e da anotação novos com o da fila e leem dela o pedido de presente que espera' {
+  casaAlvo.appCelularAlvo.desejosTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'O índice e a tela de uma lista dão a sua cópia à leitura dos dados, descrevem cada mudança nas listas, nos desejos e no presente para a fila e fazem o id da lista, do desejo e da anotação novos com o da fila' {
     metadata {
-      codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx', 'ninho/telas/src/desejos/MeusPresentes.tsx']
+      codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx']
     }
   }
   casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Só lê a cópia local, quando não há rede' {

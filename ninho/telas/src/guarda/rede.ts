@@ -4,7 +4,7 @@
 import { createContext, useEffect, useState, useSyncExternalStore } from 'react'
 import { lerEuOuNinguem, type Eu } from '../eu'
 import { aoResponder } from '../pedido'
-import { aoMudarAFila, ligarEnvio, pendentes, recusadas, type Pendente, type Recusada } from './fila'
+import { aoMudarAFila, ligarEnvio, pendentes, recusadas, type Recusada } from './fila'
 
 let semRede = false
 const ouvintes = new Set<() => void>()
@@ -70,11 +70,8 @@ function useDaFila<T>(pessoaId: string | null, ler: (pessoaId: string) => Promis
   return lido.pessoa === pessoaId ? lido.itens : []
 }
 
-/** As mudanças da pessoa que esperam o envio, a mais antiga primeiro; lê de novo quando a fila muda. */
-export const usePendentes = (pessoaId: string | null): Pendente[] => useDaFila(pessoaId, pendentes)
-
 /** Quantas mudanças da pessoa esperam o envio; conta de novo quando a fila muda. */
-export const useEsperam = (pessoaId: string | null): number => usePendentes(pessoaId).length
+export const useEsperam = (pessoaId: string | null): number => useDaFila(pessoaId, pendentes).length
 
 /** As mudanças da pessoa que o servidor recusou, a mais antiga primeiro; lê de novo quando a fila muda. */
 export const useRecusadas = (pessoaId: string): Recusada[] => useDaFila(pessoaId, recusadas)

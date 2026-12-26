@@ -25,6 +25,9 @@ export type Desejo = {
   criado_em: string
   anotacoes: Anotacao[]
   presente: Presente | null
+  /** Só neste aparelho, nunca do servidor nem para ele: o que a pessoa pediu para o presente (o rótulo do botão) e
+   * nenhuma leitura do servidor respondeu ainda (`pedidoDoPresente`). */
+  pedido?: string
   /** null sem prioridade. */
   prioridade: Prioridade | null
 }
@@ -191,14 +194,11 @@ export const NAO_VOU_MAIS_DAR = doPresente('Não vou mais dar', 'DELETE', '', 'D
 export const DEI = doPresente('Dei', 'PUT', '/dado', 'Marcar que dei')
 export const AINDA_NAO_DEI = doPresente('Ainda não dei', 'DELETE', '/dado', 'Desmarcar que dei')
 
-/** O que a pessoa pediu para o presente de <desejo> e ainda espera na fila: o rótulo do botão que ela tocou (o
- * último, se foram vários), ou null. A tela mostra o pedido e nunca o resultado dele: quem decide a marca é o
- * servidor, que pode recusar, e uma suposição poderia mostrar a marca errada. */
-export function presenteNaFila(desejo: Desejo, pendentes: readonly Pick<Mudanca, 'metodo' | 'rota'>[]): string | null {
-  const pedidos = [VOU_DAR, NAO_VOU_MAIS_DAR, DEI, AINDA_NAO_DEI].map(p => ({ rotulo: p.rotulo, ...p.feita(desejo) }))
-  const rotulos = pendentes.flatMap(m => pedidos.filter(p => p.metodo === m.metodo && p.rota === m.rota).map(p => p.rotulo))
-  return rotulos.at(-1) ?? null
-}
+/** O desejo <desejo> com o <pedido> que a pessoa acabou de fazer para o presente: é o que a tela mostra no toque e a
+ * cópia guarda (src/dados.ts, `antes`). A marca fica a que o servidor mandou: quem a decide é ele, que pode recusar
+ * (a outra pessoa marcou antes), e uma suposição mostraria a marca errada. O pedido sai com a leitura seguinte do
+ * servidor, que só vem com a fila da pessoa vazia: até lá a tela diz o que foi pedido, sem os botões do presente. */
+export const pedidoDoPresente = (desejo: Desejo, pedido: PedidoDoPresente) => mudado(desejo.id, { pedido: pedido.rotulo })
 
 /** Em que passo a marca está para <eu> num desejo da <lista>, onde o servidor aceitaria mexer nela:
  * 'livre' (a lista é de outra pessoa e ninguém marcou), 'vou-dar' ou 'dei' (a marca é de <eu>), ou

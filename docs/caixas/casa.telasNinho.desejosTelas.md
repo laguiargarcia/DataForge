@@ -35,7 +35,7 @@ status: pronto
 - "Mover para" offers this list and the others not archived (`src/desejos/api.ts::destinos`), each
   with its owner (`::donoDaLista`); a moved wish leaves the screen on the tap.
 - Create, edit title, move to another list, mark fulfilled, delete, add and delete notes, mark, give and unmark the
-  gift: the client is `src/desejos/api.ts`, `::lerDesejos` to `::presenteNaFila`; the screen's description is
+  gift: the client is `src/desejos/api.ts`, `::lerDesejos` to `::pedidoDoPresente`; the screen's description is
   `src/desejos/Desejos.tsx:19-33`. The behaviour in full: [commands.md, "The ninho screen"](../commands.md).
 - Loading and re-reading come from `useDados` ([Comum às telas](casa.telasNinho.comumTelas.md)).
 - **Without a network** (df-4x4ht.13, df-4x4ht.14, df-4x4ht.18, [Cópia local e fila](casa.appCelular.copiaLocal.md)): the index and the
@@ -61,15 +61,20 @@ status: pronto
 - **The gift without a network** (df-4x4ht.18): "Vou dar este", "Não vou mais dar", "Dei" and "Ainda não dei", on
   the card and in "Meus presentes", go into the queue like any change (`src/desejos/api.ts::VOU_DAR`,
   `::NAO_VOU_MAIS_DAR`, `::DEI`, `::AINDA_NAO_DEI`, each a button label and its `Mudanca`), but the screen does
-  not show them done: the wish on the screen and in the copy stays as the server last sent it. While a request
-  waits, the card and the row of "Meus presentes" say what was asked, "Vou dar este: a enviar", in the place of the
-  gift buttons (`::presenteNaFila` reads it from the person's queue, `src/guarda/rede.ts::usePendentes`; the last
-  request when there are several), and "Meus presentes" keeps its count. A reloaded page says the same, since the
-  queue is on the device. When the queue has gone the screen re-reads and shows the mark the server decided; a
-  request it refused (the other person marked first: 409) shows in the refused list with its sentence ("Marcar que
+  not show them done: the wish on the screen and in the copy keeps the mark the server last sent and gains the
+  request, the label of the button (`::pedidoDoPresente`, the field `pedido` of `Desejo`, which only the device
+  writes). With a request on it, the card and the row of "Meus presentes" say what was asked, "Vou dar este: a
+  enviar", in the place of the gift buttons, and "Meus presentes" keeps its count. A reloaded page says the same,
+  since the request is in the copy. It stays until a read the server answered, which comes only with the person's
+  queue empty (`src/dados.ts::useDados`): a request that already left the queue does not bring the old button
+  back, also when the network drops with other changes still waiting. Then the screen shows the mark the server
+  decided; a request it refused (the other person marked first: 409) shows in the refused list with its sentence ("Marcar que
   vou dar <title>") and the server's reason. Why not at the touch: the answer depends on what the other person did
   meanwhile, and a guessed mark could show the wrong person giving. In a browser that keeps nothing the request
-  goes straight to the server, as before.
+  goes straight to the server, and a refusal shows as the notice of the screen, "Meus presentes" included (the
+  index's notice is hidden under it). Known trap: when the read that follows the last change of the queue gets no
+  answer, the line keeps saying "a enviar" with nothing left in the queue, until the next read (the screen coming
+  back to the front, or reopened).
 
 ## Rules and invariants
 
@@ -112,7 +117,9 @@ status: pronto
 `npm test` runs `src/desejos/api.test.ts` and `src/desejos/Listas.test.tsx` (the index and the screen of a
 list over a fake server, the real queue and the copy on a fake IndexedDB: a list created, edited, pinned, archived
 and deleted without a network, the gift waiting in the queue without its mark on the card and in "Meus presentes",
-refused when the other person marked first and never sent in another person's session, and the same in a browser
+still said, with no button, after it left the queue and until the server answers a read (the network dropping
+half way through the queue included), refused when the other person marked first and never sent in another
+person's session, and the same in a browser
 that keeps nothing); browser tests `e2e/tela.spec.ts` "nas Listas, cria um desejo dos dois…"
 (create, link, move to another list, fulfil, delete), "nas Listas, cria uma lista dos dois…" (create,
 pin, open, add, back, archive), "o presente-surpresa…" (the gift in its two steps, seen by two people), "nas Listas, um item de prioridade alta…" (the priority), "nas Listas, o campo
@@ -145,4 +152,4 @@ server holding two and the one another person marked first in the refused list).
 | Desejos → [Desejos](casa.ninho.desejos.md) (`/api/desejos`) | [server-modules](../architecture-v2/server-modules.md); the gift: [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 | Desejos → [ninho server](casa.ninho.servidor.md) (`/api/pessoas`) | [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 | Desejos → Comum às telas, Casca (`Eu`) | none; TS import |
-| Desejos → [Cópia local](casa.appCelular.copiaLocal.md) (the `copia` of the index and of one list, the `Mudanca` of each change to a wish, to a list and to the gift, `src/guarda/fila.ts::novoId`, what waits in the queue by `src/guarda/rede.ts::usePendentes`) | [mobile-client](../architecture-v2/mobile-client.md) |
+| Desejos → [Cópia local](casa.appCelular.copiaLocal.md) (the `copia` of the index and of one list, the `Mudanca` of each change to a wish, to a list and to the gift, `src/guarda/fila.ts::novoId`) | [mobile-client](../architecture-v2/mobile-client.md) |

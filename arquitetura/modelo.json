@@ -2880,22 +2880,21 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.desejosTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo: O índice e a tela de uma lista dão a sua cópia à leitura dos dados, descrevem cada mudança nas listas, nos desejos e no presente para a fila, fazem o id da lista, do desejo e da anotação novos com o da fila e leem dela o pedido de presente que espera",
+      "id": "casaAlvo.appCelularAlvo.desejosTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo: O índice e a tela de uma lista dão a sua cópia à leitura dos dados, descrevem cada mudança nas listas, nos desejos e no presente para a fila e fazem o id da lista, do desejo e da anotação novos com o da fila",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
           "ninho/telas/src/desejos/api.ts",
           "ninho/telas/src/desejos/Desejos.tsx",
-          "ninho/telas/src/desejos/Listas.tsx",
-          "ninho/telas/src/desejos/MeusPresentes.tsx"
+          "ninho/telas/src/desejos/Listas.tsx"
         ]
       },
       "source": "casaAlvo.appCelularAlvo.desejosTelasAlvo",
       "tags": [],
       "target": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
       "technology": null,
-      "title": "O índice e a tela de uma lista dão a sua cópia à leitura dos dados, descrevem cada mudança nas listas, nos desejos e no presente para a fila, fazem o id da lista, do desejo e da anotação novos com o da fila e leem dela o pedido de presente que espera"
+      "title": "O índice e a tela de uma lista dão a sua cópia à leitura dos dados, descrevem cada mudança nas listas, nos desejos e no presente para a fila e fazem o id da lista, do desejo e da anotação novos com o da fila"
     },
     {
       "description": null,
@@ -7977,22 +7976,21 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje: O índice e a tela de uma lista dão a sua cópia à leitura dos dados, descrevem cada mudança nas listas, nos desejos e no presente para a fila, fazem o id da lista, do desejo e da anotação novos com o da fila e leem dela o pedido de presente que espera",
+      "id": "casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje: O índice e a tela de uma lista dão a sua cópia à leitura dos dados, descrevem cada mudança nas listas, nos desejos e no presente para a fila e fazem o id da lista, do desejo e da anotação novos com o da fila",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
           "ninho/telas/src/desejos/api.ts",
           "ninho/telas/src/desejos/Desejos.tsx",
-          "ninho/telas/src/desejos/Listas.tsx",
-          "ninho/telas/src/desejos/MeusPresentes.tsx"
+          "ninho/telas/src/desejos/Listas.tsx"
         ]
       },
       "source": "casaHoje.telasNinhoHoje.desejosTelasHoje",
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.copiaLocalHoje",
       "technology": null,
-      "title": "O índice e a tela de uma lista dão a sua cópia à leitura dos dados, descrevem cada mudança nas listas, nos desejos e no presente para a fila, fazem o id da lista, do desejo e da anotação novos com o da fila e leem dela o pedido de presente que espera"
+      "title": "O índice e a tela de uma lista dão a sua cópia à leitura dos dados, descrevem cada mudança nas listas, nos desejos e no presente para a fila e fazem o id da lista, do desejo e da anotação novos com o da fila"
     },
     {
       "description": null,

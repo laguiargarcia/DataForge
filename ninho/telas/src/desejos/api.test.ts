@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   adicionar, anotar, apagar, apagarLista, comAnotacao, comDesejo, comoLink, contagem, criarLista, DEI, desanotar, AINDA_NAO_DEI,
   NAO_VOU_MAIS_DAR, destinos, donoDaLista, editar, editarLista, eLink, escondivelDe, indice, lerDesejos, lerListas, lerTudo,
-  meusPresentes, LIMITE_ANOTACAO_NA_FRASE, LIMITE_LINK_VISTO, linkCurto, movido, mudado, ordenar, PARTES, passoDoPresente, presenteNaFila, resumoDosPresentes, semAnotacao,
+  meusPresentes, LIMITE_ANOTACAO_NA_FRASE, LIMITE_LINK_VISTO, linkCurto, movido, mudado, ordenar, PARTES, passoDoPresente, pedidoDoPresente, resumoDosPresentes, semAnotacao,
   semDesejo, VOU_DAR, type Desejo, type Lista,
 } from './api'
 import { mandar } from '../dados'
@@ -139,18 +139,12 @@ describe('api dos desejos', () => {
     await expect(mandar(VOU_DAR.feita(livro))).rejects.toThrow('outra pessoa já vai dar')
   })
 
-  it('o pedido do presente que espera na fila: o rótulo do último que a pessoa fez para aquele desejo, ou null', () => {
-    const livro = desejo('livro', 'id-beto')
+  it('o pedido feito fica escrito no desejo dele, com o rótulo do botão, e a marca que o servidor mandou não muda', () => {
+    const livro: Desejo = { ...desejo('livro', 'id-beto'), presente: { de: 'ana', meu: true, dado: false } }
     const caneta = desejo('caneta', 'id-beto')
-    expect(presenteNaFila(livro, [])).toBeNull()
-    // O pedido de outro desejo e a outra mudança do mesmo desejo não contam.
-    expect(presenteNaFila(livro, [VOU_DAR.feita(caneta), editar(livro, { realizado: true })])).toBeNull()
-    expect(presenteNaFila(livro, [VOU_DAR.feita(caneta), VOU_DAR.feita(livro)])).toBe('Vou dar este')
-    expect(presenteNaFila(livro, [VOU_DAR.feita(livro), DEI.feita(livro), editar(livro, { realizado: true })])).toBe('Dei')
-    expect(presenteNaFila(livro, [DEI.feita(livro), AINDA_NAO_DEI.feita(livro)])).toBe('Ainda não dei')
-    expect(presenteNaFila(livro, [VOU_DAR.feita(livro), NAO_VOU_MAIS_DAR.feita(livro)])).toBe('Não vou mais dar')
-    // O mesmo caminho com outro método é outro pedido.
-    expect(presenteNaFila(caneta, [NAO_VOU_MAIS_DAR.feita(caneta)])).toBe('Não vou mais dar')
+    const feito = pedidoDoPresente(livro, DEI)([caneta, livro])
+    expect(feito.find(d => d.id === 'livro')).toEqual({ ...livro, pedido: 'Dei' })
+    expect(feito.find(d => d.id === 'caneta')).toBe(caneta)
   })
 
   it('a recusa traz a mensagem do servidor', async () => {

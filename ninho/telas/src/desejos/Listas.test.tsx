@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { PARTES, type Desejo, type Lista } from './api'
 import { Listas } from './Listas'
@@ -182,6 +182,10 @@ describe('o presente sem rede', () => {
   const marca = (meu: boolean, dado = false) => ({ de: meu ? 'ana' : 'caio', meu, dado })
   const caneta = (presente: Desejo['presente'] = null): Desejo => ({ ...desejo('caneta', 'l'), adicionado_por: 'id-beto', presente })
   const ROTA = 'api/desejos/id-caneta/presente'
+  const canetaDaCopia = async () =>
+    (await guardaDe(eu.id).ler<Desejo[]>(PARTES.desejos.chave, PARTES.desejos.versao))?.valor.find(d => d.id === 'id-caneta')
+  /** O cartão de um desejo: a linha dele e, aberto, o que ele tem dentro. */
+  const cartao = (titulo: string) => within(screen.getByRole('button', { name: titulo }).closest('li')!)
 
   /** Abre a lista do beto e o cartão da caneta. */
   async function abrirACaneta() {
@@ -204,15 +208,15 @@ describe('o presente sem rede', () => {
     expect(screen.queryByText(/vai dar$/)).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(await naFila()).toEqual([{ metodo: 'PUT', rota: ROTA, corpo: undefined, descricao: 'Marcar que vou dar caneta' }])
-    // A cópia não ganha a marca: a página reaberta sem rede mostra o pedido, e não um resultado.
+    // A cópia guarda o pedido, e não um resultado: a página reaberta sem rede diz o mesmo.
+    await waitFor(async () => expect(await canetaDaCopia()).toEqual({ ...caneta(), pedido: 'Vou dar este' }))
     cleanup()
     montar()
     await abrirACaneta()
     expect(await screen.findByText('Vou dar este: a enviar')).toBeTruthy()
     expect(screen.queryByText(/vai dar$/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Vou dar este' })).toBeNull()
-    // "Meus presentes" também não conta o que o servidor ainda não aceitou.
-    expect(servidor.mudancas).toEqual([])
+    expect(servidor.mudancas).toEqual([])   // nada foi ao servidor
 
     servidor.resposta = () => {
       servidor.desejos = [desejo('violão', 'v'), caneta(marca(true))]
@@ -225,6 +229,80 @@ describe('o presente sem rede', () => {
     expect(screen.getByRole('button', { name: 'Dei' })).toBeTruthy()
     expect(servidor.mudancas).toEqual([{ metodo: 'PUT', caminho: '/api/desejos/id-caneta/presente', corpo: { op_id: expect.stringMatching(/^[0-9a-f]{32}$/) } }])
     expect(await pendentes(eu.id)).toEqual([])
+    // A leitura do servidor tira o pedido da cópia.
+    await waitFor(async () => expect(await canetaDaCopia()).toEqual(caneta(marca(true))))
+  })
+
+  it('com rede, o pedido que já saiu da fila segue dito no cartão, sem o botão de antes, até o servidor responder à leitura', async () => {
+    await abrirIndice()
+    await abrirACaneta()
+    // O servidor aceita o pedido e cala na leitura que a tela faz a seguir.
+    servidor.resposta = () => {
+      servidor.desejos = [desejo('violão', 'v'), caneta(marca(true))]
+      servidor.mudo = true
+      return new Response(JSON.stringify(caneta(marca(true))))
+    }
+    fireEvent.click(await screen.findByRole('button', { name: 'Vou dar este' }))
+    await waitFor(async () => expect(await pendentes(eu.id)).toHaveLength(1))
+    await enviar(eu)
+    expect(await pendentes(eu.id)).toEqual([])
+    expect(servidor.mudancas).toHaveLength(1)
+    expect(screen.getByText('Vou dar este: a enviar')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Vou dar este' })).toBeNull()
+    expect(screen.queryByText('Você vai dar')).toBeNull()
+
+    servidor.mudo = false
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(await screen.findByText('Você vai dar')).toBeTruthy()
+    expect(screen.queryByText(/a enviar$/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Dei' })).toBeTruthy()
+  })
+
+  it('a rede cai no meio da fila: o pedido que o servidor já aceitou segue dito no cartão, sem o botão de antes, também na tela reaberta, até a fila acabar e o servidor responder', async () => {
+    const livro = (presente: Desejo['presente'] = null): Desejo => ({ ...desejo('livro', 'l'), adicionado_por: 'id-beto', presente })
+    servidor.desejos = [desejo('violão', 'v'), caneta(), livro()]
+    await abrirIndice()
+    servidor.rede = false
+    await abrirACaneta()
+    fireEvent.click(await screen.findByRole('button', { name: 'Vou dar este' }))
+    fireEvent.click(screen.getByRole('button', { name: 'livro' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Vou dar este' }))
+    await waitFor(async () => expect(await pendentes(eu.id)).toHaveLength(2))
+
+    // O servidor aceita o da caneta e a rede cai antes do do livro.
+    servidor.resposta = () => {
+      servidor.desejos = [desejo('violão', 'v'), caneta(marca(true)), livro()]
+      servidor.rede = false
+      return new Response(JSON.stringify(caneta(marca(true))))
+    }
+    servidor.rede = true
+    await enviar(eu)
+    expect((await naFila()).map(m => m.rota)).toEqual(['api/desejos/id-livro/presente'])
+    const osDoisEsperam = () => {
+      for (const titulo of ['caneta', 'livro']) {
+        expect(cartao(titulo).getByText('Vou dar este: a enviar')).toBeTruthy()
+        expect(cartao(titulo).queryByRole('button', { name: 'Vou dar este' })).toBeNull()
+      }
+      expect(screen.queryByText('Você vai dar')).toBeNull()
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'caneta' }))
+    await cartao('caneta').findByRole('button', { name: 'Realizado' })
+    osDoisEsperam()
+    cleanup()
+    montar()
+    await abrirACaneta()
+    await cartao('caneta').findByRole('button', { name: 'Realizado' })
+    osDoisEsperam()
+
+    servidor.resposta = () => {
+      servidor.desejos = [desejo('violão', 'v'), caneta(marca(true)), livro(marca(true))]
+      return new Response(JSON.stringify(livro(marca(true))))
+    }
+    servidor.rede = true
+    await enviar(eu)
+    await waitFor(() => expect(screen.getAllByText('Você vai dar')).toHaveLength(2))
+    expect(screen.queryByText(/a enviar$/)).toBeNull()
+    expect(servidor.mudancas.map(m => m.caminho)).toEqual(['/api/desejos/id-caneta/presente', '/api/desejos/id-livro/presente'])
   })
 
   it('a outra pessoa marcou antes: o servidor recusa, a recusa fica guardada com a frase do pedido, e a tela mostra a marca dela', async () => {
@@ -250,7 +328,7 @@ describe('o presente sem rede', () => {
     expect(await pendentes(eu.id)).toEqual([])
   })
 
-  it('"Dei" e "Não vou mais dar" esperam na fila e a marca que o servidor mandou segue na tela; o último pedido é o que o cartão diz', async () => {
+  it('"Não vou mais dar" espera na fila: o cartão diz o pedido, sem os botões, e a marca que o servidor mandou segue na tela até ele responder', async () => {
     servidor.desejos = [desejo('violão', 'v'), caneta(marca(true))]
     await abrirIndice()
     servidor.rede = false
@@ -282,13 +360,13 @@ describe('o presente sem rede', () => {
     const item = () => within(screen.getByRole('list', { name: 'Para beto' })).getByRole('listitem')
     fireEvent.click(within(item()).getByRole('button', { name: 'Dei caneta' }))
 
-    await waitFor(() => expect(item().textContent).toContain('Dei: a enviar'))
+    expect(await within(item()).findByText('Dei: a enviar')).toBeTruthy()
     expect(item().textContent).toContain('Falta dar · Livros')
     expect(within(item()).queryByRole('button')).toBeNull()
     expect(screen.getByText('Falta dar 1 de 1.')).toBeTruthy()
+    expect(screen.getByText('1 a dar')).toBeTruthy()   // a entrada do índice, escondido por baixo
     expect(await naFila()).toEqual([{ metodo: 'PUT', rota: `${ROTA}/dado`, corpo: undefined, descricao: 'Marcar que dei caneta' }])
-    const desejosDaCopia = await guardaDe(eu.id).ler<Desejo[]>(PARTES.desejos.chave, PARTES.desejos.versao)
-    expect(desejosDaCopia?.valor.find(d => d.id === 'id-caneta')?.presente).toEqual(marca(true))
+    await waitFor(async () => expect(await canetaDaCopia()).toEqual({ ...caneta(marca(true)), pedido: 'Dei' }))
 
     servidor.resposta = () => {
       servidor.desejos = [desejo('violão', 'v'), caneta(marca(true, true))]
@@ -299,7 +377,7 @@ describe('o presente sem rede', () => {
     await waitFor(() => expect(item().textContent).toContain('Dei · Livros'))
     servidor.rede = false
     fireEvent.click(await within(item()).findByRole('button', { name: 'Ainda não dei caneta' }))
-    await waitFor(() => expect(item().textContent).toContain('Ainda não dei: a enviar'))
+    expect(await within(item()).findByText('Ainda não dei: a enviar')).toBeTruthy()
     expect(item().textContent).toContain('Dei · Livros')
     await waitFor(async () => expect((await naFila()).map(m => [m.metodo, m.rota, m.descricao])).toEqual([['DELETE', `${ROTA}/dado`, 'Desmarcar que dei caneta']]))
   })
@@ -357,5 +435,18 @@ describe('o índice de Desejos no navegador que não guarda', () => {
     expect(screen.queryByText(/a enviar$/)).toBeNull()
     expect(servidor.mudancas).toEqual([{ metodo: 'PUT', caminho: '/api/desejos/id-caneta/presente', corpo: undefined }])
     expect(await pendentes(eu.id)).toEqual([])
+  })
+
+  it('em "Meus presentes", o "Dei" que o servidor recusa mostra o aviso ali mesmo, e a linha volta a ter o botão', async () => {
+    servidor.desejos = [desejo('violão', 'v'), { ...desejo('caneta', 'l'), adicionado_por: 'id-beto', presente: { de: 'ana', meu: true, dado: false } }]
+    montar()
+    fireEvent.click(await screen.findByRole('button', { name: 'Meus presentes' }))
+    servidor.resposta = () => new Response(JSON.stringify({ detail: 'este presente não é seu' }), { status: 409 })
+    fireEvent.click(await screen.findByRole('button', { name: 'Dei caneta' }))
+    const avisos = await screen.findAllByRole('alert')
+    expect(avisos.map(a => a.textContent)).toContain('este presente não é seu')
+    expect(avisos.some(a => a.closest('[hidden]') === null)).toBe(true)
+    expect(await screen.findByRole('button', { name: 'Dei caneta' })).toBeTruthy()
+    expect(screen.queryByText(/a enviar$/)).toBeNull()
   })
 })
