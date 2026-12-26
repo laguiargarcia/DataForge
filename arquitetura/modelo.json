@@ -1264,7 +1264,7 @@
       "title": "Finanças"
     },
     {
-      "description": "Rotas /api/lista e as regras das listas de compras (nome, ícone, cor, fixada, arquivada; o primeiro uso cria Mercado e Diversos) e dos itens de cada lista (texto, comprado, quem adicionou) nas tabelas lista_listas e lista_itens do ninho.db, criadas no primeiro uso. Muda: aceita o id que o celular deu ao que nasceu sem rede e guarda o op_id de cada mudança aplicada, para a repetida valer uma vez (df-4x4ht)",
+      "description": "Rotas /api/lista e as regras das listas de compras (nome, ícone, cor, fixada, arquivada; o primeiro uso cria Mercado e Diversos) e dos itens de cada lista (texto, comprado, quem adicionou) nas tabelas lista_listas e lista_itens do ninho.db, criadas no primeiro uso. Aceita o id que o celular deu ao item ou à lista que nasceu sem rede e guarda na tabela lista_operacoes o op_id de cada mudança aplicada, para a repetida valer uma vez",
       "id": "casaAlvo.servidorAlvo.listaAlvo",
       "kind": "componente",
       "links": [
@@ -1274,11 +1274,9 @@
         }
       ],
       "metadata": {
-        "bead": "df-4x4ht",
         "codigo": "ninho/lista"
       },
       "tags": [
-        "muda",
         "servidoPelaProd"
       ],
       "technology": "Python, FastAPI, SQLite",
@@ -1768,7 +1766,7 @@
       "title": "Finanças"
     },
     {
-      "description": "Rotas /api/lista e as regras das listas de compras (nome, ícone, cor, fixada, arquivada; o primeiro uso cria Mercado e Diversos) e dos itens de cada lista (texto, comprado, quem adicionou) nas tabelas lista_listas e lista_itens do ninho.db, criadas no primeiro uso",
+      "description": "Rotas /api/lista e as regras das listas de compras (nome, ícone, cor, fixada, arquivada; o primeiro uso cria Mercado e Diversos) e dos itens de cada lista (texto, comprado, quem adicionou) nas tabelas lista_listas e lista_itens do ninho.db, criadas no primeiro uso. Aceita o id que o celular deu ao item ou à lista que nasceu sem rede e guarda na tabela lista_operacoes o op_id de cada mudança aplicada, para a repetida valer uma vez",
       "id": "casaHoje.ninhoHoje.listaHoje",
       "kind": "componente",
       "links": [
@@ -5182,7 +5180,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.servidorAlvo.listaAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve os itens da lista",
+      "id": "casaAlvo.servidorAlvo.listaAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve as listas, os itens e o op_id de cada mudança aplicada",
       "kind": null,
       "links": [],
       "metadata": {
@@ -5192,11 +5190,11 @@
       "tags": [],
       "target": "casaAlvo.bancoAppAlvo",
       "technology": null,
-      "title": "Lê e escreve os itens da lista"
+      "title": "Lê e escreve as listas, os itens e o op_id de cada mudança aplicada"
     },
     {
       "description": null,
-      "id": "casaAlvo.servidorAlvo.listaAlvo -> casaAlvo.servidorAlvo.nucleoAlvo: Pede a pessoa da sessão e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)",
+      "id": "casaAlvo.servidorAlvo.listaAlvo -> casaAlvo.servidorAlvo.nucleoAlvo: Pede a pessoa da sessão e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos); usa o id feito no celular, o erro de conflito e a mudança aplicada uma vez (operacoes)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -5209,7 +5207,7 @@
       "tags": [],
       "target": "casaAlvo.servidorAlvo.nucleoAlvo",
       "technology": null,
-      "title": "Pede a pessoa da sessão e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)"
+      "title": "Pede a pessoa da sessão e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos); usa o id feito no celular, o erro de conflito e a mudança aplicada uma vez (operacoes)"
     },
     {
       "description": null,
@@ -6657,7 +6655,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje.listaHoje -> casaHoje.bancoNinhoHoje: Lê e escreve os itens da lista",
+      "id": "casaHoje.ninhoHoje.listaHoje -> casaHoje.bancoNinhoHoje: Lê e escreve as listas, os itens e o op_id de cada mudança aplicada",
       "kind": null,
       "links": [],
       "metadata": {
@@ -6667,11 +6665,11 @@
       "tags": [],
       "target": "casaHoje.bancoNinhoHoje",
       "technology": null,
-      "title": "Lê e escreve os itens da lista"
+      "title": "Lê e escreve as listas, os itens e o op_id de cada mudança aplicada"
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje.listaHoje -> casaHoje.ninhoHoje.servidorHoje: Pede a pessoa da sessão e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)",
+      "id": "casaHoje.ninhoHoje.listaHoje -> casaHoje.ninhoHoje.servidorHoje: Pede a pessoa da sessão e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos); usa o id feito no celular, o erro de conflito e a mudança aplicada uma vez (operacoes)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -6684,7 +6682,7 @@
       "tags": [],
       "target": "casaHoje.ninhoHoje.servidorHoje",
       "technology": null,
-      "title": "Pede a pessoa da sessão e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)"
+      "title": "Pede a pessoa da sessão e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos); usa o id feito no celular, o erro de conflito e a mudança aplicada uma vez (operacoes)"
     },
     {
       "description": null,

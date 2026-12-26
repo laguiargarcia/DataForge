@@ -40,8 +40,26 @@ and any the house makes. It follows the module contract (`docs/architecture-v2/s
   in Mercado, once, in one write transaction checked again inside it (`ninho/lista/itens.py::_migrar`).
 - "Limpar comprados" clears one list (an unknown one is 404), or every list without `lista_id`: the
   bought items go to the history (`limpo_em` set), nothing is deleted, and it answers their ids
-  (`ninho/lista/itens.py::limpar_comprados`, df-ah1t0). Those ids come back, bought, with
-  `::desfazer_limpeza`.
+  (`ninho/lista/itens.py::limpar_comprados`, df-ah1t0). With `ids` it clears only those among the bought
+  ones: the phone sends the items the person saw, so one bought since on another phone stays on the list.
+  Those ids come back, bought, with `::desfazer_limpeza`.
+- **What a phone without a network sends later** ([mobile-client](../architecture-v2/mobile-client.md), "The
+  queue"; df-4x4ht.9):
+  - `POST /itens` and `POST /listas` take an `id` made on the phone (a UUID in 32 hex digits,
+    `ninho/servidor/operacoes.py::id_valido`): it is the id of what is created and the `op_id` of the creation.
+    An id another item or list already has is 409. Every other write takes an `op_id`, in the body or, in a
+    `DELETE`, in the query (`ninho/lista/rotas.py::_envio`); a bad one is 422. Without either, each route does
+    what it did before.
+  - A change with an `op_id` is applied once (`ninho/lista/itens.py::_aplicar`, over
+    `ninho/servidor/operacoes.py::uma_vez`): the module keeps it in `lista_operacoes`, with the person who sent
+    it, for 30 days, in the same write transaction as the change (`ninho/lista/itens.py::_escrita`), so two at
+    once are one too. A change that is refused (404, 422) is not kept.
+  - Sent again with the same `op_id` (the answer was lost), a change answers 2xx and changes nothing: the item
+    or the list as it is now, 204 with nothing when it was deleted since, 204 for a `DELETE`, no id from a
+    clearing and 0 from its undoing. The same `op_id` with another request is 409.
+  - Who wins: the last change to reach the server, by field. Editing a list writes only the fields sent
+    (`ninho/lista/itens.py::editar_lista`), so a rename and a new colour from two phones both stay; a change to
+    what was deleted is 404.
 - `/carimbo` is a short digest of every list and item, history included (`::carimbo`, df-7xeyb): any
   change gives another one, even one that leaves no time behind (unmarking, a rename), and
   undoing a change brings the old one back. The screen asks for it every ~10 s and re-reads only when
@@ -52,7 +70,7 @@ and any the house makes. It follows the module contract (`docs/architecture-v2/s
   df-w96xp). "Comprar de novo" and a tap on a frequent item are a plain new item.
 - A database from before the history gets the column `limpo_em` on first use, once; one with the aisle column
   `categoria` of df-mjn1g, taken out by df-chygb, loses it the same way (`ninho/lista/itens.py::_alteracoes`).
-- Its tables: [ninho.db](casa.bancoNinho.md); an unknown id is 404: `docs/commands.md`, "The shopping lists".
+- Its tables, `lista_operacoes` among them: [ninho.db](casa.bancoNinho.md); an unknown id is 404: `docs/commands.md`, "The shopping lists".
 
 ## How to run and test
 
@@ -73,12 +91,11 @@ pytest tests/ninho/test_lista.py   # fake people from tests/ninho/conftest.py
 | --- | --- |
 | Screen of the list → here (`/api/lista`) | `docs/architecture-v2/server-modules.md` |
 | [Núcleo](casa.ninho.servidor.md) → here: mounts the router for module `lista` | `docs/architecture-v2/server-modules.md` |
-| Here → núcleo: person of the session, connection (`dependencias`) | `docs/architecture-v2/server-modules.md` |
-| Here → [ninho.db](casa.bancoNinho.md): `lista_listas`, `lista_itens` | `docs/architecture-v2/server-modules.md` (Tables) |
+| Here → núcleo: person of the session, connection (`dependencias`); the id made on the phone and the change applied once (`operacoes`) | `docs/architecture-v2/server-modules.md`; `docs/architecture-v2/mobile-client.md` ("The queue") |
+| Here → [ninho.db](casa.bancoNinho.md): `lista_listas`, `lista_itens`, `lista_operacoes` | `docs/architecture-v2/server-modules.md` (Tables) |
 
 ## Target
 
-Same box as `casaAlvo.servidorAlvo.listaAlvo`; the target adds a phone-side queue that sends
-changes made offline when the network comes back (box `copiaLocalAlvo` in
-`arquitetura/componentes-alvo.c4`). For it, this module accepts an id made on the phone and keeps the
-`op_id` of each change it applied (df-4x4ht).
+Same box as `casaAlvo.servidorAlvo.listaAlvo`: nothing of it is left to build. What will send the ids and
+`op_id`s is the phone-side queue ([Cópia local](casa.appCelular.copiaLocal.md), box `copiaLocalAlvo` in
+`arquitetura/componentes-alvo.c4`, df-4x4ht): until the screen of the list uses it, no screen sends one.

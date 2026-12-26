@@ -37,7 +37,7 @@ model {
     listaHoje = componente 'Lista de compras' {
       #servidoPelaProd
       link ../docs/caixas/casa.ninho.lista.md 'doc'
-      description 'Rotas /api/lista e as regras das listas de compras (nome, ícone, cor, fixada, arquivada; o primeiro uso cria Mercado e Diversos) e dos itens de cada lista (texto, comprado, quem adicionou) nas tabelas lista_listas e lista_itens do ninho.db, criadas no primeiro uso'
+      description 'Rotas /api/lista e as regras das listas de compras (nome, ícone, cor, fixada, arquivada; o primeiro uso cria Mercado e Diversos) e dos itens de cada lista (texto, comprado, quem adicionou) nas tabelas lista_listas e lista_itens do ninho.db, criadas no primeiro uso. Aceita o id que o celular deu ao item ou à lista que nasceu sem rede e guarda na tabela lista_operacoes o op_id de cada mudança aplicada, para a repetida valer uma vez'
       technology 'Python, FastAPI, SQLite'
       metadata {
         codigo ['ninho/lista']
@@ -98,7 +98,7 @@ model {
       codigo ['ninho/financas/rotas.py', 'ninho/financas/divisoes.py']
     }
   }
-  casaHoje.ninhoHoje.listaHoje -> casaHoje.ninhoHoje.servidorHoje 'Pede a pessoa da sessão e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)' {
+  casaHoje.ninhoHoje.listaHoje -> casaHoje.ninhoHoje.servidorHoje 'Pede a pessoa da sessão e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos); usa o id feito no celular, o erro de conflito e a mudança aplicada uma vez (operacoes)' {
     metadata {
       codigo ['ninho/lista/rotas.py', 'ninho/lista/itens.py']
     }
@@ -192,7 +192,7 @@ model {
       codigo ['ninho/__main__.py']
     }
   }
-  casaHoje.ninhoHoje.listaHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve os itens da lista' {
+  casaHoje.ninhoHoje.listaHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve as listas, os itens e o op_id de cada mudança aplicada' {
     metadata {
       codigo ['ninho/lista/itens.py']
     }

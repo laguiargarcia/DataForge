@@ -5,17 +5,23 @@ Every item lives on one list (``lista_id``, df-jck71). The first use of a databa
 lists migrates it, once: it makes the lists Mercado and Diversos and puts every item in Mercado.
 
 Clearing the bought items moves them to the history (``limpo_em``, df-ah1t0): they leave the list, stay as
-past purchases and come back with ``desfazer_limpeza``."""
+past purchases and come back with ``desfazer_limpeza``.
+
+A phone without a network sends its changes later, and one again when its answer was lost (df-4x4ht.9): a write
+that comes with an ``Envio`` is applied once, kept in ``lista_operacoes`` (``ninho/servidor/operacoes.py``)."""
 import hashlib
+import json
 import sqlite3
 import unicodedata
 import uuid
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from typing import NamedTuple
 
-from ninho.servidor import campos
+from ninho.servidor import campos, operacoes
 from ninho.servidor.campos import Invalido
+from ninho.servidor.operacoes import Conflito
 
 LIMITE = 200
 LIMITE_NOME = 60
@@ -50,8 +56,18 @@ _CAMPOS_LISTA = ("id", "nome", "icone", "cor", "fixada", "arquivada", "ordem", "
 _LEITURA_LISTAS = f"SELECT {', '.join(_CAMPOS_LISTA)} FROM lista_listas"  # noqa: S608 -- fixed column names
 
 
+_OPERACOES = "lista_operacoes"   # the changes applied, each with who sent it
+
+
 class Ausente(LookupError):
     """No item (or no list) has that id."""
+
+
+class Envio(NamedTuple):
+    """A change the phone may send again: the id of who sent it and the ``op_id`` the phone gave it (of a
+    creation, the id of what it creates), a UUID in 32 hex digits."""
+    pessoa: str
+    op_id: str
 
 
 @contextmanager
@@ -61,6 +77,23 @@ def _escrita(conn: sqlite3.Connection) -> Iterator[None]:
     with conn:
         conn.execute("BEGIN IMMEDIATE")
         yield
+
+
+def _aplicar(conn: sqlite3.Connection, envio: Envio | None, pedido: Mapping[str, object], mudar: Callable[[], object]) -> None:
+    """Runs <mudar>, inside the write transaction of the caller. With <envio>, once: sent again with the same
+    <pedido> it runs nothing, and with another one it is Conflito."""
+    if envio is None:
+        mudar()
+        return
+    operacoes.uma_vez(conn, _OPERACOES, envio.pessoa, envio.op_id, json.dumps(pedido, sort_keys=True), mudar)
+
+
+def _ainda(ler: Callable[[sqlite3.Connection, str], dict], conn: sqlite3.Connection, id_: str) -> dict | None:
+    """What <ler> gives of <id_>, or None: a change sent again finds what it changed deleted since."""
+    try:
+        return ler(conn, id_)
+    except Ausente:
+        return None
 
 
 def _agora() -> str:
@@ -104,9 +137,9 @@ def _migrar(conn: sqlite3.Connection) -> None:
         conn.execute("UPDATE lista_itens SET lista_id = ?", (ids[0],))
 
 
-def _inserir_lista(conn: sqlite3.Connection, lista: Mapping[str, object]) -> str:
-    """A new list with the columns of <lista>, at the end of the order; its id."""
-    id_ = uuid.uuid4().hex
+def _inserir_lista(conn: sqlite3.Connection, lista: Mapping[str, object], id_: str | None = None) -> str:
+    """A new list with the columns of <lista>, at the end of the order; its id, <id_> when the phone made it."""
+    id_ = id_ or uuid.uuid4().hex
     conn.execute(f"INSERT INTO lista_listas (id, {', '.join(lista)}, ordem, criada_em) "  # noqa: S608 -- the keys are the rules' own column names
                  f"SELECT ?, {', '.join('?' * len(lista))}, COALESCE(MAX(ordem) + 1, 0), ? FROM lista_listas",
                  (id_, *lista.values(), _agora()))
@@ -149,56 +182,91 @@ def _destino(conn: sqlite3.Connection, lista_id: str | None) -> str:
     return linha[0]
 
 
-def adicionar(conn: sqlite3.Connection, texto: str, adicionado_por: str, lista_id: str | None = None) -> dict:
-    """A new item, not bought, on the list <lista_id> (see ``_destino``)."""
+def adicionar(conn: sqlite3.Connection, texto: str, adicionado_por: str, lista_id: str | None = None,
+              envio: Envio | None = None) -> dict | None:
+    """A new item, not bought, on the list <lista_id> (see ``_destino``). With <envio> its id is the one the phone
+    made: Conflito when another item has it. Sent again, the item as it is now, or None when deleted since."""
     texto = campos.texto(texto, LIMITE, "o item")
-    id_ = uuid.uuid4().hex
+    id_ = envio.op_id if envio else uuid.uuid4().hex
     _tabelas(conn)
-    with _escrita(conn):
+
+    def inserir() -> None:
+        if conn.execute("SELECT 1 FROM lista_itens WHERE id = ?", (id_,)).fetchone() is not None:
+            raise Conflito("já há outro item com esse id")
         conn.execute("INSERT INTO lista_itens (id, texto, adicionado_por, criado_em, lista_id) VALUES (?, ?, ?, ?, ?)",
                      (id_, texto, adicionado_por, _agora(), _destino(conn, lista_id)))
-    return _um(conn, id_)
+
+    with _escrita(conn):
+        _aplicar(conn, envio, {"mudanca": "adicionar", "texto": texto, "lista_id": lista_id}, inserir)
+    return _ainda(_um, conn, id_)
 
 
-def marcar(conn: sqlite3.Connection, id_: str, comprado: bool) -> dict:
-    """Mark an item bought (with the time) or not bought; one in the history is Ausente."""
+def marcar(conn: sqlite3.Connection, id_: str, comprado: bool, envio: Envio | None = None) -> dict | None:
+    """Mark an item bought (with the time) or not bought; one in the history is Ausente. Sent again, the item as
+    it is now, or None when deleted since."""
     _tabelas(conn)
-    with conn:
+
+    def mudar() -> None:
         cursor = conn.execute(f"UPDATE lista_itens SET comprado = ?, comprado_em = ? WHERE id = ? AND {_NA_LISTA}",  # noqa: S608 -- a constant
                               (int(comprado), _agora() if comprado else None, id_))
-    if cursor.rowcount == 0:
-        raise Ausente(id_)
-    return _um(conn, id_)
+        if cursor.rowcount == 0:
+            raise Ausente(id_)
+
+    with _escrita(conn):
+        _aplicar(conn, envio, {"mudanca": "marcar", "id": id_, "comprado": comprado}, mudar)
+    return _ainda(_um, conn, id_)
 
 
-def apagar(conn: sqlite3.Connection, id_: str) -> None:
+def apagar(conn: sqlite3.Connection, id_: str, envio: Envio | None = None) -> None:
     """Delete an item of a list; one in the history is Ausente."""
     _tabelas(conn)
-    with conn:
+
+    def tirar() -> None:
         cursor = conn.execute(f"DELETE FROM lista_itens WHERE id = ? AND {_NA_LISTA}", (id_,))  # noqa: S608 -- a constant
-    if cursor.rowcount == 0:
-        raise Ausente(id_)
+        if cursor.rowcount == 0:
+            raise Ausente(id_)
 
-
-def limpar_comprados(conn: sqlite3.Connection, lista_id: str | None = None) -> list[str]:
-    """Move every bought item of the list <lista_id> (Ausente when there is none), or of every list
-    without it, to the history; answers the ids that went, for ``desfazer_limpeza``."""
-    _tabelas(conn)
     with _escrita(conn):
+        _aplicar(conn, envio, {"mudanca": "apagar", "id": id_}, tirar)
+
+
+def limpar_comprados(conn: sqlite3.Connection, lista_id: str | None = None, ids: list[str] | None = None,
+                     envio: Envio | None = None) -> list[str]:
+    """Move to the history the bought items of the list <lista_id> (Ausente when there is none), or of every list
+    without it; with <ids>, only those among them: the ones the person saw, so an item bought since stays.
+    Answers the ids that went, for ``desfazer_limpeza``: none when sent again."""
+    _tabelas(conn)
+    limpos: list[str] = []
+
+    def limpar() -> None:
         if lista_id is not None:
             _uma_lista(conn, lista_id)
-        linhas = conn.execute(f"UPDATE lista_itens SET limpo_em = ? WHERE comprado = 1 AND {_NA_LISTA} "  # noqa: S608 -- a constant
-                              "AND (? IS NULL OR lista_id = ?) RETURNING id", (_agora(), lista_id, lista_id)).fetchall()
-    return [id_ for (id_,) in linhas]
+        agora = _agora()
+        for so_este in [None] if ids is None else ids:
+            limpos.extend(id_ for (id_,) in conn.execute(
+                f"UPDATE lista_itens SET limpo_em = ? WHERE comprado = 1 AND {_NA_LISTA} "  # noqa: S608 -- a constant
+                "AND (? IS NULL OR lista_id = ?) AND (? IS NULL OR id = ?) RETURNING id",
+                (agora, lista_id, lista_id, so_este, so_este)))
+
+    with _escrita(conn):
+        _aplicar(conn, envio, {"mudanca": "limpar", "lista_id": lista_id, "ids": ids}, limpar)
+    return limpos
 
 
-def desfazer_limpeza(conn: sqlite3.Connection, ids: list[str]) -> int:
+def desfazer_limpeza(conn: sqlite3.Connection, ids: list[str], envio: Envio | None = None) -> int:
     """Put the items <ids> back on their lists, bought, as they were before the clearing; answers how
-    many came back (an id not in the history, or of a list deleted since, is skipped)."""
+    many came back (an id not in the history, or of a list deleted since, is skipped): none when sent again."""
     _tabelas(conn)
-    with conn:
-        return conn.executemany("UPDATE lista_itens SET limpo_em = NULL WHERE id = ? AND limpo_em IS NOT NULL",
-                                [(id_,) for id_ in ids]).rowcount
+    devolvidos = 0
+
+    def devolver() -> None:
+        nonlocal devolvidos
+        devolvidos = conn.executemany("UPDATE lista_itens SET limpo_em = NULL WHERE id = ? AND limpo_em IS NOT NULL",
+                                      [(id_,) for id_ in ids]).rowcount
+
+    with _escrita(conn):
+        _aplicar(conn, envio, {"mudanca": "devolver", "ids": ids}, devolver)
+    return devolvidos
 
 
 def chave(texto: str) -> str:
@@ -270,38 +338,55 @@ def listar_listas(conn: sqlite3.Connection) -> list[dict]:
     return [_vista_lista(linha) for linha in conn.execute(f"{_LEITURA_LISTAS} ORDER BY ordem, criada_em, rowid")]
 
 
-def criar_lista(conn: sqlite3.Connection, pedido: Mapping[str, object]) -> dict:
+def criar_lista(conn: sqlite3.Connection, pedido: Mapping[str, object], envio: Envio | None = None) -> dict | None:
     """A new list at the end of the order, from <pedido>: ``nome``, ``icone``, ``cor`` (#rrggbb) and,
-    optionally, ``fixada`` and ``arquivada``."""
+    optionally, ``fixada`` and ``arquivada``. With <envio> its id is the one the phone made: Conflito when another
+    list has it. Sent again, the list as it is now, or None when deleted since."""
     if "ordem" in pedido:
         raise Invalido("campo desconhecido: ordem")
     lista = _validos({"fixada": False, "arquivada": False} | dict(pedido))
     faltam = [campo for campo in _NA_CRIACAO if campo not in lista]
     if faltam:
         raise Invalido(f"falta {', '.join(faltam)}")
+    id_ = envio.op_id if envio else uuid.uuid4().hex
     _tabelas(conn)
+
+    def inserir() -> None:
+        if conn.execute("SELECT 1 FROM lista_listas WHERE id = ?", (id_,)).fetchone() is not None:
+            raise Conflito("já há outra lista com esse id")
+        _inserir_lista(conn, lista, id_)
+
     with _escrita(conn):
-        id_ = _inserir_lista(conn, lista)
-    return _uma_lista(conn, id_)
+        _aplicar(conn, envio, {"mudanca": "criar_lista", **lista}, inserir)
+    return _ainda(_uma_lista, conn, id_)
 
 
-def editar_lista(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, object]) -> dict:
-    """Change what <mudancas> gives of a list: any of ``_EDITAVEIS``."""
+def editar_lista(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, object], envio: Envio | None = None) -> dict | None:
+    """Change what <mudancas> gives of a list: any of ``_EDITAVEIS``, and only those, so what another person
+    changed of it stays. Sent again, the list as it is now, or None when deleted since."""
     validos = _validos(mudancas)
     _tabelas(conn)
-    with _escrita(conn):
+
+    def mudar() -> None:
         _uma_lista(conn, id_)
         for coluna, valor in validos.items():   # the column names come from the keys above, never from outside
             conn.execute(f"UPDATE lista_listas SET {coluna} = ? WHERE id = ?", (valor, id_))  # noqa: S608 -- a fixed column name
-    return _uma_lista(conn, id_)
+
+    with _escrita(conn):
+        _aplicar(conn, envio, {"mudanca": "editar_lista", "id": id_, **validos}, mudar)
+    return _ainda(_uma_lista, conn, id_)
 
 
-def apagar_lista(conn: sqlite3.Connection, id_: str) -> None:
+def apagar_lista(conn: sqlite3.Connection, id_: str, envio: Envio | None = None) -> None:
     """Delete an empty list, with its history; Invalido while an item is in it, bought or not."""
     _tabelas(conn)
-    with _escrita(conn):
+
+    def tirar() -> None:
         _uma_lista(conn, id_)
         if conn.execute(f"SELECT 1 FROM lista_itens WHERE lista_id = ? AND {_NA_LISTA}", (id_,)).fetchone() is not None:  # noqa: S608 -- a constant
             raise Invalido("a lista tem itens: só uma lista vazia se apaga")
         conn.execute("DELETE FROM lista_itens WHERE lista_id = ?", (id_,))
         conn.execute("DELETE FROM lista_listas WHERE id = ?", (id_,))
+
+    with _escrita(conn):
+        _aplicar(conn, envio, {"mudanca": "apagar_lista", "id": id_}, tirar)
