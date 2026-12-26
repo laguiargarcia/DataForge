@@ -762,7 +762,12 @@ UTC ISO); `adicionado_por` is the name of the person logged in, as it is stored.
 items moves them to the history (column `limpo_em`, df-ah1t0): they leave `/itens`, show in
 `/historico` and come back with `/desfazer-limpeza`. `/carimbo` changes with any change to the lists
 or their items (df-7xeyb). Every route needs a person with the module
-`lista`; 503 without `NINHO_BANCO`.
+`lista`; 503 without `NINHO_BANCO`. For the phone that sends a change later, or again (df-4x4ht.9): the two
+creations take an `id` made on the phone (a UUID in 32 hex digits; taken: 409; an `op_id` beside it has to
+be the same value) and every other write an
+`op_id`, in the body or, in a `DELETE`, as `?op_id=`; sent again, a change is applied once and answers 2xx
+(204 with nothing when what it changed was deleted since); the same `op_id` with another request is 409, a bad
+one 422. The applied ones stay 30 days in the table `lista_operacoes`.
 
 ```bash
 NINHO_BANCO=<a folder that exists>/ninho.db uvicorn ninho.servidor.app:app --port 8100
@@ -779,7 +784,7 @@ curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"comprad
   http://127.0.0.1:8100/api/lista/itens/<id>                               # the item; unknown id: 404
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/lista/itens/<id>         # 204; unknown id: 404
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"lista_id": "<id>"}' \
-  http://127.0.0.1:8100/api/lista/limpar-comprados                         # {"limpos": [ids]} moved to the history, of that list (unknown: 404); no body: of every list
+  http://127.0.0.1:8100/api/lista/limpar-comprados                         # {"limpos": [ids]} moved to the history, of that list (unknown: 404); no body: of every list; with "ids": only those among the bought ones
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"ids": ["<id>"]}' \
   http://127.0.0.1:8100/api/lista/desfazer-limpeza                         # {"devolvidos": n}: back on their lists, bought; an id not in the history is skipped
 curl -b ninho.cookies http://127.0.0.1:8100/api/lista/carimbo        # {"carimbo": "<16 hex>"}: another one after any change

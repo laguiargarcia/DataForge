@@ -17,7 +17,7 @@ rebuilt.
 | Tables | Owner |
 | --- | --- |
 | `pessoas`, `sessoes` | [núcleo](casa.ninho.servidor.md) (`ninho/servidor/pessoas.py::_TABELA`, `ninho/servidor/sessoes.py::_TABELA`) |
-| `lista_listas`, `lista_itens` | [lista](casa.ninho.lista.md) (`ninho/lista/itens.py::_TABELA_LISTAS`, `::_TABELA`) |
+| `lista_listas`, `lista_itens`, `lista_operacoes` | [lista](casa.ninho.lista.md) (`ninho/lista/itens.py::_TABELA_LISTAS`, `::_TABELA`, `::_OPERACOES`) |
 | `desejos_desejos`, `desejos_anotacoes`, `desejos_presentes`, `desejos_listas` | [desejos](casa.ninho.desejos.md) (`ninho/desejos/desejos.py::_TABELAS`, `::_TABELA_LISTAS`) |
 | `calendario_itens`, `calendario_feitos`, `calendario_excecoes`, `calendario_etiquetas`, `calendario_operacoes` | calendar (`ninho/calendario/itens.py::_TABELAS`, `ninho/calendario/etiquetas.py::TABELA`, `ninho/calendario/operacoes.py::TABELA`; `docs/architecture-v2/calendar.md`) |
 | `financas_extratos_enviados`, `financas_divisoes` | [finanças](casa.ninho.financasNinho.md) (`ninho/financas/extratos.py::_TABELA`, `ninho/financas/divisoes.py::_TABELA`); not edits, the pipeline reads neither |

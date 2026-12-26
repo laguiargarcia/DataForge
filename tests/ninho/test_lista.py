@@ -583,3 +583,288 @@ def test_apagar_a_lista_enquanto_um_item_entra_nela_nao_deixa_item_sem_lista(lis
     assert {i["lista_id"] for i in lista.get("/api/lista/itens", auth=AUTH).json()["itens"]} <= {
         li["id"] for li in _listas(lista)}
     assert diversos["id"] in {li["id"] for li in _listas(lista)}
+
+
+# What a phone without a network sends later (df-4x4ht.9, docs/architecture-v2/mobile-client.md, "The queue"):
+# a creation with the id the phone made, every other write with an op_id, each applied once.
+
+ID, OP, OUTRO_OP = "1" * 32, "2" * 32, "3" * 32   # as the phone makes them
+FARMACIA = {"nome": "Farmácia", "icone": "💊", "cor": "#f2c6c2"}
+
+
+def _tudo(conn):
+    """Every row of every table of the module, by table."""
+    tabelas = [nome for (nome,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'lista_%' ORDER BY name")]
+    return {tabela: conn.execute(f"SELECT * FROM {tabela} ORDER BY 1").fetchall() for tabela in tabelas}  # noqa: S608 -- the names come from sqlite_master
+
+
+def _salvo(banco):
+    with contextlib.closing(sqlite3.connect(banco)) as conn:
+        return _tudo(conn)
+
+
+def _marcar(lista, id_, comprado=True, auth=AUTH, op_id=None):
+    return lista.patch(f"/api/lista/itens/{id_}", json={"comprado": comprado} | ({"op_id": op_id} if op_id else {}), auth=auth)
+
+
+def test_o_item_criado_com_o_id_do_celular_fica_com_ele_e_mandado_de_novo_e_o_mesmo_item(lista):
+    r = lista.post("/api/lista/itens", json={"texto": "pão", "id": ID}, auth=AUTH)
+    assert (r.status_code, r.json()["id"]) == (201, ID)
+    _marcar(lista, ID, auth=BETO)
+    de_novo = lista.post("/api/lista/itens", json={"texto": "pão", "id": ID}, auth=AUTH)   # the answer was lost
+    assert (de_novo.status_code, de_novo.json()["comprado"]) == (201, True)   # the item as it is now
+    assert _textos(lista) == [("pão", True)]
+
+
+def test_a_lista_criada_com_o_id_do_celular_fica_com_ele_e_mandada_de_novo_e_a_mesma_lista(lista):
+    r = lista.post("/api/lista/listas", json=FARMACIA | {"id": ID}, auth=AUTH)
+    assert (r.status_code, r.json()["id"]) == (201, ID)
+    lista.patch(f"/api/lista/listas/{ID}", json={"fixada": True}, auth=BETO)
+    de_novo = lista.post("/api/lista/listas", json=FARMACIA | {"id": ID}, auth=AUTH)
+    assert (de_novo.status_code, de_novo.json()) == (201, r.json() | {"fixada": True})
+    assert [li["nome"] for li in _listas(lista)] == ["Mercado", "Diversos", "Farmácia"]
+    assert lista.post("/api/lista/itens", json={"texto": "gaze", "lista_id": ID}, auth=AUTH).status_code == 201
+
+
+@pytest.mark.parametrize("criacao", [
+    ("/api/lista/itens", {"texto": "pão"}, {"texto": "leite"}, "já há outro item com esse id"),
+    ("/api/lista/listas", FARMACIA, FARMACIA | {"nome": "Feira"}, "já há outra lista com esse id")], ids=["item", "lista"])
+def test_um_id_que_ja_tem_dono_e_409_e_nada_entra(lista, banco, criacao):
+    caminho, primeiro, outro, aviso = criacao
+    assert lista.post(caminho, json=primeiro | {"id": ID}, auth=AUTH).status_code == 201
+    antes = _salvo(banco)
+    de_beto = lista.post(caminho, json=outro | {"id": ID}, auth=BETO)   # another phone made the same id
+    assert (de_beto.status_code, de_beto.json()["detail"]) == (409, aviso)
+    de_ana = lista.post(caminho, json=outro | {"id": ID}, auth=AUTH)    # the same phone, with something else
+    assert (de_ana.status_code, de_ana.json()["detail"]) == (409, "esse op_id já é de outra mudança")
+    assert _salvo(banco) == antes
+
+
+@pytest.mark.parametrize("ruim", ["x", "1" * 31, "A" * 32, ""])
+def test_um_id_ou_op_id_fora_da_forma_e_422_e_nada_muda(lista, banco, ruim):
+    item = _adicionar(lista, "pão")
+    mercado = _listas(lista)[0]
+    antes = _salvo(banco)
+    pedidos = [("post", "/api/lista/itens", {"json": {"texto": "sal", "id": ruim}}),
+               ("post", "/api/lista/listas", {"json": FARMACIA | {"id": ruim}}),
+               ("patch", f"/api/lista/itens/{item['id']}", {"json": {"comprado": True, "op_id": ruim}}),
+               ("delete", f"/api/lista/itens/{item['id']}", {"params": {"op_id": ruim}}),
+               ("post", "/api/lista/limpar-comprados", {"json": {"op_id": ruim}}),
+               ("post", "/api/lista/desfazer-limpeza", {"json": {"ids": [item["id"]], "op_id": ruim}}),
+               ("patch", f"/api/lista/listas/{mercado['id']}", {"json": {"nome": "Feira", "op_id": ruim}}),
+               ("delete", f"/api/lista/listas/{mercado['id']}", {"params": {"op_id": ruim}})]
+    for metodo, caminho, resto in pedidos:
+        r = lista.request(metodo, caminho, auth=AUTH, **resto)
+        assert (r.status_code, caminho) == (422, caminho), r.text
+    assert _salvo(banco) == antes
+
+
+@pytest.mark.parametrize(("caminho", "corpo"), [("/api/lista/itens", {"texto": "pão"}), ("/api/lista/listas", FARMACIA)],
+                         ids=["item", "lista"])
+def test_a_criacao_que_a_fila_do_celular_manda_traz_o_id_tambem_como_op_id(lista, banco, caminho, corpo):
+    """The queue sends the op_id with every change (ninho/telas/src/guarda/fila.ts): in a creation it is the id."""
+    r = lista.post(caminho, json=corpo | {"id": ID, "op_id": ID}, auth=AUTH)
+    assert (r.status_code, r.json()["id"]) == (201, ID)
+    de_novo = lista.post(caminho, json=corpo | {"id": ID, "op_id": ID}, auth=AUTH)
+    assert (de_novo.status_code, de_novo.json()) == (201, r.json())
+    antes = _salvo(banco)
+    # An op_id that is not the id, or comes without one, would be saved under an id the phone does not know.
+    for fora in ({"id": OP, "op_id": OUTRO_OP}, {"op_id": OP}):
+        recusa = lista.post(caminho, json=corpo | fora, auth=AUTH)
+        assert (recusa.status_code, recusa.json()["detail"]) == (422, "numa criação o op_id é o id")
+    assert _salvo(banco) == antes
+
+
+def test_o_item_nao_aceita_campo_que_nao_conhece(lista):
+    assert lista.post("/api/lista/itens", json={"texto": "pão", "categoria": "Padaria"}, auth=AUTH).status_code == 422
+    assert _textos(lista) == []
+
+
+def test_a_marca_mandada_de_novo_nao_passa_por_cima_da_que_veio_depois(lista):
+    item = _adicionar(lista, "café")
+    assert _marcar(lista, item["id"], op_id=OP).json()["comprado"] is True
+    _marcar(lista, item["id"], comprado=False, auth=BETO)
+    de_novo = _marcar(lista, item["id"], op_id=OP)
+    assert (de_novo.status_code, de_novo.json()["comprado"]) == (200, False)   # the item as it is now
+    assert _textos(lista) == [("café", False)]
+
+
+def test_apagar_de_novo_com_o_mesmo_op_id_e_204(lista):
+    item = _adicionar(lista, "feijão")
+    for _vez in range(2):
+        assert lista.delete(f"/api/lista/itens/{item['id']}", params={"op_id": OP}, auth=AUTH).status_code == 204
+    assert _textos(lista) == []
+    assert lista.delete(f"/api/lista/itens/{item['id']}", params={"op_id": OUTRO_OP}, auth=AUTH).status_code == 404
+
+
+def test_a_mudanca_mandada_de_novo_depois_de_o_item_sumir_e_204_sem_nada(lista):
+    assert lista.post("/api/lista/itens", json={"texto": "pão", "id": ID}, auth=AUTH).status_code == 201
+    assert _marcar(lista, ID, op_id=OP).status_code == 200
+    assert lista.delete(f"/api/lista/itens/{ID}", auth=BETO).status_code == 204
+    for de_novo in (_marcar(lista, ID, op_id=OP), lista.post("/api/lista/itens", json={"texto": "pão", "id": ID}, auth=AUTH)):
+        assert (de_novo.status_code, de_novo.content) == (204, b"")
+    assert _textos(lista) == []
+
+
+def test_a_edicao_e_o_apagar_de_uma_lista_mandados_de_novo_valem_uma_vez(lista):
+    assert lista.post("/api/lista/listas", json=FARMACIA | {"id": ID}, auth=AUTH).status_code == 201
+    assert lista.patch(f"/api/lista/listas/{ID}", json={"nome": "Remédios", "op_id": OP}, auth=AUTH).json()["nome"] == "Remédios"
+    lista.patch(f"/api/lista/listas/{ID}", json={"nome": "Drogaria"}, auth=BETO)
+    de_novo = lista.patch(f"/api/lista/listas/{ID}", json={"nome": "Remédios", "op_id": OP}, auth=AUTH)
+    assert (de_novo.status_code, de_novo.json()["nome"]) == (200, "Drogaria")
+    for _vez in range(2):
+        assert lista.delete(f"/api/lista/listas/{ID}", params={"op_id": OUTRO_OP}, auth=AUTH).status_code == 204
+    for sumiu in (lista.patch(f"/api/lista/listas/{ID}", json={"nome": "Remédios", "op_id": OP}, auth=AUTH),
+                  lista.post("/api/lista/listas", json=FARMACIA | {"id": ID}, auth=AUTH)):
+        assert (sumiu.status_code, sumiu.content) == (204, b"")
+    assert [li["nome"] for li in _listas(lista)] == ["Mercado", "Diversos"]
+
+
+def test_duas_pessoas_mudam_campos_diferentes_da_lista_e_os_dois_ficam(lista):
+    mercado = _listas(lista)[0]
+    lista.patch(f"/api/lista/listas/{mercado['id']}", json={"nome": "Feira", "op_id": OP}, auth=AUTH)
+    lista.patch(f"/api/lista/listas/{mercado['id']}", json={"cor": "#bfe0e3", "op_id": OP}, auth=BETO)   # the op_id is of each person
+    assert _listas(lista)[0] == mercado | {"nome": "Feira", "cor": "#bfe0e3"}
+
+
+def test_no_mesmo_campo_vale_a_ultima_mudanca_a_chegar(lista):
+    mercado = _listas(lista)[0]
+    lista.patch(f"/api/lista/listas/{mercado['id']}", json={"nome": "Feira", "op_id": OP}, auth=AUTH)
+    lista.patch(f"/api/lista/listas/{mercado['id']}", json={"nome": "Sacolão", "op_id": OUTRO_OP}, auth=BETO)
+    assert _listas(lista)[0]["nome"] == "Sacolão"
+    item = _adicionar(lista, "café")
+    _marcar(lista, item["id"], op_id=ID)
+    _marcar(lista, item["id"], comprado=False, auth=BETO, op_id=ID)
+    assert _textos(lista) == [("café", False)]
+
+
+def test_a_mudanca_num_item_apagado_e_404_e_nao_fica_guardada(lista, banco):
+    item = _adicionar(lista, "sal")
+    lista.delete(f"/api/lista/itens/{item['id']}", auth=BETO)
+    antes = _salvo(banco)
+    for _vez in range(2):   # refused, it was never applied: sent again it is refused again
+        assert _marcar(lista, item["id"], op_id=OP).status_code == 404
+        assert lista.delete(f"/api/lista/itens/{item['id']}", params={"op_id": OUTRO_OP}, auth=AUTH).status_code == 404
+    assert _salvo(banco) == antes
+
+
+def test_o_mesmo_op_id_com_outro_pedido_e_409_e_nada_muda(lista, banco):
+    item = _adicionar(lista, "café")
+    assert _marcar(lista, item["id"], op_id=OP).status_code == 200
+    antes = _salvo(banco)
+    outros = [_marcar(lista, item["id"], comprado=False, op_id=OP),
+              lista.delete(f"/api/lista/itens/{item['id']}", params={"op_id": OP}, auth=AUTH),
+              lista.post("/api/lista/limpar-comprados", json={"op_id": OP}, auth=AUTH),
+              lista.post("/api/lista/itens", json={"texto": "café", "id": OP}, auth=AUTH)]
+    for r in outros:
+        assert (r.status_code, r.json()["detail"]) == (409, "esse op_id já é de outra mudança")
+    assert _salvo(banco) == antes
+
+
+@pytest.mark.parametrize("qual", ["apagar", "limpar", "devolver", "editar_lista", "apagar_lista"])
+def test_o_mesmo_op_id_noutro_alvo_e_409_e_nada_muda(lista, banco, qual):
+    """What a change changes is part of it: the op_id of one does not pass for the same change to another."""
+    comprados = [_comprar(lista, texto)["id"] for texto in ("café", "chá")]
+    novas = [_criar_lista(lista, nome=nome)["id"] for nome in ("Farmácia", "Feira")]
+    if qual == "devolver":
+        lista.post("/api/lista/limpar-comprados", auth=AUTH)
+    mandar = {
+        "apagar": lambda n: lista.delete(f"/api/lista/itens/{comprados[n]}", params={"op_id": OP}, auth=AUTH),
+        "limpar": lambda n: lista.post("/api/lista/limpar-comprados", json={"ids": [comprados[n]], "op_id": OP}, auth=AUTH),
+        "devolver": lambda n: lista.post("/api/lista/desfazer-limpeza", json={"ids": [comprados[n]], "op_id": OP}, auth=AUTH),
+        "editar_lista": lambda n: lista.patch(f"/api/lista/listas/{novas[n]}", json={"nome": "Outra", "op_id": OP}, auth=AUTH),
+        "apagar_lista": lambda n: lista.delete(f"/api/lista/listas/{novas[n]}", params={"op_id": OP}, auth=AUTH)}[qual]
+    assert mandar(0).status_code in {200, 204}
+    antes = _salvo(banco)
+    noutro = mandar(1)
+    assert (noutro.status_code, noutro.json()["detail"]) == (409, "esse op_id já é de outra mudança")
+    assert _salvo(banco) == antes
+
+
+def test_limpar_com_ids_leva_so_os_comprados_entre_eles(lista):
+    """The phone sends what the person saw bought: what was bought since, on another phone, stays on the list."""
+    visto = _comprar(lista, "maçã")
+    _comprar(lista, "pera")
+    falta = _adicionar(lista, "uva")
+    r = lista.post("/api/lista/limpar-comprados", json={"ids": [visto["id"], falta["id"], "nao-existe", visto["id"]]}, auth=AUTH)
+    assert (r.status_code, r.json()) == (200, {"limpos": [visto["id"]]})
+    assert _textos(lista) == [("uva", False), ("pera", True)]
+    assert _historico(lista) == ["maçã"]
+    assert lista.post("/api/lista/limpar-comprados", json={"ids": []}, auth=AUTH).json() == {"limpos": []}
+    assert _textos(lista) == [("uva", False), ("pera", True)]
+
+
+def test_limpar_com_ids_e_lista_so_leva_os_que_sao_dela(lista):
+    _mercado, diversos = _listas(lista)
+    do_mercado = _comprar(lista, "leite")
+    pilha = lista.post("/api/lista/itens", json={"texto": "pilha", "lista_id": diversos["id"]}, auth=AUTH).json()
+    _marcar(lista, pilha["id"])
+    r = lista.post("/api/lista/limpar-comprados", json={"lista_id": diversos["id"], "ids": [do_mercado["id"], pilha["id"]]}, auth=AUTH)
+    assert r.json() == {"limpos": [pilha["id"]]}
+    assert _textos(lista) == [("leite", True)]
+
+
+@pytest.mark.parametrize("ids", ["x", [1], {"a": 1}])
+def test_limpar_com_ids_fora_da_forma_e_422(lista, ids):
+    _comprar(lista, "maçã")
+    assert lista.post("/api/lista/limpar-comprados", json={"ids": ids}, auth=AUTH).status_code == 422
+    assert _textos(lista) == [("maçã", True)]
+
+
+def test_limpar_e_desfazer_mandados_de_novo_valem_uma_vez(lista):
+    item = _comprar(lista, "café")
+    limpeza = {"ids": [item["id"]], "op_id": OP}
+    assert lista.post("/api/lista/limpar-comprados", json=limpeza, auth=AUTH).json() == {"limpos": [item["id"]]}
+    devolucao = {"ids": [item["id"]], "op_id": OUTRO_OP}
+    assert lista.post("/api/lista/desfazer-limpeza", json=devolucao, auth=AUTH).json() == {"devolvidos": 1}
+    # The clearing sent again does not take back what was put back since.
+    assert lista.post("/api/lista/limpar-comprados", json=limpeza, auth=AUTH).json() == {"limpos": []}
+    assert _textos(lista) == [("café", True)]
+    assert lista.post("/api/lista/limpar-comprados", auth=AUTH).json() == {"limpos": [item["id"]]}
+    # Nor does the putting back bring again what was cleared since.
+    assert lista.post("/api/lista/desfazer-limpeza", json=devolucao, auth=AUTH).json() == {"devolvidos": 0}
+    assert (_textos(lista), _historico(lista)) == ([], ["café"])
+
+
+def test_cada_modulo_guarda_as_suas_mudancas_aplicadas_com_quem_as_mandou(lista, banco):
+    item = _adicionar(lista, "café")
+    _marcar(lista, item["id"], op_id=OP)
+    _marcar(lista, item["id"], op_id=OP, auth=BETO)
+    with contextlib.closing(sqlite3.connect(banco)) as conn:
+        assert conn.execute("SELECT pessoa, op_id FROM lista_operacoes ORDER BY pessoa").fetchall() == sorted(
+            (pessoa["id"], OP) for pessoa in pessoas.listar(conn))
+
+
+_QUAIS = ["adicionar", "marcar", "desmarcar", "apagar", "limpar", "devolver", "criar_lista", "editar_lista", "apagar_lista"]
+
+
+def _mudanca(conn, qual, n, envio):
+    """One change by its name, on the <n>th item or list the phone made; a creation has the id as its op_id."""
+    item, lista_id = f"{n:032x}", f"{n + 16:032x}"
+    return {"adicionar": lambda: itens.adicionar(conn, f"item {n}", "ana", None, envio._replace(op_id=item)),
+            "marcar": lambda: itens.marcar(conn, item, True, envio),
+            "desmarcar": lambda: itens.marcar(conn, item, False, envio),
+            "apagar": lambda: itens.apagar(conn, item, envio),
+            "limpar": lambda: itens.limpar_comprados(conn, None, [item], envio),
+            "devolver": lambda: itens.desfazer_limpeza(conn, [item], envio),
+            "criar_lista": lambda: itens.criar_lista(conn, FARMACIA | {"nome": f"lista {n}"}, envio._replace(op_id=lista_id)),
+            "editar_lista": lambda: itens.editar_lista(conn, lista_id, {"nome": f"outra {n}"}, envio),
+            "apagar_lista": lambda: itens.apagar_lista(conn, lista_id, envio)}[qual]
+
+
+@given(st.lists(st.tuples(st.sampled_from(_QUAIS), st.integers(0, 2)), max_size=12), st.data())
+def test_mandar_de_novo_o_que_ja_foi_aplicado_nao_muda_nada(mudancas, dados):
+    """Whatever the phone sent, and whichever of it the phone sends again, in any order (the answers were lost):
+    nothing saved changes. What was refused is not sent again: the phone takes it out of its queue."""
+    with contextlib.closing(sqlite3.connect(":memory:")) as conn:
+        aplicadas = []
+        for k, (qual, n) in enumerate(mudancas):
+            mandar = _mudanca(conn, qual, n, itens.Envio("ana", f"{k + 256:032x}"))
+            with contextlib.suppress(itens.Ausente, itens.Invalido, itens.Conflito):
+                mandar()
+                aplicadas.append(mandar)
+        antes = _tudo(conn)
+        de_novo = dados.draw(st.lists(st.sampled_from(aplicadas), max_size=6)) if aplicadas else []
+        for mandar in de_novo:
+            mandar()
+        assert _tudo(conn) == antes
