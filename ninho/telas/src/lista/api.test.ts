@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   adicionar, apagar, apagarLista, chave, criarLista, desfazerLimpeza, editarLista, foraDaLista, indice, lerHistorico, lerItens, lerListas,
-  limparComprados, marcar, separar, sugerir, type Comprado, type Item, type Lista,
+  limparComprados, mandar, marcar, separar, sugerir, type Comprado, type Item, type Lista,
 } from './api'
 
 const resposta = (status: number, corpo?: unknown) =>
@@ -59,37 +59,43 @@ describe('api da lista', () => {
     expect(f.mock.calls[0][1]).toEqual({ method: 'GET' })
   })
 
-  it('adiciona com o texto e a lista em JSON', async () => {
+  it('adicionar é a mudança que a fila guarda: o id feito no aparelho, o texto e a lista, e a frase para a pessoa', () => {
+    expect(adicionar(item('leite'))).toEqual({
+      metodo: 'POST', rota: 'api/lista/itens', corpo: { id: 'leite', texto: 'leite', lista_id: 'm' }, descricao: 'Acrescentar leite',
+    })
+  })
+
+  it('mandar leva a mudança já ao servidor, em JSON, e devolve o que ele respondeu', async () => {
     const f = falso(resposta(201, item('leite')))
-    expect(await adicionar('leite', 'm')).toEqual(item('leite'))
+    expect(await mandar(adicionar(item('leite')))).toEqual(item('leite'))
     const [url, opcoes] = f.mock.calls[0]
     expect(url).toBe('/api/lista/itens')
-    expect(opcoes).toMatchObject({ method: 'POST', body: JSON.stringify({ texto: 'leite', lista_id: 'm' }) })
+    expect(opcoes).toMatchObject({ method: 'POST', body: JSON.stringify({ id: 'leite', texto: 'leite', lista_id: 'm' }) })
     expect(new Headers(opcoes!.headers).get('content-type')).toBe('application/json')
   })
 
-  it('marca com o id num segmento só', async () => {
-    const f = falso(resposta(200, item('ovos', true)))
-    expect((await marcar('a/..', true)).comprado).toBe(true)
-    const [url, opcoes] = f.mock.calls[0]
-    expect(url).toBe('/api/lista/itens/a%2F%2E%2E')
-    expect(opcoes).toMatchObject({ method: 'PATCH', body: JSON.stringify({ comprado: true }) })
+  it('marcar e desmarcar levam o valor final, com o id num segmento só', () => {
+    const ovos = { ...item('ovos'), id: 'a/..' }
+    expect(marcar(ovos, true)).toEqual({
+      metodo: 'PATCH', rota: 'api/lista/itens/a%2F%2E%2E', corpo: { comprado: true }, descricao: 'Marcar ovos como comprado',
+    })
+    expect(marcar(ovos, false)).toMatchObject({ corpo: { comprado: false }, descricao: 'Desmarcar ovos' })
   })
 
-  it('apagar responde 204, sem corpo', async () => {
+  it('apagar não leva corpo, e o servidor responde 204', async () => {
+    expect(apagar(item('x1'))).toEqual({ metodo: 'DELETE', rota: 'api/lista/itens/x1', corpo: undefined, descricao: 'Apagar x1' })
     const f = falso(resposta(204))
-    await expect(apagar('x1')).resolves.toBeUndefined()
+    await expect(mandar(apagar(item('x1')))).resolves.toBeUndefined()
     expect(f.mock.calls[0]).toEqual(['/api/lista/itens/x1', { method: 'DELETE' }])
   })
 
-  it('limpar os comprados de uma lista responde os ids que foram ao histórico, e desfazer os devolve', async () => {
-    const f = falso(resposta(200, { limpos: ['a', 'b'] }), resposta(200, { devolvidos: 2 }))
-    expect(await limparComprados('m')).toEqual(['a', 'b'])
-    expect(f.mock.calls[0][0]).toBe('/api/lista/limpar-comprados')
-    expect(f.mock.calls[0][1]).toMatchObject({ method: 'POST', body: JSON.stringify({ lista_id: 'm' }) })
-    expect(await desfazerLimpeza(['a', 'b'])).toEqual({ devolvidos: 2 })
-    expect(f.mock.calls[1][0]).toBe('/api/lista/desfazer-limpeza')
-    expect(f.mock.calls[1][1]).toMatchObject({ method: 'POST', body: JSON.stringify({ ids: ['a', 'b'] }) })
+  it('limpar os comprados leva só os ids que a pessoa via, e desfazer os devolve', () => {
+    expect(limparComprados(lista('m', { nome: 'Mercado' }), ['a', 'b'])).toEqual({
+      metodo: 'POST', rota: 'api/lista/limpar-comprados', corpo: { lista_id: 'm', ids: ['a', 'b'] }, descricao: 'Limpar os comprados de Mercado',
+    })
+    expect(desfazerLimpeza(lista('m', { nome: 'Mercado' }), ['a', 'b'])).toEqual({
+      metodo: 'POST', rota: 'api/lista/desfazer-limpeza', corpo: { ids: ['a', 'b'] }, descricao: 'Devolver a Mercado os comprados limpos',
+    })
   })
 
   it('lê o histórico de todas as listas', async () => {
@@ -116,7 +122,7 @@ describe('api da lista', () => {
 
   it('a recusa traz a mensagem do servidor', async () => {
     falso(resposta(404, { detail: 'item não encontrado' }))
-    await expect(marcar('x', false)).rejects.toThrow('item não encontrado')
+    await expect(mandar(marcar(item('x'), false))).rejects.toThrow('item não encontrado')
   })
 
   it('sem mensagem do servidor, diz o status', async () => {
@@ -126,7 +132,7 @@ describe('api da lista', () => {
 
   it('uma mensagem que não é texto também vira o status', async () => {
     falso(resposta(422, { detail: [{ msg: 'campo faltando' }] }))
-    await expect(adicionar('', 'm')).rejects.toThrow('HTTP 422')
+    await expect(mandar(adicionar(item('')))).rejects.toThrow('HTTP 422')
   })
 })
 

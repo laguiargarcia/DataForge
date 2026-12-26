@@ -28,8 +28,8 @@ status: pronto
   "Limpar comprados" moves this list's bought items to its history at once, with "Desfazer" for a few
   seconds (`src/desfazer.tsx::useDesfazer`); the history, collapsed at the end, has "Comprar de novo" on
   each text not already on the list (`src/lista/Lista.tsx::Linha`, `::Lista`, df-ah1t0).
-- The field clears at once and keeps the focus for the next item; a refusal puts the text back
-  (`src/lista/Lista.tsx::Lista`).
+- The field clears at once and keeps the focus for the next item, and the item shows at the top of the ones to
+  buy at the tap, with an id made on the phone (`src/lista/Lista.tsx::Lista`, `src/guarda/fila.ts::novoId`).
 - Who added an item goes on the item's own line, smaller, and only when it is not the person looking
   (`src/lista/Lista.tsx::Linha`): every row is one line, so more items fit on the first screen.
 - `src/lista/api.ts`, `::lerListas` to `::lerHistorico`, is the client of `/api/lista`; `::separar` keeps one
@@ -38,7 +38,23 @@ status: pronto
   changed (another person's change shows up without leaving the screen, df-7xeyb), and the optimistic mark/delete come from
   `useDados` ([Comum às telas](casa.telasNinho.comumTelas.md)). The behaviour in full:
   [commands.md, "The ninho screen"](../commands.md).
-- Does not work offline today: it passes no `copia` to `useDados` (`src/dados.ts:5-9`; df-4x4ht.11).
+- **Without a network** (df-4x4ht.11, [Cópia local e fila](casa.appCelular.copiaLocal.md)): the index and the
+  screen of one list give `useDados` their `copia` (`src/lista/api.ts::PARTES`: the lists, the items and the
+  history, each a resource of the server), so both open from what the phone read last, a reloaded page included.
+  On the screen of one list, adding (the field, a frequent item, "Comprar de novo"), marking, unmarking, deleting,
+  "Limpar comprados" and its "Desfazer" show at the tap and wait in the queue, which sends them when the network
+  is there: none waits for the server, and the screen is never busy with them. Each is written once, as the
+  queue's `Mudanca` with the sentence the person reads if the server refuses it ("Acrescentar pão", "Marcar leite
+  como comprado", "Limpar os comprados de Mercado"; `src/lista/api.ts::adicionar` to `::desfazerLimpeza`). One
+  the server refuses shows in the shell's refused changes, and the next read takes it off the screen.
+  - "Limpar comprados" sends the ids of the bought items the person saw, so one that the other person marks
+    before the change reaches the server stays on the list; "Desfazer" is offered at the tap, with those items.
+  - The history in the copy changes only with a read of the server: an item cleared without a network shows in
+    "Comprar de novo" after the queue leaves.
+  - In a browser that keeps nothing (the iPhone's plain Safari, `src/guarda/leitura.ts::podeGuardar`) the same
+    changes go straight to the server (`src/lista/api.ts::mandar`): a refused item puts its text back in the
+    field, and "Desfazer" of a clearing is offered when the server answers, with the items it cleared.
+  - Still needing the network: the changes of the index and the edit of the list on its screen (df-4x4ht.12).
 
 ## Rules and invariants
 
@@ -50,24 +66,42 @@ status: pronto
 - Under the field, a row of one-tap buttons (df-w96xp): with the field empty, "Frequentes", the items
   bought most often; while typing, "Sugestões", the history's items that contain what was typed, without
   accents nor case ("acucar" finds "açúcar"), most bought first, 8 at most (`src/lista/api.ts::sugerir`).
-  A tap adds the item as it was written; it waits while a change is on its way, so two quick taps add it once.
+  A tap adds the item as it was written: it goes on the list at the tap and so leaves the row, and two quick
+  taps add it once.
 - An item is added to the open list (`lista_id`), never to the server's default
   (`src/lista/api.ts::adicionar`).
 
 ## How to run and test
 
-`npm test` runs `src/lista/api.test.ts`; browser tests `e2e/tela.spec.ts` "Compras abre no índice…" (the index, a new
+`npm test` runs `src/lista/api.test.ts` and `src/lista/Lista.test.tsx` (the screen over a fake server and the
+real copy and queue on `fake-indexeddb`: reopened without a network, each change in the queue, the clearing and
+its undo, the plain Safari); `npm run build && npx playwright test e2e/semrede-compras.spec.ts` is the browser
+test of the contract (cut the network, add and mark, reload, bring it back, see the server and the refused
+change); browser tests `e2e/tela.spec.ts` "Compras abre no índice…" (the index, a new
 list, an item that stays in its list, the counts, holding a row opens its edit, the pencil of a list's screen
 renames it, deleting an empty list from its screen), "na Lista, adiciona um item…" (add, reload,
 mark, clear, undo, buy again from the history), "na Lista, o campo vazio mostra os mais comprados…" (frequent items, a
-suggestion without accents), "na Lista, um item que a outra sessão põe…" (the ~10 s re-read, with the field kept), "sem rede, apagar falha e a releitura também…" (offline and failed re-read) and "na Lista, uma
-releitura que falha mantém os itens…" (a failed re-read keeps the items; a stale read). Commands:
+suggestion without accents), "na Lista, um item que a outra sessão põe…" (the ~10 s re-read, with the field kept), "sem rede, na Lista o apagar espera na fila…" (a delete with no answer stays done and leaves when the network
+is back), "na Lista, uma releitura sem resposta mantém os itens, da cópia…" (the notice of no network; a stale
+read) and "na Lista, a primeira leitura que falha oferece Tentar de novo…" (a refused item shows in the refused
+changes; two adds do not wait for the server). Commands:
 [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps
 
 - The list is shared: a stale answer must never undo a tap, which `useDados` guards
   (df-8x0m.23.20.7, [Comum às telas](casa.telasNinho.comumTelas.md)).
+- A change is written as a `Mudanca` in `src/lista/api.ts` and sent by the queue or by `::mandar`, never by a
+  second function with the same route: the two ways would drift apart.
+- The undo of a clearing that went through the queue carries every id the person saw, not the ones the server
+  cleared (the answer comes later). Ana clears "leite" without a network, Beto clears it with one, Ana taps
+  "Desfazer": her clearing does nothing on the server, and her undo brings back the "leite" Beto cleared.
+- A mark made on the phone gets the phone's time (`comprado_em`) to place the item as the server will
+  (`src/lista/api.ts::ordenar`); the next read brings the server's.
+- The field takes no text before the list is on screen (`src/lista/Lista.tsx::Lista`): with nothing to change,
+  `useDados` would send the item straight to the server, with no queue and no deadline.
+- A refused add does not put the text back in the field when it went through the queue: the answer comes later,
+  maybe on another screen, and the refused changes of the shell say it.
 
 ## Who it talks to
 
@@ -76,6 +110,7 @@ releitura que falha mantém os itens…" (a failed re-read keeps the items; a st
 | [Casca](casa.telasNinho.casca.md) → Compras: mounts the screen (`arquitetura/componentes-telas.c4::cascaHoje->listaTelasHoje`) | none; TS import |
 | Compras → [Lista de compras](casa.ninho.lista.md) (`/api/lista`) | [server-modules](../architecture-v2/server-modules.md) |
 | Compras → Comum às telas (TS import) | none |
+| Compras → [Cópia local e fila](casa.appCelular.copiaLocal.md) (the `copia` of the index and of a list; the `Mudanca` of each change to the items, `src/guarda/fila.ts::novoId`, `src/guarda/leitura.ts::podeGuardar`) | [mobile-client](../architecture-v2/mobile-client.md) |
 
-Target (`listaTelasAlvo`): offline, it shows the [local copy](casa.appCelular.copiaLocal.md) and
-queues the changes (df-4x4ht).
+Target (`listaTelasAlvo`): the changes of the index and the edit of a list on its screen also wait in the
+queue (df-4x4ht).

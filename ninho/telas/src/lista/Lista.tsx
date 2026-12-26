@@ -1,9 +1,11 @@
-import { useCallback, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
-  adicionar, apagar, apagarLista, editarLista, ICONES, desfazerLimpeza, foraDaLista, lerCarimbo, lerHistorico, lerItens, lerListas, LIMITE, limparComprados, marcar, separar, sugerir,
-  type Comprado, type Item, type Lista as ListaDeCompras,
+  adicionar, apagar, apagarLista, editarLista, ICONES, desfazerLimpeza, foraDaLista, lerCarimbo, lerHistorico, lerItens, lerListas, LIMITE, limparComprados, mandar, marcar,
+  ordenar, PARTES, separar, sugerir, type Comprado, type Item, type Lista as ListaDeCompras,
 } from './api'
 import { useDados } from '../dados'
+import { novoId, type Mudanca } from '../guarda/fila'
+import { podeGuardar } from '../guarda/leitura'
 import { useDesfazer } from '../desfazer'
 import { Esqueleto } from '../Esqueleto'
 import { Canto } from '../Canto'
@@ -17,37 +19,46 @@ import { useVoltar } from '../voltar'
 // histórico (com desfazer) e comprar de novo do histórico (df-ah1t0). As listas são de todos: a tela é lida ao abrir e de
 // novo cada vez que ela ou a página volta a aparecer (src/dados.ts). Quem a monta dá `key` com o id
 // da lista: a tela de outra lista começa do zero.
+// Sem rede (df-4x4ht.11) ela mostra a cópia local do que leu (os itens, as listas e o histórico), e cada mudança
+// nos itens aparece no toque e espera na fila, que a manda quando há rede (src/guarda): a que o servidor recusar
+// aparece na lista das recusadas da casca. A edição da lista no alto ainda pede rede (df-4x4ht.12).
 
 type Dados = { itens: Item[]; listas: ListaDeCompras[]; historico: Comprado[] }
 
 const LIMITE_HISTORICO = 30   // os comprados por último que o histórico mostra
 const LIMITE_SUGESTOES = 8
-// Quem entrou, só o que a lista usa: o nome, para não repetir o de quem vê em cada item.
-type Quem = Readonly<{ nome: string }>
+// Quem entrou, só o que a lista usa: o id, de quem são a cópia e a fila, e o nome, para não repetir o de quem vê em cada item.
+type Quem = Readonly<{ id: string; nome: string }>
 type Props = Readonly<{ aberta: boolean; eu: Quem; lista: ListaDeCompras; aoVoltar: () => void }>
-
 
 const Xis = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
 )
 
-type Alterar = (acao: () => Promise<unknown>, antes?: (itens: Item[]) => Item[]) => void
+// Uma mudança nos itens: `antes` a mostra no toque e a refaz na cópia, e ela vai para a fila. `direto` é como ela
+// vai ao servidor no navegador que não guarda (src/guarda/leitura.ts::podeGuardar): se não vier, com `mandar`.
+type Mudar = (mudanca: Mudanca, antes: (itens: Item[]) => Item[], direto?: () => Promise<unknown>) => void
 
 // Uma função do módulo, estável: a releitura da tela depende dela.
 const lerDados = (): Promise<Dados> =>
   Promise.all([lerItens(), lerListas(), lerHistorico()]).then(([itens, listas, historico]) => ({ itens, listas, historico }))
 
-type LinhaProps = Readonly<{ item: Item; eu: Quem; ocupado: boolean; alterar: Alterar }>
+type LinhaProps = Readonly<{ item: Item; eu: Quem; ocupado: boolean; mudar: Mudar }>
 
 // Quem pôs o item vai na mesma linha, menor, e só quando não foi quem está vendo: cabem mais itens na tela.
-function Linha({ item, eu, ocupado, alterar }: LinhaProps) {
+function Linha({ item, eu, ocupado, mudar }: LinhaProps) {
   const deOutro = item.adicionado_por && item.adicionado_por !== eu.nome
+  // A hora da marca é tirada no toque, uma vez: a mudança é refeita na cópia e tem de dar o mesmo lá.
+  const alternar = () => {
+    const comprado = !item.comprado
+    const comprado_em = comprado ? new Date().toISOString() : null
+    mudar(marcar(item, comprado), itens => ordenar(itens.map(i => (i.id === item.id ? { ...i, comprado, comprado_em } : i))))
+  }
   return (
     <li className="flex items-center border-b border-linha last:border-b-0">
       <label className="flex-1 min-w-0 flex items-center gap-3 pl-4 py-2 min-h-14 cursor-pointer">
         <input type="checkbox" aria-label={item.texto} checked={item.comprado} disabled={ocupado}
-          onChange={() => alterar(() => marcar(item.id, !item.comprado),
-            itens => itens.map(i => (i.id === item.id ? { ...i, comprado: !item.comprado } : i)))}
+          onChange={alternar}
           className="w-6 h-6 shrink-0 accent-entrada" />
         <span className="min-w-0 break-words">
           <span className={item.comprado ? 'line-through text-secundario' : ''}>{item.texto}</span>
@@ -55,7 +66,7 @@ function Linha({ item, eu, ocupado, alterar }: LinhaProps) {
         </span>
       </label>
       <button type="button" aria-label={`Apagar ${item.texto}`} disabled={ocupado}
-        onClick={() => alterar(() => apagar(item.id), itens => itens.filter(i => i.id !== item.id))}
+        onClick={() => mudar(apagar(item), itens => itens.filter(i => i.id !== item.id))}
         className="w-11 h-11 mr-1 shrink-0 rounded-[999px] flex items-center justify-center text-secundario disabled:opacity-40">
         <Xis />
       </button>
@@ -64,34 +75,46 @@ function Linha({ item, eu, ocupado, alterar }: LinhaProps) {
 }
 
 export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
-  const { carga, ocupado, falha, alterar: alterarDados, tentar } = useDados(aberta, lerDados, 'a lista', lerCarimbo)
-  // As mudanças otimistas das linhas mexem só nos itens.
-  const alterar = useCallback<Alterar>((acao, antes) =>
-    alterarDados(acao, antes && (v => ({ ...v, itens: antes(v.itens) }))), [alterarDados])
+  const copia = useMemo(() => ({ pessoa: eu.id, partes: PARTES }), [eu.id])
+  const { carga, ocupado, falha, alterar, tentar } = useDados(aberta, lerDados, 'a lista', lerCarimbo, copia)
+  // As mudanças das linhas mexem só nos itens.
+  const mudar = useCallback<Mudar>((mudanca, antes, direto = () => mandar(mudanca)) =>
+    alterar(direto, v => ({ ...v, itens: antes(v.itens) }), mudanca), [alterar])
   const [texto, setTexto] = useState('')
   const [editando, setEditando] = useState(false)
   useVoltar(editando, () => setEditando(false))
   const { aviso, oferecer } = useDesfazer()
   const campo = useRef<HTMLInputElement>(null)
+  const dados = carga.fase === 'ok' ? carga.valor : null
 
-  // O campo limpa na hora e, quando a pessoa digitava, fica com o foco para o próximo item (também pelo
-  // botão, que se desabilita com o campo vazio); um toque num frequente não abre o teclado. Se o servidor
-  // recusar, o texto volta. Adicionar não espera outra mudança terminar (não olha `ocupado`): quem vai
-  // ditando a compra põe um item atrás do outro.
-  const acrescentar = (novo: string) => {
-    if (texto.trim()) campo.current?.focus()
-    setTexto('')
-    alterar(() => adicionar(novo, lista.id).catch((e: unknown) => {
-      setTexto(atual => atual || novo)
+  // Põe <novo> na lista aberta, com o id feito aqui: aparece no alto dos que faltam no toque. `aoFalhar` roda
+  // quando a mudança foi direto ao servidor e ele não a fez; a que a fila manda e o servidor recusa aparece nas
+  // recusadas da casca.
+  const por = (novo: string, aoFalhar?: () => void) => {
+    const item: Item = {
+      id: novoId(), texto: novo, comprado: false, adicionado_por: eu.nome, criado_em: new Date().toISOString(), comprado_em: null, lista_id: lista.id,
+    }
+    const mudanca = adicionar(item)
+    mudar(mudanca, itens => [item, ...itens], () => mandar(mudanca).catch((e: unknown) => {
+      aoFalhar?.()
       throw e
     }))
   }
+  // O campo limpa na hora e, quando a pessoa digitava, fica com o foco para o próximo item (também pelo
+  // botão, que se desabilita com o campo vazio); um toque num frequente não abre o teclado. Se a mudança foi
+  // direto ao servidor e ele recusou, o texto volta. Adicionar não espera outra mudança terminar (não olha
+  // `ocupado`): quem vai ditando a compra põe um item atrás do outro. Mas espera a lista chegar (até lá o campo não
+  // aceita texto): sem ela na tela a mudança não teria como ir para a fila e iria direto ao servidor, sem prazo.
+  const acrescentar = (novo: string) => {
+    if (texto.trim()) campo.current?.focus()
+    setTexto('')
+    por(novo, () => setTexto(atual => atual || novo))
+  }
   const enviar = (evento: FormEvent) => {
     evento.preventDefault()
-    if (texto.trim()) acrescentar(texto.trim())
+    if (dados && texto.trim()) acrescentar(texto.trim())
   }
 
-  const dados = carga.fase === 'ok' ? carga.valor : null
   // A lista como o servidor a manda agora (a outra pessoa pode tê-la renomeado); até lá, a que o índice deu.
   const lista = dados?.listas.find(l => l.id === doIndice.id) ?? doIndice
   const { faltam, comprados } = separar(dados?.itens ?? [], lista.id)
@@ -101,15 +124,27 @@ export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
   const sugeridos = sugerir(historico, texto, LIMITE_SUGESTOES)
   const recentes = historico.slice(0, LIMITE_HISTORICO)
 
-  // Limpar não pergunta: os comprados vão ao histórico e o aviso oferece desfazer.
-  const oferecerDevolver = (ids: string[]) => {
-    if (ids.length === 0) return
-    oferecer(ids.length === 1 ? '1 item foi para o histórico' : `${ids.length} itens foram para o histórico`,
-      () => alterar(() => desfazerLimpeza(ids)))
+  // Limpar não pergunta: os comprados vão ao histórico e o aviso oferece desfazer. Desfeita, os <limpos> voltam à
+  // lista, salvo os que já estiverem nela (a limpeza que o servidor recusou).
+  const oferecerDevolver = (limpos: Item[]) => {
+    if (limpos.length === 0) return
+    oferecer(limpos.length === 1 ? '1 item foi para o histórico' : `${limpos.length} itens foram para o histórico`,
+      () => mudar(desfazerLimpeza(lista, limpos.map(i => i.id)), itens => ordenar([...itens, ...limpos.filter(l => !itens.some(i => i.id === l.id))])))
   }
-  const limpar = () => alterar(
-    () => limparComprados(lista.id).then(oferecerDevolver),
-    itens => itens.filter(i => !(i.lista_id === lista.id && i.comprado)))
+  // Vão os comprados que a pessoa via, e não os que estiverem comprados quando a mudança chegar ao servidor. No
+  // navegador que guarda a limpeza não espera o servidor, e o Desfazer é oferecido já, com esses; no que não
+  // guarda, só quando o servidor responde, com os que ele limpou. Nunca nas duas horas: a fila que não conseguiu
+  // guardar manda a limpeza direto, com o Desfazer já oferecido.
+  const limpar = () => {
+    const ids = comprados.map(i => i.id)
+    const mudanca = limparComprados(lista, ids)
+    const noToque = podeGuardar()
+    if (noToque) oferecerDevolver(comprados)
+    mudar(mudanca, itens => itens.filter(i => !ids.includes(i.id)),
+      () => mandar<{ limpos: string[] }>(mudanca).then(({ limpos }) => {
+        if (!noToque) oferecerDevolver(comprados.filter(i => limpos.includes(i.id)))
+      }))
+  }
 
   return (
     <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto">
@@ -127,15 +162,15 @@ export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
       <PertoDoPolegar>
         <form className="flex gap-2" onSubmit={enviar}>
           <input ref={campo} type="text" aria-label="Novo item" placeholder="Novo item" value={texto} maxLength={LIMITE}
-            enterKeyHint="done" autoComplete="off" onChange={e => setTexto(e.target.value)}
-            className="flex-1 min-w-0 h-11 px-4 rounded-[999px] bg-cartao font-sans text-[16px] text-texto placeholder:text-secundario" />
+            enterKeyHint="done" autoComplete="off" disabled={!dados} onChange={e => setTexto(e.target.value)}
+            className="flex-1 min-w-0 h-11 px-4 rounded-[999px] bg-cartao font-sans text-[16px] text-texto placeholder:text-secundario disabled:opacity-40" />
           <button type="submit" className={classeBotao} disabled={!texto.trim()}>Adicionar</button>
         </form>
         {sugeridos.length > 0 && (
           <ul aria-label={texto.trim() ? 'Sugestões' : 'Frequentes'} className="m-0 mt-2 -mx-4 px-4 list-none flex gap-2 overflow-x-auto">
             {sugeridos.map(c => (
               <li key={c.texto} className="shrink-0">
-                {/* Ocupado, o toque espera: dois toques rápidos não põem o item duas vezes. */}
+                {/* O item entra na lista no toque e sai daqui: dois toques rápidos não o põem duas vezes. */}
                 <button type="button" disabled={ocupado} onClick={() => acrescentar(c.texto)}
                   className="h-11 px-4 rounded-[999px] bg-cartao border border-linha text-texto disabled:opacity-40">
                   {c.texto}
@@ -150,7 +185,7 @@ export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
         {editando && (
           <EdicaoNaTela lista={lista} vazia={dados !== null && faltam.length + comprados.length === 0} ocupado={ocupado} icones={ICONES}
-            alterar={alterarDados} editar={editarLista} apagar={apagarLista} fechar={() => setEditando(false)} aoApagar={aoVoltar} />
+            alterar={alterar} editar={editarLista} apagar={apagarLista} fechar={() => setEditando(false)} aoApagar={aoVoltar} />
         )}
 
         <section className="flex flex-col gap-3" aria-label="Itens da lista">
@@ -168,7 +203,7 @@ export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
           )}
           {faltam.length > 0 && (
             <ul aria-label="A comprar" className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden">
-              {faltam.map(i => <Linha key={i.id} item={i} eu={eu} ocupado={ocupado} alterar={alterar} />)}
+              {faltam.map(i => <Linha key={i.id} item={i} eu={eu} ocupado={ocupado} mudar={mudar} />)}
             </ul>
           )}
           {comprados.length > 0 && (
@@ -180,7 +215,7 @@ export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
                 </button>
               </div>
               <ul aria-label="Comprados" className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden">
-                {comprados.map(i => <Linha key={i.id} item={i} eu={eu} ocupado={ocupado} alterar={alterar} />)}
+                {comprados.map(i => <Linha key={i.id} item={i} eu={eu} ocupado={ocupado} mudar={mudar} />)}
               </ul>
             </>
           )}
@@ -192,7 +227,7 @@ export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
                   <li key={c.texto} className="flex items-center gap-2 min-h-14 pl-4 pr-1 border-b border-linha last:border-b-0">
                     <span className="flex-1 min-w-0 break-words">{c.texto}</span>
                     <button type="button" aria-label={`Comprar de novo ${c.texto}`} disabled={ocupado}
-                      onClick={() => alterar(() => adicionar(c.texto, lista.id))} className={`${classeDiscreto} text-acento`}>
+                      onClick={() => por(c.texto)} className={`${classeDiscreto} text-acento`}>
                       Comprar de novo
                     </button>
                   </li>

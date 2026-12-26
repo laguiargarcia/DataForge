@@ -1,6 +1,7 @@
 // Cliente das rotas das listas de compras (ninho/lista/rotas.py). Como em finanças, a página vem do
 // mesmo servidor, com a sessão de quem entrou num cookie que o navegador manda em cada pedido daqui.
 
+import type { Mudanca } from '../guarda/fila'
 import { pedir as pedirAoServidor, segmento } from '../pedido'
 import type { Aparencia, ListaBase, Marcas } from '../listas'
 
@@ -22,6 +23,14 @@ export type Comprado = { lista_id: string; texto: string; comprado_em: string; v
 /** Uma lista de compras: de todos da casa, sem dono. */
 export type Lista = ListaBase
 
+/** Onde cada recurso de /api/lista fica na cópia local de quem entrou (src/guarda/leitura.ts). A chave é do recurso:
+ * o índice e a tela de uma lista leem os mesmos, e um vê o que a outra guardou. */
+export const PARTES = {
+  listas: { chave: 'lista/listas', versao: 1 },
+  itens: { chave: 'lista/itens', versao: 1 },
+  historico: { chave: 'lista/historico', versao: 1 },
+} as const
+
 /** O tamanho máximo do texto de um item (LIMITE em ninho/lista/itens.py). */
 export const LIMITE = 200
 
@@ -41,13 +50,28 @@ export const apagarLista = (id: string) => pedir<void>('DELETE', `listas/${segme
 
 /** Os itens de todas as listas: os que faltam primeiro (mais novos em cima), depois os comprados. */
 export const lerItens = () => pedir<{ itens: Item[] }>('GET', 'itens').then(c => c.itens)
-export const adicionar = (texto: string, lista_id: string) => pedir<Item>('POST', 'itens', { texto, lista_id })
-export const marcar = (id: string, comprado: boolean) => pedir<Item>('PATCH', `itens/${segmento(id)}`, { comprado })
-export const apagar = (id: string) => pedir<void>('DELETE', `itens/${segmento(id)}`)
-/** Leva os comprados da lista <lista_id> ao histórico; responde os ids deles, para desfazer. */
-export const limparComprados = (lista_id: string) =>
-  pedir<{ limpos: string[] }>('POST', 'limpar-comprados', { lista_id }).then(c => c.limpos)
-export const desfazerLimpeza = (ids: readonly string[]) => pedir<{ devolvidos: number }>('POST', 'desfazer-limpeza', { ids })
+
+// As mudanças nos itens, como a fila as guarda (src/guarda/fila.ts): a tela de uma lista põe cada uma na fila, que a
+// manda quando há rede. A `descricao` é o que a pessoa lê se o servidor recusar a mudança.
+const mudanca = (metodo: string, caminho: string, descricao: string, corpo?: object): Mudanca =>
+  ({ metodo, rota: `api/lista/${caminho}`, corpo, descricao })
+
+/** Leva já ao servidor uma mudança, sem a fila: é o que faz o navegador que não guarda (src/guarda/leitura.ts). */
+export const mandar = <T = unknown>(feita: Mudanca) => pedirAoServidor<T>(feita.metodo, feita.rota, feita.corpo)
+
+/** O item novo na lista dele, com o id feito no aparelho: mandado de novo, o servidor não o põe duas vezes. */
+export const adicionar = (item: Item) =>
+  mudanca('POST', 'itens', `Acrescentar ${item.texto}`, { id: item.id, texto: item.texto, lista_id: item.lista_id })
+export const marcar = (item: Item, comprado: boolean) =>
+  mudanca('PATCH', `itens/${segmento(item.id)}`, comprado ? `Marcar ${item.texto} como comprado` : `Desmarcar ${item.texto}`, { comprado })
+export const apagar = (item: Item) => mudanca('DELETE', `itens/${segmento(item.id)}`, `Apagar ${item.texto}`)
+/** Leva ao histórico, dos comprados da lista, só os <ids>: os que a pessoa via, e não os que estiverem comprados
+ * quando a mudança chegar. O servidor responde `limpos`, os ids que foram. */
+export const limparComprados = (lista: Lista, ids: readonly string[]) =>
+  mudanca('POST', 'limpar-comprados', `Limpar os comprados de ${lista.nome}`, { lista_id: lista.id, ids })
+/** Devolve à lista, comprados, os itens <ids> que uma limpeza levou ao histórico. */
+export const desfazerLimpeza = (lista: Lista, ids: readonly string[]) =>
+  mudanca('POST', 'desfazer-limpeza', `Devolver a ${lista.nome} os comprados limpos`, { ids })
 /** Muda com qualquer mudança nas listas e nos itens: a tela relê só quando ele mudou (df-7xeyb). */
 export const lerCarimbo = () => pedir<{ carimbo: string }>('GET', 'carimbo').then(c => c.carimbo)
 /** O histórico de todas as listas: cada item uma vez, o comprado por último primeiro. */
@@ -74,6 +98,14 @@ export function sugerir(comprados: readonly Comprado[], digitado: string, limite
 export function separar(itens: readonly Item[], lista_id: string): { faltam: Item[]; comprados: Item[] } {
   const da = itens.filter(i => i.lista_id === lista_id)
   return { faltam: da.filter(i => !i.comprado), comprados: da.filter(i => i.comprado) }
+}
+
+/** Os itens na ordem em que o servidor os dá (ninho/lista/itens.py, `listar`): os que faltam, do mais novo ao mais
+ * velho, e depois os comprados, do comprado por último ao primeiro. Com ela, a marca feita no toque deixa o item
+ * onde a próxima leitura o deixará, e não onde ele estava. */
+export function ordenar(itens: readonly Item[]): Item[] {
+  const quando = (i: Item) => Date.parse((i.comprado ? i.comprado_em : null) ?? i.criado_em)
+  return [...itens].sort((a, b) => Number(a.comprado) - Number(b.comprado) || quando(b) - quando(a))
 }
 
 /** O índice: as fixadas no alto, depois as outras, e as arquivadas à parte, no fim; na ordem do servidor. */

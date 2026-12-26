@@ -229,5 +229,9 @@ views {
     include casaHoje.telasNinhoHoje -> casaHoje.ninhoHoje.financasNinhoHoje with {
       title 'Lê e edita as finanças; o admin marca o dono das contas'
     }
+    // E duas à lista de compras: a tela dela e a fila da cópia local, que manda o que se fez sem rede.
+    include casaHoje.telasNinhoHoje -> casaHoje.ninhoHoje.listaHoje with {
+      title 'Lê e muda as listas e os itens; a fila manda o que se fez sem rede (/api/lista)'
+    }
   }
 }

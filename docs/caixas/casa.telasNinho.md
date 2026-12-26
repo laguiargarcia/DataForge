@@ -18,7 +18,7 @@ status: pronto
   ([calendar.md](../architecture-v2/calendar.md), "The shell").
 - Its parts are the boxes below: [Casca](casa.telasNinho.casca.md) (page, "Quem é você?", bar, Ajustes),
   [Comum às telas](casa.telasNinho.comumTelas.md) (request, read/re-read, Logo and the gear of the header),
-  [Cópia local](casa.appCelular.copiaLocal.md) (what a screen read, kept on the device per person; no screen uses it yet) and one screen per
+  [Cópia local](casa.appCelular.copiaLocal.md) (what a screen read, kept on the device per person, and the queue of changes made without a network; Compras uses them) and one screen per
   module: [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md) (both parts of "Listas" in the bar),
   [Finanças](casa.telasNinho.financasTelas.md). The admin's control panel, with the last backup and the last deploy, is part
   of the shell; whose each account is belongs to the Bancos part of Finanças. The calendar's folder,
@@ -47,10 +47,10 @@ status: pronto
 - The files of the build are kept on the phone by a service worker, so both pages open without a network
   (df-4x4ht.5; how, the new-version notice and the traps: [local copy](casa.appCelular.copiaLocal.md)). It keeps
   no data.
-- No screen reads a local copy of the data yet: the screens read the server and need the network (Lista and
-  Desejos pass no `copia` to `useDados`, `src/dados.ts:5-9`; offline is the target, below, and the
-  [local copy](casa.appCelular.copiaLocal.md) they will read, with the `useDados` that reads it, is built,
-  df-4x4ht.1 and df-4x4ht.3). What stays on the device: who logged in last and a leave that did not reach
+- Compras works without a network (df-4x4ht.11, [its doc](casa.telasNinho.listaTelas.md)): the index and a list
+  open from the [local copy](casa.appCelular.copiaLocal.md), and the changes to the items wait in the queue. The
+  other screens still read the server and need the network (Desejos passes no `copia` to `useDados`; offline is
+  the target, below). What else stays on the device: who logged in last and a leave that did not reach
   the server ([the shell](casa.telasNinho.casca.md), "Who is in, without a network"), and the run id of an apply,
   in `localStorage` (`src/financas/Transacoes.tsx::Transacoes`). When the server does not answer, the corner of every
   screen's header says "Sem rede" (df-4x4ht.4: [local copy](casa.appCelular.copiaLocal.md)).

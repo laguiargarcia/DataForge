@@ -43,6 +43,9 @@ async function esvaziarLista(contexto: BrowserContext) {
 
 // Compras abre no índice das listas (df-jck71.2); tocar numa lista abre os itens dela.
 const abrirCompras = (p: Page, nome = 'Mercado') => p.getByRole('button', { name: nome, exact: true }).click()
+/** Os textos dos itens de compras que o servidor tem, na ordem dele: o que a fila da tela já mandou (df-4x4ht.11). */
+const comprasNoServidor = async (p: Page) =>
+  ((await (await p.request.get('api/lista/itens')).json()) as { itens: { texto: string }[] }).itens.map(i => i.texto)
 /** Segura o botão do mouse na linha de uma lista do índice até a edição dela abrir (df-2cxyr): o clique de quando
  * ele sobe não abre a lista. */
 async function segurarParaEditar(p: Page, linha: Locator, nome: string) {
@@ -1266,7 +1269,7 @@ test('nas Listas, um título recusado fica no campo, um título e um endereço l
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 422'))
 })
 
-test('sem rede, apagar falha e a releitura também: a Lista e os Desejos voltam ao que mostravam', async ({ page }) => {
+test('sem rede, na Lista o apagar espera na fila e sai quando a rede volta; nos Desejos apagar falha, a releitura também, e a tela volta ao que mostrava', async ({ page }) => {
   await page.clock.install()   // o apagar de um desejo espera o fim do aviso de Desfazer: o teste o adianta
   const semRede = (caminho: string) => page.route(caminho, r => r.fulfill(recusa(503, 'sem rede')))
   const releituraFalhou = (caminho: string) =>
@@ -1279,16 +1282,19 @@ test('sem rede, apagar falha e a releitura também: a Lista e os Desejos voltam 
   await item.press('Enter')
   const sal = page.getByRole('checkbox', { name: 'sal grosso' })
   await expect(sal).toBeVisible()
+  await expect.poll(() => comprasNoServidor(page)).toEqual(['sal grosso'])   // o acrescentar saiu da fila
+  // A Lista tem cópia e fila (df-4x4ht.11): sem rede o apagar não volta atrás, espera na fila.
   await semRede('**/api/lista/**')
-  let falhou = releituraFalhou('/api/lista/itens')
-  await page.getByRole('button', { name: 'Apagar sal grosso' }).click()
-  await falhou
-  await expect(page.getByRole('alert')).toContainText('sem rede')
-  await expect(sal).toBeVisible()
-  await page.unrouteAll()
+  const ficouNaFila = page.waitForResponse(r => r.request().method() === 'DELETE' && r.status() === 503)
   await page.getByRole('button', { name: 'Apagar sal grosso' }).click()
   await expect(sal).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
+  await ficouNaFila   // a fila tentou, sem rede, e guarda a mudança: só agora a rede volta
+  await page.unrouteAll()
+  expect(await comprasNoServidor(page)).toEqual(['sal grosso'])
+  await voltarAVer(page)   // o app volta à frente: a fila sai
+  await expect.poll(() => comprasNoServidor(page)).toEqual([])
+  await expect(sal).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Voltar para as listas' }).click()   // a linha dos tipos fica no índice
   await page.getByRole('navigation', { name: 'Tipos de lista' }).getByRole('button', { name: 'Desejos', exact: true }).click()
@@ -1299,9 +1305,16 @@ test('sem rede, apagar falha e a releitura também: a Lista e os Desejos voltam 
   const rede = abertosDe(page).getByRole('button', { name: 'rede de descanso', exact: true })
   await rede.click()
   await page.getByRole('button', { name: 'Editar', exact: true }).click()
+  // O botão "Apagar item" fica onde o aviso de Desfazer nasce: depois de um clique o Chromium dá o ponteiro por
+  // entrado no aviso, que para o prazo dele enquanto o ponteiro está em cima (src/desfazer.tsx), e o relógio
+  // adiantado não o terminava (df-nqbkm). O teste aciona o botão pelo teclado, com o ponteiro longe.
+  const apagarItem = async () => {
+    await page.mouse.move(0, 0)
+    await page.getByRole('button', { name: 'Apagar item' }).press('Enter')
+  }
   await semRede('**/api/desejos**')
-  falhou = releituraFalhou('/api/desejos')
-  await page.getByRole('button', { name: 'Apagar item' }).click()
+  const falhou = releituraFalhou('/api/desejos')
+  await apagarItem()
   await expect(rede).toHaveCount(0)
   await page.clock.fastForward(AVISO_DE_DESFAZER)
   await falhou
@@ -1310,7 +1323,7 @@ test('sem rede, apagar falha e a releitura também: a Lista e os Desejos voltam 
   await page.unrouteAll()
   await rede.click()
   await page.getByRole('button', { name: 'Editar', exact: true }).click()
-  await page.getByRole('button', { name: 'Apagar item' }).click()
+  await apagarItem()
   await expect(rede).toHaveCount(0)
   const apagou = page.waitForResponse(r => r.request().method() === 'DELETE' && new URL(r.url()).pathname.startsWith('/api/desejos/'))
   await page.clock.fastForward(AVISO_DE_DESFAZER)
@@ -1322,34 +1335,42 @@ test('sem rede, apagar falha e a releitura também: a Lista e os Desejos voltam 
 
 const voltarAVer = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
 
-test('na Lista, uma releitura que falha mantém os itens e um toque não volta atrás com uma leitura velha', async ({ page }) => {
+test('na Lista, uma releitura sem resposta mantém os itens, da cópia, com o aviso de sem rede, e um toque não volta atrás com uma leitura velha', async ({ page }) => {
   await page.goto('?tela=listas')
   await abrirCompras(page)
   const itens = page.getByRole('region', { name: 'Itens da lista' })
   await expect(itens).toContainText('A lista está vazia.')
   const campo = page.getByRole('textbox', { name: 'Novo item' })
   await campo.fill('fermento')
+  const releu = Promise.all(['itens', 'listas', 'historico'].map(parte =>
+    page.waitForResponse(r => r.request().method() === 'GET' && r.url().endsWith(`/api/lista/${parte}`))))
   await campo.press('Enter')
   const aComprar = page.getByRole('list', { name: 'A comprar' })
   const fermento = page.getByRole('checkbox', { name: 'fermento' })
   await expect(aComprar.getByRole('checkbox', { name: 'fermento' })).toBeVisible()
+  await expect.poll(() => comprasNoServidor(page)).toEqual(['fermento'])   // a fila saiu: a tela volta a ler do servidor
+  await releu   // e leu: uma resposta ainda a caminho, chegando depois do corte, apagava o aviso de sem rede
 
-  // A rede ainda acordando: a releitura falha, a lista fica e um aviso aparece.
+  // A rede ainda acordando: a releitura fica sem resposta. A lista tem cópia (df-4x4ht.11): os itens ficam, da
+  // cópia, e quem diz que falta rede é o canto do cabeçalho, não um aviso de erro.
+  // Toda leitura fica sem resposta, como sem rede: uma só que respondesse apagava o aviso (a casca relê os
+  // avisos das finanças na mesma hora em que a lista relê).
   const leitura = '**/api/lista/itens'
-  await page.route(leitura, r => (r.request().method() === 'GET'
-    ? r.fulfill({ status: 503, contentType: 'application/json', body: '{"detail":"sem rede"}' })
-    : r.fallback()))
-  const falhou = page.waitForResponse(r => r.url().endsWith('/api/lista/itens') && r.status() === 503)
+  const todaLeitura = '**/api/**'
+  await page.route(todaLeitura, r => (r.request().method() === 'GET' ? r.abort() : r.fallback()))
+  const falhou = page.waitForEvent('requestfailed', r => r.url().endsWith('/api/lista/itens'))
   await voltarAVer(page)
   await falhou
-  await expect(page.getByRole('alert')).toContainText('sem rede')
+  const cabecalho = page.locator('header').filter({ visible: true })
+  await expect(cabecalho.getByText('Sem rede', { exact: true })).toBeVisible()
   await expect(aComprar.getByRole('checkbox', { name: 'fermento' })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0)
 
-  // A rede voltou: uma releitura boa tira o aviso.
-  await page.unroute(leitura)
+  // A rede voltou: uma releitura boa tira o aviso do canto.
+  await page.unroute(todaLeitura)
   await voltarAVer(page)
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(cabecalho.getByText('Sem rede', { exact: true })).toHaveCount(0)
   await expect(fermento).not.toBeChecked()
 
   // Uma leitura pedida antes do toque e respondida depois dele (com a lista de antes) não desfaz a
@@ -1385,11 +1406,11 @@ test('na Lista, uma releitura que falha mantém os itens e um toque não volta a
   await page.getByRole('button', { name: 'Limpar comprados' }).click()
   await expect(itens).toContainText('A lista está vazia.')
   await expect(page.getByRole('alert')).toHaveCount(0)
-  // O 503 de propósito aparece no console do navegador; só ele é esperado.
-  problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 503'))
+  // O pedido cortado de propósito aparece no console do navegador; só ele é esperado.
+  problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: net::ERR_FAILED'))
 })
 
-test('na Lista, a primeira leitura que falha oferece Tentar de novo, a recusa devolve o texto, desmarcar volta o item e duas adições seguram a tela', async ({ page }) => {
+test('na Lista, a primeira leitura que falha oferece Tentar de novo, o item que o servidor recusa aparece nas recusadas, desmarcar volta o item e duas adições não esperam o servidor', async ({ page }) => {
   // A primeira leitura da lista aberta demora ("Carregando…", anunciado) e falha: o estado de erro com
   // "Tentar de novo".
   await page.goto('?tela=listas')
@@ -1410,16 +1431,22 @@ test('na Lista, a primeira leitura que falha oferece Tentar de novo, a recusa de
   await page.getByRole('button', { name: 'Tentar de novo' }).click()
   await expect(itens).toContainText('A lista está vazia.')
 
-  // O servidor recusa o item: o aviso diz por quê e o texto volta ao campo, para corrigir.
+  // O servidor recusa o item que a fila manda (df-4x4ht.11): ele sai da lista, e a recusa aparece no alto, com o
+  // que era e o motivo, até a pessoa dispensar.
   const campo = page.getByRole('textbox', { name: 'Novo item' })
   await page.route('**/api/lista/itens', r => (r.request().method() === 'POST'
     ? r.fulfill(recusa(422, 'o item não pode ter quebra de linha'))
     : r.fallback()))
   await campo.fill('queijo minas')
   await campo.press('Enter')
-  await expect(page.getByRole('alert')).toContainText('o item não pode ter quebra de linha')
-  await expect(campo).toHaveValue('queijo minas')
+  const recusada = page.getByText('Acrescentar queijo minas', { exact: true })
+  await expect(recusada).toBeVisible()
+  await expect(page.getByText('Não foi feito: o item não pode ter quebra de linha')).toBeVisible()
+  await expect(itens).toContainText('A lista está vazia.')
+  await page.getByRole('button', { name: 'Dispensar', exact: true }).click()
+  await expect(recusada).toHaveCount(0)
   await page.unrouteAll()
+  await campo.fill('queijo minas')
   await campo.press('Enter')
   const aComprar = page.getByRole('list', { name: 'A comprar' })
   const queijo = page.getByRole('checkbox', { name: 'queijo minas' })
@@ -1434,7 +1461,8 @@ test('na Lista, a primeira leitura que falha oferece Tentar de novo, a recusa de
   await expect(aComprar.getByRole('checkbox', { name: 'queijo minas' })).not.toBeChecked()
   await expect(comprados).toHaveCount(0)
 
-  // Duas adições no caminho: a tela fica ocupada até a última voltar, não só a primeira.
+  // Duas adições com o servidor demorando: as duas aparecem no toque, a tela não fica ocupada, e a fila as manda
+  // uma de cada vez, na ordem em que foram feitas.
   const soltas: (() => void)[] = []
   await page.route('**/api/lista/itens', async r => {
     if (r.request().method() !== 'POST') return r.fallback()
@@ -1445,15 +1473,15 @@ test('na Lista, a primeira leitura que falha oferece Tentar de novo, a recusa de
     await campo.fill(texto)
     await campo.press('Enter')
   }
-  await expect.poll(() => soltas.length).toBe(2)
-  await expect(queijo).toBeDisabled()
-  soltas[0]()
   await expect(page.getByRole('checkbox', { name: 'pão de forma' })).toBeVisible()
-  await page.waitForTimeout(300)   // a primeira já voltou e foi relida
-  await expect(queijo).toBeDisabled({ timeout: 0 })
-  soltas[1]()
   await expect(page.getByRole('checkbox', { name: 'manteiga' })).toBeVisible()
   await expect(queijo).toBeEnabled()
+  await expect.poll(() => soltas.length).toBe(1)
+  expect(await comprasNoServidor(page)).toEqual(['queijo minas'])
+  soltas[0]()
+  await expect.poll(() => soltas.length).toBe(2)
+  soltas[1]()
+  await expect.poll(() => comprasNoServidor(page)).toEqual(['manteiga', 'pão de forma', 'queijo minas'])
   await page.unrouteAll()
   // O 503 e o 422 de propósito aparecem no console do navegador; só eles são esperados.
   problemas = problemas.filter(p => !/^console: Failed to load resource: the server responded with a status of (503|422)/.test(p))

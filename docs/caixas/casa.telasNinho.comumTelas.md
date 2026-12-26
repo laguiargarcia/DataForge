@@ -39,7 +39,7 @@ status: pronto
   goes on without a network: what it reads stays in the [local copy](casa.appCelular.copiaLocal.md), which it shows
   (`daCopia`, `lidaEm`) when the server gives no answer and while a change of the person waits in the queue; and
   `alterar` with `antes` and `naFila` shows the change, queues it and does not wait for the server (df-4x4ht.3;
-  the shape of `copia` and the rules are in that doc). No screen passes `copia` or `naFila` yet. Used by
+  the shape of `copia` and the rules are in that doc). Compras passes them (df-4x4ht.11); the other screens not yet. Used by
   [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md), the
   [calendar](../architecture-v2/calendar.md) and the admin's panel of the [shell](casa.telasNinho.casca.md);
   [Finanças](casa.telasNinho.financasTelas.md) has its own loading.
@@ -116,7 +116,8 @@ status: pronto
   in the device's zone, never "há N dias". Used by
   [Finanças](casa.telasNinho.financasTelas.md) (the last good run) and the admin's panel of the
   [shell](casa.telasNinho.casca.md) (backup and deploy).
-- A screen that passes no `copia` to `useDados` needs the network, and none passes one yet (`src/dados.ts:5-9`).
+- A screen that passes no `copia` to `useDados` needs the network; only Compras passes one
+  (`src/lista/Lista.tsx::Lista`, `src/lista/Indice.tsx::Indice`).
 
 ## Rules and invariants
 
@@ -131,8 +132,8 @@ status: pronto
 ## How to run and test
 
 `npm test` in `ninho/telas` runs `src/pedido.test.ts`, `src/pessoas.test.ts`, `src/desfazer.test.tsx` and `src/dados.test.tsx` (`useDados`: the stamp, the copy and the queue); `useDados` is also covered through the browser
-tests of `e2e/tela.spec.ts` "sem rede, apagar falha e a releitura também…" (offline, failed re-read) and
-"na Lista, uma releitura que falha mantém os itens…" (stale read); the `Logo` by "a página servida mostra o logo do ninho e tem os ícones da identidade"; the `Esqueleto` by "enquanto o Resumo não chega, a tela mostra o esqueleto…". Commands:
+tests of `e2e/tela.spec.ts` "sem rede, na Lista o apagar espera na fila…" (offline: the queued change stays, the one sent straight is undone when the re-read fails too) and
+"na Lista, uma releitura sem resposta mantém os itens, da cópia…" (stale read); the `Logo` by "a página servida mostra o logo do ninho e tem os ícones da identidade"; the `Esqueleto` by "enquanto o Resumo não chega, a tela mostra o esqueleto…". Commands:
 [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps
