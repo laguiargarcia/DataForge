@@ -280,8 +280,8 @@ describe('lerPartes', () => {
     const lendo = leitura.lerPartes(doIndice(ANA), ler)
     await fila.enfileirar(ANA, MARCAR)
     responder(INDICE)
-    ler.mockResolvedValueOnce({ ...INDICE, itens: [] })
-    expect(await lendo).toMatchObject({ valor: { ...INDICE, itens: [] }, daCopia: false })
+    expect(await lendo).toMatchObject({ valor: INDICE, daCopia: false })
+    expect(ler).toHaveBeenCalledTimes(1)
     expect(await copia.guardaDe(ANA).ler('lista/itens', 1)).toBeUndefined()
   })
 })
@@ -368,11 +368,12 @@ describe('mudarDireto', () => {
     expect(await itensGuardados()).toEqual(['leite'])
   })
 
-  it('a resposta de uma leitura que chega com a mudança no caminho não vai para a cópia', async () => {
+  it('a resposta de uma leitura que chega com a mudança no caminho vai para a tela e não para a cópia', async () => {
     let aceitar = () => {}
     const mudando = leitura.mudarDireto(doIndice(ANA), () => new Promise<void>(feito => { aceitar = feito }), comPao)
     // O servidor leu depois de mudar: a resposta já tem o pão, e refazer a mudança por cima dela o poria duas vezes.
-    expect(await leitura.lerPartes(doIndice(ANA), async () => COM_PAO)).toMatchObject({ valor: INDICE, daCopia: true })
+    expect(await leitura.lerPartes(doIndice(ANA), async () => COM_PAO)).toMatchObject({ valor: COM_PAO, daCopia: false })
+    expect(await itensGuardados()).toEqual(['leite'])
     aceitar()
     await mudando
     expect(await itensGuardados()).toEqual(['leite', 'pão'])
@@ -381,13 +382,29 @@ describe('mudarDireto', () => {
   it.each([
     ['aceita', async () => {}, ['leite', 'pão']],
     ['recusada', () => Promise.reject(new Error('recusada')), ['leite']],
-  ])('a resposta de uma leitura que saiu antes de a mudança (%s) voltar não vai para a cópia', async (_, acao, guardados) => {
+  ])('a resposta de uma leitura que saiu antes de a mudança (%s) voltar vai para a tela e não para a cópia', async (_, acao, guardados) => {
+    let responder = (_: Indice) => {}
+    const ler = vi.fn(() => new Promise<Indice>(r => { responder = r }))
+    const lendo = leitura.lerPartes(doIndice(ANA), ler)
+    await vi.waitFor(() => expect(ler).toHaveBeenCalled())   // o pedido saiu antes de a mudança voltar
+    await leitura.mudarDireto(doIndice(ANA), acao, comPao).catch(() => undefined)
+    const doServidor = { ...INDICE, itens: [] }   // o servidor respondeu sem a mudança, e o que ele tinha já é outro
+    responder(doServidor)
+    expect(await lendo).toMatchObject({ valor: doServidor, daCopia: false })
+    expect(await itensGuardados()).toEqual(guardados)
+  })
+
+  it('a leitura que cruza com a mudança direta e com uma da fila devolve a cópia, que tem a da fila', async () => {
+    let aceitar = () => {}
+    const mudando = leitura.mudarDireto(doIndice(ANA), () => new Promise<void>(feito => { aceitar = feito }), comPao)
     let responder = (_: Indice) => {}
     const lendo = leitura.lerPartes(doIndice(ANA), () => new Promise<Indice>(r => { responder = r }))
-    await leitura.mudarDireto(doIndice(ANA), acao, comPao).catch(() => undefined)
-    responder({ ...INDICE, itens: [] })   // o servidor respondeu sem a mudança, e o que ele tinha já é outro
-    expect(await lendo).toMatchObject({ valor: { ...INDICE, itens: guardados }, daCopia: true })
-    expect(await itensGuardados()).toEqual(guardados)
+    await fila.enfileirar(ANA, MARCAR)
+    await leitura.mudarPartes(doIndice(ANA), marcar)
+    responder(COM_PAO)
+    expect(await lendo).toMatchObject({ valor: { ...INDICE, itens: ['leite ✓'] }, daCopia: true })
+    aceitar()
+    await mudando
   })
 
   it('depois de a mudança voltar, a leitura do servidor vai para a cópia de novo', async () => {

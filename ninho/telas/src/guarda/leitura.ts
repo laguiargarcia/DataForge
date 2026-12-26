@@ -85,41 +85,54 @@ async function soDaCopia<T>(copia: Copia<T>): Promise<Lida<T> | undefined> {
 // Uma fila que não se lê é uma fila vazia: a tela segue com o servidor.
 const temPendente = (pessoa: string) => pendentes(pessoa).then(fila => fila.length > 0, () => false)
 
-// Quantas vezes, nesta página, a fila mudou ou uma mudança que foi direto ao servidor voltou dele: a resposta de um
-// pedido que saiu antes pode não ter a mudança, mesmo com ela já enviada e a fila vazia de novo.
+// Quantas vezes a fila mudou nesta página: a resposta de um pedido que saiu antes de uma mudança pode não a ter,
+// mesmo com a mudança já enviada e a fila vazia de novo.
 let mexidas = 0
 aoMudarAFila(() => {
   mexidas += 1
 })
 
-// As mudanças que foram direto ao servidor e ainda não voltaram: a resposta de uma leitura que chega com uma delas
-// no caminho pode tê-la ou não.
+// As mudanças que foram direto ao servidor (mudarDireto): quantas ainda não voltaram, e quantas já voltaram. A
+// resposta de uma leitura que cruza com uma delas pode tê-la ou não.
 let noCaminho = 0
+let voltaram = 0
 
-// A resposta do servidor cruzou com uma mudança da pessoa (na fila, ou direto ao servidor): pode não ter a mudança.
-const VELHA = new Error('uma mudança cruzou com a leitura')
+// A resposta do servidor cruzou com uma mudança da pessoa e não vai para a cópia. `comAFila`: a mudança está, ou
+// esteve, na fila, e a cópia tem o resultado dela; senão foi direto ao servidor, e a resposta serve à tela.
+class Cruzou extends Error {
+  readonly valor: unknown
+  readonly comAFila: boolean
+
+  constructor(valor: unknown, comAFila: boolean) {
+    super('uma mudança cruzou com a leitura')
+    this.valor = valor
+    this.comAFila = comAFila
+  }
+}
 
 /** Lê o valor de uma tela com cópia: do servidor, com `ler`, gravando cada parte na cópia (lerComCopia). Enquanto
  * a pessoa tem uma mudança na fila, devolve a cópia e não grava nela o que vem do servidor: a cópia tem o resultado
  * da mudança, o servidor ainda não, e depois de a página recarregar não há como refazer a mudança por cima. Também
- * não grava a resposta que cruzou com uma mudança da pessoa (mudarPartes, mudarDireto): devolve a cópia. */
+ * não grava a resposta que cruzou com uma mudança da pessoa: com uma da fila (mudarPartes), devolve a cópia; com
+ * uma que foi direto ao servidor (mudarDireto), devolve a resposta, como a tela sem cópia a mostraria. */
 export async function lerPartes<T>(copia: Copia<T>, ler: () => Promise<T>): Promise<Lida<T>> {
+  const semGravar = (valor: T): Lida<T> => ({ valor, daCopia: false, lidaEm: new Date().toISOString() })
   // Com mudança na fila e sem a cópia inteira para mostrar: o que o servidor tem, sem gravar.
-  const semGravar = async (): Promise<Lida<T>> => ({ valor: await ler(), daCopia: false, lidaEm: new Date().toISOString() })
-  if (await temPendente(copia.pessoa)) return (await soDaCopia(copia)) ?? semGravar()
+  if (await temPendente(copia.pessoa)) return (await soDaCopia(copia)) ?? semGravar(await ler())
   const guarda = guardaDe(copia.pessoa)
   // Um pedido só para todas as partes. A mudança pode ter entrado na fila, e até saído dela, com ele no caminho.
-  const aoSair = mexidas
+  const aoSair = { mexidas, voltaram }
   const tudo = ler().then(async valor => {
-    if (mexidas !== aoSair || noCaminho > 0 || await temPendente(copia.pessoa)) throw VELHA
+    if (mexidas !== aoSair.mexidas || await temPendente(copia.pessoa)) throw new Cruzou(valor, true)
+    if (voltaram !== aoSair.voltaram || noCaminho > 0) throw new Cruzou(valor, false)
     return valor
   })
   try {
     return juntar(copia, await Promise.all(nomes(copia).map(nome =>
       lerComCopia(guarda, copia.partes[nome].chave, copia.partes[nome].versao, () => tudo.then(valor => valor[nome])))))
   } catch (e) {
-    if (e !== VELHA) throw e
-    return (await soDaCopia(copia)) ?? semGravar()
+    if (!(e instanceof Cruzou)) throw e
+    return (e.comAFila ? await soDaCopia(copia) : undefined) ?? semGravar(e.valor as T)
   }
 }
 
@@ -129,7 +142,8 @@ let vez: Promise<unknown> = Promise.resolve()
 /** Refaz na cópia, com `mudar`, uma mudança da pessoa que entrou na fila ou que o servidor aceitou: grava cada parte
  * que ela trocou, com a hora de leitura que a parte tinha, porque o dado não é mais novo que aquela leitura. Parte
  * do que a cópia tem, e não do que a tela mostra: a tela pode ter uma mudança que o servidor ainda vai recusar, e a
- * cópia pode ter a que outra janela pôs na fila. Sem a cópia inteira não há sobre o que refazer. */
+ * cópia pode ter a que outra janela pôs na fila. Sem a cópia inteira da tela não há sobre o que refazer, e nada é
+ * gravado: a outra tela do recurso vê a mudança depois de a fila sair. */
 export function mudarPartes<T>(copia: Copia<T>, mudar: (valor: T) => T): Promise<void> {
   const feita = vez.then(async () => {
     const partes = await partesDaCopia(copia)
@@ -156,6 +170,6 @@ export async function mudarDireto<T>(copia: Copia<T>, acao: () => Promise<unknow
     if (mudar) await mudarPartes(copia, mudar).catch(() => undefined)
   } finally {
     noCaminho -= 1
-    mexidas += 1
+    voltaram += 1
   }
 }

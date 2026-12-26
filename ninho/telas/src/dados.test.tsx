@@ -427,6 +427,21 @@ describe('useDados com cópia', () => {
     expect(await guardado('lista/listas')).toEqual(['mercado'])
   })
 
+  it('a leitura de outra tela que cruza com uma mudança sem naFila mostra o que o servidor mandou, e não a cópia', async () => {
+    const lista = await pronta(montar())
+    let aceitar = () => {}
+    // Trocar o nome da lista, sem `antes`: a tela só o mostra quando o servidor responde.
+    act(() => lista.result.current.alterar(() => new Promise<void>(feito => { aceitar = feito })))
+    servidor.valor = { itens: ['leite'], listas: ['feira'] }   // o servidor já trocou, e ainda não respondeu
+    const indice = await pronta(montar())
+    expect(naTela(indice)).toEqual({ fase: 'ok', valor: { itens: ['leite'], listas: ['feira'] } })
+    expect(indice.result.current.daCopia).toBe(false)
+    expect(await guardado('lista/listas')).toEqual(['mercado'])
+    act(() => aceitar())
+    await waitFor(() => expect(naTela(lista)).toEqual({ fase: 'ok', valor: { itens: ['leite'], listas: ['feira'] } }))
+    await waitFor(async () => expect(await guardado('lista/listas')).toEqual(['feira']))
+  })
+
   // O relógio do carimbo na mão do teste; os outros setInterval (o do waitFor) seguem de verdade.
   const relogioDoCarimbo = () => {
     const voltas: (() => void)[] = []

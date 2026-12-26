@@ -106,16 +106,19 @@ status: pronto
   - **Send before reading again.** While the person has a change in the queue, the screen shows the copy and does
     not read the server: the copy holds the result of the change, the server does not yet, and after a reload
     nothing can apply the change again over a fresh read (the `antes` is a function, and the queue does not keep
-    it). An answer of the server that crossed a change of the person is not written in the copy, and the copy is
-    what comes back: an answer that arrives with a change in the queue or on its way straight to the server, or
-    to a request that left before the queue of this page changed or before such a change came back (the server
-    may have read before it applied the change). With a change in the queue and no whole copy to show, the screen
-    shows what the server has and writes nothing.
+    it). An answer of the server that crossed a change of the person is not written in the copy: the server may
+    have read before it applied the change. Crossed with the queue (it arrives with a change in the queue, or its
+    request left before the queue of this page changed), the copy is what comes back, since it has the result of
+    the change. Crossed only with a change that went straight to the server (one still on its way, or one that
+    came back after the request left), the answer itself comes back, as a screen with no copy would show it: the
+    copy may not have that change. With a change in the queue and no whole copy to show, the screen shows what
+    the server has and writes nothing.
   - `alterar(acao, antes?, naFila?)`: with `naFila` (a `src/guarda/fila.ts::Mudanca`) and `antes`, on a screen
     with `copia`, the change shows at the touch, goes into the queue and is done again over the copy
     (`src/guarda/leitura.ts::mudarPartes` runs `antes` on what the copy holds and writes each part it changed,
     with the `lidaEm` that part had), without waiting for the server; `acao` is not called, and the screen is not
-    `ocupado`. So `antes` runs twice, on the screen's value and on the copy's, and must depend only on the value
+    `ocupado`. With a part of the screen missing from the copy there is nothing to run `antes` over, and nothing
+    is written: another screen of the same resource sees the change after the queue leaves. So `antes` runs twice, on the screen's value and on the copy's, and must depend only on the value
     it is given. The queue is written before the copy: a
     page that dies between the two still sends a change the copy does not show, never the other way round. A queue
     that cannot keep the change (IndexedDB refused) sends it as a screen with no copy does, through `acao`. With
