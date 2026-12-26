@@ -35,16 +35,21 @@ export function Extratos({ aoTerminar }: Props) {
       aoPerderContato: e => setSemContato(textoSemContato(e).replace('O aplicar segue', 'O job segue')),
     }))
 
-  // Sem resposta do servidor, a lista é a da cópia de quem entrou (src/financas/leitura.ts).
+  // Sem resposta do servidor, a lista é a da cópia de quem entrou (src/financas/leitura.ts). `aposMudar`: a leitura
+  // fecha um envio ou um job, que a cópia não tem; cair nela é a releitura que falhou.
   const dono = useContext(DonoDaCopia)
-  const carregar = useCallback(() => {
+  const carregar = useCallback((aposMudar: boolean) => {
     const minha = ++leitura.current
+    const falhou = (e: unknown) => { if (minha === leitura.current) setLista({ fase: 'erro', mensagem: mensagem(e) }) }
     return lerGuardando(dono, COPIA.extratos, lerExtratos).then(
-      lida => { if (minha === leitura.current) setLista({ fase: 'ok', valor: lida.valor }) },
-      e => { if (minha === leitura.current) setLista({ fase: 'erro', mensagem: mensagem(e) }) },
+      lida => {
+        if (lida.daCopia && aposMudar) falhou(lida.erro)
+        else if (minha === leitura.current) setLista({ fase: 'ok', valor: lida.valor })
+      },
+      falhou,
     )
   }, [dono])
-  useEffect(() => { carregar() }, [carregar])
+  useEffect(() => { void carregar(false) }, [carregar])
 
   const acompanhar = useCallback((seguindo: Promise<Fim> | null) => {
     if (!seguindo) return   // um job já está sendo seguido: o toque não pede outro
@@ -55,7 +60,7 @@ export function Extratos({ aoTerminar }: Props) {
         if (fim.tipo === 'parada') return
         if (fim.tipo === 'naoComecou') { setJob(null); setAviso(`O job refazer não começou: ${mensagem(fim.erro)}`); return }
         if (fim.tipo === 'esquecida') { setJob(null); return }
-        await carregar()
+        await carregar(true)
         aoTerminar()
       })
       .catch((e: unknown) => setAviso(`Erro na tela ao acompanhar o job: ${mensagem(e)}`))
@@ -77,7 +82,7 @@ export function Extratos({ aoTerminar }: Props) {
     const resultado = await enviarExtrato(arquivo, arquivo.name, enviarPdf)
     emEnvio.current = false
     setEnvio(resultado)
-    if (resultado.fase !== 'recusado' && resultado.fase !== 'erro') carregar()   // aceito ou guardado: o PDF está na lista
+    if (resultado.fase !== 'recusado' && resultado.fase !== 'erro') void carregar(true)   // aceito ou guardado: o PDF está na lista
     if (resultado.fase === 'aceito') acompanhar(aplicador.seguirPedida(resultado.execucao.run_id))
   }
 
@@ -119,7 +124,7 @@ export function Extratos({ aoTerminar }: Props) {
         {lista.fase === 'erro' && (
           <div className="px-4 py-6 flex flex-col gap-3 items-start">
             <p className="m-0 break-words">Não foi possível carregar os extratos: {lista.mensagem}</p>
-            <button type="button" className={botao} onClick={() => { setLista({ fase: 'carregando' }); carregar() }}>Tentar de novo</button>
+            <button type="button" className={botao} onClick={() => { setLista({ fase: 'carregando' }); void carregar(false) }}>Tentar de novo</button>
           </div>
         )}
         {lista.fase === 'ok' && lista.valor.length === 0 && <p className="m-0 px-4 py-6 text-secundario">Nenhum extrato enviado ainda.</p>}

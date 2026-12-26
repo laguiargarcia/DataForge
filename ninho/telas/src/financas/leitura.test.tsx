@@ -4,11 +4,12 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { guardaDe } from '../guarda/copia'
+import { PRAZO } from '../guarda/leitura'
 import { ErroPedido, SemResposta } from '../pedido'
 import { COPIA } from './api'
 import { DonoDaCopia, lerGuardando, useLeitura } from './leitura'
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
 describe('useLeitura', () => {
   it('lê ao montar com o esqueleto, e relê em silêncio quando um aplicar ou uma coleta termina', async () => {
@@ -151,20 +152,53 @@ describe('useLeitura com cópia', () => {
   it('a parte aberta que relê sem resposta passa a saber que mostra a cópia, e com a rede de volta, que não', async () => {
     let rede = true
     let resposta = 'do servidor'
-    const { result } = parte(outraPessoa(), () => (rede ? Promise.resolve(resposta) : semRede()))
+    const lendo = () => (rede ? Promise.resolve(resposta) : semRede())
+    const { result, rerender } = parte(outraPessoa(), lendo)
     await waitFor(() => expect(result.current.carga.fase).toBe('ok'))
     expect(result.current.daCopia).toBe(false)
 
     rede = false
-    await act(() => result.current.carregar(true))
+    rerender({ lendo, aplicados: 1 })   // a releitura de segundo plano, de um aplicar ou de uma coleta que terminou
+    await waitFor(() => expect(result.current.daCopia).toBe(true))
     expect(result.current.carga).toEqual({ fase: 'ok', valor: 'do servidor' })
-    expect(result.current.daCopia).toBe(true)
 
     rede = true
     resposta = 'mais novo'
-    await act(() => result.current.carregar(true))
-    expect(result.current.carga).toEqual({ fase: 'ok', valor: 'mais novo' })
+    rerender({ lendo, aplicados: 2 })
+    await waitFor(() => expect(result.current.carga).toEqual({ fase: 'ok', valor: 'mais novo' }))
     expect(result.current.daCopia).toBe(false)
+  })
+
+  // A cópia é de antes da gravação: mostrá-la como lida diria que o banco desconectado segue lá (df-4x4ht.15).
+  it('a releitura depois de uma gravação que fica sem resposta mostra o erro, e não a cópia de antes da gravação', async () => {
+    let rede = true
+    const lendo = () => (rede ? Promise.resolve('do servidor') : semRede())
+    const { result, rerender } = parte(outraPessoa(), lendo)
+    await waitFor(() => expect(result.current.carga.fase).toBe('ok'))
+
+    rede = false
+    await act(() => result.current.carregar(true))
+    expect(result.current.carga).toEqual({ fase: 'erro', mensagem: 'Failed to fetch' })
+
+    // A de segundo plano seguinte não fecha gravação nenhuma: sem resposta, mostra a cópia no lugar do erro.
+    rerender({ lendo, aplicados: 1 })
+    await waitFor(() => expect(result.current.carga).toEqual({ fase: 'ok', valor: 'do servidor' }))
+    expect(result.current.daCopia).toBe(true)
+  })
+
+  it('a de segundo plano que toma o lugar da de uma gravação ainda no ar e fica sem resposta também mostra o erro', async () => {
+    const pedidos: { responder: (v: string) => void; falhar: (e: Error) => void }[] = []
+    const lendo = () => new Promise<string>((responder, falhar) => { pedidos.push({ responder, falhar }) })
+    const { result, rerender } = parte(outraPessoa(), lendo)
+    await waitFor(() => expect(pedidos).toHaveLength(1))
+    await act(async () => pedidos[0].responder('do servidor'))
+    await waitFor(() => expect(result.current.carga.fase).toBe('ok'))
+
+    act(() => { void result.current.carregar(true) })
+    rerender({ lendo, aplicados: 1 })
+    await waitFor(() => expect(pedidos).toHaveLength(3))
+    await act(async () => pedidos[2].falhar(new SemResposta('Failed to fetch')))
+    await waitFor(() => expect(result.current.carga).toEqual({ fase: 'erro', mensagem: 'Failed to fetch' }))
   })
 
   it('sem cópia, o erro de hoje', async () => {
@@ -246,6 +280,40 @@ describe('lerGuardando', () => {
     expect(await lerGuardando(dono, COPIA.avisos, semRede)).toMatchObject({ valor: 'do servidor', daCopia: true, lidaEm: lida.lidaEm })
     await expect(lerGuardando(dono, COPIA.extratos, semRede)).rejects.toThrow('Failed to fetch')
   })
+
+  // Numa rede lenta as transações passam do prazo a cada abertura: sem isto a cópia nunca andaria.
+  it('a resposta que chega depois do prazo não muda o que foi devolvido, mas fica na cópia para a leitura seguinte', async () => {
+    const dono = outraPessoa()
+    await lerGuardando(dono, COPIA.avisos, async () => 'de antes')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })   // só o relógio do prazo
+    let responder: (valor: string) => void = () => undefined
+    const lenta = lerGuardando(dono, COPIA.avisos, () => new Promise<string>(r => { responder = r }))
+    await vi.advanceTimersByTimeAsync(PRAZO)
+    expect(await lenta).toMatchObject({ valor: 'de antes', daCopia: true })
+    vi.useRealTimers()
+
+    responder('atrasada')
+    await waitFor(async () => expect((await guardado(dono, COPIA.avisos))?.valor).toBe('atrasada'))
+    expect(await lerGuardando(dono, COPIA.avisos, semRede)).toMatchObject({ valor: 'atrasada', daCopia: true })
+  })
+
+  it('a resposta atrasada não passa por cima de uma leitura mais nova que já está na cópia', async () => {
+    const dono = outraPessoa()
+    await lerGuardando(dono, COPIA.avisos, async () => 'de antes')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    let responder: (valor: string) => void = () => undefined
+    const lenta = lerGuardando(dono, COPIA.avisos, () => new Promise<string>(r => { responder = r }))
+    await vi.advanceTimersByTimeAsync(PRAZO)
+    await lenta
+    vi.useRealTimers()
+
+    // A cópia é reconhecida pela hora em que foi lida, em milissegundos: no teste o prazo não gasta tempo nenhum.
+    await new Promise(pronto => { setTimeout(pronto, 5) })
+    await lerGuardando(dono, COPIA.avisos, async () => 'mais nova')
+    responder('atrasada')
+    await new Promise(pronto => { setTimeout(pronto, 30) })
+    expect((await guardado(dono, COPIA.avisos))?.valor).toBe('mais nova')
+  })
 })
 
 describe('COPIA', () => {
@@ -255,8 +323,7 @@ describe('COPIA', () => {
     expect(COPIA.resumo('2026-05', '2026-05', null).chave).toBe('financas/resumo?mes=2026-05')
     expect(COPIA.resumo('2026-05', '2026-06', 'b2').chave).toBe('financas/resumo?mes=2026-05&ate=2026-06&pessoa=b2')
     const chaves = [COPIA.transacoes(null), COPIA.meses(null), COPIA.edicoes(null), COPIA.resumo('2026-05', '2026-05', null),
-      COPIA.investimentos(null), COPIA.conferencia(null), COPIA.historico(null), COPIA.avisos, COPIA.extratos, COPIA.bancos,
-      COPIA.parteBancos].map(onde => onde.chave)
+      COPIA.investimentos(null), COPIA.conferencia(null), COPIA.historico(null), COPIA.avisos, COPIA.extratos, COPIA.bancos].map(onde => onde.chave)
     expect(new Set(chaves).size).toBe(chaves.length)
   })
 })

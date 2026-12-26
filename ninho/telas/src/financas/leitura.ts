@@ -17,16 +17,32 @@ export const DonoDaCopia = createContext<string | null>(null)
 /** Lê do servidor com `ler` e guarda o que veio na cópia de `dono`, em `copia`; sem resposta, devolve a cópia
  * (src/guarda/leitura.ts::lerComCopia). Sem dono, sem `copia` ou num navegador que não guarda (podeGuardar), lê só
  * do servidor, e a falha é a de `ler`. */
-export function lerGuardando<T>(dono: string | null, copia: Parte | undefined, ler: () => Promise<T>): Promise<Lida<T>> {
+export async function lerGuardando<T>(dono: string | null, copia: Parte | undefined, ler: () => Promise<T>): Promise<Lida<T>> {
   if (dono === null || !copia || !podeGuardar()) {
     return ler().then(valor => ({ valor, daCopia: false, lidaEm: new Date().toISOString() }))
   }
-  return lerComCopia(guardaDe(dono), copia.chave, copia.versao, ler)
+  const guarda = guardaDe(dono)
+  let doServidor: Promise<T> | undefined
+  const lida = await lerComCopia(guarda, copia.chave, copia.versao, () => {
+    doServidor = ler()
+    return doServidor
+  })
+  // Com cópia, lerComCopia dá um prazo ao servidor e larga a resposta que chega depois dele. Aqui ela ainda vai
+  // para a cópia: numa rede lenta as transações (centenas de kB) passam do prazo, e sem isto a cópia nunca andaria.
+  // Só se a cópia ainda for a devolvida: uma leitura mais nova que já a regravou não é desfeita pela atrasada.
+  if (lida.daCopia) {
+    void doServidor?.then(async valor => {
+      const agora = await guarda.ler<T>(copia.chave, copia.versao)
+      if (agora?.lidaEm === lida.lidaEm) await guarda.gravar(copia.chave, copia.versao, valor, new Date().toISOString())
+    }).catch(() => undefined)
+  }
+  return lida
 }
 
 /** Lê com `ler` (uma função estável, do módulo ou de um useCallback) ao montar e a cada mudança de `aplicados`.
  * `carregar(true)`, para depois de uma gravação, relê mantendo na tela o que já está, e mostra o erro se falhar; a
  * releitura de `aplicados`, que a pessoa não pediu, falha calada e deixa o que estava na tela (df-f3rxy).
+ * A leitura que fecha uma gravação e cai na cópia é uma releitura que falhou: a cópia não tem o que foi gravado.
  * A promessa de `carregar` resolve quando a tela já mostra a leitura que vale, mesmo se outra tomou o lugar da pedida.
  * `alterar` muda o valor lido com o que acabou de ser gravado, sem reler.
  * Com `copia` (onde a leitura fica no aparelho: src/financas/api.ts::COPIA), a leitura passa por `lerGuardando`: sem
@@ -48,25 +64,36 @@ export function useLeitura<T>(ler: () => Promise<T>, aplicados: number, copia?: 
   const alteracoes = useRef(0)
   // Uma leitura que tem de mostrar a falha ainda não respondeu: a de segundo plano que toma o lugar dela a mostra.
   const mostrarFalha = useRef(false)
+  // Uma leitura pedida depois de uma gravação ainda não foi respondida pelo servidor: a cópia não serve no lugar dela.
+  const aposGravar = useRef(false)
   const pedir = useCallback((deFundo: boolean): Promise<void> => {
     const minha = ++leitura.current
     if (!deFundo) mostrarFalha.current = true
+    const falhou = (e: unknown) => {
+      const mostrar = mostrarFalha.current
+      mostrarFalha.current = false
+      aposGravar.current = false
+      setCarga(atual => (mostrar || atual.fase !== 'ok' ? { fase: 'erro', mensagem: mensagem(e) } : atual))
+    }
     const tentar = (): Promise<void> => {
       const antes = alteracoes.current
       return lerGuardando(dono, onde, ler).then(
         lida => {
           if (leitura.current !== minha) return valendo.current ?? undefined
           if (alteracoes.current !== antes) return tentar()
+          if (lida.daCopia && aposGravar.current) {
+            falhou(lida.erro)
+            return undefined
+          }
           mostrarFalha.current = false
+          aposGravar.current = false
           setCarga({ fase: 'ok', valor: lida.valor })
           setOrigem({ daCopia: lida.daCopia, lidaEm: lida.lidaEm })
           return undefined
         },
         e => {
           if (leitura.current !== minha) return valendo.current ?? undefined
-          const mostrar = mostrarFalha.current
-          mostrarFalha.current = false
-          setCarga(atual => (mostrar || atual.fase !== 'ok' ? { fase: 'erro', mensagem: mensagem(e) } : atual))
+          falhou(e)
           return undefined
         },
       )
@@ -76,6 +103,7 @@ export function useLeitura<T>(ler: () => Promise<T>, aplicados: number, copia?: 
   }, [ler, dono, onde])
   const carregar = useCallback((silencioso: boolean) => {
     if (!silencioso) setCarga({ fase: 'carregando' })
+    aposGravar.current = silencioso
     return pedir(false)
   }, [pedir])
   const alterar = useCallback((mudar: (valor: T) => T) => {

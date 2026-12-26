@@ -1,7 +1,7 @@
 import { type CSSProperties, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { andamento, COPIA, lerBancos, lerConferencia, lerMeses, pedirColetaDaTela, type LinhaConferencia } from './api'
+import { andamento, COPIA, lerConferencia, lerMeses, pedirColetaDaTela, type LinhaConferencia } from './api'
 import { Avisos } from './Avisos'
-import { Bancos } from './Bancos'
+import { Bancos, lerDeQuemEntrou, lerDoAdmin } from './Bancos'
 import { Categorias } from './Categorias'
 import { Checagem, type EstadoDaColeta } from './coleta'
 import { Conferencia } from './Conferencia'
@@ -136,14 +136,16 @@ export function Financas({ escolhida, eu }: Readonly<{ escolhida: boolean; eu: E
     return () => { atual = false }
   }, [alertar, aplicados, naConferencia, eu.id])
   const aoLerConferencia = useCallback((linhas: LinhaConferencia[] | null) => alertar?.('conferencia', temDiferenca(linhas)), [alertar])
-  // A bolinha dos Bancos (df-qrc49.9), do mesmo jeito: o servidor diz se uma conexão de quem entrou pede atenção.
+  // A bolinha dos Bancos (df-qrc49.9), do mesmo jeito: o servidor diz se uma conexão de quem entrou pede atenção. Lê
+  // o mesmo que a parte Bancos, para as duas terem uma cópia só: sem rede, a bolinha e a parte dizem o mesmo.
   const nosBancos = parte === 'bancos'
   useEffect(() => {
     if (!alertar || nosBancos) return undefined
     let atual = true
-    lerGuardando(eu.id, COPIA.bancos, lerBancos).then(lida => { if (atual) alertar('bancos', lida.valor.atencao) }, () => undefined)
+    lerGuardando(eu.id, COPIA.bancos, eu.admin ? lerDoAdmin : lerDeQuemEntrou)
+      .then(lida => { if (atual) alertar('bancos', lida.valor.atencao) }, () => undefined)
     return () => { atual = false }
-  }, [alertar, aplicados, nosBancos, eu.id])
+  }, [alertar, aplicados, nosBancos, eu.id, eu.admin])
   const aoLerBancos = useCallback((atencao: boolean) => alertar?.('bancos', atencao), [alertar])
   const titulo = PARTES.find(p => p.id === parte)?.rotulo ?? ''
 

@@ -293,7 +293,6 @@ export const COPIA = {
   historico: (pessoa: DeQuem) => naCopia(comPessoa('historico', pessoa)),
   avisos: naCopia('avisos'),
   extratos: naCopia('extratos'),
-  bancos: naCopia('bancos'),
-  /** A parte Bancos lê três rotas de uma vez (as conexões, as pessoas e, o admin, os donos) e as guarda juntas. */
-  parteBancos: naCopia('bancos+pessoas+donos'),
+  /** As três rotas que a parte Bancos lê de uma vez (as conexões, as pessoas e, o admin, os donos), guardadas juntas. */
+  bancos: naCopia('bancos+pessoas+donos'),
 }

@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
+import 'fake-indexeddb/auto'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PAUSA } from './atualizar'
 import type { Banco, Bancos as Dados, ContaDaCasa, Donos } from './api'
 import { Bancos } from './Bancos'
+import { DonoDaCopia } from './leitura'
 
 // A parte Bancos contra um servidor falso: o que cada conexão mostra, de quem é o interruptor e o Desconectar, a
 // casa vazia, o erro e a recusa de uma mudança; de quem é cada conta, que só o admin troca (df-qrc49.11); e o
@@ -103,6 +105,22 @@ describe('Bancos', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Desconectar?' }))
     expect(await screen.findByText('Nenhum banco conectado.')).toBeTruthy()
     expect(pedidos).toEqual(['DELETE /api/financas/bancos/1'])
+  })
+
+  // Com a cópia local (df-4x4ht.15): ela é de antes do toque, e mostrá-la diria que o banco segue conectado.
+  it('o Desconectar aceito cuja releitura fica sem resposta mostra o erro, e não o banco que a cópia ainda tem', async () => {
+    let rede = true
+    const pedidos = servidor(() => {
+      if (!rede) throw new TypeError('Failed to fetch')
+      return dados(banco({}))
+    })
+    render(<DonoDaCopia value="p-ana-que-desconecta"><Bancos eu={ANA} /></DonoDaCopia>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Desconectar' }))
+    rede = false   // o servidor ainda responde ao toque, e some antes da releitura
+    fireEvent.click(screen.getByRole('button', { name: 'Desconectar?' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Não foi possível carregar os bancos')
+    expect(pedidos).toEqual(['DELETE /api/financas/bancos/1'])
+    expect(screen.queryByRole('heading', { name: 'Banco Falso' })).toBeNull()
   })
 
   it('a recusa do servidor fica no cartão do banco, que continua na lista', async () => {

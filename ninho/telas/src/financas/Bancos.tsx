@@ -38,8 +38,9 @@ const ler = async (admin: boolean): Promise<Dados> => {
   const [conexoes, pessoas, lidos] = await Promise.all([lerBancos(), lerPessoas(), dosDonos])
   return { ...conexoes, pessoas, ...lidos }
 }
-const lerDeQuemEntrou = () => ler(false)
-const lerDoAdmin = () => ler(true)
+/** O que a parte lê, e a bolinha dos Ajustes também (src/financas/Financas.tsx): as duas guardam a mesma cópia. */
+export const lerDeQuemEntrou = () => ler(false)
+export const lerDoAdmin = () => ler(true)
 
 const SOLTAS = 'soltas'
 const LINHA_DA_CONTA = 'py-2 border-t border-linha flex flex-col gap-2 min-[480px]:flex-row min-[480px]:items-center'
@@ -67,7 +68,7 @@ function Selo({ b }: Readonly<{ b: Banco }>) {
 }
 
 export function Bancos({ eu, aoLer, aoColetar }: Props) {
-  const { carga, carregar } = useLeitura(eu.admin ? lerDoAdmin : lerDeQuemEntrou, 0, COPIA.parteBancos)
+  const { carga, carregar } = useLeitura(eu.admin ? lerDoAdmin : lerDeQuemEntrou, 0, COPIA.bancos)
   const [ocupado, setOcupado] = useState<number | typeof SOLTAS | null>(null)   // o cartão com um pedido no caminho
   const [falha, setFalha] = useState<{ numero: number | typeof SOLTAS; mensagem: string } | null>(null)
   const atencao = carga.fase === 'ok' ? carga.valor.atencao : null
