@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useDados } from '../dados'
 import { Esqueleto } from '../Esqueleto'
 import { lerPessoas, type Pessoa } from '../pessoas'
-import { lerCarimbo, lerDias, lerEtiquetas, lerSemData, type Item, type ItemDoDia, type Mudanca } from './api'
+import { lerCarimbo, lerDias, lerEtiquetas, lerSemData, type Item, type ItemDoDia } from './api'
 import { Cabecalho } from './Cabecalho'
 import { Criar } from './Criar'
 import { UmDia } from './Dia'
@@ -70,9 +70,9 @@ export function SemData({ aberta, eu, de, conta, filtro, aoLerPessoas, verDia }:
   const { levar, levados } = useLevar({ lido: dados, hoje, reler: relerAgora, avisar, falhar })
   const { sobre, tracinhos, fantasma } = usePuxar(levar)
 
-  const aoCriar = (item: Item & Mudanca) => {
+  const aoCriar = (item: Item) => {
     setCriando(false)
-    if (hoje) avisar(item.de === null ? 'Criado sem data' : `Criado para ${curto(item.de, hoje)}`, [item.op_id])
+    if (hoje) avisar(item.de === null ? 'Criado sem data' : `Criado para ${curto(item.de, hoje)}`)
     void relerAgora()
   }
 

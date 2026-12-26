@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import type { Pessoa } from '../pessoas'
-import { criar, novoId, type Etiqueta, type Item, type Mudanca } from './api'
+import { criar, novoId, type Etiqueta, type Item } from './api'
 import { comecar, Formulario } from './Formulario'
 
 // Criar um item pelo "+" ou numa hora vazia (df-8j22x.18).
@@ -13,7 +13,7 @@ type Props = Readonly<{
   eu: string
   pessoas: readonly Pessoa[]
   etiquetas: readonly Etiqueta[]; relerEtiquetas: () => Promise<void>
-  aoCriar: (item: Item & Mudanca) => void
+  aoCriar: (item: Item) => void
   aoFechar: () => void
 }>
 

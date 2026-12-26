@@ -19,7 +19,7 @@ type Opcoes = Readonly<{
   /** O que se leu por último: outro objeto a cada leitura. */
   lido: unknown
   reler: (manterFalha?: boolean) => Promise<boolean>
-  avisar: (mensagem: string, ops?: readonly string[]) => void
+  avisar: (mensagem: string) => void
   /** Diz a falha de uma marca, que fica até a pessoa a fechar; sem `texto`, tira a que houver. */
   falhar: (qual: string, texto?: string) => void
 }>
@@ -44,7 +44,7 @@ export function useMarcar({ lido, reler, avisar, falhar }: Opcoes) {
     Promise.all([marcar(item, feito, op), saida]).then(
       ([{ mudou }]) => {
         setMarcas(m => new Map(m).set(k, { feito, guardada: true }))
-        if (mudou) avisar(feito ? 'Feito' : 'De volta ao que falta', [op])
+        if (mudou) avisar(feito ? 'Feito' : 'De volta ao que falta')
         else avisar(feito ? 'Já estava feito' : 'Já estava no que falta')
         void reler()
       },

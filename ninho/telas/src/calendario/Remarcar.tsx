@@ -23,8 +23,8 @@ type Destino = Item['de']
 type Props = Readonly<{
   item: ItemDoDia
   hoje: string
-  /** O dia em que o item ficou (null: sem data) e todas as mudanças que esta folha mandou, também as que ficaram sem resposta. */
-  aoRemarcar: (dia: string | null, ops: readonly string[]) => void
+  /** O dia em que o item ficou; null: sem data. */
+  aoRemarcar: (dia: string | null) => void
   aoFechar: () => void
 }>
 
@@ -38,8 +38,7 @@ export function Remarcar({ item, hoje, aoRemarcar, aoFechar }: Props) {
     if (espera) return
     setIndo(dia)
     setFalha(null)
-    const { op, ops } = mandados(dia ?? 'sem data')
-    mudar(item.id, { de: dia }, op).then(({ de }) => aoRemarcar(de, ops), (e: unknown) => { setFalha(mensagem(e)); setIndo(undefined) })
+    mudar(item.id, { de: dia }, mandados(dia ?? 'sem data')).then(({ de }) => aoRemarcar(de), (e: unknown) => { setFalha(mensagem(e)); setIndo(undefined) })
   }
   const botao = (rotulo: string, dia: Destino, classe: string) => (
     <button key={rotulo} type="button" disabled={espera} onClick={() => mandar(dia)}

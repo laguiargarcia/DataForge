@@ -3,7 +3,7 @@ import { useDados } from '../dados'
 import { Esqueleto } from '../Esqueleto'
 import { entrarDeLado, useDeslizar } from '../partes'
 import { lerPessoas, type Pessoa } from '../pessoas'
-import { lerCarimbo, lerDias, lerEtiquetas, type Etiqueta, type Item, type ItemDoDia, type Leitura, type Mudanca } from './api'
+import { lerCarimbo, lerDias, lerEtiquetas, type Etiqueta, type Item, type ItemDoDia, type Leitura } from './api'
 import { Cabecalho } from './Cabecalho'
 import { Criar } from './Criar'
 import { classeTitulo, UmDia } from './Dia'
@@ -22,7 +22,7 @@ import { Semana } from './Semana'
 // o dia inteiro, e as outras duas os dias da semana ou do mês com as marcas e, embaixo, a lista do dia tocado. As setas e o dedo
 // para o lado trocam o dia, a semana ou o mês; o "+" e uma hora vazia criam. Relê quando o carimbo muda (src/dados.ts): o que se
 // cria num celular aparece no outro. O afazer se marca no círculo e vai para os Feitos; o que passou do dia fica em hoje, em
-// Atrasados, com Remarcar; e o aviso de cada mudança a desfaz (df-8j22x.20). Um toque num item o edita, e o filtro mostra o de um
+// Atrasados, com Remarcar; e um aviso diz cada mudança, com Desfazer só no que se apagou (df-8j22x.52). Um toque num item o edita, e o filtro mostra o de um
 // só (df-8j22x.21). Cada item tem a cor da sua etiqueta (df-8j22x.24).
 
 export type Vista = 'hoje' | 'semana' | 'mes'
@@ -140,17 +140,17 @@ export function TelasComData({ aberta, vista, eu, de, conta, filtro, aoLerPessoa
     else if (antes.lugar && lugar && antes.lugar !== lugar) entrarDeLado(conteudo.current, lugar > antes.lugar ? 1 : -1)
   }, [vista, lugar])
 
-  const aoRemarcar = (novo: string | null, ops: readonly string[]) => {
+  const aoRemarcar = (novo: string | null) => {
     setRemarcando(null)
-    if (hoje) avisar(ondeFicou(novo, hoje), ops)
+    if (hoje) avisar(ondeFicou(novo, hoje))
     void relerAgora()
   }
 
-  const aoCriar = (item: Item & Mudanca) => {
+  const aoCriar = (item: Item) => {
     setCriando(null)
     if (!hoje) return
-    if (item.de === null) return avisar('Criado sem data', [item.op_id])
-    avisar(`Criado para ${curto(item.de, hoje)}`, [item.op_id])
+    if (item.de === null) return avisar('Criado sem data')
+    avisar(`Criado para ${curto(item.de, hoje)}`)
     irPara(item.de)
     // Noutra página, a troca já relê; na mesma, só pedindo.
     if ((item.de === hoje ? null : pagina(item.de)) === lida) void relerAgora()

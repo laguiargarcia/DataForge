@@ -8,8 +8,8 @@ import { curto } from './dias'
 import { Editar } from './Editar'
 import { useMarcar } from './marcar'
 
-// O que toda tela do calendário faz com um item que mostra (df-8j22x.20, df-8j22x.21): marcar, editar, dizer o que mudou com
-// Desfazer e deixar à vista o que falhou.
+// O que toda tela do calendário faz com um item que mostra (df-8j22x.20, df-8j22x.21): marcar, editar, dizer o que mudou, com
+// Desfazer só no que se apagou (df-8j22x.52), e deixar à vista o que falhou.
 
 /** O que não se conseguiu marcar ou desfazer, com a tela rolada ou não. */
 const Falhas = ({ falhas, aoFechar }: Readonly<{ falhas: ReadonlyMap<string, string>; aoFechar: () => void }>) => (
@@ -45,14 +45,15 @@ export function useMudancas({ dados, reler, eu }: Opcoes) {
   const falhar = (qual: string, texto?: string) =>
     setFalhas(f => new Map([...f].filter(([outra]) => outra !== qual).concat(texto ? [[qual, texto]] : [])))
 
-  /** Diz o que mudou e oferece desfazer. Sem resposta do servidor, desfazer se oferece de novo; recusado (alguém mexeu no item
-   * depois), não. */
-  const avisar = (texto: string, ops: readonly string[] = []) => oferecer(texto, ops.length === 0 ? undefined : () => {
-    const qual = ops.join(' ')
-    falhar(qual)
-    desfazer(ops).then(() => relerAgora(), (e: unknown) => {
-      falhar(qual, `Não foi possível desfazer: ${mensagem(e)}`)
-      if (!(e instanceof ErroPedido && e.status < 500)) avisar(texto, ops)
+  /** Diz o que mudou. */
+  const avisar = (texto: string) => oferecer(texto)
+  /** Diz que o item se apagou e oferece desfazer. Sem resposta do servidor, desfazer se oferece de novo; recusado (já não há o
+   * que desfazer), não. */
+  const avisarApagado = (op: string) => oferecer('Apagado', () => {
+    falhar(op)
+    desfazer(op).then(() => relerAgora(), (e: unknown) => {
+      falhar(op, `Não foi possível desfazer: ${mensagem(e)}`)
+      if (!(e instanceof ErroPedido && e.status < 500)) avisarApagado(op)
       return relerAgora(true)
     })
   })
@@ -66,10 +67,14 @@ export function useMudancas({ dados, reler, eu }: Opcoes) {
     if (await Promise.race([relerAgora(true), prazo])) throw new Error('não foi possível reler as etiquetas')
   }
 
-  const aoEditar = (antes: ItemDoDia, novo: Item | null, ops: readonly string[], hoje: string) => {
+  const aoMudar = (antes: ItemDoDia, novo: Item, hoje: string) => {
     setEditando(null)
-    const mudou = novo && novo.de !== antes.de ? ondeFicou(novo.de, hoje) : 'Salvo'
-    avisar(novo ? mudou : 'Apagado', ops)
+    avisar(novo.de === antes.de ? 'Salvo' : ondeFicou(novo.de, hoje))
+    void relerAgora()
+  }
+  const aoApagar = (op: string) => {
+    setEditando(null)
+    avisarApagado(op)
     void relerAgora()
   }
 
@@ -81,12 +86,12 @@ export function useMudancas({ dados, reler, eu }: Opcoes) {
     editar: setEditando,
     /** Para o cabeçalho da tela. */
     falhas: falhas.size > 0 && <Falhas falhas={falhas} aoFechar={() => setFalhas(new Map())} />,
-    /** A folha do item e o aviso com Desfazer: vão no fim da tela. */
+    /** A folha do item e o aviso: vão no fim da tela. */
     porCima: (
       <>
         {editando && dados && (
           <Editar item={editando} hoje={dados.hoje} eu={eu} pessoas={dados.pessoas} etiquetas={dados.etiquetas} relerEtiquetas={relerEtiquetas}
-            aoMudar={(novo, ops) => aoEditar(editando, novo, ops, dados.hoje)} aoFechar={() => setEditando(null)} />
+            aoMudar={novo => aoMudar(editando, novo, dados.hoje)} aoApagar={aoApagar} aoFechar={() => setEditando(null)} />
         )}
         {aviso}
       </>

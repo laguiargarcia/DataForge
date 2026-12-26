@@ -14,16 +14,16 @@ type Opcoes = Readonly<{
   lido: unknown
   hoje: string | null
   reler: (manterFalha?: boolean) => Promise<boolean>
-  avisar: (mensagem: string, ops: readonly string[]) => void
+  avisar: (mensagem: string) => void
   falhar: (qual: string, texto?: string) => void
 }>
 
 export function useLevar({ lido, hoje, reler, avisar, falhar }: Opcoes) {
   const [levados, setLevados] = useState<ReadonlyMap<string, { guardado: boolean }>>(new Map())
   const noCaminho = useRef(new Set<string>())
-  // As idas de cada item que ficaram sem resposta: podem ter valido, e Desfazer passa por elas também. Uma leitura diz como o
-  // item está, e o que vier depois dela é outra mudança.
-  const semResposta = useRef(new Map<string, readonly Mandado[]>())
+  // A última ida de cada item que ficou sem resposta: pode ter valido. Uma leitura diz como o item está, e o que vier depois dela
+  // é outra mudança.
+  const semResposta = useRef(new Map<string, Mandado>())
   useEffect(() => {
     setLevados(l => new Map([...l].filter(([, { guardado }]) => !guardado)))
     for (const id of semResposta.current.keys()) if (!noCaminho.current.has(id)) semResposta.current.delete(id)
@@ -34,11 +34,9 @@ export function useLevar({ lido, hoje, reler, avisar, falhar }: Opcoes) {
   const levar = (item: ItemDoDia, dia: string) => {
     if (!hoje || noCaminho.current.has(item.id)) return
     const { id } = item
-    const antes = semResposta.current.get(id) ?? []
-    const ultimo = antes.at(-1)
+    const ultimo = semResposta.current.get(id)
     const agora = ultimo?.dia === dia ? ultimo : { dia, op: novoId() }   // o mesmo dia de novo é a mesma mudança
-    const mandados = agora === ultimo ? antes : [...antes, agora]
-    semResposta.current.set(id, mandados)
+    semResposta.current.set(id, agora)
     noCaminho.current.add(id)
     falhar(id)
     setLevados(l => new Map(l).set(id, { guardado: false }))
@@ -47,7 +45,7 @@ export function useLevar({ lido, hoje, reler, avisar, falhar }: Opcoes) {
         noCaminho.current.delete(id)
         semResposta.current.delete(id)
         setLevados(l => new Map(l).set(id, { guardado: true }))
-        avisar(ondeFicou(novo.de, hoje), mandados.map(m => m.op))
+        avisar(ondeFicou(novo.de, hoje))
         void reler()
       },
       async (e: unknown) => {
