@@ -2533,7 +2533,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor, lê as pessoas da casa e os dias, relê quando o carimbo muda, avisa cada mudança e a desfaz, usa as cores das listas e troca o dia, a semana ou o mês pelo deslizar; de outra tela, volta a Hoje com o voltar do celular, que fecha também a folha",
+      "id": "casaAlvo.appCelularAlvo.calendarioTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor, lê as pessoas da casa e os dias, relê quando o carimbo muda, avisa cada mudança e desfaz o que se apagou, usa as cores das listas e troca o dia, a semana ou o mês pelo deslizar; de outra tela, volta a Hoje com o voltar do celular, que fecha também a folha",
       "kind": null,
       "links": [],
       "metadata": {
@@ -2564,7 +2564,7 @@
       "tags": [],
       "target": "casaAlvo.appCelularAlvo.comumTelasAlvo",
       "technology": null,
-      "title": "Pede ao servidor, lê as pessoas da casa e os dias, relê quando o carimbo muda, avisa cada mudança e a desfaz, usa as cores das listas e troca o dia, a semana ou o mês pelo deslizar; de outra tela, volta a Hoje com o voltar do celular, que fecha também a folha"
+      "title": "Pede ao servidor, lê as pessoas da casa e os dias, relê quando o carimbo muda, avisa cada mudança e desfaz o que se apagou, usa as cores das listas e troca o dia, a semana ou o mês pelo deslizar; de outra tela, volta a Hoje com o voltar do celular, que fecha também a folha"
     },
     {
       "description": null,
@@ -7555,7 +7555,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor, lê as pessoas da casa e os dias, relê quando o carimbo muda, avisa cada mudança e a desfaz, usa as cores das listas e troca o dia, a semana ou o mês pelo deslizar; de outra tela, volta a Hoje com o voltar do celular, que fecha também a folha",
+      "id": "casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor, lê as pessoas da casa e os dias, relê quando o carimbo muda, avisa cada mudança e desfaz o que se apagou, usa as cores das listas e troca o dia, a semana ou o mês pelo deslizar; de outra tela, volta a Hoje com o voltar do celular, que fecha também a folha",
       "kind": null,
       "links": [],
       "metadata": {
@@ -7586,7 +7586,7 @@
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.comumTelasHoje",
       "technology": null,
-      "title": "Pede ao servidor, lê as pessoas da casa e os dias, relê quando o carimbo muda, avisa cada mudança e a desfaz, usa as cores das listas e troca o dia, a semana ou o mês pelo deslizar; de outra tela, volta a Hoje com o voltar do celular, que fecha também a folha"
+      "title": "Pede ao servidor, lê as pessoas da casa e os dias, relê quando o carimbo muda, avisa cada mudança e desfaz o que se apagou, usa as cores das listas e troca o dia, a semana ou o mês pelo deslizar; de outra tela, volta a Hoje com o voltar do celular, que fecha também a folha"
     },
     {
       "description": null,

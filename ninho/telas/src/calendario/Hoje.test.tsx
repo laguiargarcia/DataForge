@@ -676,6 +676,25 @@ describe('Ver e editar', () => {
     expect(await screen.findByText('Feira')).toBeTruthy()
   })
 
+  it('apagado num dia longe, Desfazer relê o dia que está na tela', async () => {
+    servidor.novo({ tipo: 'lembrete', titulo: 'Feira' })
+    servidor.novo({ tipo: 'lembrete', titulo: 'Ceia', de: '2026-12-31', ate: '2026-12-31' })
+    abrir()
+    await screen.findByText('Feira')
+    for (let n = 0; n < 10; n++) tocar('Dia seguinte')
+    fireEvent.click(await screen.findByText('Ceia'))
+    tocar('Editar')
+    naFolha('Apagar')
+    await waitFor(() => expect(aviso()).toBe('ApagadoDesfazer'))
+    tocar('Hoje')
+    await screen.findByText('Feira')
+    tocar('Desfazer')
+    await waitFor(() => expect(servidor.itens).toHaveLength(2))
+    await act(() => vi.advanceTimersByTimeAsync(100))   // antes de o carimbo reler
+    expect(titulo()).toBe('Hoje')
+    expect(screen.getByText('Feira')).toBeTruthy()
+  })
+
   it('desfazer recusado diz por quê e não se oferece de novo; sem rede, se oferece, e a mudança é a mesma', async () => {
     servidor.novo({ tipo: 'lembrete', titulo: 'Feira' })
     await abrirItem('Feira')

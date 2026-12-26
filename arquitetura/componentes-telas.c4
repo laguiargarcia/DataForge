@@ -112,7 +112,7 @@ model {
       codigo ['ninho/telas/src/lista/api.ts', 'ninho/telas/src/lista/Lista.tsx', 'ninho/telas/src/lista/Indice.tsx']
     }
   }
-  casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor, lê as pessoas da casa e os dias, relê quando o carimbo muda, avisa cada mudança e a desfaz, usa as cores das listas e troca o dia, a semana ou o mês pelo deslizar; de outra tela, volta a Hoje com o voltar do celular, que fecha também a folha' {
+  casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor, lê as pessoas da casa e os dias, relê quando o carimbo muda, avisa cada mudança e desfaz o que se apagou, usa as cores das listas e troca o dia, a semana ou o mês pelo deslizar; de outra tela, volta a Hoje com o voltar do celular, que fecha também a folha' {
     metadata {
       codigo ['ninho/telas/src/calendario/api.ts', 'ninho/telas/src/calendario/Casca.tsx', 'ninho/telas/src/calendario/TelasComData.tsx', 'ninho/telas/src/calendario/SemData.tsx', 'ninho/telas/src/calendario/levar.ts', 'ninho/telas/src/calendario/mudancas.tsx', 'ninho/telas/src/calendario/pecas.tsx', 'ninho/telas/src/calendario/Dia.tsx', 'ninho/telas/src/calendario/Horas.tsx', 'ninho/telas/src/calendario/Linha.tsx', 'ninho/telas/src/calendario/Folha.tsx', 'ninho/telas/src/calendario/Formulario.tsx', 'ninho/telas/src/calendario/Criar.tsx', 'ninho/telas/src/calendario/Editar.tsx', 'ninho/telas/src/calendario/Etiquetas.tsx', 'ninho/telas/src/calendario/Ver.tsx', 'ninho/telas/src/calendario/Filtro.tsx', 'ninho/telas/src/calendario/Remarcar.tsx', 'ninho/telas/src/calendario/marcar.ts', 'ninho/telas/src/calendario/foco.ts']
     }

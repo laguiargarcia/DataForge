@@ -101,9 +101,16 @@ it('apagar a etiqueta tira a cor do item, e Desfazer devolve as duas', async () 
   await folha().findByText('Etiqueta apagada')
   expect(chip('casa')).toBeNull()
   expect(borda() ?? '').not.toContain('rgb')
+  const focoNasEtiquetas = () => waitFor(() => expect(folha().getByRole('group', { name: 'Etiqueta' }).contains(document.activeElement)).toBe(true))
+  await focoNasEtiquetas()
+  const botao = folha().getByRole('button', { name: 'Desfazer' })
+  botao.focus()
+  expect(document.activeElement).toBe(botao)
   tocar('Desfazer')
   await waitFor(() => expect(escolhida('casa')).toBe('true'))
   expect(borda()).toContain(rgb(VERDE.escura))
+  await waitFor(() => expect(folha().queryByRole('button', { name: 'Desfazer' })).toBeNull())
+  await focoNasEtiquetas()   // o botão sumiu, e o foco não se perde com ele
 })
 
 it('a que o outro apagou com a folha aberta não impede de salvar: o item vai sem ela', async () => {

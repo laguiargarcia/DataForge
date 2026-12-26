@@ -207,7 +207,7 @@ Hoje as built:
   The same day tapped again after no answer is the same change; after another day it is a new one. The notice says the day the server
   answered.
 - Every change that got its answer ends in a notice above the "+" (`ninho/telas/src/desfazer.tsx::useDesfazer`). Only the one of a deletion has Desfazer (decided by Lucas, df-8j22x.52): creating, marking,
-  Remarcar, dragging and editing just say what changed, and the person changes it back the same way. A deletion whose answer was lost has no Desfazer once the sheet is closed (accepted by Lucas, df-8j22x.39). An undo that got no
+  Remarcar, dragging and editing just say what changed; what was a mistake is put right by unmarking, editing or deleting the item. A deletion whose answer was lost has no Desfazer once the sheet is closed (accepted by Lucas, df-8j22x.39). An undo that got no
   answer is offered again; one the server refused is not.
 - "+" opens the sheet (`Criar.tsx::Criar`, the form `Formulario.tsx::Formulario` in `Folha.tsx::Folha`): title, type and when, with no shortcut to a day (Lucas took them out in use, df-8j22x.36). The keyboard comes up with
   it, so the sheet starts in its place instead of sliding up: with the field still off the screen, the iPhone pushes everything up (df-8j22x.35). "Dia inteiro" swaps the hours of a
