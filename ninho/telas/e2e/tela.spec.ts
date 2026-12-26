@@ -1342,17 +1342,21 @@ test('na Lista, uma releitura sem resposta mantém os itens, da cópia, com o av
   await expect(itens).toContainText('A lista está vazia.')
   const campo = page.getByRole('textbox', { name: 'Novo item' })
   await campo.fill('fermento')
+  const releu = Promise.all(['itens', 'listas', 'historico'].map(parte =>
+    page.waitForResponse(r => r.request().method() === 'GET' && r.url().endsWith(`/api/lista/${parte}`))))
   await campo.press('Enter')
   const aComprar = page.getByRole('list', { name: 'A comprar' })
   const fermento = page.getByRole('checkbox', { name: 'fermento' })
   await expect(aComprar.getByRole('checkbox', { name: 'fermento' })).toBeVisible()
   await expect.poll(() => comprasNoServidor(page)).toEqual(['fermento'])   // a fila saiu: a tela volta a ler do servidor
+  await releu   // e leu: uma resposta ainda a caminho, chegando depois do corte, apagava o aviso de sem rede
 
   // A rede ainda acordando: a releitura fica sem resposta. A lista tem cópia (df-4x4ht.11): os itens ficam, da
   // cópia, e quem diz que falta rede é o canto do cabeçalho, não um aviso de erro.
-  // Toda leitura da lista fica sem resposta: uma só que respondesse apagava o aviso de sem rede.
+  // Toda leitura fica sem resposta, como sem rede: uma só que respondesse apagava o aviso (a casca relê os
+  // avisos das finanças na mesma hora em que a lista relê).
   const leitura = '**/api/lista/itens'
-  const todaLeitura = '**/api/lista/**'
+  const todaLeitura = '**/api/**'
   await page.route(todaLeitura, r => (r.request().method() === 'GET' ? r.abort() : r.fallback()))
   const falhou = page.waitForEvent('requestfailed', r => r.url().endsWith('/api/lista/itens'))
   await voltarAVer(page)

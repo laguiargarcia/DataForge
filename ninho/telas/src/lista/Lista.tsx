@@ -103,8 +103,8 @@ export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
   // O campo limpa na hora e, quando a pessoa digitava, fica com o foco para o próximo item (também pelo
   // botão, que se desabilita com o campo vazio); um toque num frequente não abre o teclado. Se a mudança foi
   // direto ao servidor e ele recusou, o texto volta. Adicionar não espera outra mudança terminar (não olha
-  // `ocupado`): quem vai ditando a compra põe um item atrás do outro. Mas espera a lista chegar: sem ela na tela
-  // a mudança não teria como ir para a fila e iria direto ao servidor, sem prazo; até lá o texto fica no campo.
+  // `ocupado`): quem vai ditando a compra põe um item atrás do outro. Mas espera a lista chegar (até lá o campo não
+  // aceita texto): sem ela na tela a mudança não teria como ir para a fila e iria direto ao servidor, sem prazo.
   const acrescentar = (novo: string) => {
     if (texto.trim()) campo.current?.focus()
     setTexto('')
@@ -162,9 +162,9 @@ export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
       <PertoDoPolegar>
         <form className="flex gap-2" onSubmit={enviar}>
           <input ref={campo} type="text" aria-label="Novo item" placeholder="Novo item" value={texto} maxLength={LIMITE}
-            enterKeyHint="done" autoComplete="off" onChange={e => setTexto(e.target.value)}
+            enterKeyHint="done" autoComplete="off" disabled={!dados} onChange={e => setTexto(e.target.value)}
             className="flex-1 min-w-0 h-11 px-4 rounded-[999px] bg-cartao font-sans text-[16px] text-texto placeholder:text-secundario" />
-          <button type="submit" className={classeBotao} disabled={!dados || !texto.trim()}>Adicionar</button>
+          <button type="submit" className={classeBotao} disabled={!texto.trim()}>Adicionar</button>
         </form>
         {sugeridos.length > 0 && (
           <ul aria-label={texto.trim() ? 'Sugestões' : 'Frequentes'} className="m-0 mt-2 -mx-4 px-4 list-none flex gap-2 overflow-x-auto">

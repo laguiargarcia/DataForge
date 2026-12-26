@@ -98,7 +98,7 @@ changes; two adds do not wait for the server). Commands:
   "Desfazer": her clearing does nothing on the server, and her undo brings back the "leite" Beto cleared.
 - A mark made on the phone gets the phone's time (`comprado_em`) to place the item as the server will
   (`src/lista/api.ts::ordenar`); the next read brings the server's.
-- The field does not add before the list is on screen (`src/lista/Lista.tsx::Lista`): with nothing to change,
+- The field takes no text before the list is on screen (`src/lista/Lista.tsx::Lista`): with nothing to change,
   `useDados` would send the item straight to the server, with no queue and no deadline.
 - A refused add does not put the text back in the field when it went through the queue: the answer comes later,
   maybe on another screen, and the refused changes of the shell say it.

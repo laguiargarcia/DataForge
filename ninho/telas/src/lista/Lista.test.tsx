@@ -154,15 +154,15 @@ describe('a tela de uma lista sem rede', () => {
     await waitFor(async () => expect(await itensDaCopia()).toEqual(['ovo', 'leite', 'arroz']))
   })
 
-  it('antes de a lista chegar, Adicionar não manda nem enfileira: o texto espera no campo', async () => {
+  it('antes de a lista chegar, o campo não aceita texto e nada é mandado nem enfileirado', async () => {
     servidor.mudo = true
     abrir()
-    const campo = await screen.findByRole('textbox', { name: 'Novo item' })
+    const campo = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Novo item' })
+    expect(campo.disabled).toBe(true)
+    // Nem um envio que o navegador não deixaria fazer põe o item.
     fireEvent.change(campo, { target: { value: 'pão' } })
-    expect((screen.getByRole('button', { name: 'Adicionar' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.submit(campo.closest('form') as HTMLFormElement)
     await new Promise(depois => setTimeout(depois, 50))
-    expect((campo as HTMLInputElement).value).toBe('pão')
     expect(await naFila()).toEqual([])
     expect(servidor.mudancas).toEqual([])
   })
