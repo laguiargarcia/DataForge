@@ -7,6 +7,8 @@ import { permitidos, telaAberta, type Eu } from './eu'
 import { voltouDoBanco } from './financas/conectar'
 import { opcoesDeQuem, useDeQuem, VistaDaCasca } from './financas/deQuem'
 import { Financas } from './financas/Financas'
+import { Recusadas } from './guarda/Recusadas'
+import { Esperam, useEnvio, useEsperam } from './guarda/rede'
 import { SemNinguem, useSessao } from './sessao'
 import { TelaDeListas } from './TelaDeListas'
 import { ModuloDaTela, mudarEndereco, useCasca, useVoltar } from './voltar'
@@ -24,6 +26,8 @@ import { ModuloDaTela, mudarEndereco, useCasca, useVoltar } from './voltar'
 // que encerra a sessão deste aparelho (df-8x0m.23.31.5), ficam nos Ajustes (src/Ajustes.tsx), que a
 // engrenagem do cabeçalho de cada tela abre (src/Canto.tsx). Uma tela marca uma parte dos Ajustes que pede
 // atenção (`alertar`; a Conferência, pelas Finanças): a engrenagem e o item dela ganham a bolinha (df-fjyxz).
+// Com alguém dentro a casca liga o envio da fila dessa pessoa, diz às telas quantas mudanças esperam (o aviso de
+// sem rede, no canto de cada cabeçalho) e mostra as que o servidor recusou (src/guarda; df-4x4ht.4).
 
 // `de`: os módulos do servidor que abrem a tela, quando não é só o dela (as Listas juntam Compras e Desejos).
 type Modulo = { id: string; rotulo: string; Tela: ComponentType<{ aberta: boolean; escolhida: boolean; eu: Eu }>; soAdmin?: boolean; de?: readonly string[] }
@@ -126,7 +130,10 @@ export function App() {
     sessao.entrar()
   }
 
-  const vista = useDeQuem(carga.fase === 'ok' ? carga.eu : null)
+  const dentro = carga.fase === 'ok' ? carga.eu : null
+  useEnvio(dentro)
+  const esperam = useEsperam(dentro?.id ?? null)
+  const vista = useDeQuem(dentro)
   const [ajustes, setAjustes] = useState(false)
   const [pedida, setPedida] = useState<DosAjustes['parte']>(() => (voltouDoBanco() ? { id: 'bancos', vez: 1 } : null))
   // Quem sai não leva a sua tela nem o seu mês para quem entrar depois.
@@ -196,7 +203,8 @@ export function App() {
   const eu = carga.eu
   const financas = modulos.some(m => m.id === 'financas')
   return (
-    <AjustesDaCasca value={dosAjustes}><VistaDaCasca value={vista}>
+    <Esperam value={esperam}><AjustesDaCasca value={dosAjustes}><VistaDaCasca value={vista}>
+      <Recusadas eu={eu} />
       {ajustes && (
         <Ajustes nome={eu.nome} financas={financas} painel={modulos.some(m => m.id === 'admin')} alertas={alertas}
           verComo={eu.admin && financas ? { opcoes: opcoesDeQuem(eu, vista.pessoas ?? null, vista.deQuem), valor: vista.deQuem ?? '', escolher: valor => vista.escolher(valor || null) } : undefined}
@@ -219,6 +227,6 @@ export function App() {
           </div>
         </nav>
       )}
-    </VistaDaCasca></AjustesDaCasca>
+    </VistaDaCasca></AjustesDaCasca></Esperam>
   )
 }

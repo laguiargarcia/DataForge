@@ -1,0 +1,74 @@
+// Se há rede até o servidor do ninho, pelo que os pedidos dizem (src/pedido.ts::aoResponder), e o que a casca liga
+// para quem entrou: o envio da fila e a conta do que espera (src/guarda/fila.ts).
+
+import { createContext, useEffect, useState, useSyncExternalStore } from 'react'
+import { lerEuOuNinguem, type Eu } from '../eu'
+import { aoResponder } from '../pedido'
+import { aoMudarAFila, ligarEnvio, pendentes } from './fila'
+
+let semRede = false
+const ouvintes = new Set<() => void>()
+
+function mudar(agora: boolean): void {
+  semRede = agora
+  for (const ouvinte of ouvintes) ouvinte()
+}
+
+aoResponder(respondido => mudar(!respondido))
+
+// O `online` do navegador não diz que o servidor responde: é só a hora de perguntar, para o aviso não ficar na
+// tela até o próximo toque da pessoa. Quem responde é o pedido, pelo `aoResponder`.
+function perguntar(): void {
+  if (semRede) lerEuOuNinguem().catch(() => undefined)
+}
+
+const caiu = () => mudar(true)
+
+function ouvir(ouvinte: () => void): () => void {
+  // Várias telas ficam montadas, e o navegador ignora o mesmo ouvinte posto de novo: um de cada evento, que fica
+  // enquanto a página viver.
+  globalThis.addEventListener('offline', caiu)
+  globalThis.addEventListener('online', perguntar)
+  ouvintes.add(ouvinte)
+  return () => {
+    ouvintes.delete(ouvinte)
+  }
+}
+
+/** Verdade depois de um pedido sem resposta ou do `offline` do navegador; falso depois de um pedido respondido.
+ * Nunca pelo `navigator.onLine` nem pelo `online` sozinho: com a Tailscale desligada o navegador diz que há
+ * rede, e o servidor do ninho não responde. */
+export function useSemRede(): boolean {
+  return useSyncExternalStore(ouvir, () => semRede)
+}
+
+/** Liga o envio da fila de quem entrou (`ligarEnvio`) enquanto essa pessoa está dentro: para quando ela sai ou
+ * outra entra. A casca do ninho é quem chama, e só ela. */
+export function useEnvio(eu: Eu | null): void {
+  useEffect(() => (eu ? ligarEnvio(eu) : undefined), [eu])
+}
+
+/** Quantas mudanças da pessoa esperam o envio; conta de novo quando a fila muda. */
+export function useEsperam(pessoaId: string | null): number {
+  const [contadas, setContadas] = useState({ pessoa: pessoaId, quantas: 0 })
+  useEffect(() => {
+    if (pessoaId === null) return
+    let vale = true
+    const contar = () => {
+      pendentes(pessoaId).then(fila => {
+        if (vale) setContadas({ pessoa: pessoaId, quantas: fila.length })
+      }, () => {})
+    }
+    contar()
+    const parar = aoMudarAFila(contar)
+    return () => {
+      vale = false
+      parar()
+    }
+  }, [pessoaId])
+  // A conta de quem estava dentro antes não é a de quem entrou agora.
+  return contadas.pessoa === pessoaId ? contadas.quantas : 0
+}
+
+/** Quantas mudanças de quem entrou esperam o envio: a casca diz, e o canto de cada tela mostra (src/Canto.tsx). */
+export const Esperam = createContext(0)

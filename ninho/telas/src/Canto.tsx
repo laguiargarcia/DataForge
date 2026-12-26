@@ -1,10 +1,12 @@
 import { createContext, useContext, useId } from 'react'
+import { Esperam, useSemRede } from './guarda/rede'
 import { Logo } from './Logo'
 
 // O canto direito do cabeçalho de cada tela (df-kzeez): a engrenagem que abre os Ajustes e o logo. Os
 // Ajustes são da casca (src/Ajustes.tsx), que dá aqui como abri-los e como voltar a eles; fora da casca
 // (um teste de componente) não há engrenagem. Uma página aberta pelos Ajustes não tem a engrenagem: o
-// voltar dela já leva a eles (df-fjyxz).
+// voltar dela já leva a eles (df-fjyxz). Enquanto o servidor não responde, o logo dá lugar ao aviso de sem rede
+// (df-4x4ht.4): o cabeçalho fica preso no alto de toda tela, e o aviso com ele.
 
 /** O que a casca dá às telas sobre os Ajustes. `parte`: a parte de Finanças que os Ajustes pediram
  * (`vez` muda a cada pedido, para o mesmo pedido de novo valer). */
@@ -35,13 +37,46 @@ export const Bolinha = ({ className = '' }: Readonly<{ className?: string }>) =>
   <span aria-hidden="true" className={`block w-2 h-2 rounded-[999px] bg-alerta ${className}`} />
 )
 
+const NuvemCortada = () => (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M22.6 17A5 5 0 0 0 18 10h-1.3a8 8 0 0 0-7-6M5 5a8 8 0 0 0 4 15h9a5 5 0 0 0 1.7-.3" />
+    <path d="M2 2l20 20" />
+  </svg>
+)
+
+/** O logo e, sem rede, o aviso no lugar dele, com quantas mudanças da pessoa esperam o envio. O logo segue lá,
+ * invisível, e o aviso fica por cima: o cabeçalho não muda de tamanho quando a rede cai ou volta. Abaixo de 360 px
+ * as palavras não cabem ao lado do título, como o logo não cabe: fica só o desenho. Quem lê a tela ouve o texto
+ * que `Canto` põe na região de avisos, e não este. */
+function LogoOuSemRede({ semRede, esperam }: Readonly<{ semRede: boolean; esperam: number }>) {
+  return (
+    <>
+      {semRede && <span aria-hidden="true" className="shrink-0 text-secundario min-[360px]:hidden"><NuvemCortada /></span>}
+      <span className="relative hidden min-[360px]:block">
+        <span className={semRede ? 'invisible' : undefined}><Logo /></span>
+        {semRede && (
+          <span aria-hidden="true" className="absolute inset-y-0 right-0 flex flex-col justify-center items-end whitespace-nowrap text-[13px] leading-tight font-semibold text-secundario">
+            Sem rede
+            {esperam > 0 && <span className="font-medium">{esperam} a enviar</span>}
+          </span>
+        )}
+      </span>
+    </>
+  )
+}
+
+const quantasEsperam = (esperam: number) => (esperam === 1 ? ' 1 mudança espera o envio.' : ` ${esperam} mudanças esperam o envio.`)
+
 /** A engrenagem (um alvo de 44 px, no tom secundário) e o logo, lado a lado; com uma parte dos Ajustes pedindo
  * atenção, a engrenagem ganha a bolinha. Abaixo de 360 px (o iPhone de 320 px) o logo sai do canto: com ele, um
- * título como "Investimentos" não caberia nem a 24 px. `engrenagem` false: só o logo (as páginas dos Ajustes). */
+ * título como "Investimentos" não caberia nem a 24 px. `engrenagem` false: só o logo (as páginas dos Ajustes).
+ * Sem rede até o servidor (src/guarda/rede.ts), o logo dá lugar ao aviso. */
 export function Canto({ engrenagem = true }: Readonly<{ engrenagem?: boolean }>) {
   const ajustes = useContext(AjustesDaCasca)
   const aviso = useId()
   const alerta = (ajustes?.alertas.size ?? 0) > 0
+  const semRede = useSemRede()
+  const esperam = useContext(Esperam)
   return (
     <div className="shrink-0 flex items-center gap-1">
       {engrenagem && ajustes && (
@@ -52,7 +87,9 @@ export function Canto({ engrenagem = true }: Readonly<{ engrenagem?: boolean }>)
           {alerta && <span id={aviso} hidden>Há o que conferir nos Ajustes.</span>}
         </button>
       )}
-      <span className="hidden min-[360px]:block"><Logo /></span>
+      {/* A região existe desde o começo, para o leitor de tela anunciar o aviso quando ele entra. */}
+      <span aria-live="polite" className="sr-only">{semRede ? `Sem rede.${esperam > 0 ? quantasEsperam(esperam) : ''}` : ''}</span>
+      <LogoOuSemRede semRede={semRede} esperam={esperam} />
     </div>
   )
 }

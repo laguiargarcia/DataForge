@@ -151,9 +151,9 @@ export function mudarPartes<T>(copia: Copia<T>, mudar: (valor: T) => T): Promise
     const guarda = guardaDe(copia.pessoa)
     const antes = juntar<T>(copia, partes).valor
     const depois = mudar(antes)
-    await Promise.all(nomes(copia).map((nome, i) => {
-      if (depois[nome] === antes[nome]) return undefined
-      return guarda.gravar(copia.partes[nome].chave, copia.partes[nome].versao, depois[nome], partes[i].lidaEm)
+    await Promise.all(nomes(copia).map(async (nome, i) => {
+      if (depois[nome] === antes[nome]) return
+      await guarda.gravar(copia.partes[nome].chave, copia.partes[nome].versao, depois[nome], partes[i].lidaEm)
     }))
   })
   vez = feita.catch(() => undefined)

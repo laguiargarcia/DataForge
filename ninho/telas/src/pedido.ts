@@ -17,6 +17,22 @@ export class ErroPedido extends Error {
 /** O servidor não respondeu: o fetch rejeitou (sem rede) ou o prazo dado a `pedir` estourou. */
 export class SemResposta extends Error {}
 
+const ouvintesDaResposta = new Set<(respondido: boolean) => void>()
+
+/** Avisa de cada pedido: `true` quando o servidor respondeu, mesmo recusando; `false` quando ficou sem resposta (o
+ * fetch rejeitou, o prazo estourou ou veio um 5xx: o que `semResposta` diz). É por onde o aviso de sem rede sabe
+ * se há rede até o servidor (src/guarda/rede.ts). Devolve como parar de ouvir. */
+export function aoResponder(ouvinte: (respondido: boolean) => void): () => void {
+  ouvintesDaResposta.add(ouvinte)
+  return () => {
+    ouvintesDaResposta.delete(ouvinte)
+  }
+}
+
+function avisar(respondido: boolean): void {
+  for (const ouvinte of ouvintesDaResposta) ouvinte(respondido)
+}
+
 let semSessao: (() => void) | null = null
 // Conta as trocas de sessão (alguém entrou, alguém saiu): a resposta de um pedido feito numa sessão
 // que já não é a da tela não avisa nada, ou o 401 atrasado da sessão velha derrubaria a nova.
@@ -50,8 +66,10 @@ export const naRaiz = (endereco: string) => `/${endereco}`
 async function fazer<T>(endereco: string, opcoes: RequestInit): Promise<T> {
   const feitoNa = epoca
   const r = await fetch(naRaiz(endereco), opcoes).catch((e: unknown) => {
+    avisar(false)
     throw new SemResposta(e instanceof Error ? e.message : String(e), { cause: e })
   })
+  avisar(r.status < 500)
   if (!r.ok) {
     if (r.status === 401 && feitoNa === epoca) semSessao?.()
     const detalhe = await r.json().then((c: { detail?: unknown }) => c.detail, () => undefined)

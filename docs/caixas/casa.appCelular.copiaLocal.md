@@ -48,7 +48,7 @@ status: pronto
   others keep the notice, where the touch then only reloads. A page the service worker does not control yet (the
   first opening on a device) is not told of the swap: there the touch asks for it and reloads at once.
 - **Built: the queue** (`src/guarda/fila.ts`, df-4x4ht.2), with the signatures below. No screen queues anything
-  yet, and nothing calls `::ligarEnvio` yet (the shell will, df-4x4ht.4).
+  yet; the shell turns the sending on for who is in (below).
   - `::enfileirar` keeps a change in the person's database, beside the copy (the object stores `fila` and
     `recusadas`, `src/guarda/copia.ts::FILA`), with who made it, when, the sentence the person reads if it is
     refused (`descricao`) and an `op_id`: the `id` the body of a creation (a `POST`) carries, else a new
@@ -137,15 +137,41 @@ status: pronto
     they leave too.
   - `src/guarda/leitura.ts::podeGuardar` says whether this browser keeps the copy and the queue: always true
     today (df-4x4ht.7 makes it false in the iPhone's plain Safari). False, `copia` and `naFila` change nothing.
+- **Built: what the person sees of it** (df-4x4ht.4): the "no network" notice, the refused changes, and the shell
+  turning the sending on.
+  - `src/guarda/rede.ts::useSemRede` is true after a request with no answer (`src/pedido.ts::aoResponder` tells of
+    each request: the `fetch` rejected, the `prazo` ran out or a 5xx came, what `::semResposta` says) or after the
+    browser's `offline`, and false after an answered request, a refusal included. Never by `navigator.onLine`:
+    with Tailscale off the browser says there is a network and the ninho server does not answer. The browser's
+    `online` only makes it ask who is in (`src/eu.ts::lerEuOuNinguem`) when it is true, and the answer decides;
+    without that, a notice would stay on a screen that asks nothing until the person's next touch.
+  - **The notice** sits in the corner of every screen's header, in the place of the logo, which comes back with
+    the network (`src/Canto.tsx::Canto`, of Comum às telas): "Sem rede" and, when changes of the person wait,
+    "N a enviar". The header is stuck to the top of every screen, so the notice is always in sight, moves nothing
+    (the logo keeps its room under it) and covers nothing. Below 360 px, where the logo does not fit either, a
+    crossed-out cloud. A screen reader hears "Sem rede. N mudanças esperam o envio." from a polite live region.
+    How many wait comes from the shell, which counts the queue of who is in (`src/guarda/rede.ts::useEsperam`,
+    again at each change of the queue) and gives it to the screens (`::Esperam`). Turned down: a band over the
+    whole page (the headers are stuck to the top and would go under it), a strip over the bottom bar (the field
+    and the buttons of each screen sit there, at a height four files write down) and a toast like the new
+    version's (that one is a question with two buttons; this is a state that may last a whole trip).
+  - **The refused changes** show at the top of the page, over the header, where the new-version notice shows
+    (which goes over it when both are there): `src/guarda/Recusadas.tsx::Recusadas`, mounted by the shell for
+    who is in. One at a time, the oldest first: the sentence of the change (`descricao`), "Não foi feito:" with
+    the server's message, "E mais N." when others wait behind it, and "Dispensar", which takes it out
+    (`src/guarda/fila.ts::dispensar`) and shows the next. In the alert colours of the identity, said at once to a
+    screen reader (an assertive live region). It stays until dismissed, across reloads.
+  - **The sending** is on while somebody is in: the shell calls `src/guarda/rede.ts::useEnvio` with who is in,
+    which turns `src/guarda/fila.ts::ligarEnvio` on for that person and off when they leave or another comes in.
+    The calendar's page turns nothing on: it queues nothing (its changes have their own resend).
 - **No screen passes `copia` or `naFila` yet.** Every screen still needs the network: Lista and Desejos read
   through `ninho/telas/src/dados.ts::useDados`, Finanças through `ninho/telas/src/financas/api.ts::pedir`, all by
   `fetch` (`ninho/telas/src/pedido.ts::pedir`); offline, a change fails and the screen goes back to what it showed
   (`ninho/telas/src/dados.ts::useDados`, df-8x0m.23.22.7).
-- Still to build (df-4x4ht): showing the person the list of refused changes, the "no network" notice and the
-  shell turning the sending on, and each screen passing its `copia` and queuing its changes.
+- Still to build (df-4x4ht): each screen passing its `copia` and queuing its changes.
 
 The signatures other code builds on (`src/guarda/copia.ts`, `src/guarda/fila.ts`, `src/guarda/leitura.ts`,
-`src/dados.ts`, `src/pedido.ts`):
+`src/guarda/rede.ts`, `src/dados.ts`, `src/pedido.ts`):
 
 ```ts
 guardaDe(pessoaId: string): Guarda
@@ -157,6 +183,12 @@ type Lido<T> = { valor: T; lidaEm: string }   // lidaEm: when it was read from t
 quemEntrouPorUltimo(): Promise<Eu | null>
 lembrarQuemEntrou(eu: Eu | null): Promise<void>
 semResposta(e: unknown): boolean              // src/pedido.ts
+aoResponder(ouvinte: (respondido: boolean) => void): () => void   // src/pedido.ts: each request, answered or not
+
+// src/guarda/rede.ts
+useSemRede(): boolean                         // any screen may ask: the header's corner does, for the notice
+useEnvio(eu: Eu | null): void                 // the shell only
+useEsperam(pessoaId: string | null): number   // the shell only; the screens read the context Esperam
 
 // src/guarda/fila.ts
 type Mudanca = { metodo: string; rota: string; corpo?: object; descricao: string }   // rota as pedir takes it: "api/lista/itens/abc"
@@ -226,6 +258,13 @@ its errors from the `../pedido` it loaded then: the `SemResposta` of a static im
 `semResposta` does not know it. `dados.test.tsx` cannot load modules again (React would be loaded twice): each
 test has a new person, whose database is an empty device.
 
+The notice, the refused changes and the sending: `npx vitest run src/guarda/rede.test.ts
+src/guarda/Recusadas.test.tsx`, over a fake server and the real queue on the fake IndexedDB. What the requests said
+stays in the module (`rede.test.ts` cannot load it again, React would be loaded twice): each test starts from an
+answered request. In a browser, `e2e/semrede.spec.ts` cuts the network with a change in the queue (the notice and
+its count), brings it back (the server refuses the change, which shows until dismissed) and leaves a capture of
+each in `test-results/`.
+
 The service worker: `npx vitest run src/guarda/Versao.test.tsx` (the notice, over a fake registration), and in a
 browser `npm run build && npx playwright test e2e/semrede.spec.ts` (open, cut the network, reload: the page mounts
 from the service worker, and a request to `/api` fails; and a new version: the notice covers nothing at the bottom,
@@ -254,16 +293,20 @@ from the service worker, and a request to `/api` fails; and a new version: the n
   its caches.
 - Not checked on a real phone: the service worker in the iPhone's Safari and inside the Android shell's WebView
   (df-4x4ht.17, df-8x67l).
+- A 5xx counts as no answer (a deploy stops the server), so a route that fails with a 500 of its own also lights
+  "Sem rede" until the next answered request.
+- With Tailscale turned back on while the app stays in front, the browser fires no `online`: the notice leaves
+  and the queue goes at the next request, the next change, or when the app comes back to the front.
 - The record of the device stores `Eu` as it was read (`VERSAO_DE_EU`); a change to the shape of `Eu` raises it.
 
 ## Who it talks to
 
 | Arrow | Contract |
 | --- | --- |
-| Cópia local → Casca (the type `Eu`; the queue asks who is in the session, `src/eu.ts::lerEuOuNinguem`) | none |
-| Casca, App do calendário → Cópia local (each `main.tsx` mounts `Versao`, which registers the service worker; the shell keeps and reads who logged in last; the calendar makes the id of each change with the queue's `novoId`) | none |
-| Cópia local → Comum às telas (the button's class, `src/listas.tsx::classeBotao`; the queue sends through `src/pedido.ts::pedir`; the reading knows there is no network by `src/pedido.ts::semResposta`) | none |
-| Comum às telas → Cópia local (`src/dados.ts::useDados` reads through `src/guarda/leitura.ts::lerPartes` and queues with `src/guarda/fila.ts::enfileirar`) | none |
+| Cópia local → Casca (the type `Eu`; the queue, and the notice when the browser says the network is back, ask who is in the session, `src/eu.ts::lerEuOuNinguem`) | none |
+| Casca, App do calendário → Cópia local (each `main.tsx` mounts `Versao`, which registers the service worker; the shell keeps and reads who logged in last, turns the sending on, counts what waits and mounts the refused changes, `src/App.tsx::App`; the calendar makes the id of each change with the queue's `novoId`) | none |
+| Cópia local → Comum às telas (the buttons' classes, `src/listas.tsx::classeBotao`, `::classeDiscreto`; the queue sends through `src/pedido.ts::pedir`; the reading knows there is no network by `src/pedido.ts::semResposta`, the notice by `::aoResponder`) | none |
+| Comum às telas → Cópia local (`src/dados.ts::useDados` reads through `src/guarda/leitura.ts::lerPartes` and queues with `src/guarda/fila.ts::enfileirar`; the header's corner shows the notice, `src/Canto.tsx::Canto`) | none |
 
 | Arrow (target) | Contract |
 | --- | --- |

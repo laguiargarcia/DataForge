@@ -38,7 +38,7 @@ model {
     copiaLocalHoje = componente 'Cópia local' {
       #servidoPelaProd
       link ../docs/caixas/casa.appCelular.copiaLocal.md 'doc'
-      description 'A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). E a fila: cada mudança feita sem rede fica no banco da pessoa, com um op_id, e vai ao servidor em ordem, uma de cada vez, só na sessão de quem a fez; a que o servidor recusa vai para a lista das recusadas. E a leitura com cópia, que a leitura dos dados de uma tela usa quando a tela dá a sua cópia: lê do servidor e guarda, e sem resposta, ou com mudança da pessoa na fila, devolve a cópia. Nenhuma tela dá a sua cópia nem enfileira ainda. E registra o service worker, que guarda os arquivos do build das duas páginas, nunca uma resposta de /api, para o ninho e o calendário abrirem sem rede; avisa quando há uma versão nova, que só entra no toque da pessoa'
+      description 'A parte do Comum às telas que guarda no aparelho o que uma tela leu do servidor: um banco IndexedDB por pessoa, com o id dela no nome, cada valor com a versão da sua forma e a hora em que foi lido, e um registro do aparelho com quem entrou por último; na primeira gravação pede ao navegador para manter o que guarda (navigator.storage.persist). E a fila: cada mudança feita sem rede fica no banco da pessoa, com um op_id, e vai ao servidor em ordem, uma de cada vez, só na sessão de quem a fez; a que o servidor recusa vai para a lista das recusadas. E a leitura com cópia, que a leitura dos dados de uma tela usa quando a tela dá a sua cópia: lê do servidor e guarda, e sem resposta, ou com mudança da pessoa na fila, devolve a cópia. Nenhuma tela dá a sua cópia nem enfileira ainda. E o que a pessoa vê: o aviso de sem rede, no canto do cabeçalho de cada tela, com quantas mudanças esperam o envio, e as mudanças que o servidor recusou, uma de cada vez, até ela dispensar; sabe que não há rede pelos pedidos sem resposta, nunca só pelo navegador. E registra o service worker, que guarda os arquivos do build das duas páginas, nunca uma resposta de /api, para o ninho e o calendário abrirem sem rede; avisa quando há uma versão nova, que só entra no toque da pessoa'
       technology 'TypeScript, IndexedDB (idb), service worker (Workbox, pelo vite-plugin-pwa)'
       metadata {
         codigo ['ninho/telas/src/guarda']
@@ -141,14 +141,14 @@ model {
       codigo ['ninho/telas/src/financas/deQuem.ts', 'ninho/telas/src/financas/Bancos.tsx', 'ninho/telas/src/financas/Financas.tsx']
     }
   }
-  casaHoje.telasNinhoHoje.copiaLocalHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Usa o tipo de quem entrou, que o registro do aparelho guarda; a fila pergunta quem está na sessão antes de enviar' {
+  casaHoje.telasNinhoHoje.copiaLocalHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Usa o tipo de quem entrou, que o registro do aparelho guarda; a fila pergunta quem está na sessão antes de enviar, e o aviso de sem rede quando o navegador diz que a rede voltou' {
     metadata {
-      codigo ['ninho/telas/src/guarda/copia.ts', 'ninho/telas/src/guarda/fila.ts']
+      codigo ['ninho/telas/src/guarda/copia.ts', 'ninho/telas/src/guarda/fila.ts', 'ninho/telas/src/guarda/rede.ts', 'ninho/telas/src/guarda/Recusadas.tsx']
     }
   }
-  casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje 'Monta o aviso de versão nova, que registra o service worker; guarda e lê no registro do aparelho quem entrou por último' {
+  casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje 'Monta o aviso de versão nova, que registra o service worker; guarda e lê no registro do aparelho quem entrou por último; liga o envio da fila de quem entrou, conta o que espera e monta as mudanças recusadas' {
     metadata {
-      codigo ['ninho/telas/src/main.tsx', 'ninho/telas/src/sessao.tsx']
+      codigo ['ninho/telas/src/main.tsx', 'ninho/telas/src/sessao.tsx', 'ninho/telas/src/App.tsx']
     }
   }
   casaHoje.telasNinhoHoje.calendarioTelasHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje 'Monta o aviso de versão nova, que registra o service worker; faz o id de cada mudança com o da fila' {
@@ -156,14 +156,14 @@ model {
       codigo ['ninho/telas/src/calendario/main.tsx', 'ninho/telas/src/calendario/Criar.tsx', 'ninho/telas/src/calendario/levar.ts', 'ninho/telas/src/calendario/marcar.ts', 'ninho/telas/src/calendario/mandados.ts']
     }
   }
-  casaHoje.telasNinhoHoje.copiaLocalHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Usa a classe do botão no aviso de versão nova; envia a fila pelo pedido ao servidor; sabe por ele que não há rede' {
+  casaHoje.telasNinhoHoje.copiaLocalHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Usa a classe dos botões no aviso de versão nova e nas mudanças recusadas; envia a fila pelo pedido ao servidor; sabe por ele que não há rede' {
     metadata {
-      codigo ['ninho/telas/src/guarda/Versao.tsx', 'ninho/telas/src/guarda/fila.ts', 'ninho/telas/src/guarda/leitura.ts']
+      codigo ['ninho/telas/src/guarda/Versao.tsx', 'ninho/telas/src/guarda/fila.ts', 'ninho/telas/src/guarda/leitura.ts', 'ninho/telas/src/guarda/rede.ts', 'ninho/telas/src/guarda/Recusadas.tsx']
     }
   }
-  casaHoje.telasNinhoHoje.comumTelasHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje 'A leitura dos dados de uma tela lê pela cópia local e põe na fila a mudança que a tela marca' {
+  casaHoje.telasNinhoHoje.comumTelasHoje -> casaHoje.telasNinhoHoje.copiaLocalHoje 'A leitura dos dados de uma tela lê pela cópia local e põe na fila a mudança que a tela marca; o canto do cabeçalho mostra o aviso de sem rede' {
     metadata {
-      codigo ['ninho/telas/src/dados.ts']
+      codigo ['ninho/telas/src/dados.ts', 'ninho/telas/src/Canto.tsx']
     }
   }
   casaHoje.telasNinhoHoje.financasTelasHoje -> pluggyHoje 'Abre o Pluggy Connect no navegador da pessoa, só com o MeuPluggy, com o token que o servidor deu (df-qrc49.10)' {
