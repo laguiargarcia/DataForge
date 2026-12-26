@@ -98,7 +98,8 @@ async function fazer<T>(endereco: string, opcoes: RequestInit): Promise<T> {
   // O corpo que chegou inteiro e não é JSON é defeito do servidor; o que não chegou inteiro (a rede caiu no meio)
   // é falta de resposta.
   return r.json().catch((e: unknown) => {
-    throw e instanceof SyntaxError ? e : new SemResposta(e instanceof Error ? e.message : String(e), { cause: e })
+    if (e instanceof SyntaxError) throw e
+    throw new SemResposta(e instanceof Error ? e.message : String(e), { cause: e })
   }) as Promise<T>
 }
 

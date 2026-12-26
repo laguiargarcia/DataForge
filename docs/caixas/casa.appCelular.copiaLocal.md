@@ -135,8 +135,12 @@ status: pronto
   - When the queue of the person empties (the last change was sent, or refused), the screen reads the server
     again (`src/guarda/fila.ts::aoMudarAFila`). A change refused while others still wait stays on the screen until
     they leave too.
-  - `src/guarda/leitura.ts::podeGuardar` says whether this browser keeps the copy and the queue: always true
-    today (df-4x4ht.7 makes it false in the iPhone's plain Safari). False, `copia` and `naFila` change nothing.
+  - `src/guarda/leitura.ts::podeGuardar` says whether this browser keeps the copy and the queue. It is false
+    in the Safari of an iPhone or iPad with ninho not installed on the home screen (`navigator.standalone` is
+    `false` only there; installed it is `true`, and the Android shell and a PC browser do not have it): Safari
+    erases what a site stored after 7 days without use, and the queue would be lost (df-4x4ht.7). False, `copia`
+    and `naFila` change nothing: no copy is read or written, a change goes straight to the server and fails
+    without a network, as before, and the screen says nothing of its own about it (Lucas, 2026-12-26).
 - **Built: what the person sees of it** (df-4x4ht.4): the "no network" notice, the refused changes, and the shell
   turning the sending on.
   - `src/guarda/rede.ts::useSemRede` is true after a request with no answer or after the browser's `offline`, and
@@ -300,6 +304,10 @@ from the service worker, and a request to `/api` fails; and a new version: the n
 - A service worker stays on a phone until another replaces it. To take it out of every phone, deploy a build with
   `selfDestroying: true` in the plugin's options (`vite.config.ts`): the new `sw.js` unregisters itself and drops
   its caches.
+- The pages have no manifest and no `apple-mobile-web-app-capable`: on the iPhone the icon of the home screen opens
+  ninho as a web app (`navigator.standalone` true) because iOS 26 and later do so for any site ("Open as Web
+  App", on by default). An icon that opens with Safari's bar is plain Safari, and there nothing is kept
+  (`src/guarda/leitura.ts::podeGuardar`). Not checked on a real phone.
 - Not checked on a real phone: the service worker in the iPhone's Safari and inside the Android shell's WebView
   (df-4x4ht.17, df-8x67l).
 - A 5xx without the ninho's `detail` counts as no answer (a deploy stops the server), so a route that breaks with

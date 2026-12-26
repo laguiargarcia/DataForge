@@ -346,6 +346,52 @@ describe('useDados com cópia', () => {
     expect(ler).toHaveBeenCalledTimes(2)   // a mudança relê
   })
 
+  // O Safari do iPhone com o ninho fora da tela de início (df-4x4ht.7): nada é guardado nem enfileirado.
+  describe('no Safari do iPhone sem o ninho instalado', () => {
+    beforeEach(() => {
+      Object.defineProperty(navigator, 'standalone', { value: false, configurable: true })
+    })
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'standalone')
+    })
+
+    it('a leitura não grava a cópia, e sem rede a tela mostra o erro de hoje mesmo havendo uma cópia de antes', async () => {
+      await guardaDe(eu.id).gravar('lista/itens', 1, ['de antes'])
+      await guardaDe(eu.id).gravar('lista/listas', 1, ['de antes'])
+      const abrir = vi.spyOn(indexedDB, 'open')
+      const tela = await pronta(montar())
+      expect(naTela(tela)).toEqual({ fase: 'ok', valor: { itens: ['leite'], listas: ['mercado'] } })
+      expect(tela.result.current.daCopia).toBe(false)
+      expect(await guardado('lista/itens')).toEqual(['de antes'])
+      servidor.rede = false
+      cleanup()
+      abrir.mockClear()
+      const semRede = montar()
+      await waitFor(() => expect(naTela(semRede)).toEqual({ fase: 'erro', mensagem: 'Failed to fetch' }))
+      expect(abrir).not.toHaveBeenCalled()   // nem lê o que o aparelho tem
+    })
+
+    it('a mudança com naFila vai direto ao servidor como hoje, e nada entra na fila nem na cópia', async () => {
+      const tela = await pronta(montar())
+      const acao = acrescentar(tela)
+      expect(tela.result.current.ocupado).toBe(true)
+      await waitFor(() => expect(tela.result.current.ocupado).toBe(false))
+      expect(acao).toHaveBeenCalledTimes(1)
+      expect(ler).toHaveBeenCalledTimes(2)   // a mudança relê
+      expect(await naFila()).toEqual([])
+      expect(await guardado('lista/itens')).toBeUndefined()
+    })
+
+    it('sem rede a mudança com naFila falha e a tela volta ao que era, como hoje', async () => {
+      const tela = await pronta(montar())
+      servidor.rede = false
+      acrescentar(tela, vi.fn(() => Promise.reject(new SemResposta('Failed to fetch'))))
+      await waitFor(() => expect(tela.result.current.falha).toContain('Failed to fetch'))
+      expect(naTela(tela)).toEqual({ fase: 'ok', valor: { itens: ['leite'], listas: ['mercado'] } })
+      expect(await naFila()).toEqual([])
+    })
+  })
+
   it('num aparelho que recusa o IndexedDB, a tela lê com rede e a mudança com naFila vai ao servidor como hoje', async () => {
     vi.spyOn(indexedDB, 'open').mockImplementation(() => { throw new DOMException('o navegador recusou', 'SecurityError') })
     const tela = await pronta(montar())

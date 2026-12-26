@@ -43,7 +43,9 @@ own pages; no screen is inside the APK.
   device and sent before the server is asked who is in, so who left does not come back in.
 - **iPhone:** Safari erases what a site stored after 7 days without use unless the site is installed
   on the home screen. So the iPhone keeps changes without a network only when ninho is installed
-  there (df-caesf, the manifest); in plain Safari the screen says so and works only online.
+  there (df-caesf: by the apple-touch-icon, with no manifest); in plain Safari nothing is kept or queued and
+  the screens work only online, as before, with no notice of their own (Lucas, 2026-12-26: the iPhone is his,
+  and he knows).
 
 **The queue.**
 
@@ -90,7 +92,7 @@ stays deleted: a later change to it is refused (404 above), and the person sees 
 - Tests of the common part, in `ninho/telas`: a change made without a network is kept, sent in order
   when the network returns, sent once when its answer was lost, kept on a 401 and on a 5xx, held while
   another person is logged in, moved to the refused list on a 403, 404, 409 or 422, and a deletion
-  answered 404 counted as done. The notice in plain Safari (not installed) shows.
+  answered 404 counted as done. In the iPhone's plain Safari (not installed) nothing is kept or queued.
 - Route tests in `tests/ninho/` for each module that queues: an item created with a phone id, the
   same `op_id` sent twice applied once, two people changing different fields both kept, the same
   field decided by the last to arrive, a change to a deleted item answered 404, the clearing of
@@ -98,9 +100,9 @@ stays deleted: a later change to it is refused (404 above), and the person sees 
 - A browser test (`ninho/telas/e2e`): open Compras, cut the network, add and mark items, reopen the
   page with the network still cut, bring it back, and see the server hold the changes; a change
   refused on its return shows in the refused list. With the network cut, Finanças shows its copy with edits and "aplicar" off and the notice.
-- On the phones, once, by hand: on her Android phone, open ninho, turn the network off, reopen it, and
-  see the screens come from the service worker inside the shell; the same on the iPhone installed on
-  the home screen.
+- On the phone, once, by hand, at the end, with the APK of the final version: on her Android phone, open
+  ninho, turn the network off, reopen it, and see the screens come from the service worker inside the shell.
+  The iPhone is not checked by hand (Lucas, 2026-12-26).
 
 ## Left to the implementer
 
@@ -160,4 +162,4 @@ Lucas, 2026-12-14 (df-8x0m.23.8, after the study df-8x67l):
 From the routes of today, not a choice of that day: a change to an item that was deleted is refused
 (the routes answer 404), so a deletion stands over a later edit.
 - **iPhone**: changes without a network only with ninho installed on the home screen; in plain Safari,
-  a notice.
+  only online. The notice first asked for there was waived by Lucas on 2026-12-26 (df-4x4ht.7).
