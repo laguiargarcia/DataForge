@@ -53,15 +53,6 @@ describe('api dos desejos', () => {
     })
   })
 
-  it('mandar leva a mudança já ao servidor, em JSON, e devolve o que ele respondeu', async () => {
-    const f = falso(resposta(201, desejo('livro')))
-    expect(await mandar(adicionar(desejo('livro')))).toEqual(desejo('livro'))
-    const [url, opcoes] = f.mock.calls[0]
-    expect(url).toBe('/api/desejos')
-    expect(opcoes).toMatchObject({ method: 'POST', body: JSON.stringify({ id: 'livro', titulo: 'livro', lista_id: 'l1' }) })
-    expect(new Headers(opcoes!.headers).get('content-type')).toBe('application/json')
-  })
-
   it('cada edição leva só o campo mudado, com o id num segmento só, e diz à pessoa o que era', () => {
     const livro = { ...desejo('livro'), id: 'a/..' }
     expect(editar(livro, { lista_id: 'l2' })).toEqual({

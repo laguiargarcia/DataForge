@@ -961,8 +961,8 @@ opens them with "Dei" and "Ainda não dei"), then the pinned lists, a group per 
 ones in a collapsed "Arquivadas (n)" at the end. "+ Nova lista" (at the bottom, above the bar, in both indexes) asks name, icon, colour,
 owner and, on a person's list, whom it is hidden from. Without a network the index shows the local copy, and
 creating, editing, pinning, archiving and deleting a list wait in the queue, as in Compras (df-4x4ht.14,
-`docs/caixas/casa.telasNinho.desejosTelas.md`). The pencil of a row
-edits name, icon and colour, "Fixar no alto"/"Desafixar", "Arquivar"/"Desarquivar" and, on an empty
+`docs/caixas/casa.telasNinho.desejosTelas.md`). Holding the finger on a row
+opens its edit: name, icon and colour, "Fixar no alto"/"Desafixar", "Arquivar"/"Desarquivar" and, on an empty
 list, "Apagar lista". A tap on a list opens it:
 The Desejos screen of one list (`src/desejos/Desejos.tsx`, df-8x0m.23.22.3, df-q0f5n.4), in the
 Lista's mould (same loading, empty, error and re-read states): it reads what the index reads

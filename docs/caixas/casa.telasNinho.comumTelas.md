@@ -71,7 +71,7 @@ status: pronto
   and [Desejos](casa.telasNinho.desejosTelas.md): the page (`::IndiceDeListas`: sections, "+ Nova lista",
   archived ones collapsed, one list edited at a time), the row with its open count and no pencil: the held finger
   opens its edit ("Holding the finger", below; df-2cxyr, df-shar0), the new-list form (`::FormularioNovaLista`, which takes
-  the module's extra fields as children), the edit (name, icon and colour; pin, archive, delete an empty list,
+  the module's extra fields as children and creates one list per tap: with the queue it closes a few milliseconds after the tap, and a second tap in between is ignored), the edit (name, icon and colour; pin, archive, delete an empty list,
   "Fechar"), on a list's screen the icon with a small pencil that opens it (`::IconeQueEdita`, which a screen may turn off while it has nothing to edit) and the edit there
   (`::EdicaoNaTela`: pinning or archiving closes it; closing after a save and going back to the index after a delete are the module's), `::IconeDaLista`,
   `::Voltar`, `::LIMITE_NOME`, and `::CORES`, each with its dark tone, and `::EscolhaDeCor`, which the calendar's tags use too.

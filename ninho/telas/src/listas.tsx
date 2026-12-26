@@ -158,9 +158,16 @@ type NovaProps = Readonly<{
 export function FormularioNovaLista({ icones, ocupado, criar, fechar, children }: NovaProps) {
   const [aparencia, setAparencia] = useState<Aparencia>({ nome: '', icone: icones[0], cor: CORES[0].cor })
   const nome = aparencia.nome.trim()
+  // Um toque cria uma lista só. Com a fila o formulário fecha uns milissegundos depois do toque, sem passar por
+  // `ocupado`: um segundo toque nesse meio criaria outra, com outro id. Volta a aceitar quando a mudança que foi
+  // direto ao servidor termina: recusada, a lista fica no formulário para a pessoa mandar de novo.
+  const mandada = useRef(false)
+  useEffect(() => { if (!ocupado) mandada.current = false }, [ocupado])
   const enviar = (evento: FormEvent) => {
     evento.preventDefault()
-    if (nome) criar({ ...aparencia, nome })
+    if (!nome || mandada.current) return
+    mandada.current = true
+    criar({ ...aparencia, nome })
   }
   return (
     <form aria-label="Nova lista" onSubmit={enviar} className="rounded-[20px] bg-cartao px-4 py-4 flex flex-col gap-3">

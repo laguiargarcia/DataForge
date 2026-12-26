@@ -136,6 +136,17 @@ describe('o índice de Desejos sem rede', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('dois toques seguidos em "Criar lista" criam uma lista só: o formulário ainda está na tela enquanto a fila guarda', async () => {
+    await abrirIndice()
+    servidor.rede = false
+    criar('Filmes')
+    fireEvent.click(screen.getByRole('button', { name: 'Criar lista' }))
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Nova lista' })).toBeNull())
+    expect(nomesDe('De ana')).toEqual(['Viagens', 'Sonhos', 'Filmes'])
+    await new Promise(passou => setTimeout(passou, 50))
+    expect((await naFila()).map(m => m.descricao)).toEqual(['Criar a lista Filmes'])
+  })
+
   it('a lista dos dois não leva de quem esconder; a de outra pessoa entra no grupo dela, e não se esconde da dona', async () => {
     await abrirIndice()
     servidor.rede = false
